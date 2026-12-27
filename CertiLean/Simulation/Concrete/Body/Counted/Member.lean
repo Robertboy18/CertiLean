@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Counted.Shaped
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
+module
+
+public import CertiLean.Simulation.Concrete.Body.Counted.Shaped
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
 
 /-!
 # Counted members of the scalar route
@@ -19,6 +21,8 @@ after the return are weakened to `True`.
 
 The result holds for every program, runtime, primitives, shape context, claim context and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

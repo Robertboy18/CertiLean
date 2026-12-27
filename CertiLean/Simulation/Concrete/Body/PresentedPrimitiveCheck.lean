@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
 
 /-!
 # Checking a defined primitive's erased extern call
@@ -12,6 +15,8 @@ The target contains its exact name, C symbol, function definition and signature 
 with the framed semantic fact for that checked call. The executable check reuses
 `checkExternCall`; it does not infer a semantic primitive model from a symbol's spelling.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.Caller
-import CertiLean.Tactic.Certify.Join.Contract
-import CertiLean.Tactic.Certify.Join.Fields
-import CertiLean.Tactic.Certify.JoinedModule
+
+module
+
+public import CertiLean.EndToEnd.Closing.Join.Caller
+public import CertiLean.Tactic.Certify.Join.Contract
+public import CertiLean.Tactic.Certify.Join.Fields
+public import CertiLean.Tactic.Certify.JoinedModule
 
 /-!
 # The wrapper route over a body with join points of the contract route in the tactic
@@ -43,6 +46,8 @@ the body and, with self calls outside tail position, `g` itself.
 
 It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.JoinShaped
 

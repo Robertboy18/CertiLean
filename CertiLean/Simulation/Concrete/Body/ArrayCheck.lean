@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.CompCert.V318.PositiveNumber
-import CertiLean.Simulation.Concrete.Body.Check
+
+module
+
+public import CertiLean.CompCert.V318.PositiveNumber
+public import CertiLean.Simulation.Concrete.Body.Check
 
 /-!
 # The checks of a call of the `Array` table and of the exported `Nat` runtime functions
@@ -50,6 +53,8 @@ The body validator calls `ArrayCallees.checkCall` at its `arrayCall` node when i
 callees (`BodyProfile.arrayCallees`, `BodyProfile.checkArrayCall`), and `NatCallOp.checkCall` there
 when its profile has the calls of the `Nat` table (`BodyProfile.natCalls`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

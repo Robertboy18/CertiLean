@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.ResultCtorsCall
-import CertiLean.Source.Ownership.TypedRun
+module
+
+public import CertiLean.Source.Ownership.ResultCtorsCall
+public import CertiLean.Source.Ownership.TypedRun
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The `cases` of the annotation fit the values of the calls
@@ -45,6 +49,8 @@ frames of `Source.Model.enter` and `Source.Model.leave`:
   at the annotation of such a program follows from the one at the program;
   `casesFit_annotateResultCtorsAt`: so does the one at a condition of the call (`bodies_fieldsAt`).
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.Runtime

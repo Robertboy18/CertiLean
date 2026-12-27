@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Closing.Pack.Path
-import CertiLean.Tactic.Certify.ArrayPersistent.Sequence
+
+module
+
+public import CertiLean.Tactic.Certify.ArrayPersistent.Sequence
+public import CertiLean.Tactic.Closing.Pack.Path
 
 /-! # Initializers that read no global
 
@@ -12,6 +15,8 @@ it a stage of any publication chain, at the runtime it was certified for and wha
 already holds: the fresh object extends the world of the chain. `alone_replicate` gives `Alone`
 from the array certificate of `Array.replicate n x` at a tagged `x`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

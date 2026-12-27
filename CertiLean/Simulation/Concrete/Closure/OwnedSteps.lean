@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Literal
-import CertiLean.Runtime.RefCount.ReleaseReady
-import CertiLean.Simulation.RefCount.RunCalls
-import CertiLean.Simulation.Concrete.Data.Box
-import CertiLean.ToClight.Literal
+
+module
+
+public import CertiLean.Runtime.Literal
+public import CertiLean.Runtime.RefCount.ReleaseReady
+public import CertiLean.Simulation.Concrete.Data.Box
+public import CertiLean.Simulation.RefCount.RunCalls
+public import CertiLean.ToClight.Literal
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Scalar steps and closure applications on owned locals
@@ -40,6 +45,8 @@ The source facts of the scalar and application steps of a run on owned locals
 * `EvalArgs.perm_erased`: arguments whose variables are the locals `consumed` evaluate to the reads
   of `consumed` and erased values, up to order.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

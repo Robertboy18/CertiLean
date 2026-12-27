@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.DropsTail
-import CertiLean.Contract.Counted.DropsModuleTails
-import CertiLean.Contract.Rows.Nat.ArithDropsModule
+
+module
+
+public import CertiLean.Contract.Counted.DropsModuleTails
+public import CertiLean.Contract.Counted.DropsTail
+public import CertiLean.Contract.Rows.Nat.ArithDropsModule
 
 /-!
 # A self tail recursive body with checked drops and the Nat arithmetic of `lean.h`
@@ -28,6 +31,8 @@ its own function: `Closing.Input.countedDropsModuleTailsCallRefinesOver` at the 
 `MpzGhost.withMalloc_framed`, for distinct declaration names and distinct parameter names. It
 holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

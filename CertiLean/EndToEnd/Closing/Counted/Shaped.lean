@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Shaped
-import CertiLean.Simulation.Concrete.SelfTail.Counted
+module
+
+public import CertiLean.EndToEnd.Closing.Shaped
+public import CertiLean.Simulation.Concrete.SelfTail.Counted
 
 /-!
 # The closing theorem for a call-free body with object `cases` and increments
@@ -28,6 +30,8 @@ The claim is `CountedShapedCallRefines` (compiler IR → C refinement) of the in
 arguments with the parameter shapes of the shape context, from every caller memory with
 `CountsReady 0`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

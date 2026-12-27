@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.Decimal
-import CertiLean.EndToEnd.Closing.Closure.OneResult
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.OneResult
+public import CertiLean.Tactic.Certify.Route.Decimal
 
 /-! # Decimal initialization in the runtime with one chosen outcome per contract -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 open Lean Lean.Compiler.LCNF CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

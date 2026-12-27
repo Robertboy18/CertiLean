@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.SelfTail.BufferedAssigned
-import CertiLean.ToClight.Decl
+module
+
+public import CertiLean.Simulation.Concrete.SelfTail.BufferedAssigned
+public import CertiLean.ToClight.Decl
 
 /-!
 # Buffered self tail calls: the temporaries in the checked lowering
@@ -28,6 +30,8 @@ assignments need, for every program:
 * `ToClight.lowerStatements_bufferedBlock_temporaries`: the temporary of every changed entry is
   unbound before the block and listed among the automatic variables after the statements.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC
 

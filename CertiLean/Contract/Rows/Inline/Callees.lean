@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Nat.ArithRun
+module
+
+public import CertiLean.Contract.Rows.Nat.ArithRun
 
 /-!
 # The functions of `lean.h` that many bodies call, and the fields that they access
@@ -13,6 +15,8 @@ The definitions of `lean_is_scalar`, `lean_unbox` and `lean_box` at the names of
 the codes of the inline functions (`Code.callees`) list them, and the places of structure fields
 (`Field`), as `Code.fields` lists them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

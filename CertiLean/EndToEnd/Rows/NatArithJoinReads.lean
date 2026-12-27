@@ -3,9 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.ContractReads
-import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
-import CertiLean.EndToEnd.Rows.NatArithJoin
+
+module
+
+public import CertiLean.EndToEnd.Closing.Join.ContractReads
+public import CertiLean.EndToEnd.Rows.NatArithJoin
+public import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The Nat arithmetic route of bodies with join points, object `cases`, calls and field reads
@@ -34,6 +41,8 @@ Compiler IR → C refinement under the contract scope and the contracts of `Cont
 every input, shape context, list of links, selections, call table and body that the premises
 accept.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

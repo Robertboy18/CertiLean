@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Adapter
-import CertiLean.Runtime.Header.Inline.BoxDefinitions
-import CertiLean.ToClight.Emitted
+module
+
+public import CertiLean.Program.Adapter
+public import CertiLean.Runtime.Header.Inline.BoxDefinitions
+public import CertiLean.ToClight.Emitted
 
 /-!
 # The statements of generated `main`
@@ -26,6 +28,8 @@ assignment (`SetupArgumentsLowering`), no-argument void runtime calls
 the lowering of the `argc` and `argv` parameters (`ParameterLowering`) and a generic
 inversion of whole-function lowering (`lowerFunction_decompose`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMain
 

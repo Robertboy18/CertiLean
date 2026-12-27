@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.DataSetters
-import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
-import CertiLean.Simulation.Concrete.Body.Validate
+module
+
+public import CertiLean.Runtime.Header.DataSetters
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
 
 /-!
 # The exclusivity field of a body profile
@@ -27,6 +29,8 @@ header below, not for one example:
 * `BodyProfile.ofExclusive`: the body profile whose only fact is a chain, and
   `BodyProfile.ofExclusive_checkIsShared`: its check accepts every `let c : UInt8 := isShared x`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

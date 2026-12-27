@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Nat.Arith
+module
+
+public import CertiLean.Contract.Nat.Arith
 
 /-!
 # The contract of `lean_nat_big_div_exact`
@@ -28,6 +30,8 @@ tagged words it calls the runtime function `lean_nat_big_div_exact` (lean.h:1696
   number `2 ^ 63` of the block of `MpzGhost.ofExtent_allocate` by the tagged `1`, which divides
   it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatDivExact
 

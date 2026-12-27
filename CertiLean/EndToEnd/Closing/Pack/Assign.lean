@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Pack.Publication
-import CertiLean.Program.InitMem.Preserved
+
+module
+
+public import CertiLean.EndToEnd.Closing.Pack.Publication
+public import CertiLean.Program.InitMem.Preserved
 
 /-! # Globals that the module initializer assigns
 
@@ -13,6 +16,8 @@ its result into the global and the mark walk from it. Afterwards the global is p
 (`StaticValues.Placed`) at a persistent object, and every other reserved global is unchanged. The
 initializer builds one fresh object (`Single`) or returns an earlier one (`Same`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

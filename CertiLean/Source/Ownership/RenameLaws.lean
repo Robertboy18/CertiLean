@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.DeadLocals
-import CertiLean.Source.Ownership.ReuseBody
+
+module
+
+public import CertiLean.Source.Ownership.DeadLocals
+public import CertiLean.Source.Ownership.ReuseBody
+
+import all CertiLean.Runtime.Box
 
 /-!
 # Renaming laws of the let primitives and of runs
@@ -65,6 +70,8 @@ addresses hold every address that a live local or a kept object reaches (`Value.
   constants claim no constructor with fields, and no field or slot fact has such an origin,
   except for variables that do not read the cell.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

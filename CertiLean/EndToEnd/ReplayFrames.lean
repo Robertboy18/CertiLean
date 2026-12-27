@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.ReplayHeap
-import CertiLean.CompCert.V318.Concrete.Memory.Locals
-import CertiLean.Simulation.Concrete.Body.GroundFrame
+
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Locals
+public import CertiLean.Contract.ReplayHeap
+public import CertiLean.Simulation.Concrete.Body.GroundFrame
 
 /-! # Reusing caller memory after checked returns
 
@@ -11,6 +14,8 @@ While replaying a call, remember its input memory only while each step preserves
 the older blocks. Lookups of these blocks can skip the callee history
 during the call and again after its return. A write to an older block or an unknown effect drops the cache.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Replay.Stack
 
@@ -210,13 +215,13 @@ private theorem exposed (q : Q) : q.memory = (expose q).memory := by
   split <;> rfl
 
 /-- Reuse a saved memory only after validating the actual successor. -/
-def reuseAt (ops : ScalarTest r) (q : Q) (frames : Frames q.memory) (t : Q)
+@[no_expose] def reuseAt (ops : ScalarTest r) (q : Q) (frames : Frames q.memory) (t : Q)
     (h : Next q t) : Cursor t :=
   update ops q.memory frames t (action q) (follows h)
 
 /-- A statement exposed by the ordinary round and the corresponding next
 transition suffice to update the stack while preserving the exact successor. -/
-def reuse (ops : ScalarTest r) (q : Q) (frames : Frames q.memory) (t : Q)
+@[no_expose] def reuse (ops : ScalarTest r) (q : Q) (frames : Frames q.memory) (t : Q)
     (h : Next (expose q) t) : Cursor t :=
   reuseAt ops (expose q) (retarget (exposed q) frames) t h
 

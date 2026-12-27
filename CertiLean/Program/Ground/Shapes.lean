@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EmitC.KeyTrie
-import CertiLean.Program.Ground.Represents
+
+module
+
+public import CertiLean.EmitC.KeyTrie
+public import CertiLean.Program.Ground.Represents
 
 /-!
 # The statics of a program decoded once
@@ -22,6 +25,8 @@ again for every static it reaches.
 `groundValue?` reads: a literal of `shapeTable items`, proved once, serves every read of the same
 items.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Once.Cold
-import CertiLean.Simulation.Concrete.Closure.Counts
+module
+
+public import CertiLean.Simulation.Concrete.Body.Once.Cold
+public import CertiLean.Simulation.Concrete.Closure.Counts
 
 /-!
 # The walk of `lean_mark_persistent` under any invariant
@@ -35,6 +37,8 @@ worklist, the source state and the memory, and proves the step of each kind of o
 
 All results hold for every program, heap and memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

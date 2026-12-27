@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Join.Data
-import CertiLean.EndToEnd.Closing.Scalar.PrefixHeader
+
+module
+
+public import CertiLean.EndToEnd.Closing.Scalar.PrefixHeader
+public import CertiLean.Tactic.Certify.Join.Data
 
 /-!
 # The join route with a prefix of join points and field reads at the inline-closure header
@@ -27,6 +30,8 @@ getters of the header, which the program of that header has.
   join route with projections (`Closing.Input.JoinStepsBody.of_check`, `JoinData.claim` and
   `JoinData.claimDoc`).
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.ScalarPrefix
 

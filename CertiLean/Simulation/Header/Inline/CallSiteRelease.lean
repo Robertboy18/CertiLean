@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Claim.ArrayToList
-import CertiLean.Runtime.Header.Inline.CallSiteFrom
+module
+
+public import CertiLean.Runtime.Header.Inline.CallSiteFrom
+public import CertiLean.Simulation.Claim.ArrayToList
 
 /-!
 # Calls that release their argument and build a heap image, as owned-call steps
@@ -35,6 +37,8 @@ step of `CallsReturnOwned.release` at `lean_string_data`. Neither step states an
 machine code of the runtime function: its model is the layer of the call
 (`ArrayToListRuntimeLayer.Call`, `CertiLean/Simulation/Claim/ArrayToList.lean`, in docs/TRUST.md).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

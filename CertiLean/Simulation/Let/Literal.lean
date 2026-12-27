@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Let.Located
-import CertiLean.Simulation.Call.Literal
+module
+
+public import CertiLean.Simulation.Call.Literal
+public import CertiLean.Simulation.Let.Located
 
 /-!
 # Literal lets
@@ -14,6 +16,8 @@ The common part of literal lets: deterministic lowering of literal bindings and 
 call-valued literals, and the membership of their strings in the final string
 table.
 -/
+
+@[expose] public section
 
 /-!
 ## Deterministic lowering of literal let bindings

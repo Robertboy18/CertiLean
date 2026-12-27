@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Closing.Pack.Path
+
+module
+
+public import CertiLean.Tactic.Closing.Pack.Path
 
 /-! Extend a publication path with a persistent array push. -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

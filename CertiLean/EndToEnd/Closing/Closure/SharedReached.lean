@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.RootsReached
-import CertiLean.Simulation.Concrete.Body.RunTarget
-import CertiLean.Contract.Concrete.Closure.Restart
+
+module
+
+public import CertiLean.Contract.Concrete.Closure.Restart
+public import CertiLean.EndToEnd.Closing.Closure.RootsReached
+public import CertiLean.Simulation.Concrete.Body.RunTarget
+
+import all CertiLean.Runtime.Box
 
 /-!
 # Closure calls at shared arguments built from the initial memory
@@ -140,6 +145,8 @@ the return state as their premise). So the class
 does not cover the memory of an arbitrary call, and `ArgumentsReady` of the kept arguments stays a
 premise of the closure claims for such a call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

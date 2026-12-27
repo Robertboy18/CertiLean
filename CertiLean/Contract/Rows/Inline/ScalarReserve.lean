@@ -1,10 +1,17 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Rows.Inline.ScalarArrays
-import CertiLean.Contract.Rows.Inline.NewObjects
-import CertiLean.Contract.IntOfNat
-import CertiLean.Source.Claim.FreshCall
+
+module
+
+public meta import CertiLean.Contract.Rows.Inline.UpdateBodies
+
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.Contract.Rows.Inline.NewObjects
+public import CertiLean.Contract.Rows.Inline.ScalarArrays
+public import CertiLean.Source.Claim.FreshCall
+
+meta import CertiLean.Contract.Rows.Inline.NewObjects
 
 /-!
 # Reserving space for byte and double arrays
@@ -13,6 +20,8 @@ Each wrapper in Lean 4.37 checks the tag and delegates to `lean_alloc_sarray`.
 One proof follows both Clight bodies, including the checked multiplication and
 addition. Only the allocation primitive lies outside the header.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

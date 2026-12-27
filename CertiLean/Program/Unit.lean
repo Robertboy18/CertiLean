@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Pipeline
+module
+
+public import CertiLean.Program.Pipeline
 
 /-!
 # Executable generated-C lowering
@@ -19,6 +21,8 @@ and the fixed footer. Those pieces are retained by
 provided by `lean.h`, plus the Windows-only header branch, remain explicit
 frontend boundaries.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Clight
 

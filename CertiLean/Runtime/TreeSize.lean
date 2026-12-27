@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Release
 
-@[expose] public section
+public import CertiLean.Runtime.Release
 
 /-!
 # The size of the unfolding of a value
@@ -46,6 +45,8 @@ public import CertiLean.Runtime.Release
 
 All statements hold for every heap, value and bound.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

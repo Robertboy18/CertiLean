@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Function
+module
+
+public import CertiLean.ToClight.Function
 
 /-!
 # Generated-string registration and the relations it preserves
@@ -29,6 +31,8 @@ new entry is a generated string) is such a relation at every context. Function, 
 translation-unit consequences of it are kept here so literal simulations can refer to one compiler
 invariant rather than reconstructing state histories locally.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

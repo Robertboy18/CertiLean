@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Covered.Wrapper
-import CertiLean.Simulation.Concrete.Body.RunClosed
-import CertiLean.Simulation.Concrete.Body.TaggedRunTarget
-import CertiLean.Simulation.Concrete.Heap.Covered.Above
+
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.Wrapper
+public import CertiLean.Simulation.Concrete.Body.RunClosed
+public import CertiLean.Simulation.Concrete.Body.TaggedRunTarget
+public import CertiLean.Simulation.Concrete.Heap.Covered.Above
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Tagged run call targets of the warm closed model of a module
@@ -38,6 +43,8 @@ modeled extern. For every program and module whose declarations have no stored v
   `TaggedStaticsCountedRefines` in the warm closed model
   (`BodyProfile.checkRunTaggedCall_taggedStaticsCountedRefines`).
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
@@ -354,9 +361,10 @@ noncomputable def TaggedRunCallTarget.ofClosedCases
         callee.declaration callee.code
     covers := fun called =>
       RunCallTarget.closed_covers declared callee.value namesNodup
-        (fun primitive => notPrimitive (by
-          rwa [CertiLean.Runtime.Primitives.withWarmCells_call_other
-            (unstored _ declared)] at primitive))
+        (fun primitive => by
+          rw [CertiLean.Runtime.Primitives.withWarmCells_call_other
+            (unstored _ declared)] at primitive
+          exact notPrimitive primitive)
         called
     keeps :=
       RunCallTarget.bodyRuns_keepsWith

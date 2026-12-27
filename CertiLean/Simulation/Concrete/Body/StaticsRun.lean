@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.Once.Stored
-import CertiLean.Simulation.Concrete.Body.RunValidate
-import CertiLean.Simulation.Concrete.Heap.StaticsCall
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Once.Stored
+public import CertiLean.Simulation.Concrete.Body.RunValidate
+public import CertiLean.Simulation.Concrete.Heap.StaticsCall
 
 /-!
 # The checked counted route on owned locals beside statics and once cells
@@ -32,6 +35,8 @@ accepts:
   of the function and the value of each target's name has its IR type
   (`BodyProfile.checkRun_sound`, `LocalsRunReady.countedClightCallReturnAt`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

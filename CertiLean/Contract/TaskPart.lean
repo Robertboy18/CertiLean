@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Route.Parts
+
+module
+
+public import CertiLean.Contract.Route.Parts
 
 /-!
 # Tasks and promises at their blocks
@@ -29,6 +32,8 @@ blocks of the tasks and the promises (Lean 4.37.0 object.cpp:680-742, 948-1030, 
 asked of an object of another kind: the state relation and the headers of the counted route have the block of a
 constructor, a closure, a string, a scalar array and a big number (`RouteTie.mallocFree_isSome`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

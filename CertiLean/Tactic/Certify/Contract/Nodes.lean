@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.CallSite
-import CertiLean.Tactic.Certify.Module
-import CertiLean.ToClight.Identifier
-import CertiLean.Contract.FilteredInput
+module
+
+public import CertiLean.Contract.FilteredInput
+public import CertiLean.Runtime.Header.Inline.CallSite
+public import CertiLean.Tactic.Certify.Module
+public import CertiLean.ToClight.Identifier
 
 /-!
 # The call targets of the contract route of `certify`
@@ -20,6 +22,8 @@ the lowered file defines (`ContractNode`, `contractSelection`), the `lean_uintN_
 functions (`OfIntNode`, `ofIntSelection`); and `quote`, the quoted term of a value with
 identifiers, by which they and the call route quote Clight values.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.Calls
 

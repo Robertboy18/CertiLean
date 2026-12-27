@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Paths.Tails
-import CertiLean.EndToEnd.Closing.Closure.Accumulator
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Accumulator
+public import CertiLean.Tactic.Certify.Paths.Tails
 
 /-!
 # The accumulator proof of the forwarding route
@@ -19,6 +22,8 @@ accumulator position, with ownership tracked through releases, increments, proje
 and closure applications. `accumulatorRoots?` gives the roots form of the resulting theorem
 (`AccumulatorWrapperRefines.roots`) at its literal room.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Forward
 open Lean Meta Elab Compiler.LCNF CertiLean.EndToEnd

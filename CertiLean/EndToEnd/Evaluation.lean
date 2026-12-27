@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Config
-import CertiLean.Program.Assembled
+module
+
+public import CertiLean.EndToEnd.Config
+public import CertiLean.EndToEnd.Recording
+public import CertiLean.Program.Assembled
 
 /-!
 # One evaluation of the certified pipeline
@@ -39,6 +42,8 @@ function section, the certificates of the generated C file, and the checked
 CompCert program. A certificate module therefore evaluates the pipeline once, with
 `kernel_eval`, instead of running each check separately.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

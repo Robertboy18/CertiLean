@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.HeapPlaced
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.HeapPlaced
 
 /-!
 # The counted claims at reached memories
@@ -38,6 +41,8 @@ with an initial world of no statics, which every closing input has
 (`Closing.Input.emptyInitialWorld`), is reached (`ClosureEntryReached.initial`). Memories reached through other emitted code are not covered: from
 them the counted claim, under `CountsReady 0`, is the statement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

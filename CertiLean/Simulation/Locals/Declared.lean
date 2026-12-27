@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Lexical.History
+module
+
+public import CertiLean.Simulation.Lexical.History
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Generated locals of let declarations
@@ -19,6 +23,8 @@ transported through preserved lookups and fresh temporaries.
 from the actual lowering, and is restricted along every continuation. All of
 these certificates involve compiler computations only.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated locals for let declarations
@@ -279,7 +285,7 @@ structure LetLocal
 namespace GeneratedLetLocal
 
 /-- Transport one generated let local through preserved local lookups. -/
-def rebaseLoweringState
+@[no_expose] def rebaseLoweringState
     {clightContext : ToClight.Context}
     {initialState finalState : ToClight.State}
     {declaration : LetDecl .impure}
@@ -339,7 +345,7 @@ def ofGenerated
   }
 
 /-- Transport one exact let local through preserved local lookups. -/
-def rebaseLoweringState
+@[no_expose] def rebaseLoweringState
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
     {initialState finalState : ToClight.State}
@@ -407,7 +413,7 @@ theorem rebaseAfterFreshTemporary_binding
       LetLocal directContext clightContext loweringState
         declaration) :
     (rebaseAfterFreshTemporary fresh certificate).generatedLocal.binding =
-      certificate.generatedLocal.binding :=
+      certificate.generatedLocal.binding := by
   rfl
 
 end LetLocal

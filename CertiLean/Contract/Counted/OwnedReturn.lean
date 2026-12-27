@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Counted.OwnedFlow
-import CertiLean.Simulation.Concrete.Heap.OwnedFlowCheck
+module
+
+public import CertiLean.Contract.Counted.OwnedFlow
+public import CertiLean.Simulation.Concrete.Heap.OwnedFlowCheck
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The return of a body along the owned-locals flow
@@ -36,6 +40,8 @@ the caller kept beside the headroom of the flow.
 
 All hold for every program, signature, frame, code and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

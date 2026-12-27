@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.HeapPlaced
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.HeapPlaced
 
 /-!
 # The caller conditions at memories reached from an initial world with statics
@@ -38,6 +41,8 @@ The static objects keep their own counts, so the facts of `ClosureEntryReached` 
 placed objects with the count 1 (`ClosureEntryReached.heap_singleThreaded_one`) are not claimed
 here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

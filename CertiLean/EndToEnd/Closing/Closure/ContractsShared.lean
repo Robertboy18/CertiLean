@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.ContractsReached
-import CertiLean.EndToEnd.Closing.Closure.SharedReached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.ContractsReached
+public import CertiLean.EndToEnd.Closing.Closure.SharedReached
 
 /-!
 # Calling closure contracts from shared heaps
@@ -14,6 +17,8 @@ For a generated `ModuleEntryClosureContractsLayoutRefines` certificate `h`, use
 The bound covers both the increments already performed and the space needed
 by the callee. The argument types, tags, sharing and spine conditions still apply.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

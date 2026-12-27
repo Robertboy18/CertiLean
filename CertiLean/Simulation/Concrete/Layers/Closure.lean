@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.Closure
-import CertiLean.Simulation.Concrete.Abi
-import CertiLean.Simulation.Concrete.Layers.Union
+module
+
+public import CertiLean.Runtime.Concrete.Closure
+public import CertiLean.Simulation.Concrete.Abi
+public import CertiLean.Simulation.Concrete.Layers.Union
 
 /-!
 # Runtime layer for closure allocation
@@ -31,6 +33,8 @@ for `lean_alloc_ctor` and `lean_ctor_set`.
 * `Includes.allocation`, `Includes.setter`: the two calls in every runtime that includes the
   layer.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer
 

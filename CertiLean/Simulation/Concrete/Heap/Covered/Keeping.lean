@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.RunKeeps
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
+module
+
+public import CertiLean.Runtime.RefCount.RunKeeps
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Covered bodies that keep a fact of the source state
@@ -42,6 +46,8 @@ calls of the body may use `keeps` at their source states (`CoveredCallRunsAboveW
 
 These hold for every program, function, body and fact.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

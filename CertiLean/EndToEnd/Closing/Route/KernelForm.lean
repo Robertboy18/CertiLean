@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.KernelForm
-import CertiLean.EmitC.VariableIndex
-import CertiLean.EndToEnd.Closing.Route.Shared
+module
+
+public import CertiLean.Base.KernelForm
+public import CertiLean.EmitC.VariableIndex
+public import CertiLean.EndToEnd.Closing.Route.Shared
 
 /-!
 # The entry checks of a callee of the counted route, in the form that the kernel evaluates
@@ -16,6 +18,8 @@ each use. `entryChecksInKernel` is `entryChecksAt` without a scan of these varia
 cost grows with the length of a chain of `let`s and not with the square of the length. `of_sharedChecksInKernel` and
 `of_entryChecksInKernel` are `of_sharedChecks` and `of_entryChecksAt` for a check in this form.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Input
 

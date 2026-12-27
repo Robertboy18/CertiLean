@@ -4,7 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Text.Block
+module
+
+public import CertiLean.EmitC.Text.Block
+
+import all CertiLean.EmitC.Surface
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Rendered text of complete code blocks
@@ -24,6 +29,8 @@ declaration prefix, and `emitBasicBlock_nonempty` shows emitted basic blocks are
 empty. The closing mutual theorems, ending in `emitCodeFull_text`, prove that the
 Surface C from `Direct.emitCode` renders exactly to `codeFull?`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ConstructorCorrespondence
 

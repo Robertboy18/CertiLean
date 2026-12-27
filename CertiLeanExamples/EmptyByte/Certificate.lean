@@ -4,9 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.EmptyByte.Source
-import CertiLean.EndToEnd.Target
-import CertiLean.Tactic.Certify.Certificate
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+public meta import CertiLean.EndToEnd.Evaluation
+import all CertiLeanExamples.EmptyByte.Source
+public import CertiLeanExamples.EmptyByte.Source
+public import CertiLean.EndToEnd.Target
+public import CertiLean.Tactic.Certify.Certificate
 
 /-!
 # The checked complete program generated for `emptyByte`
@@ -33,6 +38,8 @@ checks `evaluation_eq : evaluate Config.lp64 recording = .ok evaluation`, and
 The header, the CompCert helpers, and their composite environment are the
 facts `Config.lp64Facts`, checked once in `EndToEnd.Config`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.EmptyByte
 

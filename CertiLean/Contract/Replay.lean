@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Replay.Step
-import CertiLean.Program.InitMem.Indexed
-import CertiLean.Source.Decide
+
+module
+
+public import CertiLean.Contract.Replay.Step
+public import CertiLean.Program.InitMem.Indexed
+public import CertiLean.Source.Decide
+
+import all CertiLean.Contract.Replay.Step
 
 /-!
 # Checked execution of a closed Clight call
@@ -16,6 +21,8 @@ A successful result covers all caller continuations in the same entry memory.
 input to prove the value of the decision that the replayed function computes, and `of_checkRounds`
 proves the proposition when the replay returns the value of `true`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Replay
 
@@ -35,7 +42,7 @@ private def terminal : Q → Option Value
   | _ => none
 
 /-- Replay at most `fuel` transitions, accepting only at the outer return. -/
-def run (handler : Handler r) : Nat → Q → Option Value
+@[no_expose] def run (handler : Handler r) : Nat → Q → Option Value
   | 0, q => terminal q
   | n+1, q => match terminal q with
     | some v => some v
@@ -195,7 +202,7 @@ private theorem expose_sound (handler : Handler r) (q : Q) (n : Nat) :
 
 /-- Each round handles a statement boundary and one ordinary checked transition.
 An outer return still succeeds with no fuel left. -/
-def rounds (handler : Handler r) : Nat → Q → Option Value
+@[no_expose] def rounds (handler : Handler r) : Nat → Q → Option Value
   | 0, q => terminal q
   | n+1, q =>
     let s := expose q
@@ -206,7 +213,7 @@ def rounds (handler : Handler r) : Nat → Q → Option Value
 /-- `rounds handler n q` with the reason when it gives no value, in one run: the value, or the
 first round with no checked transition, counted from `i`, and the state there, or `none` when the
 rounds run out first. -/
-def roundsOrStuck (handler : Handler r) : Nat → Nat → Q → Except (Option (Nat × Q)) Value
+@[no_expose] def roundsOrStuck (handler : Handler r) : Nat → Nat → Q → Except (Option (Nat × Q)) Value
   | 0, _, q => match terminal q with
     | some v => .ok v
     | none => .error none

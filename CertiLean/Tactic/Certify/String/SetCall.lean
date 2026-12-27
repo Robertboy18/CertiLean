@@ -2,10 +2,15 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.String.Writes
-import CertiLean.Contract.String.Set
+
+module
+
+public import CertiLean.Contract.String.Set
+public import CertiLean.Tactic.Certify.String.Writes
 
 /-! # Setting a character at a raw UTF-8 position -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

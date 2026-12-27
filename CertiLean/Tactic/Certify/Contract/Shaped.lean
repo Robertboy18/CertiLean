@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ContractTyped
-import CertiLean.Contract.HeaderCountedShapedNonTail
-import CertiLean.Tactic.Certify.Covered.Contract
-import CertiLean.Tactic.Certify.Shaped
+module
+
+public import CertiLean.Contract.HeaderCountedShapedNonTail
+public import CertiLean.EndToEnd.Closing.ContractTyped
+public import CertiLean.Tactic.Certify.Covered.Contract
+public import CertiLean.Tactic.Certify.Shaped
 
 /-!
 # Counted self tail bodies with object `cases` and contract calls, in `certilean`
@@ -55,6 +57,8 @@ programs as well. So is a body without a self call in tail position that calls t
 outside it, such as `| x :: xs => bif x < 5 then () :: f xs else []`, when that search leaves no
 hole.
 -/
+
+public meta section
 
 open Lean Meta
 open Lean.Compiler.LCNF

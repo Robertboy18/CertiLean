@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Module
-import CertiLean.EndToEnd.Closing.Shaped
+module
+
+public import CertiLean.EndToEnd.Closing.Module
+public import CertiLean.EndToEnd.Closing.Shaped
 
 /-!
 # The module theorem at the inline-closure header
@@ -15,6 +17,8 @@ theorem `moduleCallRefines_linked_at` for such an input, over the program and th
 `BodyProfile.header`. The claim has no premise on the memory of the caller: the validator takes the bodies without a
 count, a shape or a contract.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Input
 

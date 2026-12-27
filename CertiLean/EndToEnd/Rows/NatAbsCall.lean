@@ -3,10 +3,19 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Nat.AbsNatArithTables
-import CertiLean.EndToEnd.Rows.NatIntArithDropsModule
+
+module
+
+public import CertiLean.Contract.Rows.Nat.AbsNatArithTables
+public import CertiLean.EndToEnd.Rows.NatIntArithDropsModule
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-! # Absolute values feeding calls of the Nat runtime table -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

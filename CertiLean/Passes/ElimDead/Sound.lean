@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.ElimDead.Observe
+module
+
+public import CertiLean.Passes.ElimDead.Observe
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Soundness of dead-local elimination
@@ -26,6 +30,8 @@ induction on the source execution (`ClosedCertificate.FiniteMotive`),
 `ClosedCertificate.simulateFinite` shows that the transformed code simulates every
 finite execution of a closed trace, preserving the live-or-captured observation.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 
@@ -1283,7 +1289,7 @@ mutual
   retained joins are admitted at arbitrary IR depth. Compact
   environment-safe certificates remain the leaf representation.
   -/
-  def DeadCodeTrace.checkClosedCertificate
+  @[no_expose] def DeadCodeTrace.checkClosedCertificate
       (primitives : Primitives)
       (globals : GlobalInfo)
       (limits : RuntimeLimits) :
@@ -1359,7 +1365,7 @@ mutual
         return .joinFree ready envSafe
 
   /-- Construct a closed certificate for one case alternative. -/
-  def DeadAltTrace.checkClosedCertificate
+  @[no_expose] def DeadAltTrace.checkClosedCertificate
       (primitives : Primitives)
       (globals : GlobalInfo)
       (limits : RuntimeLimits) :
@@ -1386,7 +1392,7 @@ mutual
             ⟨AltReadyBody.defaultCode ready, joinNamesUsed⟩ hcode)
 
   /-- Construct closed certificates for all case alternatives. -/
-  def DeadAltsTrace.checkClosedCertificate
+  @[no_expose] def DeadAltsTrace.checkClosedCertificate
       (primitives : Primitives)
       (globals : GlobalInfo)
       (limits : RuntimeLimits) :

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Held
-import CertiLean.Tactic.Certify.Route.Ready
+module
+
+public import CertiLean.Contract.Array.Held
+public import CertiLean.Tactic.Certify.Route.Ready
 
 /-!
 # Releases in the memories of a counted body
@@ -31,6 +33,8 @@ The tie of a counted body (`RouteTie`) lets a release meet every kind of object 
   The heap holds a counted array of a constructor object, a thunk and a reference. Releasing the array
   frees every object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

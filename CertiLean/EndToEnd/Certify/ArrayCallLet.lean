@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Certify.ArrayCall
-import CertiLean.Simulation.Contract.Route
-import CertiLean.Simulation.Concrete.Call.Let
+
+module
+
+public import CertiLean.Contract.Certify.ArrayCall
+public import CertiLean.Simulation.Concrete.Call.Let
+public import CertiLean.Simulation.Contract.Route
 
 /-!
 # The `let` of an `Array` extern call
@@ -44,6 +47,8 @@ with the thunk tie under `strings` (`RouteTie`, `CountedTie`) are the instances 
 program)` by `GatedRouteTie.bodiesRefineAt` at `thunks := StringsDefined program`
 (`GatedRouteTie.self_eq`, `ThunksDefined.strings`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

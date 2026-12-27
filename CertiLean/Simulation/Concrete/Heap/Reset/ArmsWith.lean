@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.DeleteReset
-import CertiLean.Simulation.Concrete.Heap.Decrement.Call
-import CertiLean.Simulation.Contract.OwnedBigRun
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Call
+public import CertiLean.Simulation.Concrete.Heap.DeleteReset
+public import CertiLean.Simulation.Contract.OwnedBigRun
 
 /-!
 # The arms of the reset switch under a further entry premise
@@ -33,6 +35,8 @@ so a reset block keeps the scalar areas of the heap across its fast arm.
 
 It holds for every program, frame, arm, fact and premise `extra`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

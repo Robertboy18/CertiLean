@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Call
+module
+
+public import CertiLean.Source.Ownership.Call
 
 /-!
 # One accepted closure application under the closure's ownership contract
@@ -29,6 +31,8 @@ values `closure :: values` and no borrowed value.
   outcome and `Tracks` and `Backed` hold after it for the state
   with which the checker continues. For every program, every closure and every argument list.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

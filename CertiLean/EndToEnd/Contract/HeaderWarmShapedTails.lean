@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Contract.HeaderWarmShaped
-import CertiLean.Contract.WarmShapedTails
+module
+
+public import CertiLean.Contract.WarmShapedTails
+public import CertiLean.EndToEnd.Contract.HeaderWarmShaped
 
 /-!
 # The contract route of shaped bodies with self tail calls that read statics and once cells
@@ -23,6 +25,8 @@ tail calls:
 It has the premises of the claim without self tail calls and no other, and holds for every
 program, every pair of tables and every stored value of the types of the cells.
 -/
+
+@[expose] public section
 
 open Lean
 open Lean.Compiler.LCNF

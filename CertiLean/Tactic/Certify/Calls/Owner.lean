@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Exact.Counts
-import CertiLean.Contract.Rows.Inline.Exclusive
-import CertiLean.Contract.StepsTo
+
+module
+
+public import CertiLean.Contract.Exact.Counts
+public import CertiLean.Contract.Rows.Inline.Exclusive
+public import CertiLean.Contract.StepsTo
 
 /-!
 # Ownership tests in counted programs
@@ -12,6 +15,8 @@ An external occurrence of `lean_is_exclusive_obj` has the same behavior as
 its inline definition (`ExclusiveCall.reads`). It uses only the existing count
 invariant. The caller can have any additional memory invariants.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.OwnerCall
 

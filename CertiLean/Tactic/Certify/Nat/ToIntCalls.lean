@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Calls
+module
+
+public import CertiLean.Tactic.Certify.Calls
 
 /-!
 # The `Int.ofNat` calls of the tied contract route
@@ -19,6 +21,8 @@ LP64 header (`Contract.IntOfNat.natToIntDefinitions_lp64`). The contract route o
 targets at every name whose C function is `lean_nat_to_int` (`natToIntNames`), and
 `natToIntSelection` gives the selection of `lean_nat_to_int` with its slice proof.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.Calls
 

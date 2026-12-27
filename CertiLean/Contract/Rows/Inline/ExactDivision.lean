@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.DivExactCalls
-import CertiLean.Contract.Rows.Inline.IntArith
+module
+
+public meta import CertiLean.Contract.Rows.DivExactCalls
+public meta import CertiLean.Contract.Rows.Inline.IntArith
+public meta import CertiLean.Contract.Rows.Int.DivExact
+
+public import CertiLean.Contract.Rows.DivExactCalls
+public import CertiLean.Contract.Rows.Inline.IntArith
 
 /-!
 # The claims of the exact quotients of `lean.h`
@@ -16,6 +22,8 @@ the body, on the others they call `lean_nat_big_div_exact` and `lean_int_big_div
 extern on every pair of numbers, small or big, whose second divides the first, over the contracts of
 the big number functions (`DivExact.contracts`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.ExactDivision
 

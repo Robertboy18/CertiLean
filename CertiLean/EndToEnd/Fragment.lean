@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Refinement
-import CertiLean.Impure.Scope
-import CertiLean.Simulation.Concrete.Cases.Check
+module
+
+public import CertiLean.EndToEnd.Refinement
+public import CertiLean.Impure.Scope
+public import CertiLean.Simulation.Concrete.Cases.Check
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The body fragments of the closing theorem
@@ -45,6 +49,8 @@ body (`lexicalCheck_of_lexicalCheckBody`).
 projections, `UInt32` unboxes and `cases` blocks, and `run_sound` turns a
 result into a source execution under `literalPrimitives`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

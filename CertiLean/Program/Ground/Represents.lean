@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Ground.ArrayObject
-import CertiLean.Program.Ground.ByteArrayObject
-import CertiLean.Program.Ground.ClosureObject
-import CertiLean.ToClight.ObjectSizes
+module
+
+public import CertiLean.Program.Ground.ArrayObject
+public import CertiLean.Program.Ground.ByteArrayObject
+public import CertiLean.Program.Ground.ClosureObject
+public import CertiLean.ToClight.ObjectSizes
 
 /-!
 # Ground constants in the initial memory of a certified program
@@ -62,6 +64,8 @@ value of the Lean term in that layout. For a type with a `GroundLayout` instance
 (`Program.Ground.Layout`, the specification of that layout), the ground route checks it per
 constant in the kernel (`x.certified.groundLayout : GroundLayout.layout x = V`, by `rfl`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

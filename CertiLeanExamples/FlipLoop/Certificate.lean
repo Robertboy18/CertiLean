@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.FlipLoop.Source
-import CertiLean.Tactic.Certify.Certificate
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+import all CertiLeanExamples.FlipLoop.Source
+public meta import CertiLean.EndToEnd.Evaluation
+public meta import CertiLeanExamples.FlipLoop.Source
+public import CertiLeanExamples.FlipLoop.Source
+public import CertiLean.Tactic.Certify.Certificate
 
 /-!
 # The checked complete program generated for `flipLoop`
@@ -52,6 +58,8 @@ the function's `_start` label, in the same frame.
 Each computation is evaluated by the kernel (`decide +kernel`, `kernel_eval`); no emitter run
 occurs in this module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FlipLoop
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.ClosureBlock
-import CertiLean.Simulation.Concrete.Data.ScalarHeap
-import CertiLean.Simulation.Concrete.Layers.Closure
+module
+
+public import CertiLean.Runtime.Concrete.ClosureBlock
+public import CertiLean.Simulation.Concrete.Data.ScalarHeap
+public import CertiLean.Simulation.Concrete.Layers.Closure
 
 /-!
 # Closure initialization through the closure runtime layer
@@ -38,6 +40,8 @@ runtime that includes `ClosureRuntimeLayer` (in particular in `EndToEnd.Dispatch
 The Clight statement-level steps of the emitted call sequence (the pap let-lowering) are not part
 of this module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

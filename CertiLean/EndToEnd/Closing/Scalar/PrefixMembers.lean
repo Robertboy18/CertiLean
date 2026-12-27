@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Scalar.Member
-import CertiLean.EndToEnd.Closing.Scalar.PrefixKeep
-import CertiLean.Simulation.Concrete.Body.Scalar.HeapMember
+module
+
+public import CertiLean.EndToEnd.Closing.Scalar.Member
+public import CertiLean.EndToEnd.Closing.Scalar.PrefixKeep
+public import CertiLean.Simulation.Concrete.Body.Scalar.HeapMember
 
 /-!
 # Callees with a prefix of join points and field reads that call members
@@ -25,6 +27,8 @@ So the members of a module whose calls form no cycle get their claims in callee-
 from those of the members it calls. The result holds for every input, caller, module of members,
 list of callees, list of links and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

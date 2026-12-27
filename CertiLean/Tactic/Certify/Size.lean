@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Recording
+module
+
+public import CertiLean.EndToEnd.Recording
 
 /-!
 # The size limit of certify
@@ -42,6 +44,8 @@ identifier of the lowered program is a binary number with one constructor for ea
 every step after the recording recurs once for each bit of a literal, and one of 328,000 bytes ends Lean
 with a stack overflow, which no command can catch. `maxSymbol` is 65,536 bytes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.Size
 

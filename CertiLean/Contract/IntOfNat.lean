@@ -4,10 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Of.Nat
-import CertiLean.Contract.MallocGhost
-import CertiLean.Simulation.Contract.BigSizeToInt
-import CertiLean.Runtime.Header.NatToInt
+module
+
+public import CertiLean.Contract.MallocGhost
+public import CertiLean.Contract.Of.Nat
+public import CertiLean.Runtime.Header.NatToInt
+public import CertiLean.Simulation.Contract.BigSizeToInt
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # `lean_nat_to_int` on the concrete model under the contracts
@@ -38,6 +44,8 @@ call premise of `CalleeBodyReady.framedLocatedRecursive_mpzTied`), for every pro
 slice. The big branch also gives the count 1 in the writable `m_rc` field of the fresh object,
 which the counted invariants of the heap need.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Counted.Read
-import CertiLean.Simulation.Concrete.Closure.Signatures
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.Signatures
+public import CertiLean.Simulation.Concrete.Heap.Counted.Read
 
 /-!
 # The entry results of the counted signature interfaces, for primitive calls outside the module
@@ -16,6 +19,8 @@ This module states each of them, for every program and module, under the premise
 no primitive call has the name of a declaration of `P`, which gives `DeclaredNonvoid` by
 `DeclaredNonvoid.of_outside`:
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

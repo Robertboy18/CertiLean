@@ -1,9 +1,14 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
-import CertiLean.Contract.Counted.OwnedRun
-import CertiLean.Contract.Counted.ReadDrops
-import CertiLean.Simulation.Concrete.Closure.OwnedBody
+
+module
+
+public import CertiLean.Contract.Counted.OwnedRun
+public import CertiLean.Contract.Counted.ReadDrops
+public import CertiLean.Simulation.Concrete.Closure.OwnedBody
 
 /-! # Clight calls of checked read-only bodies with owned arguments -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

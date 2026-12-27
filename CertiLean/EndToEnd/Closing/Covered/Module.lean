@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Shaped
-import CertiLean.EndToEnd.EntryCheck.Callees
-import CertiLean.Simulation.Concrete.Heap.Covered.Image
-import CertiLean.EndToEnd.Body.CoveredProfile
+module
+
+public import CertiLean.EndToEnd.Body.CoveredProfile
+public import CertiLean.EndToEnd.Closing.Shaped
+public import CertiLean.EndToEnd.EntryCheck.Callees
+public import CertiLean.Simulation.Concrete.Heap.Covered.Image
 
 /-!
 # Covered signatures and the covered claim of a module of inputs
@@ -31,6 +33,8 @@ Clight functions `Closing.moduleFunctions members` maps by declaration name:
 * `Closing.Input.coveredEntryRefines`: at the same premises, every member has a signature with its
   declaration, function and cost at which `CoveredEntryRefines` holds.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

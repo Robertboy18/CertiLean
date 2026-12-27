@@ -4,7 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Sx
+module
+
+import all CertiLean.Source.Header
+import all CertiLean.Source.Extern
+import all Init.Data.List.Basic
+import all Init.Prelude
+public import CertiLean.Source.Sx
 
 /-!
 # Negative results: why the interface pins what it pins
@@ -25,6 +31,8 @@ import CertiLean.Source.Sx
   `negAbi`. It is the regression test for pinning the ABI (`Model.Certificate`): a certificate
   that could choose the ABI would prove `False`.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF CertiLean.Runtime
 

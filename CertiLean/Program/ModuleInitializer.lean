@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.LinkOrder
-import CertiLean.EmitC.ModuleInitializer
-import CertiLean.Runtime.Lowering.LP64
-import CertiLean.ToClight.FunctionBody
+module
+
+public import CertiLean.CompCert.V318.LinkOrder
+public import CertiLean.EmitC.ModuleInitializer
+public import CertiLean.Runtime.Lowering.LP64
+public import CertiLean.ToClight.FunctionBody
 
 /-!
 # The Clight functions that initialize a module
@@ -25,6 +27,8 @@ contains this file. In a generated file no other function has this form.
 `isModuleInitializer_eq_false`: the lowering of every other definition is none of them. With
 `EmitC.not_initializesModule` this covers the functions of all declarations.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Program
 

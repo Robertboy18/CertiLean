@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Model
+module
+
+public import CertiLean.Source.Model
 
 /-!
 # The source run of the byte-tag body
@@ -23,6 +25,8 @@ checked `dec` and returns the tag. `EndToEnd.ByteIndex` uses it as its source si
 * `exec_byteTag_iff`: for `prims` with any `partialApply`, the body has a run and this is its only
   outcome.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

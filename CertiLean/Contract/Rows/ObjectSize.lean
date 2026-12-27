@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.ArraySizeDefinitions
-import CertiLean.Contract.Rows.StringSize
-import CertiLean.Contract.Byte.Array
+module
+
+public import CertiLean.Contract.Byte.Array
+public import CertiLean.Contract.Rows.StringSize
+public import CertiLean.Runtime.Header.Inline.ArraySizeDefinitions
 
 /-!
 # The size of every object whose `m_size` is at byte 8
@@ -42,6 +44,8 @@ the body to these bodies (`CallTarget`s) and whose composite environment puts `m
 object struct at byte 8, at every runtime. They are statements about the C body; the source
 operation `ByteArray.size` and its census rows are not changed here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ByteArraySizeClight
 

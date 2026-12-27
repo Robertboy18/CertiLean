@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Scalar.PrefixHeader
-import CertiLean.Contract.JoinedCall
-import CertiLean.Simulation.Concrete.Body.Scalar.Member
-import CertiLean.Simulation.Concrete.Body.Scalar.LetCheck
+module
+
+public import CertiLean.Contract.JoinedCall
+public import CertiLean.EndToEnd.Closing.Scalar.PrefixHeader
+public import CertiLean.Simulation.Concrete.Body.Scalar.LetCheck
+public import CertiLean.Simulation.Concrete.Body.Scalar.Member
 
 /-!
 # Callees with a prefix of join points and field reads that keep the scalar areas of the heap
@@ -37,6 +39,8 @@ and `usize` areas of the constructor objects of the source heap (`ScalarHeapRead
 
 It holds for every input, caller, module, call table, primitives and call relation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

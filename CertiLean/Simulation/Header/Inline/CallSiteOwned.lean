@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Header.Inline.CallSiteClosure
-import CertiLean.Simulation.Concrete.Layers.ClosureApplication
+module
+
+public import CertiLean.Simulation.Concrete.Layers.ClosureApplication
+public import CertiLean.Simulation.Header.Inline.CallSiteClosure
 
 /-!
 # Bodies that call functions on blocks they own
@@ -40,6 +42,8 @@ this module gives its callee contract and the calls of the closure layer.
   These are frame theorems: they say which blocks a call may change, not that a result is a
   valid object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

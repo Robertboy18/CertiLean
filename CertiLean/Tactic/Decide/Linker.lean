@@ -5,9 +5,10 @@ Authors: Robert Joseph George
 -/
 
 module
+
+public import CertiLean.Source.Exported
 public import Lean
 public import Lean.Compiler.LCNF.EmitUtil
-public import CertiLean.Source.Exported
 
 public section
 

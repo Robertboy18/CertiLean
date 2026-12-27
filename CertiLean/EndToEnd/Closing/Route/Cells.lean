@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Once.InitReadLet
-import CertiLean.EndToEnd.Closing.Warm.Tables
-import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
-import CertiLean.Simulation.Concrete.Heap.ModelKeeping
-import CertiLean.Simulation.Concrete.Heap.TableKeeping
-import CertiLean.Tactic.Certify.Route.Mark
+
+module
+
+public import CertiLean.EndToEnd.Closing.Once.InitReadLet
+public import CertiLean.EndToEnd.Closing.Warm.Tables
+public import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
+public import CertiLean.Simulation.Concrete.Heap.ModelKeeping
+public import CertiLean.Simulation.Concrete.Heap.TableKeeping
+public import CertiLean.Tactic.Certify.Route.Mark
 
 /-!
 # Initializer calls and publication of their results
@@ -42,6 +45,8 @@ follow.
 
 All results hold for every program, need, code map, world, memory and framed ghost.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

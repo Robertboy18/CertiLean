@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.StaticReached
-import CertiLean.Simulation.Concrete.Closure.Initialization
-import CertiLean.Simulation.Concrete.Data.ScalarArea
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.StaticReached
+public import CertiLean.Simulation.Concrete.Closure.Initialization
+public import CertiLean.Simulation.Concrete.Data.ScalarArea
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
 
 /-!
 # Reached memories whose constructor objects have all their scalar fields
@@ -26,6 +29,8 @@ step: the allocation, the stores of its object fields, and a run of the real set
 
 All results hold for every program, start, code map and set of reserved blocks.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

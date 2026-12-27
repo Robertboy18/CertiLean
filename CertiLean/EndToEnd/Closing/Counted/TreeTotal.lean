@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Counted.Trees
-import CertiLean.EndToEnd.Runtime.IncludesOn
-import CertiLean.Source.Claim.Represent
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Trees
+public import CertiLean.EndToEnd.Runtime.IncludesOn
+public import CertiLean.Source.Claim.Represent
 
 /-! # Total correctness for counted bodies on argument trees
 
@@ -18,6 +21,8 @@ execution whose result represents `f a`. The runs may be at one runtime for each
 heap, as those of the counted route are. The claim is at one runtime that has the calls of all of
 them at the external functions that the function calls (`Runtime.Interface.IncludedOn`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

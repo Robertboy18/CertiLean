@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Cell.Compact
-import CertiLean.Source.Ownership.RenameLaws
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Cell.Compact
+public import CertiLean.Source.Ownership.RenameLaws
+
+import all CertiLean.Runtime.Box
 
 /-!
 # Whole states renamed away from a cell
@@ -67,6 +72,8 @@ its two ends, the state operations and steps that keep it, for every state, cell
 * `Source.Model.prims_closeCallsAt_compactCall`: a call of `prims.closeCallsAt globals P` beside
   a cell at `CellOut` runs from the compact state, by the frame law and the renaming.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

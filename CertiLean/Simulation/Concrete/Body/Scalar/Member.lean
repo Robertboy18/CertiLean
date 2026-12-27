@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
+module
+
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
 
 /-!
 # Calls of members with scalar and `size_t` field reads
@@ -51,6 +53,8 @@ and that of a `let` of a call of a member before a certified body (`memberLetCal
 The results hold for every program, runtime, primitives, module, shape signature, shape context,
 claim context and generated callee.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Ctor.Setters
-import CertiLean.Simulation.Concrete.Entry
-import CertiLean.Simulation.Concrete.Let.Edge
-import CertiLean.Simulation.Program
+module
+
+public import CertiLean.Simulation.Concrete.Ctor.Setters
+public import CertiLean.Simulation.Concrete.Entry
+public import CertiLean.Simulation.Concrete.Let.Edge
+public import CertiLean.Simulation.Program
 
 /-!
 # The concrete reference-constructor edge
@@ -15,6 +17,8 @@ import CertiLean.Simulation.Program
 The world-indexed prefix of a reference constructor, the recursive relation and
 lexical entry after it, the complete edge, and its complete-program form.
 -/
+
+@[expose] public section
 
 /-!
 ## World-indexed reference-constructor prefixes

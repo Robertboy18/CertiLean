@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.Unsigned
+module
+
+public import CertiLean.Simulation.Rows.Unsigned
 
 /-!
 # The signed-integer functions of `lean.h` with unsigned bodies
@@ -40,6 +42,8 @@ of `Simulation.Rows.SignedConversion`, `SignedCompare`, `SignedBitwise` and `Sig
 covered: the division and remainder, whose bodies widen (`(int16_t)lhs / (int16_t)rhs`) and test
 `rhs == 0`, `abs`, and the shifts of `ISize`, whose bodies take `sizeof(ptrdiff_t) * 8`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Int8
 

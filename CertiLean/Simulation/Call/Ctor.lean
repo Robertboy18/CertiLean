@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Box
-import CertiLean.Simulation.Names
+module
+
+public import CertiLean.Simulation.Call.Box
+public import CertiLean.Simulation.Names
 
 /-!
 # Executions of constructor calls
@@ -13,6 +15,8 @@ import CertiLean.Simulation.Names
 Clight executions of `lean_alloc_ctor` with its tag, object-count and scalar-size
 arguments, and of both forms of the object-field update `lean_ctor_set`.
 -/
+
+@[expose] public section
 
 /-!
 ## Arguments of generated object-field updates

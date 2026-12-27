@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.TaggedWord
-import CertiLean.Runtime.Header.Inline.BoxDefinitions
-import CertiLean.Runtime.Header.Inline.UnaryReturn
+module
+
+public import CertiLean.Runtime.Concrete.TaggedWord
+public import CertiLean.Runtime.Header.Inline.BoxDefinitions
+public import CertiLean.Runtime.Header.Inline.UnaryReturn
 
 /-!
 # The run of the Clight1 `lean_box` on LP64
@@ -18,6 +20,8 @@ silent steps, for every program, runtime interface and continuation, and keeps e
 block. The proof goes through `Concrete.Runtime.Clight1Literal.boxTaggedWord_eq_taggedWord` and
 `unary_return_steps`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Clight1.InitializationHeader
 

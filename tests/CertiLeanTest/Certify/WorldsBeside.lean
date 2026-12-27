@@ -17,6 +17,8 @@ starts from, and what the report says of the claim over all worlds.
 
 * `recover` bounds the tags that its `cases` reads, `tryCatchCopy` does not. The report of both says
   that a callback has the domains of its own certificate (`WorldsClaim.callbacks`).
+* `adjust` applies a callback and does arithmetic. The claim over worlds names exactly the
+  contracts of the families selected by the map. An unknown family still rejects the report.
 * No route certifies `callsUnknown`. The body of `withUnknown` partially applies it, so the claim
   leaves it out of the module and the report names it (`WorldsClaim.needs`), and every closed world
   with `withUnknown` has it too (`needs_unknown`). The claim over every closed world names it as well:
@@ -724,5 +726,24 @@ error: the kernel does not decide the check
 #guard_msgs in
 run_cmd liftTermElabM do
   discard <| RouteWorld.kernelDecides (mkConst `missingCheck)
+
+-- The first declaration in this module owns the common sections and their proof.
+-- Keep the independent contract query after the existing module certificate.
+/-- Both the argument and the result of the callback enter `Nat` arithmetic. -/
+def adjust (f : Nat → Nat) (n : Nat) : Nat := f (n + 1) + n
+
+run_cmd liftTermElabM do
+  let (worlds, _) ← addWorlds ``adjust
+  unless worlds.runtime.asked == ["the comparisons of numbers", "the Nat arithmetic"] &&
+      !worlds.runtime.externs && worlds.everyWorld.toOption.isSome do
+    throwError "unexpected contracts for adjust: {worlds.runtime.asked}"
+  let env ← getEnv
+  let some route := (env.find? (worlds.claim.getPrefix ++ `route_function)).bind (·.value?)
+    | throwError "no function data for adjust"
+  let unknown := route.replace fun e =>
+    if e.isAppOfArity ``Closing.selectedContracts 4 then some (mkConst ``Closing.mapContracts)
+    else none
+  if (worldRuntime? env unknown).isSome then
+    throwError "accepted contracts without a description"
 
 end CertiLeanTest.Certify.WorldsBeside

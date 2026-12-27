@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ClosedInit
-import CertiLean.Tactic.Certify.Once.InitInt
+module
+
+public import CertiLean.EndToEnd.Closing.ClosedInit
+public import CertiLean.Tactic.Certify.Once.InitInt
 
 /-!
 # The initializer of an object once cell in certify
@@ -33,6 +35,8 @@ This holds for every closed term whose body the line route and the body validati
 `constructorsCheck` accepts; the pinned test is an example. A closed term whose body is a small
 `Int` literal takes `Once.intInitRefines` instead (`Tactic.Certify.Once.InitInt`).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

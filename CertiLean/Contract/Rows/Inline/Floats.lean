@@ -4,10 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.FloatCast
-import CertiLean.Contract.Rows.Inline.Objects
-import CertiLean.Contract.Rows.Inline.Step
-import CertiLean.Contract.Rows.Inline.ToInt
+module
+
+public import CertiLean.Contract.Rows.FloatCast
+public import CertiLean.Contract.Rows.Inline.Objects
+public import CertiLean.Contract.Rows.Inline.Step
+public import CertiLean.Contract.Rows.Inline.ToInt
+
+import all Init.Data.Float.Float32
+import all Init.Data.SInt.Float
+import all Init.Data.SInt.Float32
 
 /-!
 # The claims of the float functions that call a cast or convert the format
@@ -26,6 +32,8 @@ import CertiLean.Contract.Rows.Inline.ToInt
   takes the value from CompCert's conversion of the bits (`Format.convert`): the claim says what
   the C function returns and nothing about a Lean definition.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.Floats
 

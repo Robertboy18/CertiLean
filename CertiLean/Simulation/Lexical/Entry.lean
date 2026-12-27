@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Lexical.Origin
-import CertiLean.Simulation.Lexical.Ready
+module
+
+public import CertiLean.Simulation.Lexical.Origin
+public import CertiLean.Simulation.Lexical.Ready
+
+import all CertiLean.Simulation.Lexical.Origin
 
 /-!
 # The lexical certificate at an entry
@@ -25,6 +29,8 @@ lowering and jump selection (`SelectedJoin`, `selectJoin`). The module also relo
 generated label body (`relocateAtDeclaredJoin`) and enters the continuation of a
 non-tail let (`letNext`).
 -/
+
+@[expose] public section
 
 /-!
 ## Lexical certificate at an execution entry

@@ -3,7 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Ownership.TypedContract
+
+module
+
+public import CertiLean.Contract.Ownership.TypedContract
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The fit of `cases` on typed scalar variables
@@ -68,6 +73,8 @@ unboxing, literals) and the parameters of join points. For every program:
   `OwningCall.closedFieldsModelAt` and `mixedRuns` at the annotation with `resultCtors`, with the
   `cases` also checked at the bodies of the program before its annotation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Framed
-import CertiLean.Simulation.Concrete.Data.Decrement
+module
+
+public import CertiLean.Simulation.Concrete.Call.Framed
+public import CertiLean.Simulation.Concrete.Data.Decrement
 
 /-!
 # Framed counted steps: increments by any count, non-final and persistent decrements
@@ -57,6 +59,8 @@ the increment and decrement steps in that form.
 Amounts above `LEAN_RC_INC_MAX` take the saturating path of `lean_inc_ref_n`, which the
 reference-count layer does not model.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

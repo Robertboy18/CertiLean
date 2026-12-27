@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Unit
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Program.Unit
+public import CertiLean.Base.Kernel
 
 /-!
 # A one-declaration module: `firstExport` keeps the first field of an owned pair
@@ -52,6 +54,8 @@ the recording produces its function section and initialization text (`emit_eq`,
 `initializationText_eq`). `check_bridge` ties the recorded data to Lean; no proof
 depends on it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FirstExport
 
@@ -118,7 +122,7 @@ The emitter's view of this module's environment: the example view with the expor
 environment does; the bridge check compares each answer.
 -/
 def environment : Resolve.EmitEnvironment :=
-  exportEnvironment ``firstExport exportedName
+  { exportEnvironment ``firstExport exportedName with isModule := true }
 
 /-- The C names and modes the emitter resolves for `firstExport`. -/
 def information : Direct.FunctionInfo where

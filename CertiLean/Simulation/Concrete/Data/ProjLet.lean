@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.Proj
-import CertiLean.Simulation.Concrete.StraightLine
+module
+
+public import CertiLean.Simulation.Concrete.Data.Proj
+public import CertiLean.Simulation.Concrete.StraightLine
 
 /-!
 # Object projection in recursive generated-body simulations
@@ -33,6 +35,8 @@ The step has three parts:
   `LocatedEntryRelation.afterLetCall` turns into a located
   entry of `next`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

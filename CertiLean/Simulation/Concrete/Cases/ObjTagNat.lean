@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
-import CertiLean.Runtime.Header.Inline.ObjTagNatSteps
-import CertiLean.Simulation.Concrete.Call.Module
+module
+
+public import CertiLean.Runtime.Header.Inline.ObjTagNatSteps
+public import CertiLean.Simulation.Concrete.Call.Module
+public import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
 
 /-!
 # `lean_obj_tag_nat` under `function_entry1`
@@ -49,6 +51,8 @@ the naming premises (`LP64ClightContext.sourceIdentifier_injective` and `rfl`).
 `clightCallRun_objectTagNat` executes the body on the one argument retained in C. It does not, by
 itself, establish that a compiled caller selects this body or computes its safe Lean definition.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer
 

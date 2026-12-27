@@ -3,10 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.EntrySwitch
-import CertiLean.EndToEnd.Concrete.Closure.OwnedPapCases
+
+module
+
+public import CertiLean.EndToEnd.Concrete.Closure.OwnedPapCases
+public import CertiLean.Tactic.Certify.Route.EntrySwitch
+
+import all Lean.Compiler.LCNF.Basic
 
 /-! # Recover tag selectors from the first source step -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 open Lean Lean.Compiler.LCNF

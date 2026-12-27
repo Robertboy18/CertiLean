@@ -211,6 +211,42 @@ certilean_before_passes bump
 #guard_msgs (drop warning, all) in
 certilean bump
 
+/-! ## A constructor initialized at a join point -/
+
+/-- The fallback allocation in the reuse test jumps to a common setter. -/
+def tick (t : Two) : Two :=
+  { names := 1 :: t.names, a := t.a + 1, b := t.b + 2 }
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean tick
+
+/-- One wide constructor with one object field and two words of scalar data. -/
+private def fresh (target arg : FVarId) : Code .impure :=
+  let shape : CtorInfo := ⟨``Two.mk, 0, 1, 0, 16⟩
+  .let ⟨⟨`x⟩, `x, ImpureType.object, .ctor shape #[.fvar ⟨`names⟩]⟩
+    (.jmp target #[.fvar arg])
+
+/-- The join sets the first word. The second store is supplied by the test. -/
+private def fill (next : Code .impure) : FunDecl .impure :=
+  .mk ⟨`j⟩ `j #[⟨⟨`p⟩, `p, ImpureType.object, false⟩] ImpureType.object
+    (.sset ⟨`p⟩ 1 0 ⟨`a⟩ ImpureType.uint64 next)
+
+private def both : FunDecl .impure :=
+  fill (.sset ⟨`p⟩ 1 8 ⟨`b⟩ ImpureType.uint64 (.return ⟨`p⟩))
+
+example : RouteWitness.joinFill? both (fresh ⟨`j⟩ ⟨`x⟩) = some (.return ⟨`p⟩) := by rfl
+
+example : RouteWitness.joinFill? both (fresh ⟨`other⟩ ⟨`x⟩) = none := by rfl
+
+example : RouteWitness.joinFill? both (fresh ⟨`j⟩ ⟨`other⟩) = none := by rfl
+
+example : RouteWitness.joinFill? (fill (.return ⟨`p⟩)) (fresh ⟨`j⟩ ⟨`x⟩) = none := by rfl
+
+example : RouteWitness.joinFill?
+    (fill (.sset ⟨`q⟩ 1 8 ⟨`b⟩ ImpureType.uint64 (.return ⟨`p⟩))) (fresh ⟨`j⟩ ⟨`x⟩) =
+      none := by rfl
+
 section Switch
 
 variable {program : Concrete.CheckedProgram} {runtime : Concrete.Runtime.Interface}

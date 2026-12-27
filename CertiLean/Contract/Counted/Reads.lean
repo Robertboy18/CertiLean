@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Drops
-import CertiLean.Contract.Counted.ReadPrefix
-import CertiLean.Contract.Counted.Shaped
+
+module
+
+public import CertiLean.Contract.Counted.Drops
+public import CertiLean.Contract.Counted.ReadPrefix
+public import CertiLean.Contract.Counted.Shaped
 
 /-!
 # Calls of bodies with checked drops after a prefix of field reads
@@ -25,6 +28,8 @@ drops and of the calls of the module. The rest has the decrements of the body
 (`countedDecIds_readPrefixRest`), and a body is free of `del` when its rest is
 (`ContractLine.delFree_of_readPrefixRest`). The results hold for every program, callee and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

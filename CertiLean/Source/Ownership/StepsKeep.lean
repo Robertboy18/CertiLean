@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.CasesLayoutSteps
-import CertiLean.Source.Ownership.JoinCases
+
+module
+
+public import CertiLean.Source.Ownership.CasesLayoutSteps
+public import CertiLean.Source.Ownership.JoinCases
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Runs that keep a condition of states
@@ -52,6 +57,8 @@ the run, for every program and every condition:
   bodies pass both checks, are steps of every relation of `StepsRel o`, under primitives and calls
   whose steps are steps of it (`Primitives.Keeps`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

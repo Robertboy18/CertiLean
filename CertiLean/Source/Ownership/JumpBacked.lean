@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Jump
+
+module
+
+public import CertiLean.Source.Ownership.Jump
 
 /-!
 # Backed entry states of join points
@@ -13,6 +16,8 @@ with the frame of the jump site, given `Backed` at the site (`Backed.jump_entry`
 premise `entryBackers` says that the backers of the borrowed entry records are variables of the
 domain of the join point; the checker's witness decides it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 open Lean Lean.Compiler.LCNF

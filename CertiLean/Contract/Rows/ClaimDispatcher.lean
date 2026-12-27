@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Runtime.CalledExternals
-import CertiLean.Contract.Runtime.DispatcherExternals
-import CertiLean.Contract.Rows.ClaimCalls
+module
+
+public import CertiLean.Contract.Rows.ClaimCalls
+public import CertiLean.Contract.Runtime.CalledExternals
+public import CertiLean.Contract.Runtime.DispatcherExternals
 
 /-!
 # Total correctness at the dispatcher from Boolean checks of the calls and of the called externals
@@ -29,6 +31,8 @@ list `allowed`. tests/CertiLeanTest/Header/ExternalCallTotal.lean instantiates e
 `Tactic.Certify.Calls.layeredTotal` instantiates it with `EndToEnd.dispatcherExternals` followed by
 the big-number externals the functions call (`EndToEnd.functional_of_mem_dispatcherAllowed`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.PromiseCall
-import CertiLean.Tactic.Certify.Calls.Ref
-import CertiLean.Tactic.Certify.Fresh.Foreign
+
+module
+
+public import CertiLean.Contract.PromiseCall
+public import CertiLean.Tactic.Certify.Calls.Ref
+public import CertiLean.Tactic.Certify.Fresh.Foreign
 
 /-!
 # Resolving a promise, and its task, on the counted route
@@ -22,6 +25,8 @@ and releases it (`RouteTie.releasesObjects`). The blocks of the promise and of t
 `refines` is about the step of the calling thread alone. The changes of other threads before and after it are
 added for all tables at once (`TableCallsRefineAt.beside`).
 -/
+
+@[expose] public section
 
 open Lean
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

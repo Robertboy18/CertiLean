@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Locals
-import CertiLean.Simulation.Concrete.Data.ReleaseKnown
+module
+
+public import CertiLean.Simulation.Concrete.Data.ReleaseKnown
+public import CertiLean.Simulation.Concrete.Heap.Covered.Locals
 
 /-!
 # `lean_dec_ref_known` calls of the reference-count layer
@@ -56,6 +58,8 @@ reference-count layer (`RefCountRuntimeLayer.Includes`), whose rules are
 
 All results are operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

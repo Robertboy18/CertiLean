@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.RecordingOf
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Tactic.Certify.RecordingOf
+public import CertiLean.Base.Kernel
 
 /-!
 # A two-declaration module whose callee projects and unboxes: `field` and `fieldOf := field p`
@@ -36,6 +38,8 @@ this module's environment and fails the build unless they compute the recorded d
 environment answers, closure-arity limit and C text. The kernel-checked certificates in
 `CertiLeanExamples.FieldOf.Certificate` are stated over `recording`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FieldOf
 

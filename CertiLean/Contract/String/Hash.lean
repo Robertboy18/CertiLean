@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Program.Ground.NameHash
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Claim.Fresh
+
+module
+
+public import CertiLean.Program.Ground.NameHash
+public import CertiLean.Simulation.Claim.Fresh
+public import CertiLean.Simulation.Contract
 
 /-!
 # The contract of `lean_string_hash`
@@ -38,6 +41,8 @@ compares `stringHash` with `String.hash` in the interpreter, which calls the run
 `lean_string_hash`, on strings of every byte length from 0 to 17 (every tail length of the 8-byte
 blocks), with bytes above `0x7f` in every tail length and characters of 2, 3 and 4 bytes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

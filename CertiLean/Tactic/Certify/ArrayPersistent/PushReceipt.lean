@@ -1,10 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.ArrayPersistent.PushFunction
-import CertiLean.Tactic.Certify.ArrayPersistent.PushSource
+
+module
+
+public import CertiLean.Tactic.Certify.ArrayPersistent.PushFunction
+public import CertiLean.Tactic.Certify.ArrayPersistent.PushSource
 
 /-! # A copying push initializer followed by publication -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 open Lean

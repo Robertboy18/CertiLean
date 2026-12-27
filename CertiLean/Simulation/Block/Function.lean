@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Placement
-import CertiLean.Simulation.Block.Store
+module
+
+public import CertiLean.Simulation.Block.Placement
+public import CertiLean.Simulation.Block.Store
 
 /-!
 # Generated-function prefix execution
@@ -25,6 +27,8 @@ accumulated by lowering; declarations, boxed destinations and named parameters o
 the function; on the boxed path its only parameter is `_args`; and named parameters
 resolve to their exact checked bindings at the basic-block entry state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 

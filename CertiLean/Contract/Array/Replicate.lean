@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Empty
-import CertiLean.Contract.Array.Push
-import CertiLean.Simulation.Concrete.Layers.RefCountFunctional
+module
+
+public import CertiLean.Contract.Array.Empty
+public import CertiLean.Contract.Array.Push
+public import CertiLean.Simulation.Concrete.Layers.RefCountFunctional
 
 /-!
 # The contract of `lean_mk_array`
@@ -48,6 +50,8 @@ whose object size overflows (the C function panics) have no admitted result. The
 implementation `arrayReplicateModel` covers the scalar element only; at a pointer element the rule
 is met by `arrayReplicate_pointer`, with no model implementation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

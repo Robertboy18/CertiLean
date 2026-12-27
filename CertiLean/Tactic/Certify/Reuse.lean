@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.Phases
+module
+
+public import CertiLean.Tactic.Certify.Verdict.Phases
 
 /-!
 # One kernel check of the evaluation per constants and options
@@ -15,6 +17,8 @@ the same constants in one call, and quoted once. `checkEvaluation` uses `checkOn
 evaluation it already computed. Only the checked equation is reused, so the method of computing a candidate
 need not enter the key.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

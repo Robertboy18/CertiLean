@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Reads
-import CertiLean.Contract.Rows.Nat.ArithDropsModule
-import CertiLean.EndToEnd.Rows.NatArithJoinReads
+
+module
+
+public import CertiLean.Contract.Counted.Reads
+public import CertiLean.Contract.Rows.Nat.ArithDropsModule
+public import CertiLean.EndToEnd.Rows.NatArithJoinReads
 
 /-!
 # Bodies with checked drops and the Nat arithmetic after field reads, at the inline-closure header
@@ -31,6 +34,8 @@ the counts and the tie only (`ClightCallRunBetween`).
 * `EndToEnd.countedReadsBody` decides the premises `lines` and `bigLets` of that theorem on one
   body at empty lists.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

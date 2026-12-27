@@ -3,10 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
-import CertiLean.Simulation.Concrete.Closure.PathLive
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
+public import CertiLean.Simulation.Concrete.Closure.PathLive
+
+import all Lean.Compiler.LCNF.Basic
 
 /-! # Object tag reads justified by the selected case arm -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean

@@ -1,15 +1,18 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Byte.Copy
-import CertiLean.Contract.CanonicalAnswer
-import CertiLean.Simulation.Concrete.Heap.NewObjects
-import CertiLean.Source.Claim.TableHeap
-import CertiLean.Tactic.Certify.Calls.Name
-import CertiLean.Tactic.Certify.Calls.Ref
-import CertiLean.Tactic.Certify.CopiedString
-import CertiLean.Tactic.Certify.ReadyReleases
-import CertiLean.Tactic.Certify.Route.Share
+
+module
+
+public import CertiLean.Contract.Byte.Copy
+public import CertiLean.Contract.CanonicalAnswer
+public import CertiLean.Simulation.Concrete.Heap.NewObjects
+public import CertiLean.Source.Claim.TableHeap
+public import CertiLean.Tactic.Certify.Calls.Name
+public import CertiLean.Tactic.Certify.Calls.Ref
+public import CertiLean.Tactic.Certify.CopiedString
+public import CertiLean.Tactic.Certify.ReadyReleases
+public import CertiLean.Tactic.Certify.Route.Share
 
 /-! # Refinement of a foreign call that only allocates its answer
 
@@ -32,6 +35,8 @@ chooses among those of `gives`, and for every `gives`. The proof has three parts
 calling thread alone. A call that starts a task also has changes of other threads before and after it, which are
 added for all tables at once (`TableCallsRefineAt.beside`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.ForeignCalls
 

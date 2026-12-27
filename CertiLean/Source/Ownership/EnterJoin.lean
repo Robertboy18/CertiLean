@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Enter
-import CertiLean.Source.Ownership.JoinTree
+
+module
+
+public import CertiLean.Source.Ownership.Enter
+public import CertiLean.Source.Ownership.JoinTree
 
 /-!
 # The ownership contract of a callee whose body has join points
@@ -31,6 +34,8 @@ to any of them (`ReadyLifts.joinPoint` after `FinalTree.readyLifts`).
 * `OwningCall.closedJoinTyped`: `OwningCall.closedJoinShaped` with the typing of the arguments
   (`ArgsTyped`), which gives the pending reads and the scalar parameters.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

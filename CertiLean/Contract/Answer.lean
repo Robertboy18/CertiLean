@@ -1,15 +1,18 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Array.Held
-import CertiLean.Contract.Byte.ArrayReserve
-import CertiLean.Contract.ExternalPart
-import CertiLean.Contract.Scalar.Export
-import CertiLean.Contract.Share
-import CertiLean.Contract.String.Area
-import CertiLean.Simulation.Concrete.Heap.Header.Heap
-import CertiLean.Simulation.Contract.BigSizeToInt
-import CertiLean.Source.Claim.ForeignOp
+
+module
+
+public import CertiLean.Contract.Array.Held
+public import CertiLean.Contract.Byte.ArrayReserve
+public import CertiLean.Contract.ExternalPart
+public import CertiLean.Contract.Scalar.Export
+public import CertiLean.Contract.Share
+public import CertiLean.Contract.String.Area
+public import CertiLean.Simulation.Concrete.Heap.Header.Heap
+public import CertiLean.Simulation.Contract.BigSizeToInt
+public import CertiLean.Source.Claim.ForeignOp
 
 /-! # The contract of a foreign call that only allocates its answer
 
@@ -56,6 +59,8 @@ writes a block from before the call is no call of the contract. So what the runt
 the next (the state of a lock, the buffer of a file, the cancel flag of the task that runs, the heartbeats of
 the thread) is not in the memory of the model. An object that no pointer reaches is left out.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

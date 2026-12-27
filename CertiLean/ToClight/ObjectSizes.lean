@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Lowering.LP64
+
+module
+
+public import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # The LP64 sizes of the static object types, by table
@@ -17,6 +20,8 @@ the size of an object structure with CompCert's layout functions over all ten ob
 composites (`Objects.compositeSize?`). A kernel check that decodes static objects with
 `objectSizeOf` compares the type name with the table and computes no layout.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

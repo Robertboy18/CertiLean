@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ProjLet
-import CertiLean.Simulation.Concrete.Data.GetRc
+module
+
+public import CertiLean.Simulation.Concrete.Data.GetRc
+public import CertiLean.Simulation.Concrete.Data.ProjLet
 
 /-!
 # Object projection in counted recursive simulations
@@ -19,6 +21,8 @@ import CertiLean.Simulation.Concrete.Data.GetRc
   `projectionLetSimulation` for `FactLocatedRecursive` simulations, carrying the counts and a
   source-state fact through the projection.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

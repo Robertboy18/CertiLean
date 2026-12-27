@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.CallTable
+module
+
+public import CertiLean.Source.Claim.CallTable
+
+import all CertiLean.Source.Extern
 
 /-!
 # `Array` values and the source steps of the `Array` externs
@@ -149,6 +153,8 @@ This module adds both without editing it, in the namespace of the model:
 Proof scope: none by itself. These are the source half of the route for the `Array` externs
 (the constructor `arrayCall` of `CalleeBodyReadyWith`).
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Laws
+module
+
+public import CertiLean.CompCert.V318.Concrete.Laws
 
 /-!
 # Live local frames on the concrete memory
@@ -20,6 +22,8 @@ caller's blocks keeps it (`afterCall`), and, for a frame entered by a `FunctionE
 `initial`, that a store to a by-value local exists and keeps it (`store`) and that the local blocks
 can be freed with a final memory that still preserves every block valid before entry (`free`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

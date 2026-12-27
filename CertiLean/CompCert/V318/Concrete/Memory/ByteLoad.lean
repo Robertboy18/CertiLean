@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
 
 /-!
 # Byte-level readback of concrete stores
@@ -15,6 +17,8 @@ a time with the `Mint8unsigned` chunk (`State.load_int8Unsigned_store`), and
 chunks encode. The constructor scalar area (`Simulation.Concrete.Data.ScalarArea`)
 is related byte by byte through these lemmas.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

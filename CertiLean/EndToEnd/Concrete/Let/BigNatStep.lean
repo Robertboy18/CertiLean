@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Let.BigNat
-import CertiLean.EndToEnd.Concrete.Let.WordStep
-import CertiLean.Simulation.Concrete.Let.LiteralStep
-import CertiLean.ToClight.StringNames
+module
+
+public import CertiLean.EndToEnd.Concrete.Let.WordStep
+public import CertiLean.Simulation.Concrete.Let.BigNat
+public import CertiLean.Simulation.Concrete.Let.LiteralStep
+public import CertiLean.ToClight.StringNames
 
 /-!
 # Recursive natural-literal steps over all three emitter routes
@@ -36,6 +38,8 @@ the final one.
 steps over every natural value. Only the word interval needs its checked wrapper and allocator.
 The historical lexical root remains `none`, separately from the arbitrary root frame.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.LiteralFunctionNames
 

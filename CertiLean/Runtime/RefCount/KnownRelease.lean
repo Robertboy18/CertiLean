@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.RefCount.LastReference
 
-@[expose] public section
+public import CertiLean.Runtime.RefCount.LastReference
 
 /-!
 # The known-layout release of an exclusive constructor
@@ -53,6 +52,8 @@ Every readiness premise is `ReleaseReady ... closures bigs` for all values of `c
 `bigs`: the release of a field may reach closures when `closures` holds and big numbers when
 `bigs` holds. All results hold for every state (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

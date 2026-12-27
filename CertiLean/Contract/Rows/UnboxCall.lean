@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract
-import CertiLean.Runtime.Header.Inline.CallSite
-import CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions
-import CertiLean.Contract.Rows.Unbox
+module
+
+public import CertiLean.Contract.Rows.Unbox
+public import CertiLean.Runtime.Header.Inline.CallSite
+public import CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions
+public import CertiLean.Simulation.Contract
 
 /-!
 # The call of `lean_unbox` at either header
@@ -20,6 +22,8 @@ and its two theorems run the call of either: `UnboxCall.callsReturn` as a `Calls
 caller, and `UnboxCall.steps` as the steps of the callee from every caller frame. Both return
 `w >>> 1` on every word `w` and leave the memory with its blocks.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Unbox
 

@@ -3,9 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.ObjectTagNat
-import CertiLean.Simulation.Concrete.Call.PresentedPrimitive
-import CertiLean.Simulation.Concrete.Body.PresentedPrimitiveCheck
+
+module
+
+public import CertiLean.Contract.ObjectTagNat
+public import CertiLean.Simulation.Concrete.Body.PresentedPrimitiveCheck
+public import CertiLean.Simulation.Concrete.Call.PresentedPrimitive
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The object-tag primitive at its checked extern call
@@ -15,6 +22,8 @@ wrapper. Its checked erased-argument mask identifies the presentation, while an 
 inclusion supplies the modeled primitive. The result is a per-site certificate for the counted
 call simulation, uniformly over every invariant with the required frame law.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.ObjectTagNat
 

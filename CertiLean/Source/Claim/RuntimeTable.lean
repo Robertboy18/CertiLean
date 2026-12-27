@@ -1,23 +1,30 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ArrayMarkCall
-import CertiLean.Source.Claim.ByteArrayRead
-import CertiLean.Source.Claim.ByteWrite
-import CertiLean.Source.Claim.FloatRead
-import CertiLean.Source.Claim.IPCall
-import CertiLean.Source.Claim.NameCall
-import CertiLean.Source.Claim.NumberCall
-import CertiLean.Source.Claim.OwnerCall
-import CertiLean.Source.Claim.PanicCall
-import CertiLean.Source.Claim.PromiseCall
-import CertiLean.Source.Claim.RefCall
-import CertiLean.Source.Claim.StringWrite
-import CertiLean.Source.Claim.FreshBytes
-import CertiLean.Source.Claim.FreshCall
-import CertiLean.Source.Claim.StringTests
-import CertiLean.Source.Claim.ScalarExport
-import CertiLean.Source.Claim.WaitCall
+
+module
+
+public import CertiLean.Source.Claim.ArrayMarkCall
+public import CertiLean.Source.Claim.ByteArrayRead
+public import CertiLean.Source.Claim.ByteWrite
+public import CertiLean.Source.Claim.FloatRead
+public import CertiLean.Source.Claim.FreshBytes
+public import CertiLean.Source.Claim.FreshCall
+public import CertiLean.Source.Claim.IPCall
+public import CertiLean.Source.Claim.NameCall
+public import CertiLean.Source.Claim.NumberCall
+public import CertiLean.Source.Claim.OwnerCall
+public import CertiLean.Source.Claim.PanicCall
+public import CertiLean.Source.Claim.PromiseCall
+public import CertiLean.Source.Claim.RefCall
+public import CertiLean.Source.Claim.ScalarExport
+public import CertiLean.Source.Claim.StringTests
+public import CertiLean.Source.Claim.StringWrite
+public import CertiLean.Source.Claim.WaitCall
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # Runtime call tables
@@ -26,6 +33,8 @@ A body certificate stores the precise operation at each call. The proof for the 
 body selects one table. If a declaration occurs in two tables, both must agree on
 its C symbol, erased arguments and source step.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

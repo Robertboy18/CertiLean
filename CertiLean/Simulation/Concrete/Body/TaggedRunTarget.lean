@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.StaticsRunCases
-import CertiLean.Simulation.Concrete.Heap.Run.TaggedCall
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.StaticsRunCases
+public import CertiLean.Simulation.Concrete.Heap.Run.TaggedCall
 
 /-!
 # Calls of members whose runs start from tagged callers
@@ -35,6 +38,8 @@ This module states such a target and the check of a body that begins with a call
 
 Every program, member and caller.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

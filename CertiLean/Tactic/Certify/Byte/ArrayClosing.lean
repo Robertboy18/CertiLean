@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Byte.ArrayReads
-import CertiLean.Tactic.Certify.Table.Closing
+
+module
+
+public import CertiLean.Tactic.Certify.Byte.ArrayReads
+public import CertiLean.Tactic.Certify.Table.Closing
 
 /-!
 # The claim of a body with reads of a byte array
@@ -54,6 +57,8 @@ Every program, every module, every input, every ghost of the route and every ent
 the premises: the theorems are not about one example. A read out of bounds of `lean_byte_array_fget`
 is outside its contract and has no source step, so it is outside these theorems.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

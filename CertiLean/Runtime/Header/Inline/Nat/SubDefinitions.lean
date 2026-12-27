@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.IntArithDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 
 /-!
 # The Clight body of `lean_nat_sub`
@@ -30,6 +32,8 @@ memory), with both paths: the small path on two tagged words and the call of the
 `clightgen` gives for this C text (the temporaries `_t'1` to `_t'8` in its order), with the locals
 kept as variables. `Tactic.Header.NatSub.computes_natSub_small` runs the small path.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatSubClight
 

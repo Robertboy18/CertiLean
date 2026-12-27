@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Release
 
-@[expose] public section
+public import CertiLean.Runtime.Release
 
 /-!
 # Fields that a release keeps alive
@@ -39,6 +38,8 @@ heap field is `SynchronousReleaseStep.uncounted` or `SynchronousReleaseStep.nonf
 `Simulation.Concrete.Data.ReleaseFields` pairs these releases with the field pass of
 `lean_del_core`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

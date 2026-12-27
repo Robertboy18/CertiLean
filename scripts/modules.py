@@ -13,112 +13,6 @@ IDENT = re.compile(r"[\w']+(?:\.[\w']+)*")
 ROOTS = ("CertiLean", "CertiLeanCertify", "CertiLeanExamples", "CertiLeanTest")
 
 
-# Elaboration-only modules in the pilot. Keep ordinary code in the default section.
-META_SECTIONS = {
-    "Base/FieldInversions",
-    "Base/KernelBlockers",
-    "Base/KernelForm",
-    "Base/ListEntries",
-    "Base/LoweringCases",
-    "Contract/Rows/Generate/Float",
-    "Contract/Rows/Generate/FloatModel",
-    "Contract/Rows/Generate/FloatRows",
-    "Impure/CaseSelections",
-    "Source/Record",
-    "Runtime/Rows/Generate",
-    "Runtime/Rows/Generate/Signed",
-}
-
-# Explicit imports for tactics, generated code and reductions that plain Lean
-# files obtained transitively. "import all" affects only the private environment.
-IMPORTS = {
-    "Runtime/Model": ("import all Lean.Compiler.LCNF.Basic",),
-    "Runtime/Literal": ("public import Lean.Runtime",),
-    "Runtime/SetGuard": ("import all Lean.Compiler.LCNF.Basic",),
-    "Runtime/RefCount/RunKeeps": ("import all Lean.Compiler.LCNF.Basic",),
-    "Source/Record": (
-        "public meta import Lean",
-        "public meta import CertiLean.Quote.LCNF",
-    ),
-    "EndToEnd/Certify/CodeName": ("public import Lean.Compiler.ExternAttr",),
-    "Runtime/Ownership/SelectAlt": ("import all Lean.Compiler.LCNF.Basic",),
-    "Source/ReferenceEffects": ("import all Lean.Compiler.LCNF.Basic",),
-    "Source/WP": ("import all Lean.Compiler.LCNF.Basic",),
-    "Tactic/Coverage": ("public import Lean.Compiler.LCNF.Basic",),
-    "Base/Attributes": (
-        "public meta import Lean.LabelAttribute",
-        "public meta import Lean.Meta.Tactic.Simp.RegisterCommand",
-    ),
-    "Base/FieldInversions": (
-        "public meta import Lean.Elab.Command",
-        "public meta import Lean.Meta.Tactic.Assumption",
-        "public meta import Lean.Meta.Tactic.Cases",
-    ),
-    "Base/KernelBlockers": (
-        "public meta import CertiLean.Base.Attributes",
-        "public meta import Lean.Elab.Command",
-    ),
-    "Base/KernelForm": (
-        "public meta import Lean",
-    ),
-    "Base/ListEntries": (
-        "public meta import Lean.Elab.Tactic.BuiltinTactic",
-    ),
-    "Base/LoweringCases": (
-        "public import Lean.Meta.Tactic.Cases",
-        "public import Lean.Meta.Tactic.Subst",
-        "public meta import Lean.Elab.Tactic.ElabTerm",
-        "public meta import Lean.Meta.Tactic.Cases",
-        "public meta import Lean.Meta.Tactic.Subst",
-    ),
-    "Base/Utf8Of": (
-        "public meta import Lean.Elab.SyntheticMVars",
-        "public meta import Lean.Meta.Eval",
-    ),
-    "EmitC/Mangle": (
-        "public import Lean.Compiler.NameMangling",
-        "import all Lean.Compiler.NameMangling",
-        "public meta import Lean.Elab.Command",
-        "public meta import Lean.Meta.Eqns",
-        "import all Init.Data.Repr",
-    ),
-    "EmitC/NameBytes": (
-        "import all Init.Prelude",
-        "import all Init.Meta.Defs",
-        "import all Init.Data.ToString.Name",
-        "import all Lean.Data.Name",
-        "import all Lean.Expr",
-        "import all Lean.Compiler.LCNF.Types",
-    ),
-    "EmitC/NumberTrie": (
-        "public import Lean.ToExpr",
-    ),
-    "EmitC/Upstream": (
-        "public meta import Lean.Elab.Command",
-        "import all Lean.Compiler.LCNF.EmitC",
-    ),
-    "Impure/CaseSelections": (
-        "public meta import Lean.Elab.Command",
-        "public meta import Lean.Meta.Tactic.Apply",
-        "public meta import Lean.Meta.Tactic.Assumption",
-        "public meta import Lean.Meta.Tactic.Cases",
-    ),
-    "Impure/Direct/SupportedType": (
-        "public meta import Lean.Elab.Tactic.ElabTerm",
-        "public meta import Lean.Elab.Tactic.Location",
-        "public import Lean.Compiler.LCNF.Basic",
-    ),
-    "Impure/Semantics": (
-        "public import Lean.Compiler.LCNF.Basic",
-        "import all Lean.Expr",
-        "import all Lean.Compiler.LCNF.Basic",
-    ),
-    "Runtime/Rows/Generate": (
-        "public meta import Lean",
-    ),
-}
-
-
 def header(path):
     """Locate complete import lines without reading text inside comments as Lean."""
     text = path.read_bytes().decode()
@@ -180,17 +74,15 @@ def header(path):
     if existing or problems:
         return existing, deps, text, problems
     nl = "\r\n" if "\r\n" in text else "\n"
-    key = path.with_suffix("").as_posix().removeprefix("CertiLean/")
-    section = "@[expose] public " + ("meta " if key in META_SECTIONS else "") + "section"
-    extra = [line for line in IMPORTS.get(key, ()) if line not in text.splitlines()]
+    section = "@[expose] public section"
     if not imports:
-        lines.insert(first, nl.join(["module", *extra, "", section, "", ""]))
+        lines.insert(first, nl.join(["module", "", section, "", ""]))
         return False, deps, "".join(lines), []
     for n in imports:
         lines[n] = re.sub(r"^(\s*)", r"\1public ", lines[n], count=1)
-    lines[min(imports)] = "module" + nl + lines[min(imports)]
+    lines[min(imports)] = "module" + nl * 2 + lines[min(imports)]
     last = max(imports)
-    lines[last] = nl.join([lines[last].rstrip("\r\n"), *extra, "", section, ""])
+    lines[last] = nl.join([lines[last].rstrip("\r\n"), "", section, ""])
     return False, deps, "".join(lines), []
 
 
@@ -207,6 +99,7 @@ def library():
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--status", action="store_true", help="count the module headers of each target")
     mode.add_argument("--pilot", type=int)
     mode.add_argument("--next", type=int)
     mode.add_argument("--paths", type=Path)
@@ -217,6 +110,16 @@ def main():
         p.error("run at the project root")
     meta = {k: header(path) for k, path in files.items()}
     converted = {k for k in meta if meta[k][0]}
+    if a.status:
+        if a.write:
+            p.error("--status is read-only")
+        for prefix in ROOTS:
+            group = {k for k in files if k.split(".")[0] == prefix}
+            print(f"{len(group & converted)} of {len(group)} {prefix} files use module")
+            if prefix in ("CertiLean", "CertiLeanCertify"):
+                for name in sorted(group - converted):
+                    print(files[name])
+        return
     if a.paths:
         lookup = {path: k for k, path in files.items()}
         names = {Path(l) for l in a.paths.read_text().splitlines() if l}

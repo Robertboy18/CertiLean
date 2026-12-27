@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.SpineLocals
-import CertiLean.Simulation.Concrete.SelfTail.Bind
-import CertiLean.Simulation.Concrete.Call.Callee
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Simulation.Concrete.Closure.SpineLocals
+public import CertiLean.Simulation.Concrete.SelfTail.Bind
 
 /-!
 # Spine values across a call
@@ -26,6 +29,8 @@ values at the positions of their parameters; at a self tail call it gets them fr
 
 All results hold for every state, list of parameters and list of arguments.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

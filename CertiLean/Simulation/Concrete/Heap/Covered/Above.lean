@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.WarmLet
-import CertiLean.Simulation.Concrete.Heap.Covered.ReadCall
+module
+
+public import CertiLean.Simulation.Concrete.Call.WarmLet
+public import CertiLean.Simulation.Concrete.Heap.Covered.ReadCall
 
 /-!
 # Covered calls of callees that run from caller worlds with a premise
@@ -22,6 +24,8 @@ program:
   caller frame; `CountedClightCallReturnAt.callRunAboveTo`, also from the caller states of every
   `good` that, with `above`, gives `premise`;
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

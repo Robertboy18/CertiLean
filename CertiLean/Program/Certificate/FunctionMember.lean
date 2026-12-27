@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Certificate
-import CertiLean.CompCert.V318.Concrete.Model
+module
+
+public import CertiLean.CompCert.V318.Concrete.Model
+public import CertiLean.Program.Certificate
 
 /-!
 # The function of an emitted declaration in a certified complete program
@@ -19,6 +21,8 @@ function. The hypothesis on the table is one closed equation of functions, which
 by unfolding the lowering once with the table as a variable, so a concrete program needs no
 reduction of the whole assembled program to know its member.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Program
 

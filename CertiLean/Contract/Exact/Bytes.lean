@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Byte.ArrayGrow
-import CertiLean.Contract.Byte.Copy
-import CertiLean.Contract.Byte.WriteResult
-import CertiLean.Contract.Exact.Counts
+module
+
+public import CertiLean.Contract.Byte.ArrayGrow
+public import CertiLean.Contract.Byte.Copy
+public import CertiLean.Contract.Byte.WriteResult
+public import CertiLean.Contract.Exact.Counts
 
 /-!
 # The contracts of the byte array writes have one outcome
@@ -15,6 +17,8 @@ import CertiLean.Contract.Exact.Counts
 An empty byte array (`lean_mk_empty_byte_array`) and the copy of a slice (`lean_byte_array_copy_slice`), whose calls
 `ByteWrite.Call.functional` compares.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

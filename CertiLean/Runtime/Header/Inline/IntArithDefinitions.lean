@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Nat.ToIntDefinitions
-import CertiLean.Runtime.Header.Inline.OfNatDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.Nat.ToIntDefinitions
+public import CertiLean.Runtime.Header.Inline.OfNatDefinitions
 
 /-!
 # The Clight bodies of `lean_int64_to_int`, `lean_int_neg`, `lean_int_add`, `lean_int_sub`,
@@ -57,6 +59,8 @@ in `Runtime.Header.Inline.IntDivDefinitions`. `Signed` names the three conversio
 `lean_intN_to_int`, which call neither `lean_is_scalar` nor `lean_scalar_to_int64` and have no
 slow path. Their selection and lowering are shared with `lean_int64_to_int_sint`
 in `Runtime.Header.Inline.Int64SintDefinitions`. -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.IntArithClight
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.OwnedSteps
-import CertiLean.Simulation.Contract.OwnedBig
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.OwnedSteps
+public import CertiLean.Simulation.Contract.OwnedBig
 
 /-!
 # Closure applications beside big numbers
@@ -12,6 +15,8 @@ import CertiLean.Simulation.Contract.OwnedBig
 The application step of a closure body where an argument may be a big number that no owned local
 reads, and the Nat arithmetic `let` that makes such a value.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

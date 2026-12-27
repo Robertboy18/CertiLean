@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Nat.Call
-import CertiLean.Contract.Rows.Nat.ArithRun
+
+module
+
+public import CertiLean.Contract.Nat.Call
+public import CertiLean.Contract.Rows.Nat.ArithRun
 
 /-!
 # Scalar branches of the natural-number runtime
@@ -14,6 +17,8 @@ a tagged word. Power handles exponents above `UINT_MAX` without allocation
 for bases zero and one. The logarithm halves an unsigned word until it is
 less than two. Each model below proves the corresponding `NatCall` outcome.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall
 

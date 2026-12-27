@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Counted.Closing
-import CertiLean.Simulation.Contract.CoveredContract
-import CertiLean.Contract.Header
-import CertiLean.Simulation.Concrete.Body.Covered.Call
+module
+
+public import CertiLean.Contract.Counted.Closing
+public import CertiLean.Contract.Header
+public import CertiLean.Simulation.Concrete.Body.Covered.Call
+public import CertiLean.Simulation.Contract.CoveredContract
 
 /-!
 # Contract calls before a covered run at the contract header
@@ -30,6 +32,8 @@ import CertiLean.Simulation.Concrete.Body.Covered.Call
   `BodyModule.contractCall` and the covered check `checkCoveredBody` with no call, for all
   programs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

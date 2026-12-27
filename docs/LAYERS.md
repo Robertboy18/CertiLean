@@ -29,10 +29,14 @@ These imports go against the order. Each has its reason, and an import that is n
 | Module | imports | Reason |
 |---|---|---|
 | `CertiLean.Base.Kernel` | `CertiLean.Tactic.Certify.Bridge` | re-export of `check_bridge` |
+| `CertiLean.EmitC.Upstream` | `CertiLean.Program.Pipeline` | the proof connecting the pipeline to Lean’s private emitter lives with the pinned emitter definitions |
+| `CertiLean.EndToEnd.Closing.ChosenDecimal` | `CertiLean.Tactic.Certify.Route.Decimal` | the closing theorem uses the decimal initializer contract selected by the tactic |
 | `CertiLean.Contract.Closing` | `CertiLean.EndToEnd.Closing.Once` | the module form of a contract claim is stated over the closing input of the end-to-end theorems, which itself applies contracts |
 | `CertiLean.Contract.Header` | `CertiLean.EndToEnd.Closing.Shaped` | the module form of a contract claim is stated over the closing input of the end-to-end theorems, which itself applies contracts |
 | `CertiLean.Contract.Module` | `CertiLean.EndToEnd.Closing.Module` | the module form of a contract claim is stated over the closing input of the end-to-end theorems, which itself applies contracts |
 | `CertiLean.Contract.OnceModule` | `CertiLean.EndToEnd.Closing.Warm.Module` | the module form of a contract claim is stated over the closing input of the end-to-end theorems, which itself applies contracts |
+| `CertiLean.Contract.Rows.Nat.AbsClosing` | `CertiLean.EndToEnd.Config` | `NatAbs.Targets.ofInput` evaluates the LP64 header lookup for the increment function |
+| `CertiLean.Contract.Rows.Nat.ArithClosing` | `CertiLean.EndToEnd.Config` | `NatArithRun.lookup_sliceHeaderDefinitions` evaluates the LP64 header lookups for arithmetic helpers |
 | `CertiLean.Contract.TablesModule` | `CertiLean.EndToEnd.Closing.Warm.Tables` | the module form of a contract claim is stated over the closing input of the end-to-end theorems, which itself applies contracts |
 | `CertiLean.Runtime.Header.Box` | `CertiLean.Program.Main.Statements` | the header function is proved in the assembled header of the program text |
 | `CertiLean.Runtime.Header.Inline.Concrete` | `CertiLean.Simulation.Concrete.Inline` | the concrete run of the inline body uses the inline step of the simulation |

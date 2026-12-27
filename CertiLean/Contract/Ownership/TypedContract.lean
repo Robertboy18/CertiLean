@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.CasesFitLayout
-import CertiLean.Contract.Ownership.ModelCalls
-import CertiLean.Source.Ownership.ResultCtorsFit
+
+module
+
+public import CertiLean.Contract.Ownership.ModelCalls
+public import CertiLean.Source.Ownership.CasesFitLayout
+public import CertiLean.Source.Ownership.ResultCtorsFit
 
 /-!
 # The typed ownership contract of the closed calls
@@ -50,6 +53,8 @@ import CertiLean.Source.Ownership.ResultCtorsFit
   other premises are on the `let`s and the classes that the source model admits, the borrow flags
   of the parameters, and the `cases` of the body runs or the calls (`CallsLayoutTyped`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

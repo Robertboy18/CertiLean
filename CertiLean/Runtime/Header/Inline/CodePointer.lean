@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.FrameOwned
+module
+
+public import CertiLean.Runtime.Header.Inline.FrameOwned
 
 /-!
 # Code pointers read by the frame of a call
@@ -24,6 +26,8 @@ such designators besides the arguments of its parameters, and the `reads` premis
   `withCodePointers codes (declaredParameterValue? function.parameters arguments)` reads is the
   argument of a parameter or a global read.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

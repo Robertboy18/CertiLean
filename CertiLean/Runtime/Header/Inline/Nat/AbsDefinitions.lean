@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.IntArithDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 
 /-!
 # The Clight bodies of `lean_int_to_nat` and `lean_nat_abs`
@@ -50,6 +52,8 @@ definitions only:
 `lean_box(0)` and `_t'5` (`lessTemporary`) the result of `lean_int_lt`. The `skip`s of
 `SimplExpr`'s `makeseq` are kept (`Clight.Statement.makeSeq`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatAbsClight
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Heap
-import CertiLean.Passes.Boxing.Lets
+module
+
+public import CertiLean.Passes.Boxing.Heap
+public import CertiLean.Passes.Boxing.Lets
 
 /-!
 # Explicit boxing of reference-count release and reset
@@ -27,6 +29,8 @@ give matching target resets for exclusive objects
 `withConcreteReset_explicitResetRefinement` uses them to discharge the reset refinement
 contract for the concrete runtime.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

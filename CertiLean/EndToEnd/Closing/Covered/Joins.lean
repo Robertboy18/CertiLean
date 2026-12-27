@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.JoinsCall
-import CertiLean.Simulation.Concrete.Body.Covered.JoinsCheck
-import CertiLean.EndToEnd.Closing.Covered.Cases
-import CertiLean.Simulation.Concrete.Body.Exclusive
-import CertiLean.Simulation.Concrete.Jump.Nested
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.Cases
+public import CertiLean.Simulation.Concrete.Body.Covered.JoinsCheck
+public import CertiLean.Simulation.Concrete.Body.Exclusive
+public import CertiLean.Simulation.Concrete.Heap.Covered.JoinsCall
+public import CertiLean.Simulation.Concrete.Jump.Nested
 
 /-!
 # The covered claim of a checked body whose `cases` arms may declare reset blocks
@@ -28,6 +30,8 @@ import CertiLean.Simulation.Concrete.Jump.Nested
   discharged at that header (the exclusivity chain by `ExclusiveChain.of_inlineBuild`, the
   tagged box facts by `Closing.Input.inlineTaggedBoxFacts`), for every `boxes`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

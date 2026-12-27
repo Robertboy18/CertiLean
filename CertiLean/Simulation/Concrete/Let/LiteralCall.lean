@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Let.ObjectLiteral
+module
+
+public import CertiLean.Simulation.Concrete.Let.ObjectLiteral
 
 /-!
 # Call-valued literal lets on the concrete model
@@ -24,6 +26,8 @@ the call memory, the assignment, the steps, the successor allocation, the
 relation and the frame. The string and decimal natural assignment executions
 extend it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

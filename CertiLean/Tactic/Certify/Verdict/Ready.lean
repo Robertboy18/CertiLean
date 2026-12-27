@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Verdict.JoinShaped
-import CertiLean.Tactic.Certify.Verdict.Routes
+
+module
+
+public import CertiLean.Tactic.Certify.Verdict.JoinShaped
+public import CertiLean.Tactic.Certify.Verdict.Routes
 
 /-!
 # The input and readiness of phase S in the certification decision
@@ -22,6 +25,8 @@ selects (`BodySelection`), each over the values of the decision that it reads:
 
 It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

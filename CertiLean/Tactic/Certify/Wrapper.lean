@@ -4,21 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.WrapperChain
-import CertiLean.EndToEnd.Closing.Counted.WrapperChecked
-import CertiLean.EndToEnd.Closing.Joined.Calls
-import CertiLean.EndToEnd.Closing.Join.Members
-import CertiLean.EndToEnd.Closing.Scalar.Member
-import CertiLean.EndToEnd.Closing.Scalar.PrefixMembers
-import CertiLean.Tactic.Certify.Calls
-import CertiLean.Tactic.Certify.Join.ContractWrapper
-import CertiLean.Tactic.Certify.Join.Fields
-import CertiLean.Tactic.Certify.Join.ShapedCalls
-import CertiLean.Tactic.Certify.Scalar.Prefix
-import CertiLean.Tactic.Certify.Shaped.Table
-import CertiLean.Tactic.Certify.Shaped
-import CertiLean.Tactic.Certify.Statics
-import CertiLean.Tactic.Certify.Wrapper.Member
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.WrapperChain
+public import CertiLean.EndToEnd.Closing.Counted.WrapperChecked
+public import CertiLean.EndToEnd.Closing.Join.Members
+public import CertiLean.EndToEnd.Closing.Joined.Calls
+public import CertiLean.EndToEnd.Closing.Scalar.Member
+public import CertiLean.EndToEnd.Closing.Scalar.PrefixMembers
+public import CertiLean.Tactic.Certify.Calls
+public import CertiLean.Tactic.Certify.Join.ContractWrapper
+public import CertiLean.Tactic.Certify.Join.Fields
+public import CertiLean.Tactic.Certify.Join.ShapedCalls
+public import CertiLean.Tactic.Certify.Scalar.Prefix
+public import CertiLean.Tactic.Certify.Shaped
+public import CertiLean.Tactic.Certify.Shaped.Table
+public import CertiLean.Tactic.Certify.Statics
+public import CertiLean.Tactic.Certify.Wrapper.Member
 
 /-!
 # The wrapper route of `certilean`
@@ -196,6 +198,8 @@ of `Shaped.countedPremises` when it is counted, or those of `Shaped.scalarPremis
 has field reads. The route states no total. `certify?` returns
 `none`, with the environment restored, when it does not take the body.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Wrapper
 

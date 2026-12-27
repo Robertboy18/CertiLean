@@ -1,10 +1,18 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.PanicCall
-import CertiLean.Source.Claim.ByteArrayCall
+
+module
+
+public import CertiLean.Source.Claim.ByteArrayCall
+public import CertiLean.Source.Claim.PanicCall
+
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-! # Source steps that produce fresh strings or UTF-8 bytes -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

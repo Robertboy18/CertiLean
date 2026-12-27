@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.ForwardedInitializer
-import CertiLean.EndToEnd.Closing.Published
-import CertiLean.EndToEnd.Closing.Once.ObjectCold
+
+module
+
+public import CertiLean.EndToEnd.Closing.ForwardedInitializer
+public import CertiLean.EndToEnd.Closing.Once.ObjectCold
+public import CertiLean.EndToEnd.Closing.Published
 
 /-!
 # A warm reader after its own static initializer and publication
@@ -13,6 +16,8 @@ in the slot, the marking walk observes a zero count, and two stores publish the 
 the lock. The final memory serves all typed executions of the warm reader. This describes the
 three stores explicitly and makes no claim about acquiring the lock or running a cold dispatcher.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

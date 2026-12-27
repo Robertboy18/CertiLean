@@ -4,14 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Run.Cases
-import CertiLean.Simulation.Concrete.Body.RunClosed
-import CertiLean.Simulation.Concrete.Body.RunValidate
-import CertiLean.Simulation.Concrete.Body.StaticsRunCases
-import CertiLean.Tactic.Body.ProfileClosed
-import CertiLean.Tactic.Certify.Counted
-import CertiLean.Tactic.Certify.Once
-import CertiLean.Tactic.Certify.Statics
+module
+
+public import CertiLean.EndToEnd.Closing.Run.Cases
+public import CertiLean.Simulation.Concrete.Body.RunClosed
+public import CertiLean.Simulation.Concrete.Body.RunValidate
+public import CertiLean.Simulation.Concrete.Body.StaticsRunCases
+public import CertiLean.Tactic.Body.ProfileClosed
+public import CertiLean.Tactic.Certify.Counted
+public import CertiLean.Tactic.Certify.Once
+public import CertiLean.Tactic.Certify.Statics
 
 /-!
 # The run-check route of `certilean`
@@ -65,6 +67,8 @@ The claim holds for every caller whose arguments are `ArgumentsReady` (and, for 
 Not covered: calls outside the module, calls of a function whose body increments a count that it
 does not release, partial applications and boxes of scalars (`BodyProfile.runLet`).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.RunCheck
 

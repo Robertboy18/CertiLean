@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Closure.Steps
+module
+
+public import CertiLean.Tactic.Certify.Closure.Steps
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # A closure application whose result a `cases` block reads
@@ -39,6 +43,8 @@ builds the proof:
 * `leadingSteps`: the projections, increments, releases and closure applications in front of the
   application.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

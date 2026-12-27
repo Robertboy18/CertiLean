@@ -9,7 +9,9 @@ LICENSES/LGPL-3.0-or-later.txt and NOTICE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Step
+module
+
+public import CertiLean.CompCert.V318.Semantics.Step
 
 /-!
 # Multi-step Clight executions
@@ -29,6 +31,8 @@ continuation. It closes with
 `InitialState`, the invocation of the program's `main`, and `FinalState`, normal
 termination with a 32-bit integer result.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

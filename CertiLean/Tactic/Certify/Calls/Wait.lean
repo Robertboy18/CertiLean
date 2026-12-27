@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.WaitCall
-import CertiLean.Tactic.Certify.Calls.Promise
+
+module
+
+public import CertiLean.Contract.WaitCall
+public import CertiLean.Tactic.Certify.Calls.Promise
 
 /-!
 # The value of a task that the caller waits for, on the counted route
@@ -18,6 +21,8 @@ related memory has.
 `refines` is about the step of the calling thread alone. The changes of other threads before and after it are
 added for all tables at once (`TableCallsRefineAt.beside`). A call that waits has its value from one of them.
 -/
+
+@[expose] public section
 
 open Lean
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

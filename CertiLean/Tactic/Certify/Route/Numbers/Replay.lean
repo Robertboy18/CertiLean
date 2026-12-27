@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Route.Numbers.Source
-import CertiLean.EndToEnd.Closing.Route.RunStatic
-import CertiLean.Contract.Rows.Inline.OfNat
+
+module
+
+public import CertiLean.Contract.Rows.Inline.OfNat
+public import CertiLean.EndToEnd.Closing.Route.RunStatic
+public import CertiLean.Tactic.Certify.Route.Numbers.Source
 
 /-! # Replaying numeric initializers in dependency order
 
@@ -11,6 +14,8 @@ Only a checked two-let conversion changes the primitive rule. All other
 bodies use the ordinary interpreter and closed-call semantics. The final
 table and the state transitions are shared with the ordinary replay.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit
 

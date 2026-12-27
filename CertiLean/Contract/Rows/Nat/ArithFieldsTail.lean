@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Deep.SetsTail
-import CertiLean.Contract.Rows.Nat.ArithDropsTail
-import CertiLean.Contract.Rows.Nat.ArithFieldsModule
+
+module
+
+public import CertiLean.Contract.Deep.SetsTail
+public import CertiLean.Contract.Rows.Nat.ArithDropsTail
+public import CertiLean.Contract.Rows.Nat.ArithFieldsModule
 
 /-!
 # A self tail recursive body with checked drops at projected fields and the Nat arithmetic
@@ -29,6 +32,8 @@ self tail calls, at the function map `Closing.Input.contractModuleFunctionsNat`:
 `deepSetsModuleTailsCallRefinesOver` at the headed ghost of `MpzGhost.withMalloc entry entryHeap`.
 It holds for every program and every `sets`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

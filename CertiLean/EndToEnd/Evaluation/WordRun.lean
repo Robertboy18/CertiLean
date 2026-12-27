@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.Assembly
-import CertiLean.Simulation.Concrete.WordProgram
+module
+
+public import CertiLean.EndToEnd.Evaluation.Assembly
+public import CertiLean.Simulation.Concrete.WordProgram
+
+import all CertiLean.EndToEnd.Evaluation.Assembly
 
 /-! # The linked word-to-natural wrapper on small words
 
@@ -18,6 +22,8 @@ memory, and `smallWordCall` shows that a call through the `lean_uint64_to_nat` s
 the caller with the tagged word in the result temporary, with empty traces and existing blocks
 preserved.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Config.WordLinked
 

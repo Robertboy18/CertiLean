@@ -276,4 +276,50 @@ run_meta do
         claim.domains.isEmpty do
       throwError "{claim.reported}: {claim.premises?}, {claim.domains.map (·.name)}"
 
+/-! ## External handles -/
+
+/-- Every argument graph can acquire a handle. The construction realizes all earlier
+objects, then lays out the handle's tag, count, class and data pointer. -/
+theorem handleWords {codes : Name → Value} {start s : CertiLean.Runtime.State}
+    {layout : RouteNeeds} {strings : Prop} {reserved : Block → Prop}
+    {w : BlockAllocation} {m : Memory.State} {rc : CertiLean.Runtime.RefCount}
+    (graph : HeapGraph.Extended codes start s)
+    (held : HeapHeld layout codes strings reserved w start m) (counts : CountHeld rc)
+    (cls data : Nat) :
+    let next := (s.allocate (opaqueObject rc .external (.external cls data))).1
+    HeapGraph.Extended codes start next ∧ GraphValue next (.heap s.next) ∧
+      ∃ later before out, w.Extends later ∧
+        HeapHeld layout codes strings reserved later s before ∧
+        HeapHeld layout codes strings reserved later.extend next out ∧
+        HeaderTagRelation out before.nextBlock CertiLean.Runtime.SpecialTag.external.encode ∧
+        (∃ r, DecRef.CountAt out before.nextBlock Offset.zero r ∧ rc.Encodes r) ∧
+        out.load .int64 before.nextBlock 8 = some (RefCountRuntimeLayer.classWord cls) ∧
+        ∃ b, out.load .int64 before.nextBlock 16 = some (.pointer b Offset.zero) := by
+  obtain ⟨later, before, ext, _, _, prior, _⟩ := graph.realize held
+  obtain ⟨out, _, placed, tag, count, words⟩ :=
+    prior.exists_opaque (.external cls data) counts
+  exact ⟨.external graph cls data counts, .pointer (CertiLean.Runtime.Heap.insert_self _ _ _),
+    later, before, out, ext, prior, placed, tag, count, words 0 _ rfl, _, words 1 _ rfl⟩
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms handleWords
+
+/-- A user type with no entry in the foreign table. -/
+opaque UnknownHandle : Type
+
+def unknownHandle (_ : UnknownHandle) : Unit := ()
+
+def withFile (_ : Option IO.FS.Handle) : Unit := ()
+
+def withLock (_ : Std.BaseMutex) : Unit := ()
+
+def withSocket (_ : Std.Internal.UV.TCP.Socket) : Unit := ()
+
+run_meta do
+  for name in [``withFile, ``withLock, ``withSocket] do
+    if ← graphArguments name then throwError "ordinary graph accepted {name}"
+    unless ← extendedGraphArguments name do throwError "missing handle layout for {name}"
+  if ← extendedGraphArguments ``unknownHandle then throwError "unrecognized handle"
+
 end CertiLeanTest.Certify.OpaqueGraph

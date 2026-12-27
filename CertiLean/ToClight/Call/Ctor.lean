@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Call.Box
-import CertiLean.ToClight.Call.Field
+module
+
+public import CertiLean.ToClight.Call.Box
+public import CertiLean.ToClight.Call.Field
 
 /-!
 # Lowering of constructor calls
@@ -13,6 +15,8 @@ import CertiLean.ToClight.Call.Field
 The exact lowered calls of constructor allocation and object-field updates,
 including the source-stage lowering of erased field updates.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated object-field updates

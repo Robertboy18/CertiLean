@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.CallTable
+
+module
+
+public import CertiLean.Source.Claim.CallTable
 
 /-!
 # Reading ownership in the counted source model
@@ -9,6 +12,8 @@ import CertiLean.Source.Claim.CallTable
 `isExclusiveUnsafe` reads the count of the actual object. It cannot be described as
 a function of a Lean value. A tagged object has no heap owners to compete with.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

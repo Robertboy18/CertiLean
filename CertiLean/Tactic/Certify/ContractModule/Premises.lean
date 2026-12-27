@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ContractModule.TailClaim
-import CertiLean.Tactic.Certify.Warm.Module
+module
+
+public import CertiLean.Tactic.Certify.ContractModule.TailClaim
+public import CertiLean.Tactic.Certify.Warm.Module
 
 /-!
 # The premises of the claim of the contract module route
@@ -14,6 +16,8 @@ import CertiLean.Tactic.Certify.Warm.Module
 the claim theorem: the runtime, the selection, the tables, the callees and the checks that the kernel decides.
 It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ContractModule
 

@@ -4,15 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.IntOfNat
-import CertiLean.Contract.MallocGhost
-import CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions
-import CertiLean.Contract.Rows.Nat.ArithBig
-import CertiLean.Contract.Rows.Nat.Bitwise
-import CertiLean.Contract.Rows.Nat.Division
-import CertiLean.Contract.Rows.Nat.Mul
-import CertiLean.Contract.Rows.Nat.Shift
-import CertiLean.Contract.Rows.Nat.Xor
+module
+
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.Contract.MallocGhost
+public import CertiLean.Contract.Rows.Nat.ArithBig
+public import CertiLean.Contract.Rows.Nat.Bitwise
+public import CertiLean.Contract.Rows.Nat.Division
+public import CertiLean.Contract.Rows.Nat.Mul
+public import CertiLean.Contract.Rows.Nat.Shift
+public import CertiLean.Contract.Rows.Nat.Xor
+public import CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The call runs of the Nat arithmetic of `lean.h` for the source steps, under the contracts
@@ -65,6 +71,8 @@ that source step, for every Clight function with such a run:
   slow path (`Contract.NatArith.family`), the external of `lean_nat_overflow_mul` for `.mul`
   (`lp64Overflow`), and its Clight1 body at the LP64 identifiers (`lp64Function`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatArithRun
 

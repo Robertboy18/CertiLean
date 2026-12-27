@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Byte.Slice
-import CertiLean.Simulation.Concrete.Call.TableCalls
-import CertiLean.Source.Claim.ByteArrayRead
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.TableCalls
+public import CertiLean.Source.Claim.ByteArrayRead
+public import CertiLean.Tactic.Certify.Byte.Slice
 
 /-!
 # The calls of the reads of a byte array refine under the byte array tie
@@ -28,6 +31,8 @@ import CertiLean.Source.Claim.ByteArrayRead
   `byteArrayTestExternal_callRunAt` for the two tests of two arrays) on the values before the
   erased proof. General: every program, every caller and every such call relation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ByteArrayCall
 

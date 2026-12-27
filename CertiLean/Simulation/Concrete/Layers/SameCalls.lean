@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.CompCert.V318.Concrete.RenameLocals
-import CertiLean.Simulation.Concrete.Data.Runtime
-import CertiLean.Simulation.Concrete.Layers.ClosureApplication
+
+module
+
+public import CertiLean.CompCert.V318.Concrete.RenameLocals
+public import CertiLean.Simulation.Concrete.Data.Runtime
+public import CertiLean.Simulation.Concrete.Layers.ClosureApplication
 
 /-!
 # The runtime layers in two programs with the same calls
@@ -22,6 +25,8 @@ same at two programs with the same composite types and the same calls
 
 These are facts about the model of the runtime, for all programs. They make no compilation claim.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

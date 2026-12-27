@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.TreeSize
-import CertiLean.Simulation.Concrete.HeapImage
+module
+
+public import CertiLean.Runtime.TreeSize
+public import CertiLean.Simulation.Concrete.HeapImage
 
 /-!
 # The size of the values of a heap image
@@ -18,6 +20,8 @@ import CertiLean.Simulation.Concrete.HeapImage
 
 Both hold for every image and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

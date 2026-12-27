@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Init.DirectInitialize
+
+module
+
+public import CertiLean.Simulation.Init.DirectInitialize
 
 /-!
 # Statement prefixes in sequence
@@ -21,6 +24,8 @@ first prefix, then those of the second.
 `DirectInitializationsRun.statementPrefix` makes them one statement prefix before every Clight
 suffix that is not `skip`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 

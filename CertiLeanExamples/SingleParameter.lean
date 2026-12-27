@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ParameterEntry
+module
+
+public import CertiLean.EndToEnd.ParameterEntry
 
 /-!
 # The entry of a generated function with one parameter
@@ -15,6 +17,8 @@ argument is canonical for that type. It is the one-parameter case of `BindParame
 (EndToEnd/ParameterEntry.lean), without its injectivity and distinctness hypotheses: no later
 store can overwrite the one parameter.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

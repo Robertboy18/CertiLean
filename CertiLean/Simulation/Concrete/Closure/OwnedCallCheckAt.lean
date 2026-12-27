@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.OwnedCallCheck
-import CertiLean.Simulation.Concrete.Closure.OwnedCallsAt
-import CertiLean.Simulation.Concrete.Closure.ObjTagAfter
-import CertiLean.Simulation.Concrete.Closure.OwnedPapCall
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ObjTagAfter
+public import CertiLean.Simulation.Concrete.Closure.OwnedCallCheck
+public import CertiLean.Simulation.Concrete.Closure.OwnedCallsAt
+public import CertiLean.Simulation.Concrete.Closure.OwnedPapCall
 
 /-!
 # Owned calls that give the closure blocks back to the caller
@@ -39,6 +42,8 @@ relation at exactly those code maps:
 
 All results hold for every program, runtime, module, code map and callee. Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Contract.Row
-import CertiLean.Simulation.Claim.Fresh
+
+module
+
+public import CertiLean.Simulation.Claim.Fresh
+public import CertiLean.Simulation.Contract
+public import CertiLean.Simulation.Contract.Row
 
 /-!
 # The contract of `lean_string_utf8_extract_fast`
@@ -35,6 +38,8 @@ NUL, and writes nothing else.
   (`MemRep.Fresh stringRep`); the attribute `contract_row` records the entry as the row of
   `String.extract`, and the row of `String.Pos.Raw.extract` at `stringExtractRawEntry`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

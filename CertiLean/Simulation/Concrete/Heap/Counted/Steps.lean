@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Counted.LetSteps
-import CertiLean.Runtime.SetGuard
-import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
+
+module
+
+public import CertiLean.Runtime.SetGuard
+public import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
+public import CertiLean.Simulation.Concrete.Heap.Counted.LetSteps
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Counted steps of the certified body constructors
@@ -83,6 +88,8 @@ certified bodies and whose other members come with their refinements:
 
 All results are operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

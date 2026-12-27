@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Closed
 
-@[expose] public section
+public import CertiLean.Runtime.Closed
 
 /-!
 # Monotonicity of closed calls in the effect relations of the runtime model
@@ -23,6 +22,8 @@ literals, partial applications, `isShared`, decrements and deletions (`Effects`)
 * `closedCall_mono_effects`: `closedCall` is monotone in the effects: every closed call of a
   module over `rt` is a closed call over `rt.withEffects effects` for wider `effects`.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

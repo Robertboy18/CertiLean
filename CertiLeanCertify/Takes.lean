@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Assumed
+
+module
+
+public import CertiLean.Tactic.Certify.Assumed
 
 /-!
 # What a function takes from its caller
@@ -15,6 +18,8 @@ an object it also says whether it has a part whose type does not say what it hol
 type variable, a function value, or a field whose type is itself a field of a value.
 These are definitions of the report; no theorem is stated here.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

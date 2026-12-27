@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Inline
-import CertiLean.CompCert.V318.Backend
+module
+
+public import CertiLean.CompCert.V318.Backend
+public import CertiLean.Simulation.Concrete.Inline
+
+import all CertiLean.CompCert.V318.Semantics.Model
 
 /-!
 # Clight executions under a larger global environment, more external calls and renamed identifiers
@@ -59,6 +63,8 @@ C file (`static` definitions such as `_G_initialized`) are renamed apart before 
 `Clight.ProgramInput.fixesLocals_of_localsFixed`, that a renaming fixes the parameters and local
 variables of every internal function of a program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight
 

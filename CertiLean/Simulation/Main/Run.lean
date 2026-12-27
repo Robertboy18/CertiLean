@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.VoidCall
-import CertiLean.Simulation.Main.Lowering
+module
+
+public import CertiLean.Simulation.Block.VoidCall
+public import CertiLean.Simulation.Main.Lowering
 
 /-!
 # Running the program after module initialization
@@ -27,6 +29,8 @@ lowering of the `lean_finalize_task_manager` call,
 `entryBindings_afterFinalizeTaskManager` shows that the entry bindings survive both
 lowerings.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMainSimulation
 

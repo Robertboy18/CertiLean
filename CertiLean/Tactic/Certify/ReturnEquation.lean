@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Certify.Total
-import CertiLean.Base.Heartbeats.Basic
-import CertiLean.Base.Dropped
+module
+
+public import CertiLean.Base.Dropped
+public import CertiLean.Base.Heartbeats.Basic
+public import CertiLean.EndToEnd.Certify.Total
 
 /-!
 # The return equations of the call route
@@ -27,6 +29,8 @@ arguments to closed terms asks for no body when the kernel checks its equation a
 body: the whole `match` rewritten once under the truth values `x ≠ v` of the splits; `matchStep`
 tries only the equations whose patterns can match (`patternsExclude`).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Calls
 

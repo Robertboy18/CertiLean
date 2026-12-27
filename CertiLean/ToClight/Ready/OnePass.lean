@@ -4,8 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Ready.Section
-import CertiLean.Base.Names
+module
+
+public meta import CertiLean.Base.Names
+public meta import Lean
+
+public import CertiLean.Base.Names
+public import CertiLean.ToClight.Ready.Section
+
+import all CertiLean.EmitC.Ready.Basic
+import all CertiLean.EmitC.Ready.Joins
+import all CertiLean.EmitC.Ready.Jumps
+import all CertiLean.EmitC.Ready.Names
+import all CertiLean.EmitC.Ready.Objects
+import all CertiLean.EmitC.Ready.Returns
+import all CertiLean.ToClight.Ready.Labels
 
 /-!
 # The readiness of a function section in one pass
@@ -24,6 +37,8 @@ a `Bool`:
 The pass may reject a section that `check` accepts. `checkOnce` runs `check` then, so it is `check` (`checkOnce_eq`):
 a test that rejects too much costs time and changes no result.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.FunctionSectionReadiness
 
@@ -557,10 +572,9 @@ theorem jumps : Accepts context binder result fun n code => (Readiness.checkCode
   case oset => intro n _ _ _ next _ _ below; exact isOk_bind below fun ⟨_⟩ => rfl
   all_goals intros; next below => exact isOk_bind below fun ⟨_⟩ => rfl
 
-
 /-- The check of the join points accepts two lists of parameters that `sameParams` accepts. -/
 theorem sameParams_ok : ∀ {left right : List (Param .impure)}, sameParams left right = true →
-    ((private% CertiLean.EmitC.JoinResolutionReadiness.checkParameters) left right).isOk = true
+    (JoinResolutionReadiness.checkParameters left right).isOk = true
   | [], [], _ => rfl
   | p :: ps, q :: qs, ok => by
       rw [sameParams, Bool.and_eq_true, Bool.and_eq_true] at ok
@@ -570,7 +584,7 @@ theorem sameParams_ok : ∀ {left right : List (Param .impure)}, sameParams left
       have right : parameterExpression q = .ok (.local (binderName p.binderName) type) := by
         unfold parameterExpression; rw [second, ← Utf8.Name.bytesEq_iff.mp ok.1]; rfl
       have tail := sameParams_ok ok.2.2
-      unfold_private CertiLean.EmitC.JoinResolutionReadiness.checkParameters
+      unfold JoinResolutionReadiness.checkParameters
       split
       · next one other =>
         cases left.symm.trans one
@@ -584,9 +598,9 @@ theorem sameParams_ok : ∀ {left right : List (Param .impure)}, sameParams left
 
 /-- The check of the join points accepts a join point that `joinOk` accepts. -/
 theorem join_ok {d : FunDecl .impure} (ok : joinOk context binder d = true) :
-    ((private% CertiLean.EmitC.JoinResolutionReadiness.checkJoin) context d).isOk = true := by
+    (JoinResolutionReadiness.checkJoin context d).isOk = true := by
   unfold joinOk at ok
-  unfold_private CertiLean.EmitC.JoinResolutionReadiness.checkJoin
+  unfold JoinResolutionReadiness.checkJoin
   split
   · next none => rw [none] at ok; cases ok
   · next found =>
@@ -654,9 +668,9 @@ theorem bound_local (names : Named context binder) {x : FVarId} {name : Name} {t
 /-- The check of the names accepts the local of a `let` that is `bound`. -/
 theorem letResolver_ok (names : Named context binder) {d : LetDecl .impure}
     (ok : bound context binder d.fvarId d.binderName d.type = true) :
-    ((private% CertiLean.EmitC.NameReadiness.checkLetResolver) context d).isOk = true := by
+    (NameReadiness.checkLetResolver context d).isOk = true := by
   obtain ⟨surface, type, here⟩ := bound_local names ok
-  unfold_private CertiLean.EmitC.NameReadiness.checkLetResolver
+  unfold NameReadiness.checkLetResolver
   split
   · next no => cases type.symm.trans no
   · next first =>
@@ -670,11 +684,11 @@ theorem letResolver_ok (names : Named context binder) {d : LetDecl .impure}
 /-- The check of the names accepts a parameter that is `bound`. -/
 theorem parameterResolver_ok (names : Named context binder) {p : Param .impure}
     (ok : bound context binder p.fvarId p.binderName p.type = true) :
-    ((private% CertiLean.EmitC.NameReadiness.checkParameterResolver) context p).isOk = true := by
+    (NameReadiness.checkParameterResolver context p).isOk = true := by
   obtain ⟨surface, type, here⟩ := bound_local names ok
   have emitted : parameterExpression p = .ok (.local (binderName p.binderName) surface) := by
     unfold parameterExpression; rw [type]; rfl
-  unfold_private CertiLean.EmitC.NameReadiness.checkParameterResolver
+  unfold NameReadiness.checkParameterResolver
   split
   · next first =>
     cases emitted.symm.trans first
@@ -689,8 +703,8 @@ theorem parameterResolver_ok (names : Named context binder) {p : Param .impure}
 /-- The check of the names accepts the parameters of a join point that `paramsOk` accepts. -/
 theorem parametersResolver_ok (names : Named context binder) : ∀ {ps : List (Param .impure)},
     paramsOk context binder ps = true →
-      ((private% CertiLean.EmitC.NameReadiness.checkJoinParametersResolver)
-        (none : Option ((private% CertiLean.EmitC.NameReadiness.Binders) context)) ps).isOk = true
+      (NameReadiness.checkJoinParametersResolver
+        (none : Option (NameReadiness.Binders context)) ps).isOk = true
   | [], _ => rfl
   | p :: ps, ok => by
       rw [paramsOk, Bool.and_eq_true] at ok
@@ -834,11 +848,11 @@ theorem every_ok {α ε : Type} {predicate : α → Prop} {checkOne : (value : �
 
 /-- The check of the names accepts the parameters of a boxed entry when all have object types. -/
 theorem boxedRepresentations_ok : ∀ {ps : List (Param .impure)}, (∀ p ∈ ps, isObjectType p.type = true) →
-    ((private% CertiLean.EmitC.NameReadiness.checkBoxedParameterRepresentations) ps).isOk = true
+    (NameReadiness.checkBoxedParameterRepresentations ps).isOk = true
   | [], _ => rfl
   | p :: ps, each => by
       have type := ofImpureType_of_isObjectType _ (each p (.head _))
-      unfold_private CertiLean.EmitC.NameReadiness.checkBoxedParameterRepresentations
+      unfold NameReadiness.checkBoxedParameterRepresentations
       split
       · next no => cases type.symm.trans no
       · next first =>
@@ -848,9 +862,9 @@ theorem boxedRepresentations_ok : ∀ {ps : List (Param .impure)}, (∀ p ∈ ps
 
 /-- The check of the names accepts the parameters of a declaration that `boxedOk` accepts. -/
 theorem boxed_ok {d : Decl .impure} (ok : boxedOk context d = true) :
-    ((private% CertiLean.EmitC.NameReadiness.checkBoxedEntryParameters) context d).isOk = true := by
+    (NameReadiness.checkBoxedEntryParameters context d).isOk = true := by
   unfold boxedOk at ok
-  unfold_private CertiLean.EmitC.NameReadiness.checkBoxedEntryParameters
+  unfold NameReadiness.checkBoxedEntryParameters
   split
   · rfl
   · next info found =>

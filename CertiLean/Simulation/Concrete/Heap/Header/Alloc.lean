@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Header.Heap
-import CertiLean.Simulation.Concrete.Data.ReleaseMpz
-import CertiLean.Simulation.Contract.BigSizeToInt
-import CertiLean.Runtime.Concrete.String
+
+module
+
+public import CertiLean.Runtime.Concrete.String
+public import CertiLean.Simulation.Concrete.Data.ReleaseMpz
+public import CertiLean.Simulation.Concrete.Heap.Header.Heap
+public import CertiLean.Simulation.Contract.BigSizeToInt
 
 /-!
 # The header tag of fresh objects of every kind
@@ -36,6 +39,8 @@ Every result holds for every program, every world, every memory and every heap o
 the machine code of `lean_mk_string_unchecked` refines `stringAllocationMemory` is not proved
 here (see Runtime/Concrete/String.lean).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,8 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Int.ArithDropsModule
-import CertiLean.Contract.Rows.Nat.ArithDropsTables
+
+module
+
+public import CertiLean.Contract.Rows.Int.ArithDropsModule
+public import CertiLean.Contract.Rows.Nat.ArithDropsTables
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract module route with checked drops, the Nat and the `Int` arithmetic and both tables
@@ -29,6 +36,8 @@ every module, every two selections of kinds and every two tables:
   `counted = true` and `drops` over that map. It holds for every program;
 * `BodyProfile.natIntArithAt`: the profile of the contract route at that runtime.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

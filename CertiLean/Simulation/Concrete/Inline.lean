@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Laws
-import CertiLean.Simulation.Concrete.State
-import CertiLean.Simulation.Call.Literal
+module
+
+public import CertiLean.CompCert.V318.Concrete.Laws
+public import CertiLean.Simulation.Call.Literal
+public import CertiLean.Simulation.Concrete.State
 
 /-!
 # Concrete inline helpers
@@ -15,6 +17,8 @@ The Clight1 executions of the header helpers on the concrete model: the internal
 execution laws, `lean_box(0)`, and the natural-literal helpers with their
 arguments, arithmetic, identifier separation and local readback.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete Clight1 internal execution laws

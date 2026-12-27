@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Evaluation.Reuse
+
+module
+
+public import CertiLean.EndToEnd.Evaluation.Reuse
 
 /-!
 # Checking the pipeline one stage at a time
@@ -12,6 +15,8 @@ string tables. Emission and both lowerings can reuse the checked results. The
 equations may use other forms of the parts of the pipeline, each with a
 theorem that it is the same function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 open CertiLean.EmitC CertiLean.CompCert.V318

@@ -1,14 +1,21 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.CellText
-import CertiLean.Source.Readback
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellText
+public import CertiLean.Source.Readback
+
+import all Lean.Compiler.LCNF.Basic
 
 /-! # Name comparison in initializer runs
 
 Reconstruct both names from their heap nodes. Each component must
 agree with its stored scalar hash under the same hash function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 
@@ -83,7 +90,7 @@ private theorem nameAt_sound {s : State} {fuel : Nat} {v : Value} {name : Name}
         exact ⟨p, c, ⟨a, o, bytes, rfl, found, tag, data, hash⟩, rest, natOf?_iff.mp number⟩
 
 /-- Bound each prefix walk by the allocation frontier so a cyclic heap cannot loop. -/
-def decNames (s : State) (v w : Value) : Option (State × Value) := do
+@[no_expose] def decNames (s : State) (v w : Value) : Option (State × Value) := do
   let x ← nameAt s s.next v
   let y ← nameAt s s.next w
   return (s, .scalar (.uint8 (x.beq y).toUInt8))

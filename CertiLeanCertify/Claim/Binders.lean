@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLeanCertify.Claim.Premises
+
+module
+
+public import CertiLeanCertify.Claim.Premises
 
 /-!
 # The binders of a claim that need no premise in the report
@@ -30,6 +33,8 @@ known by their heads, and the report states them.
 
 This is code of the report: it states no theorem.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

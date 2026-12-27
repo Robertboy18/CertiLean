@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.Module
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Module
 
 /-!
 # Executions keep the heap below its next address
@@ -26,6 +29,8 @@ import CertiLean.Simulation.Concrete.Call.Module
 
 All results hold for every program, module, code and run.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

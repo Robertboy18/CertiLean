@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.KnownRelease
-import CertiLean.Simulation.Concrete.Data.ReleaseCascade
+module
+
+public import CertiLean.Runtime.RefCount.KnownRelease
+public import CertiLean.Simulation.Concrete.Data.ReleaseCascade
 
 /-!
 # The known-layout release `lean_dec_ref_known` against the source release
@@ -64,6 +66,8 @@ The releases also keep every entry premise of the stated `Keeps` classes (`Keeps
 `KeepsRelease`, `KeepsErase`, `KeepsFree`), so a simulation that carries such a premise survives
 them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

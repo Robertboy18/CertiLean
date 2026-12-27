@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Certify.Join.Fields
-import CertiLean.Tactic.Certify.Join.ShapedCalls
-import CertiLean.Tactic.Certify.Statics
+
+module
+
+public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Certify.Join.Fields
+public import CertiLean.Tactic.Certify.Join.ShapedCalls
+public import CertiLean.Tactic.Certify.Statics
 
 /-!
 # The join route with object `cases` on parameters in the certification decision
@@ -33,6 +36,8 @@ gives the fragment `joinShaped`, a candidate of the join route with object `case
 
 It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

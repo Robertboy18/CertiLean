@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Ctor.Edge
-import CertiLean.Simulation.Concrete.Data.ScalarSet
-import CertiLean.Simulation.Concrete.Layers.Includes
+module
+
+public import CertiLean.Simulation.Concrete.Ctor.Edge
+public import CertiLean.Simulation.Concrete.Data.ScalarSet
+public import CertiLean.Simulation.Concrete.Layers.Includes
 
 /-!
 # Reference constructors in recursive generated-body simulations
@@ -40,6 +42,8 @@ for every result relation, is
 keeps every reserved block set of older blocks that holds no local, which the
 framed form in `Heap/ScalarSet.lean` uses.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Decide.Linker
-import CertiLean.Simulation.Rows.Row
+module
+
+public import CertiLean.Simulation.Rows.Row
+public import CertiLean.Tactic.Decide.Linker
 
 /-! # Shared linking policy for closed decisions and `certilean f with_imports` -/
+
+public section
 
 namespace CertiLean.Tactic.Decide
 

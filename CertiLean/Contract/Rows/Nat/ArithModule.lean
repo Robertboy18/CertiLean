@@ -3,8 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Callee.Table
-import CertiLean.Contract.Rows.Nat.ArithClosing
+
+module
+
+public import CertiLean.Contract.Callee.Table
+public import CertiLean.Contract.Rows.Nat.ArithClosing
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract route for a module with members and the Nat arithmetic of `lean.h`
@@ -35,6 +42,8 @@ one declaration. This file joins them, for every module and every selection of k
   (`ContractModuleCallRefinesOver (NatArithRun.extend base)`); `natArithModuleCallRefines_linked`
   is it at `dispatcher`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

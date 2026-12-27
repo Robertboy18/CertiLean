@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Within
-import CertiLean.Simulation.Concrete.Call.Module
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Module
+public import CertiLean.Source.Ownership.Within
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Runs that stay in what they reach
@@ -25,6 +30,8 @@ that the run can reach (`State.Within`).
 
 All results hold for all primitives, modules, codes and runs. They are about the source model alone.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

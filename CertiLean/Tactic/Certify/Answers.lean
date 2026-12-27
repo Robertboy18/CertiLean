@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Claim.AllTables
-import CertiLean.Tactic.Certify.CheckedDecl
-import CertiLean.Tactic.Certify.Module
-import CertiLean.Tactic.Certify.Route.Claim
+
+module
+
+public import CertiLean.Source.Claim.AllTables
+public import CertiLean.Tactic.Certify.CheckedDecl
+public import CertiLean.Tactic.Certify.Module
+public import CertiLean.Tactic.Certify.Route.Claim
 
 /-!
 # Theorems for every relation of answers and every base runtime
@@ -37,6 +40,8 @@ the tables. It builds these theorems around local variables:
 
 It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Answers
 

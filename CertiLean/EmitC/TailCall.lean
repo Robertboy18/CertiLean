@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Direct
+module
+
+public import CertiLean.EmitC.Direct
 
 /-!
 # Inversion of the self-tail-call emitter
@@ -16,6 +18,8 @@ assignment prefix (`TailCallPrefixEmission`) followed by `goto _start`. The fact
 the emitter's statements satisfy (no labels, the rendered text, no code before a
 declaration, the declared names) are proved from this one decomposition.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 

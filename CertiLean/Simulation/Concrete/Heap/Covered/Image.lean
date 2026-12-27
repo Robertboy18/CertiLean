@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
-import CertiLean.Simulation.Concrete.Heap.Module.Claim
-import CertiLean.Simulation.Claim.ImageList
-import CertiLean.Source.Ownership.Initial
+module
+
+public import CertiLean.Simulation.Claim.ImageList
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+public import CertiLean.Simulation.Concrete.Heap.Module.Claim
+public import CertiLean.Source.Ownership.Initial
 
 /-!
 # Covered calls on the arguments of a heap image
@@ -46,6 +48,8 @@ the image of a value with a shared subterm gives the shared object count 1 for t
 for a scalar result, the covered analogue of `CountedModule.returnsCorrectly_of_imageArguments`:
 claim level `ReturnsCorrectly`, the existential form, neither partial correctness nor total correctness.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

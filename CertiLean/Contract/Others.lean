@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.PromiseCall
-import CertiLean.Contract.Ref
-import CertiLean.Contract.StepsTo
-import CertiLean.Simulation.Concrete.Call.Present
-import CertiLean.Source.Claim.ForeignCall
+
+module
+
+public import CertiLean.Contract.PromiseCall
+public import CertiLean.Contract.Ref
+public import CertiLean.Contract.StepsTo
+public import CertiLean.Simulation.Concrete.Call.Present
+public import CertiLean.Source.Claim.ForeignCall
 
 /-!
 # What other threads change in the memory of C
@@ -40,6 +43,8 @@ A claim holds for every `others`. `Moves` says which blocks a change can be abou
 with its header, and only a word that another thread can have. docs/TRUST.md (Other threads) says what the contract
 means for the real runtime.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

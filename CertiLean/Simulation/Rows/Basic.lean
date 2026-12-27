@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Concrete
-import CertiLean.Simulation.Rows.Row
-import CertiLean.Simulation.Rows.Simp
+module
+
+public import CertiLean.Runtime.Header.Inline.Concrete
+public import CertiLean.Simulation.Rows.Row
+public import CertiLean.Simulation.Rows.Simp
 
 /-!
 # The header-function tactic
@@ -32,6 +34,8 @@ import CertiLean.Simulation.Rows.Simp
 The hypotheses `h₁, …` are the distinctness of the parameter identifiers and the case
 hypotheses of the argument values (for example `b ≠ 0` for `lean_uint32_div`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 

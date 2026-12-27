@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.OwnedCalls
-import CertiLean.EndToEnd.Closing.Closure.ModuleAt
-import CertiLean.Simulation.Concrete.Closure.OwnedCallCheckAt
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.ModuleAt
+public import CertiLean.EndToEnd.Closing.Closure.OwnedCalls
+public import CertiLean.Simulation.Concrete.Closure.OwnedCallCheckAt
 
 /-!
 # The module claim of a body with owned releases, back to the closure blocks
@@ -37,6 +40,8 @@ back:
 The results hold for every program, runtime, module, code map, predicates `keep`, `tagged` and
 `shared`, room and closure applications. Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

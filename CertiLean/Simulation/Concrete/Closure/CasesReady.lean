@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Closure.BorrowPrefix
+module
+
+public import CertiLean.Simulation.Concrete.Closure.BorrowPrefix
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The readiness of bodies with object `cases` and closure applications
@@ -13,6 +17,8 @@ import CertiLean.Simulation.Concrete.Closure.BorrowPrefix
 each node of a body that releases owned parameters, splits on object parameters and applies closures.
 `Closure/ObjTag.lean` proves that a ready body runs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

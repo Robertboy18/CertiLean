@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.BoxedLocals
+module
+
+public import CertiLean.Simulation.Concrete.Heap.BoxedLocals
 
 /-!
 # Constructor steps of a covered body
@@ -12,6 +14,8 @@ import CertiLean.Simulation.Concrete.Heap.BoxedLocals
 A constructor `let` of a covered body keeps the covered fact and the counts
 (`CoveredFact.constructorLet`), with the scalar stores after it (`ScalarSetChain`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

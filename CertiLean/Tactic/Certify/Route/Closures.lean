@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Header
-import CertiLean.EndToEnd.Closing.NestedRuns
-import CertiLean.Tactic.Body.ClosureProfile
-import CertiLean.Tactic.Certify.Route.Claim
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Header
+public import CertiLean.EndToEnd.Closing.NestedRuns
+public import CertiLean.Tactic.Body.ClosureProfile
+public import CertiLean.Tactic.Certify.Route.Claim
 
 /-!
 # The claim of the counted route for bodies that build and apply closures
@@ -50,6 +53,8 @@ arguments than it misses. The arities of the partial applications are a paramete
 claims, so a module may partially apply functions that it does not declare. All results are for
 every program and module (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

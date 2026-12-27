@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Route.OrderedRuns
-import CertiLean.Tactic.Certify.Route.Built
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.OrderedRuns
+public import CertiLean.Tactic.Certify.Route.Built
 
 /-!
 # Held heaps after the initializers of a module
@@ -13,6 +16,8 @@ The world that the initializers leave is a built memory for each code map. The c
 the module are warm there. A caller may then extend the world with its own objects while
 preserving the reserved blocks.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

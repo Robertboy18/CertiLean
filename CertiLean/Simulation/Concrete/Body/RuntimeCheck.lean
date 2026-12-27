@@ -1,16 +1,19 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Body.ByteArrayCheck
-import CertiLean.Simulation.Concrete.Body.FloatCheck
-import CertiLean.Simulation.Concrete.Body.IPCheck
-import CertiLean.Simulation.Concrete.Body.ByteWriteCheck
-import CertiLean.Simulation.Concrete.Body.NameCheck
-import CertiLean.Simulation.Concrete.Body.NumberCheck
-import CertiLean.Simulation.Concrete.Body.PanicCheck
-import CertiLean.Simulation.Concrete.Body.RefCheck
-import CertiLean.Simulation.Concrete.Body.StringChecks
-import CertiLean.Simulation.Concrete.Body.Scalar.ExportCheck
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ByteArrayCheck
+public import CertiLean.Simulation.Concrete.Body.ByteWriteCheck
+public import CertiLean.Simulation.Concrete.Body.FloatCheck
+public import CertiLean.Simulation.Concrete.Body.IPCheck
+public import CertiLean.Simulation.Concrete.Body.NameCheck
+public import CertiLean.Simulation.Concrete.Body.NumberCheck
+public import CertiLean.Simulation.Concrete.Body.PanicCheck
+public import CertiLean.Simulation.Concrete.Body.RefCheck
+public import CertiLean.Simulation.Concrete.Body.Scalar.ExportCheck
+public import CertiLean.Simulation.Concrete.Body.StringChecks
 
 /-!
 # Selecting the checked tables
@@ -18,6 +21,8 @@ import CertiLean.Simulation.Concrete.Body.Scalar.ExportCheck
 A profile selects a list of runtime tables and the listing of the program (`Listing`) in which the
 check looks up their C names, so profiles that agree on both make the same choice.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

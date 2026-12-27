@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Closure.Steps
+
+module
+
+public import CertiLean.Tactic.Certify.Closure.Steps
 
 /-!
 # The releases after the last closure application of a body
@@ -23,6 +26,8 @@ result of each application (`ClosureOwnedBodyReady.apply`), and `ownedReady` bui
   end neither with a `cases` block nor with a call, and the body after its last release; at a final
   `cases` block, the same in each arm.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

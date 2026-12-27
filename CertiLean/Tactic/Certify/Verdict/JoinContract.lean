@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.ContractMembers
-import CertiLean.Tactic.Certify.Join.Contract
-import CertiLean.Tactic.Certify.Verdict.JoinShaped
-import CertiLean.Tactic.Certify.Wrapper.TopCalls
-import CertiLean.Tactic.Certify.Verdict.JoinContractModule
-import CertiLean.EndToEnd.Rows.NatArithJoinReads
+
+module
+
+public import CertiLean.EndToEnd.Closing.Join.ContractMembers
+public import CertiLean.EndToEnd.Rows.NatArithJoinReads
+public import CertiLean.Tactic.Certify.Join.Contract
+public import CertiLean.Tactic.Certify.Verdict.JoinContractModule
+public import CertiLean.Tactic.Certify.Verdict.JoinShaped
+public import CertiLean.Tactic.Certify.Wrapper.TopCalls
 
 /-!
 # The contract route of the join route with object `cases` and calls in the certification decision
@@ -35,6 +38,8 @@ of the claim of either join route with object `cases` on parameters.
 
 It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

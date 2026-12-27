@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Main.ReturnCalls
+module
+
+public import CertiLean.Simulation.Main.ReturnCalls
 
 /-!
 # The generated-main tail
@@ -12,6 +14,8 @@ import CertiLean.Simulation.Main.ReturnCalls
 Execution of generated `main` after initialization: through `lean_run_main`,
 result readiness after task finalization, and the successful and skipped tails.
 -/
+
+@[expose] public section
 
 /-!
 ## Result readiness after generated-main task finalization

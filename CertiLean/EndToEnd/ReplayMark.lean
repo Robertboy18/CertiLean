@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Once.Mark
+module
+
+public import CertiLean.Simulation.Concrete.Body.Once.Mark
+
+import all CertiLean.CompCert.V318.Concrete.Model
 
 /-! # Checked persistence of freshly initialized objects
 
@@ -13,6 +17,8 @@ scalar array, string or big number is marked before its children are visited, so
 repeated references terminate at the zero-count case. The walk may read an already
 persistent global but may never write to one.
 -/
+
+public section
 
 namespace CertiLean.EndToEnd.Replay
 

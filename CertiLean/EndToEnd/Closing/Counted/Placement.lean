@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.StaticReached
-import CertiLean.EndToEnd.Closing.Counted.Reached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.StaticReached
+public import CertiLean.EndToEnd.Closing.Counted.Reached
 
 /-!
 # Counted entries with opaque objects
@@ -14,6 +17,8 @@ of other objects such as arrays and strings. We allow any contents of their
 fresh block before writing the count. This makes no claim about operations
 that need a payload relation, such as an array read.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

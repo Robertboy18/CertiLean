@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Float
+module
+
+public import CertiLean.Runtime.Header.Inline.Float
 
 /-!
 # The Clight of the `float` functions of `lean.h`
@@ -42,6 +44,8 @@ arithmetic and the comparisons are `FloatHeaderClight.arithmetic` and
 `int64_t` (`long`), so the body of `lean_isize_to_float32` (`lean.h`, line 3626,
 `(float)(ptrdiff_t) a`) is `ofInt64`, that of `lean_int64_to_float32`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Float32HeaderClight
 

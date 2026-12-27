@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.ObjectIdentifiers
+module
+
+public import CertiLean.Runtime.Header.ObjectIdentifiers
 
 /-!
 # The internal `lean_dec` below `ToClight.Function`
@@ -22,6 +24,8 @@ stay in those modules, except the three lemmas of `Clight1.RestoreLiftedBindings
 its block, and the body equation `Clight1Execution.RefCount.decFunction_body` of the Clight1
 `lean_dec`.
 -/
+
+@[expose] public section
 
 /-!
 ## Restore source bindings before `SimplLocals`

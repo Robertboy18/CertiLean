@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.Covered.Call
-import CertiLean.Simulation.Concrete.Heap.Covered.LeafModule
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Call
+public import CertiLean.Simulation.Concrete.Heap.Covered.LeafModule
 
 /-!
 # The check of a covered body with extern `let`s in front
@@ -47,6 +50,8 @@ import CertiLean.Simulation.Concrete.Heap.Covered.LeafModule
 
 It covers every program, every extern check with the premises and every body of that shape.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

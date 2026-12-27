@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.String.Eq
+
+module
+
+public import CertiLean.Contract.String.Eq
 
 /-!
 # The contract of `lean_string_dec_eq`
@@ -25,6 +28,8 @@ the `lean.h` body on every two string objects and returns the same `uint8_t`.
   call of the contract at every runtime extended by the entry; the attribute `contract_row`
   records the entry as the row of `String.decEq`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

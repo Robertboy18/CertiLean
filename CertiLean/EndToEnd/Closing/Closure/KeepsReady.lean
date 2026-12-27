@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.SharedReached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.SharedReached
 
 /-!
 # The law of a body with released closures, construct by construct
@@ -37,6 +40,8 @@ part of the class (bindings of erased values, field projections and sharedness t
 `readyBodyCheck_sound` proves it sound, so `readyBodyCheck_keepsReady` gives the law of every body
 it accepts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

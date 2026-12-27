@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Prefix
-import CertiLean.ToClight.Entry
+module
+
+public import CertiLean.Simulation.Block.Prefix
+public import CertiLean.ToClight.Entry
+
+import all CertiLean.Simulation.Block.Prefix
 
 /-!
 # Boxed-argument stores and constructor setters
@@ -23,6 +27,8 @@ setters emitted for a list of indexed arguments, of any arity.
 `prependExternalCallAssignment` prepends a non-void call assigned to a local, the form
 used by `lean_alloc_ctor`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 
@@ -90,7 +96,7 @@ def BoxedArgumentListExecution.nil
 Prepend one boxed-argument store to an executed tail.
 The semantic premises are precisely the four CompCert assignment premises.
 -/
-def BoxedArgumentListExecution.cons
+@[no_expose] def BoxedArgumentListExecution.cons
     {directContext : Direct.Context}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
@@ -199,7 +205,7 @@ def BoxedArgumentListExecution.ofBoxedArgumentDeclarations
 Prepend the exact checked lowering and execution of a void-valued external
 call to a certified statement prefix.
 -/
-def StatementPrefixExecution.prependVoidExternalCall
+@[no_expose] def StatementPrefixExecution.prependVoidExternalCall
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {initialLoweringState functionLoweringState
@@ -571,7 +577,7 @@ Prepend the exact checked lowering and execution of a nonvoid external call
 assigned to a local variable. This is the shape used by
 `lean_alloc_ctor` in a reference-constructor let.
 -/
-def StatementPrefixExecution.prependExternalCallAssignment
+@[no_expose] def StatementPrefixExecution.prependExternalCallAssignment
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {initialLoweringState leftLoweringState

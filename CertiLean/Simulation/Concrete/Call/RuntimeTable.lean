@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Call.TableCalls
-import CertiLean.Source.Claim.CallFamily
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.TableCalls
+public import CertiLean.Source.Claim.CallFamily
 
 /-!
 # Selecting a runtime operation in a closed call
@@ -10,6 +13,8 @@ import CertiLean.Source.Claim.CallFamily
 The body may contain certificates for different tables. The closed-call relation
 enables one table. Shared operations keep the same symbol, dropped parameters and source step.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

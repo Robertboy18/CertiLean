@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Call.RefCount
+module
+
+public import CertiLean.ToClight.Call.RefCount
 
 /-!
 # Local-name separation for ownership calls
@@ -17,6 +19,8 @@ source name different from one selected global name, and the source-name atom
 table is injective, then successful lowering cannot add the selected global
 identifier to the Clight automatic-variable list.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OwnershipIncrementNames
 

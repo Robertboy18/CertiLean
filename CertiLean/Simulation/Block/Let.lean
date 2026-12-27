@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Basic
+module
+
+public import CertiLean.Simulation.Block.Basic
 
 /-!
 # Basic-block simulation of jumps and lets
@@ -21,6 +23,8 @@ front of a verified suffix, and `ordinaryLet` handles the general `emitLet` case
 `ordinaryLetExternalCallVariableAssignment` handles a non-void runtime call assigned to a
 local.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 
@@ -729,7 +733,7 @@ non-void runtime call assigned to a local variable. The checked lowering calls
 into a fresh Clight temporary, stores the returned value, and continues with
 the recursively verified suffix.
 -/
-def BasicBlockSimulation.ordinaryLetExternalCallVariableAssignment
+@[no_expose] def BasicBlockSimulation.ordinaryLetExternalCallVariableAssignment
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :

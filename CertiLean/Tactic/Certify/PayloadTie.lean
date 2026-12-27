@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Route
-import CertiLean.Simulation.Concrete.Call.External
-import CertiLean.Simulation.Concrete.Data.LetCall
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.External
+public import CertiLean.Simulation.Concrete.Data.LetCall
+public import CertiLean.Simulation.Contract.Route
 
 /-!
 # Heap objects and their contents in memory
@@ -29,6 +32,8 @@ import CertiLean.Simulation.Concrete.Data.LetCall
   replacement of an object by a constructor object with a store into its block (when every
   constructor payload is held) and by target-only activity that keeps every existing block.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ByteArrayCall
 

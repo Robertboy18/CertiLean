@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.RefCount.RunKeeps
 
-@[expose] public section
+public import CertiLean.Runtime.RefCount.RunKeeps
 
 /-!
 # The covering through every decrement
@@ -42,6 +41,8 @@ keep the balance and the cell
 erasure removes the cell, which no root holds, and only lowers the heap edges. All
 statements are for every state, every list of roots and every decrement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

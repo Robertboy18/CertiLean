@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Nat.Scalar
-import CertiLean.Contract.Number
+
+module
+
+public import CertiLean.Contract.Nat.Scalar
+public import CertiLean.Contract.Number
 
 /-!
 # Scalar branches of the unary integer contracts
@@ -12,6 +15,8 @@ word. `lean_int_trailing_zeros` first casts a signed scalar to `size_t`. The cas
 for every width large enough to represent the magnitude.
 `negativeFast` checks the nonallocating case of `lean_int_neg_succ_of_nat`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.Number
 

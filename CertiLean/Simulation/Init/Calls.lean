@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Box
-import CertiLean.Simulation.Block.IfLowering
-import CertiLean.Simulation.Block.VoidCall
-import CertiLean.Simulation.Init.Lowering
+module
+
+public import CertiLean.Runtime.Header.Box
+public import CertiLean.Simulation.Block.IfLowering
+public import CertiLean.Simulation.Block.VoidCall
+public import CertiLean.Simulation.Init.Lowering
 
 /-!
 # Lowering of module-initializer calls
@@ -27,6 +29,8 @@ around `lean_box(0)`, is treated last: the call types of `lean_box` and
 inverts the two-call lowering, and `OkZeroFinalReturnLoweringData` recovers the terminal
 return statement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.InitializationSimulation
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.JoinedCall
-import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
+
+module
+
+public import CertiLean.Contract.JoinedCall
+public import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
 
 /-!
 # Bodies with join points, object `cases`, calls and field reads under an entry premise
@@ -42,6 +45,8 @@ externs and the `let` check `ScalarPrefix.readCheck`. All results
 hold for every program, runtime, primitive set, call relation, `let` check, shape context and
 body (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions
-import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions
+public import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
 
 /-!
 # The Clight bodies of `lean_array_get_core`, `lean_array_uget_borrowed` and `lean_array_fget_borrowed`
@@ -42,6 +44,8 @@ This module holds definitions only; `CertiLean.Contract.Rows.ArrayGet` states th
 * `ugetBorrowedFunction`: the function `lean_array_uget_borrowed`.
 * `fgetBorrowedFunction`: the function `lean_array_fget_borrowed`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ArrayGetClight
 

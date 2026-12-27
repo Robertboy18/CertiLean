@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.ClosureApplication.Shared
-import CertiLean.Simulation.Concrete.Data.Release
-import CertiLean.Simulation.Concrete.Heap.Tracked
-import CertiLean.Simulation.Concrete.Layers.ClosureApplication
-import CertiLean.Simulation.Concrete.Layers.CountedIncrement
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.Release
+public import CertiLean.Simulation.Concrete.Heap.Tracked
+public import CertiLean.Simulation.Concrete.Layers.ClosureApplication
+public import CertiLean.Simulation.Concrete.Layers.CountedIncrement
+public import CertiLean.Source.ClosureApplication.Shared
 
 /-!
 # Closure blocks under count writes, frees, and the increments and release of a shared application
@@ -39,6 +42,8 @@ holds for every program, every world and every closure, of every arity.
 
 Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

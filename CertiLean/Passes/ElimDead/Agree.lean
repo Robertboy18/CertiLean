@@ -4,7 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.ElimDead.Trace
+module
+
+public import CertiLean.Passes.ElimDead.Trace
+
+import all Init.Meta.Defs
+import all Init.Prelude
+import all Lean.Compiler.LCNF.Basic
+import all Lean.Expr
 
 /-!
 # State and environment agreement for dead-local elimination
@@ -24,6 +31,8 @@ over the `Scope.JoinNamesUsed` invariant of `CertiLean.Impure.Ready`) carries le
 information alongside `CodeReady`, with projection lemmas for every continuation and selected case
 body. `DeadCodeTrace.JoinFree` marks traces that contain no retained join.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

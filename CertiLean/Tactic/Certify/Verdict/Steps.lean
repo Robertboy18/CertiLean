@@ -4,36 +4,38 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Contract.Module
-import CertiLean.Tactic.Certify.Contract.Once
-import CertiLean.Tactic.Certify.Nat.ArithCalls
-import CertiLean.Tactic.Certify.Calls.IntArith
-import CertiLean.Tactic.Certify.Nat.AbsCalls
-import CertiLean.Tactic.Certify.Counted
-import CertiLean.Tactic.Certify.RunCheck
-import CertiLean.Tactic.Certify.Wrapper
-import CertiLean.EmitC.Calls
-import CertiLean.Tactic.Certify.Calls.OfBitVec
-import CertiLean.Tactic.Certify.Total.Option
-import CertiLean.Tactic.Certify.Total.Values
-import CertiLean.Tactic.Certify.Closure.Route
-import CertiLean.Tactic.Certify.SelfTail
-import CertiLean.EndToEnd.Certify.ArrayClosing
-import CertiLean.EndToEnd.Certify.ArrayCounted
-import CertiLean.Tactic.Certify.Covered.Route
-import CertiLean.Tactic.Certify.Covered.ReadRoute
-import CertiLean.Tactic.Certify.Warm.Module
-import CertiLean.Tactic.Certify.Covered.Contract
-import CertiLean.Tactic.Certify.Contract.Shaped
-import CertiLean.Tactic.Certify.Contract.WarmShaped
-import CertiLean.Tactic.Certify.JoinedModule
-import CertiLean.Tactic.Certify.Join.Data
-import CertiLean.Tactic.Certify.Array.Header
-import CertiLean.EndToEnd.Closing.ArrayGroundInitial
-import CertiLean.EndToEnd.Certify.ContractArray
-import CertiLean.Tactic.Certify.Nat.Closing
-import CertiLean.Tactic.Certify.Table.Route
-import CertiLean.Tactic.Certify.Once.InitCalls
+module
+
+public import CertiLean.EmitC.Calls
+public import CertiLean.EndToEnd.Certify.ArrayClosing
+public import CertiLean.EndToEnd.Certify.ArrayCounted
+public import CertiLean.EndToEnd.Certify.ContractArray
+public import CertiLean.EndToEnd.Closing.ArrayGroundInitial
+public import CertiLean.Tactic.Certify.Array.Header
+public import CertiLean.Tactic.Certify.Calls.IntArith
+public import CertiLean.Tactic.Certify.Calls.OfBitVec
+public import CertiLean.Tactic.Certify.Closure.Route
+public import CertiLean.Tactic.Certify.Contract.Module
+public import CertiLean.Tactic.Certify.Contract.Once
+public import CertiLean.Tactic.Certify.Contract.Shaped
+public import CertiLean.Tactic.Certify.Contract.WarmShaped
+public import CertiLean.Tactic.Certify.Counted
+public import CertiLean.Tactic.Certify.Covered.Contract
+public import CertiLean.Tactic.Certify.Covered.ReadRoute
+public import CertiLean.Tactic.Certify.Covered.Route
+public import CertiLean.Tactic.Certify.Join.Data
+public import CertiLean.Tactic.Certify.JoinedModule
+public import CertiLean.Tactic.Certify.Nat.AbsCalls
+public import CertiLean.Tactic.Certify.Nat.ArithCalls
+public import CertiLean.Tactic.Certify.Nat.Closing
+public import CertiLean.Tactic.Certify.Once.InitCalls
+public import CertiLean.Tactic.Certify.RunCheck
+public import CertiLean.Tactic.Certify.SelfTail
+public import CertiLean.Tactic.Certify.Table.Route
+public import CertiLean.Tactic.Certify.Total.Option
+public import CertiLean.Tactic.Certify.Total.Values
+public import CertiLean.Tactic.Certify.Warm.Module
+public import CertiLean.Tactic.Certify.Wrapper
 
 /-!
 # Steps of the certification decision
@@ -51,6 +53,8 @@ The definitions: `addResidual`, `bodyAttempt`, `ground`, `once`, `residualPath`,
 `coveredRefines`, `addFirstClaim`, `warmReasonAt`, `Last`, `contractArrayOr`,
 `contractArrayRefines`, `totalAttempt`, `moduleAttempt`, `calleeTotalAttempt`.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Ground
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground
 
 /-!
 # Calls after the caller has allocated its arguments
@@ -11,6 +14,8 @@ Keep the initialized blocks and allow any number of new blocks, with arbitrary c
 and permissions. The original globals still point to the same objects in the larger world.
 The call needs only the usual correspondence between its source state, arguments and C memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Big.FieldsRun
+
+module
+
+public import CertiLean.Contract.Big.FieldsRun
 
 /-!
 # Big numbers at a depth of nested constructor objects
@@ -38,6 +41,8 @@ bodies keep the big numbers at each depth:
   `State.BigFieldParams` arguments are `State.DeepParams` at depths `0` and `1`
   (`State.DeepParams.of_bigParams`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

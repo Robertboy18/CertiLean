@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Main.RuntimeExtension
-import CertiLean.CompCert.V318.Semantics.DeterministicExternal
+module
+
+public import CertiLean.CompCert.V318.Semantics.DeterministicExternal
+public import CertiLean.Simulation.Main.RuntimeExtension
 
 /-!
 # Clight executions that call no external function
@@ -30,6 +32,8 @@ import CertiLean.CompCert.V318.Semantics.DeterministicExternal
   `runtime` (`Steps.ofRuntimeExtension`): the runs of the silent runtime are the runs of every
   runtime that reach no external function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

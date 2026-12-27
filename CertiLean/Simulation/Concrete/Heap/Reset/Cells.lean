@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Counted.Join
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
-import CertiLean.Simulation.Concrete.Heap.DeleteReset
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.Join
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+public import CertiLean.Simulation.Concrete.Heap.DeleteReset
 
 /-!
 # The fast-arm fact at several reuse cells
@@ -59,6 +62,8 @@ lemmas are the cases `[cell]` of the lemmas here.
 
 Each holds for every frame, list of owned locals, list of cells, list of pending fields and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

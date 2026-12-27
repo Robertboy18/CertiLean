@@ -4,12 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.IsScalar
-import CertiLean.Simulation.Cases.Tag
-import CertiLean.Simulation.Concrete.Main.Inline
-import CertiLean.Simulation.Concrete.Cases.Arm
-import CertiLean.Simulation.Concrete.Laws
-import CertiLean.Simulation.Concrete.Call.Frame
+module
+
+public import CertiLean.Simulation.Cases.Tag
+public import CertiLean.Simulation.Concrete.Call.Frame
+public import CertiLean.Simulation.Concrete.Cases.Arm
+public import CertiLean.Simulation.Concrete.IsScalar
+public import CertiLean.Simulation.Concrete.Laws
+public import CertiLean.Simulation.Concrete.Main.Inline
+
+import all CertiLean.Simulation.Block.Cases
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # `lean_obj_tag` under `function_entry1`
@@ -63,6 +68,8 @@ The discriminant must be a constructor value (`ObjectTagDiscriminant`): a
 tagged scalar below `2^32`, or a heap constructor, whose tag read comes from
 the world's constructor-heap relation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer
 

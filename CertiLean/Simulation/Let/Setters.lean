@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Bindings
-import CertiLean.Simulation.Block.Call
-import CertiLean.Simulation.SelfTail.Buffered
+module
+
+public import CertiLean.Simulation.Block.Bindings
+public import CertiLean.Simulation.Block.Call
+public import CertiLean.Simulation.SelfTail.Buffered
 
 /-!
 # Runtime refinement of constructor setters and jumps
@@ -27,6 +29,8 @@ and `jumpRefinedAssignments` for the jump boundary (argument evaluation, paramet
 assignments, label transfer, join body, and the relation after `bindParams`) and by
 `referenceConstructorRefinedExternalCalls` for reference constructors.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 

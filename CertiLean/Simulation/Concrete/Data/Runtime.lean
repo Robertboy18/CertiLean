@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Layers.Includes
-import CertiLean.Simulation.Concrete.Layers.RefCount
-import CertiLean.Simulation.Concrete.Layers.ScalarSet
+module
+
+public import CertiLean.Simulation.Concrete.Layers.Includes
+public import CertiLean.Simulation.Concrete.Layers.RefCount
+public import CertiLean.Simulation.Concrete.Layers.ScalarSet
 
 /-!
 # The runtime of data-carrying bodies
@@ -22,6 +24,8 @@ of each layer is an external call of `runtime`;
 `DataRuntimeIncludes.dataRuntime` shows that `DataRuntime` meets it, and any
 further layer added on top keeps it (`DataRuntimeIncludes.lift`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,15 +3,20 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Route.CellControl
-import CertiLean.EndToEnd.Closing.Route.CellConversion
-import CertiLean.EndToEnd.Closing.Route.CellCopy
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellControl
+public import CertiLean.EndToEnd.Closing.Route.CellConversion
+public import CertiLean.EndToEnd.Closing.Route.CellCopy
 
 /-! # What the source steps of an initializer change
 
 Each step that a replay evaluates is local (`Local`): it keeps the locals and changes no object except those
 at the addresses among its arguments and the ones that it allocates.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 

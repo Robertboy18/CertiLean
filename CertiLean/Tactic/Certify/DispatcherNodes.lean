@@ -4,12 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Call.Graph
-import CertiLean.Tactic.Certify.Nat.ToIntCalls
-import CertiLean.Contract.Rows.Int.Arith
-import CertiLean.Contract.Rows.UIntOfNat
-import CertiLean.Contract.Rows.Nat.ToInt
-import CertiLean.Contract.Rows.EnumTag
+module
+
+public meta import CertiLean.Contract.Rows.EnumTag
+public meta import CertiLean.Contract.Runtime.DispatcherExternals
+public meta import CertiLean.Tactic.Certify.Nat.ToIntCalls
+
+public import CertiLean.Contract.Rows.EnumTag
+public import CertiLean.Contract.Rows.Int.Arith
+public import CertiLean.Contract.Rows.Nat.ToInt
+public import CertiLean.Contract.Rows.UIntOfNat
+public import CertiLean.Tactic.Certify.Call.Graph
+public import CertiLean.Tactic.Certify.Nat.ToIntCalls
 
 /-!
 # The nodes of the call route at the dispatcher
@@ -54,6 +60,8 @@ the root reaches (`Calls.reachedFunctions`) and the externals they call: those o
 nodes are general: one per family, for every program whose lowered file defines the functions at
 the identifiers of their rows.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Calls
 

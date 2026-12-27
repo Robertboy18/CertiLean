@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.NatCompare
+module
+
+public import CertiLean.Runtime.Header.NatCompare
 
 /-!
 # The executions of the scalar branch of `lean_uintN_of_nat`
@@ -34,6 +36,8 @@ The big branches, which call the external `lean_uintN_of_big_nat` or `lean_intN_
 `Nat` that is not a scalar, are not executed by these theorems: the source model has no step of
 the externs on such a number (`Source.Model.Prim.uintOfNat` takes `n < smallNatBound lean64`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OfNatClight
 

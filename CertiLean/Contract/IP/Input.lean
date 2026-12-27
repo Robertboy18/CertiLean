@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Array.Replicate
-import CertiLean.Contract.Scalar.Array
-import CertiLean.Contract.String.Byte
-import CertiLean.Source.Claim.IPCall
+
+module
+
+public import CertiLean.Contract.Array.Replicate
+public import CertiLean.Contract.Scalar.Array
+public import CertiLean.Contract.String.Byte
+public import CertiLean.Source.Claim.IPCall
 
 /-!
 # Reading an address or a text buffer from memory
@@ -13,6 +16,8 @@ The address helpers in `src/runtime/uv/net_addr.cpp` read four or eight
 tagged words. An IPv6 segment occupies one full object slot. The size
 in the header is checked separately from the slot loads.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model.IP
 

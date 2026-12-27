@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.ModuleEntries
-import CertiLean.Contract.Big.Results
-import CertiLean.Contract.Counted.Module
+
+module
+
+public import CertiLean.Contract.Big.Results
+public import CertiLean.Contract.Counted.Module
+public import CertiLean.Contract.ModuleEntries
 
 /-!
 # The members of a module with checked drops, from big arguments
@@ -39,6 +42,8 @@ are `MpzGhost.Framed.countedDropsBigBodiesRefineOn` and the knot is
   `Source.Model.prims` or a call of the table, which no function of the map has. It holds for every
   program and every framed ghost.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

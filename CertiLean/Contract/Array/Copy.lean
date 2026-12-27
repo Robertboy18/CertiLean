@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Empty
-import CertiLean.Contract.Array.Push
-import CertiLean.Contract.RunsBeside
+module
+
+public import CertiLean.Contract.Array.Empty
+public import CertiLean.Contract.Array.Push
+public import CertiLean.Contract.RunsBeside
 
 /-!
 # The copy of an array
@@ -61,6 +63,8 @@ An array that `markLinear` has marked is left out: its header has another word. 
 shared between threads whose last reference is given up (`m_rc = -1`): the function has then no
 result here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.RefCount
 
-@[expose] public section
+public import CertiLean.Runtime.RefCount
 
 /-!
 # Closures
@@ -24,6 +23,8 @@ The generated C allocates the closure with `lean_alloc_closure` and fills it wit
 `lean_closure_set`; `Runtime/Concrete/ClosureBlock.lean` relates the memory after those calls to
 `HeapObject.initialClosure` directly.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -1,10 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-module
-public import CertiLean.EmitC.KeyTrie
 
-@[expose] public section
+module
+
+public import CertiLean.EmitC.KeyTrie
 
 /-!
 # All entries of a key
@@ -12,6 +12,8 @@ public import CertiLean.EmitC.KeyTrie
 Module calls and closure targets can have more than one matching entry.
 A lookup preserves repeated keys and their order as well as the first hit.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.KeyTrie
 

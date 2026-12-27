@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.Ctor
+module
+
+public import CertiLean.Runtime.Concrete.Ctor
 
 /-!
 # Reads of a single-threaded constructor block
@@ -16,6 +18,8 @@ reads `1`, its 32-bit word at byte 4 is the packed header of the object's tag, `
 block size, its packed header tag reads the object's tag, and each tagged object field `n` reads
 `lean_box(n)`. This holds for all programs: it is a fact of the heap relation alone.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

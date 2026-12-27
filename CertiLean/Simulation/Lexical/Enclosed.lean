@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Lexical.Origin
-import CertiLean.Simulation.Lexical.Lowered
-import CertiLean.Simulation.Jump.Resolved
+module
+
+public import CertiLean.Simulation.Jump.Resolved
+public import CertiLean.Simulation.Lexical.Lowered
+public import CertiLean.Simulation.Lexical.Origin
 
 /-!
 # Joins in enclosed blocks
@@ -45,6 +47,8 @@ body of the function, and the declarations of the blocks that enclose it are in 
 
 All results hold for every emitted function and every join.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

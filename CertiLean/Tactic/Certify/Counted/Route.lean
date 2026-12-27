@@ -4,33 +4,42 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Closure.Everywhere
-import CertiLean.EndToEnd.Closing.FilledClosures
-import CertiLean.EndToEnd.Closing.Route.BuilderRuns
-import CertiLean.EndToEnd.Closing.Route.Callee
-import CertiLean.EndToEnd.Closing.Route.RunConstants
-import CertiLean.EndToEnd.Closing.Route.RunStatic
-import CertiLean.EndToEnd.Closing.Route.Platform
-import CertiLean.EndToEnd.Closing.Route.KernelForm
-import CertiLean.EndToEnd.Closing.Route.Table
-import CertiLean.Tactic.Certify.Answers
-import CertiLean.Tactic.Certify.Built.Claim
-import CertiLean.Tactic.Certify.Closure.Forward
-import CertiLean.Tactic.Certify.Contract.Cells
-import CertiLean.Tactic.Certify.ContractModule.Table
-import CertiLean.Tactic.Certify.Counted.Externs
-import CertiLean.Tactic.Certify.Counted.AnyMemory
-import CertiLean.Tactic.Certify.Counted.CellCalls
-import CertiLean.Tactic.Certify.Counted.CellTable
-import CertiLean.Tactic.Certify.Counted.Locks
-import CertiLean.Tactic.Certify.Counted.NumberCells
-import CertiLean.Tactic.Certify.Counted.Reader
-import CertiLean.Tactic.Certify.Counted.Total
-import CertiLean.Tactic.Certify.Held.Reader
-import CertiLean.Tactic.Certify.OwnAccount
-import CertiLean.Tactic.Certify.Route.Closures
-import CertiLean.Tactic.Certify.Route.DecimalBuilder
-import CertiLean.Tactic.Certify.Static.Initial
+module
+
+public meta import CertiLean.EndToEnd.Closing.Route.CellWord
+public meta import CertiLean.Tactic.Certify.Counted.Locks
+public meta import CertiLean.Tactic.Certify.Held.Reader
+public meta import CertiLean.Tactic.Certify.OwnAccount
+public meta import CertiLean.Tactic.Certify.Route.Decimal
+
+public import CertiLean.EndToEnd.Closing.Closure.Everywhere
+public import CertiLean.EndToEnd.Closing.FilledClosures
+public import CertiLean.EndToEnd.Closing.Route.BuilderFlag
+public import CertiLean.EndToEnd.Closing.Route.BuilderRuns
+public import CertiLean.EndToEnd.Closing.Route.Callee
+public import CertiLean.EndToEnd.Closing.Route.KernelForm
+public import CertiLean.EndToEnd.Closing.Route.Platform
+public import CertiLean.EndToEnd.Closing.Route.RunConstants
+public import CertiLean.EndToEnd.Closing.Route.RunStatic
+public import CertiLean.EndToEnd.Closing.Route.Table
+public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Built.Claim
+public import CertiLean.Tactic.Certify.Closure.Forward
+public import CertiLean.Tactic.Certify.Contract.Cells
+public import CertiLean.Tactic.Certify.ContractModule.Table
+public import CertiLean.Tactic.Certify.Counted.AnyMemory
+public import CertiLean.Tactic.Certify.Counted.CellCalls
+public import CertiLean.Tactic.Certify.Counted.CellTable
+public import CertiLean.Tactic.Certify.Counted.Externs
+public import CertiLean.Tactic.Certify.Counted.Locks
+public import CertiLean.Tactic.Certify.Counted.NumberCells
+public import CertiLean.Tactic.Certify.Counted.Reader
+public import CertiLean.Tactic.Certify.Counted.Total
+public import CertiLean.Tactic.Certify.Held.Reader
+public import CertiLean.Tactic.Certify.OwnAccount
+public import CertiLean.Tactic.Certify.Route.Closures
+public import CertiLean.Tactic.Certify.Route.DecimalBuilder
+public import CertiLean.Tactic.Certify.Static.Initial
 
 /-!
 # The counted route of certify
@@ -70,6 +79,8 @@ initial memory with the static objects of these terms (`StaticInitial.add`,
 A module with calls of the tables of standard externs has each of these theorems for every relation
 between the foreign calls and their answers (`Answers.within`). It is meta code and states no theorem
 itself. -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CountedRoute
 
@@ -133,6 +144,15 @@ def selfTail (self : Name) (declaration : LetDecl .impure) (next : Code .impure)
   | .fap name _, .return result => name == self && result == declaration.fvarId
   | _, _ => false
 
+/-- A shared setter prefix after a reuse test. The join starts with the writes
+for the fresh object, followed by the continuation common to both arms. -/
+private def sharedFill? (decl : FunDecl .impure) (code : Code .impure) :
+    Option (Code .impure × Code .impure) := do
+  let .cases (.mk _ _ _ ⟨[reuse, fresh]⟩) := code | none
+  let suffix ← RouteWitness.joinFill? decl fresh.getCode
+  guard !EmitC.SemanticBridge.caseAlternativesUseSwitch [reuse, fresh]
+  return (reuse.getCode, suffix)
+
 /-- The witness of `code` for `RouteWitness.check` in the body of `self`, whose locals have the names
 `names`, with the nodes `node?` of the uses of names: one node per construct, or the first node that
 the route has no case for. -/
@@ -155,7 +175,9 @@ partial def witness (node? : Name → Option BodyWitness) (self : Name) (names :
   | .inc _ _ _ true next | .dec _ _ _ _ _ next | .setTag _ _ next | .sset _ _ _ _ _ next
   | .uset _ _ _ next | .del _ next => return .plain (← witness node? self names next)
   | .oset _ _ _ next => return .step (.objectSet .leaf) (← witness node? self names next)
-  | .jp declaration next =>
+  | .jp declaration next => do
+      if let some (reuse, suffix) := sharedFill? declaration next then
+        return .fillJoin (← witness node? self names reuse) (← witness node? self names suffix)
       return .join (← witness node? self names declaration.value)
         (← witness node? self names next)
   | .jmp _ _ => .ok .jump
@@ -174,6 +196,8 @@ partial def witnessExpr : RouteWitness → MetaM Expr
   | .plain next => return mkApp (mkConst ``RouteWitness.plain) (← witnessExpr next)
   | .join body next =>
       return mkApp2 (mkConst ``RouteWitness.join) (← witnessExpr body) (← witnessExpr next)
+  | .fillJoin reuse next =>
+      return mkApp2 (mkConst ``RouteWitness.fillJoin) (← witnessExpr reuse) (← witnessExpr next)
   | .jump => return mkConst ``RouteWitness.jump
   | .cases arms =>
       return mkApp (mkConst ``RouteWitness.cases)
@@ -509,15 +533,25 @@ def partiallyApplied (bodies : List (Code .impure)) : List Name :=
     | .pap name _ => some name
     | _ => none).eraseDups
 
+/-- Find the first allocation whose scalar words can remain uninitialized.
+At a checked reuse join, the allocation arm ends immediately in the jump. -/
+private partial def unfilled? (code : Code .impure) : Option (Code .impure) :=
+  match code with
+  | .let d rest =>
+      if !RouteWitness.smallCheck d.value && (RouteWitness.afterFill? true d rest).isNone then
+        some code
+      else unfilled? rest
+  | .jp decl rest =>
+      unfilled? decl.value <|> unfilled? (((sharedFill? decl rest).map Prod.fst).getD rest)
+  | .cases cs => cs.alts.toList.findSome? fun arm => unfilled? arm.getCode
+  | _ => (RouteWitness.rest? code).bind unfilled?
+
 /-- The reason why a module that reads scalar fields cannot have the member `declaration`: the first
 constructor with a `size_t` field or more than 7 scalar bytes (`RouteWitness.smallCheck`), whose scalar
 area the following setters do not finish initializing. None when it has no such constructor. -/
 def wideConstructor? (declaration : Decl .impure) : Option String := do
   let .code code := declaration.value | none
-  let node ← firstNode? (fun
-    | .let node rest =>
-        !RouteWitness.smallCheck node.value && (RouteWitness.afterFill? true node rest).isNone
-    | _ => false) code
+  let node ← unfilled? code
   return s!"the counted route has no case for a constructor with a `size_t` field or more than 7 \
     scalar bytes beside reads of scalar fields, in {declaration.name}: \
     {codeText (localNames declaration code) node}"
@@ -832,6 +866,12 @@ partial def rejectedNodes
     | .plain next, .sset _ _ _ _ _ rest
     | .plain next, .uset _ _ _ rest | .plain next, .del _ rest =>
         return (← node (.plain .leaf)) ++ (← rejectedNodes accepts next env rest)
+    | .fillJoin again next, .jp declaration rest =>
+        let some (reuse, suffix) := sharedFill? declaration rest | return [code]
+        let failures := (← rejectedNodes accepts again (declaration :: env) reuse) ++
+          (← rejectedNodes accepts next env suffix)
+        if failures.isEmpty && !(← accepts witness env code) then return [code]
+        return failures
     | .join body next, .jp declaration rest =>
         return (← node (.join .leaf .leaf)) ++
           (← rejectedNodes accepts body env declaration.value) ++
@@ -2292,8 +2332,22 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
     let name := ns ++ `initializer_runs
     discard <| hooks.addTheorem name (← inferType proof) proof
       "Given the successful source replay, the initializer calls and stores establish the reader."
+    let evaluated := withSourceRun do
+      let start ← Answers.constE name
+      let ordinary := save (mkApp start trueE)
+      let some q := platform? evaluation cells | return ← ordinary
+      let .forallE _ premise _ _ ← inferType start | return ← ordinary
+      let some (_, check, _) := premise.eq? | return ← ordinary
+      unless check.isAppOfArity ``CellBuilder.check 6 do return ← ordinary
+      -- A fixed answer suffices for the whole sequence, including stored closures.
+      -- Try both answers only when the direct check cannot resolve the platform query.
+      attemptOr ordinary (limits := false) fun error => do
+        stepFails (ns.str "source run of the initializers") error
+        let both := mkAppN (mkConst ``CellReplay.builders_of_both)
+          (#[toExpr q] ++ check.getAppArgs ++ #[trueE, trueE])
+        save (mkApp start both)
     return ← FilledClaims.inScope {
-      evaluated := withSourceRun do save (mkApp (← Answers.constE name) trueE)
+      evaluated
       platform := targetReplay (Answers.constE name) }
   -- A plan fixes the addresses and objects of ground statics. Where it is optional,
   -- keep the ordinary ground route unless it enables a checked source run, which the

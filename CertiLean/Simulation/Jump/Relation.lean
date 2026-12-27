@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Literal
+module
+
+public import CertiLean.ToClight.Literal
 
 /-!
 # Runtime refinements for constructors and jumps
@@ -21,6 +23,8 @@ CompCert separation obligations for sequential join assignments.
 `preserveFVarReadByDistinctAssignment` shows that an assignment preserves a captured
 local read when the generated C names differ.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 

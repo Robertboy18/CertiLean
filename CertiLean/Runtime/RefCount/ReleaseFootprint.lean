@@ -3,10 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-module
-public import CertiLean.Runtime.RefCount.ReleaseReady
 
-@[expose] public section
+module
+
+public import CertiLean.Runtime.RefCount.ReleaseReady
 
 /-!
 # The footprint of a release cascade
@@ -31,6 +31,8 @@ and in the heap, so an object of `rest` keeps at least one count through the rel
 All statements hold for every state, every pair of worklists, every pair of flags `closures` and
 `bigs` and every run; no example is special-cased.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

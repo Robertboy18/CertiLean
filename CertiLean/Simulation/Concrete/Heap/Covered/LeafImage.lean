@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Covered.LeafModule
-import CertiLean.Simulation.Concrete.Heap.Covered.ReadImage
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.LeafModule
+public import CertiLean.Simulation.Concrete.Heap.Covered.ReadImage
 
 /-!
 # Covered calls with big-number leaves on the arguments of a heap image
@@ -24,6 +27,8 @@ all programs:
   call of the module is matched, at every call continuation, by the call of the generated
   function, which returns a related value in a world extending the first.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

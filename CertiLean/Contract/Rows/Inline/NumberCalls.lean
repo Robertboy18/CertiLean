@@ -4,12 +4,20 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.Compare
-import CertiLean.Contract.Rows.Inline.IntArith
-import CertiLean.Contract.Rows.Inline.NatArith
-import CertiLean.Contract.Rows.Inline.ObjectReads
-import CertiLean.Contract.Rows.Inline.Step
-import CertiLean.Contract.Rows.Nat.AbsClosing
+module
+
+public meta import CertiLean.Contract.Rows.Inline.Compare
+public meta import CertiLean.Contract.Rows.Inline.IntArith
+public meta import CertiLean.Contract.Rows.Inline.NatArith
+public meta import CertiLean.Contract.Rows.Inline.ObjectBodies
+public meta import CertiLean.Contract.Rows.Nat.AbsClosing
+
+public import CertiLean.Contract.Rows.Inline.Compare
+public import CertiLean.Contract.Rows.Inline.IntArith
+public import CertiLean.Contract.Rows.Inline.NatArith
+public import CertiLean.Contract.Rows.Inline.ObjectReads
+public import CertiLean.Contract.Rows.Inline.Step
+public import CertiLean.Contract.Rows.Nat.AbsClosing
 
 /-!
 # The claims of the number functions that call the arithmetic of `lean.h`
@@ -21,6 +29,8 @@ import CertiLean.Contract.Rows.Nat.AbsClosing
 * `pred_refines`: `lean_nat_pred`, on every natural number. It calls `lean_nat_sub` on its argument
   and `lean_box(1)`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

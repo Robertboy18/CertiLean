@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.TypeTable
-import CertiLean.Contract.HeaderCountedShaped
+module
+
+public import CertiLean.Contract.HeaderCountedShaped
+public import CertiLean.Simulation.Concrete.Heap.TypeTable
 
 /-!
 # The typed claim of the contract shaped route
@@ -30,6 +32,8 @@ constructors, and no theorem says that the table is the typing of those types, s
 typing is trusted. At the empty table `TypeTable.Covers` holds and `ParametersOfTypes` holds of no
 argument, so the claim is vacuous there.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

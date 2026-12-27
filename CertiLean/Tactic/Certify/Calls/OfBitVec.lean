@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.OfBitVec
-import CertiLean.Tactic.Certify.Calls
+
+module
+
+public import CertiLean.EndToEnd.Closing.OfBitVec
+public import CertiLean.Tactic.Certify.Calls
 
 /-!
 # The `ofBitVec` conversions of the counted route
@@ -17,6 +20,8 @@ their kinds with the program facts of each (`Contract.OfBitVec.MkSlice.lp64`), a
 module (`RouteFunctions.withConversions`). The other routes select no conversion
 (`noOfBitVecSelection`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.Calls
 

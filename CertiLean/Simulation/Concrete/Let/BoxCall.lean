@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Inline
-import CertiLean.Simulation.Concrete.Layers
-import CertiLean.Simulation.Let.BoxLowering
+module
+
+public import CertiLean.Simulation.Concrete.Inline
+public import CertiLean.Simulation.Concrete.Layers
+public import CertiLean.Simulation.Let.BoxLowering
 
 /-!
 # Concrete scalar-boxing calls
@@ -14,6 +16,8 @@ import CertiLean.Simulation.Let.BoxLowering
 The generated argument, the helper outcome and the assignment of a scalar-boxing
 call on the concrete model.
 -/
+
+@[expose] public section
 
 /-!
 ## World-indexed generated arguments for scalar boxing

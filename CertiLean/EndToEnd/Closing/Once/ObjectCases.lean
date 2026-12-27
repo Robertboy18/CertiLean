@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Once.ObjectNested
+module
+
+public import CertiLean.EndToEnd.Closing.Once.ObjectNested
 
 /-!
 # Object once reads in the arms of byte `cases`, from the initial memory
@@ -19,6 +21,8 @@ once reads, at depth 1 for initializers that refine their source runs
 
 This holds for every program certify accepts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Claim.ObjectCall
-import CertiLean.Simulation.Claim.TotalNat
+module
+
+public import CertiLean.EndToEnd.Claim.ObjectCall
+public import CertiLean.Simulation.Claim.TotalNat
 
 /-!
 # Lean source → C correctness on immediate arguments, in every runtime interface
@@ -40,6 +42,8 @@ interface `runtime.silent` (`Concrete.Runtime.Interface.silent`, no external cal
   `Concrete.Runtime.BodyProfile.everyRuntime`, which has no fact of a layer of the runtime, holds at
   `runtime.silent` (`Tactic.Certify.calleeNatTotalTheorem?`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

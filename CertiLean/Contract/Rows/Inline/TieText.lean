@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.ObjectsTie
-import CertiLean.Tactic.Certify.Scalar.ArrayCall
-import CertiLean.Contract.Rows.Inline.Claim
+module
+
+public import CertiLean.Contract.ObjectsTie
+public import CertiLean.Contract.Rows.Inline.Claim
+public import CertiLean.Tactic.Certify.Scalar.ArrayCall
 
 /-!
 # The tie of an inline claim, as text
@@ -22,6 +24,8 @@ The conditions fall in two groups, as for the claims of modules. The conditions 
 caller are premises. The tie of the big numbers (`MpzTied`), which only says what the ghost is,
 belongs to the scope.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

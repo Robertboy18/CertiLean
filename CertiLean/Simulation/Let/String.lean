@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Let.Literal
+module
+
+public import CertiLean.Simulation.Let.Literal
 
 /-!
 # String-literal lets
@@ -13,6 +15,9 @@ The string-global obligations of a generated function: every string registered i
 its final string table occurs as its global in the assembled program and has an
 evaluable address.
 -/
+
+@[expose] public section
+
 /-!
 ## Registered literal-string addresses
 

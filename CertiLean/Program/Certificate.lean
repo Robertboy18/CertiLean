@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.ModuleInitializer
-import CertiLean.Program.Unit
-import CertiLean.Program.Assemble
-import CertiLean.ToClight.Strings
+module
+
+public import CertiLean.Program.Assemble
+public import CertiLean.Program.ModuleInitializer
+public import CertiLean.Program.Unit
+public import CertiLean.ToClight.Strings
 
 /-!
 # The complete-program certificate
@@ -28,6 +30,8 @@ that the file only declares is a function of the declared type (`Certificate.dec
 external declarations, and `AssembledFunctionRegistryResolution` resolves emitted
 functions while keeping them linked to the final string table.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.LeanObjectTagClight
 

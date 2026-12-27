@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Deterministic
-import CertiLean.Simulation.Concrete.Inline
+module
+
+public import CertiLean.CompCert.V318.Semantics.Deterministic
+public import CertiLean.Simulation.Concrete.Inline
 
 /-!
 # Determinism of the concrete Clight steps
@@ -15,6 +17,8 @@ satisfy `ClightSemantics.StepFunctional`, so a step of the concrete model from a
 no external function is deterministic (`ClightSemantics.Step.unique`), in particular a step from a
 state of a call of a function with a call-free body (`ClightSemantics.CallFreeState.step_unique`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Laws
 

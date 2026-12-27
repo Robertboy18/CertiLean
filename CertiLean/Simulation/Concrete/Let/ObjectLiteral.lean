@@ -4,7 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Entry
+module
+
+public import CertiLean.Simulation.Concrete.Entry
+
+import all CertiLean.Program.Assemble
+import all CertiLean.Simulation.Block.Locals
+import all CertiLean.Simulation.Locals.Declared
 
 /-!
 # Concrete object-literal lets
@@ -24,6 +30,8 @@ Let/BigNat.lean, Let/String.lean and Let/Word.lean build an `ObjectLiteralLetExe
 their exact call executions (`CstrNaturalLetExecution.toObjectLiteral`,
 `StringLetExecution.toObjectLiteral`) and use the theorems here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -183,7 +191,7 @@ theorem finalState_variables
 After the call and the assignment, the newly bound object is readable through
 the let's generated Clight local.
 -/
-noncomputable def capturedRead
+@[no_expose] noncomputable def capturedRead
     (execution :
       ObjectLiteralLetExecution program runtime projectionIds locals temps
         allocation sourceState evaluatedState sourceValue initialMemory

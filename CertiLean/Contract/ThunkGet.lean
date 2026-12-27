@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Array.Get
+
+module
+
+public import CertiLean.Contract.Array.Get
 
 /-!
 # The contract of `lean_thunk_get_own` on a forced thunk
@@ -27,6 +30,8 @@ contract.
   field, the model returns a result that the rule admits.
 * The contract row of `thunkGetEntry` for `Thunk.get` (`@[contract_row]`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

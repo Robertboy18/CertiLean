@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.HolderReadsCheck
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
-import CertiLean.Simulation.Concrete.Heap.HolderScalarReads
+module
+
+public import CertiLean.Simulation.Concrete.Body.HolderReadsCheck
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
+public import CertiLean.Simulation.Concrete.Heap.HolderScalarReads
 
 /-!
 # The check of the field reads of a holder with scalar field reads
@@ -22,6 +24,8 @@ that check such reads, with their soundness, for every list of `let`s:
   a multiple of its width and below `2 ^ 32` bytes; so they are a `HolderScalarReads` whose pairs,
   locals and indices are those of the object reads (`holderScalarReadsChecked_sound`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

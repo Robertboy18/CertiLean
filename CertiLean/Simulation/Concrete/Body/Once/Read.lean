@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Frame
+module
+
+public import CertiLean.Simulation.Concrete.Call.Frame
 
 /-!
 # Once cells: the warm cells of extracted closed terms
@@ -49,6 +51,8 @@ unchanged. `WarmCellRead.closedConstantRead`: such a read is the `stored` case o
 the calls of the names with a stored value by `WarmCellRead` and every other call by
 `primitives.call`, as `Primitives.withGroundStatics` does for ground statics.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

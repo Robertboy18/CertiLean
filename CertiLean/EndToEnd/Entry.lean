@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Program.ZeroParameterMain
-import CertiLean.CompCert.V318.Concrete.Link
-import CertiLean.Source.ClaimExternal
+
+module
+
+public import CertiLean.CompCert.V318.Concrete.Link
+public import CertiLean.Program.ZeroParameterMain
+public import CertiLean.Source.ClaimExternal
 
 /-!
 # The `int (void)` entry that calls one function, run from every initial state
@@ -42,6 +45,8 @@ The entry is appended, so every definition of `program` keeps its block and the 
 program and appended definition); the run of the call in `program` moves to the entry program
 along it (`StepRelocation.finalState_of_steps`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete
 

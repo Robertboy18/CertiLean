@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ScalarRow
-import CertiLean.Simulation.Concrete.RootEntry
-import CertiLean.Source.Model
+module
+
+public import CertiLean.EndToEnd.ScalarRow
+public import CertiLean.Simulation.Concrete.RootEntry
+public import CertiLean.Source.Model
 
 /-!
 # From a top-half source run to a Clight call
@@ -26,6 +28,8 @@ The `Option UInt32` examples pass `optionArgs o`, which points into the heap of
 `(objectSource o).1`; their specifications ask that the caller's heap extend it (`OptionHeld`).
 Every example's source run is in the closed model of its recorded program, `closedPrims program`.
 -/
+
+@[expose] public section
 
 open Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

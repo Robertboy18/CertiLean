@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Ready.Labels
-import CertiLean.EmitC.Ready.Joins
-import CertiLean.EmitC.Ready.Objects
-import CertiLean.EmitC.Ready.Returns
+module
+
+public import CertiLean.EmitC.Ready.Joins
+public import CertiLean.EmitC.Ready.Objects
+public import CertiLean.EmitC.Ready.Returns
+public import CertiLean.ToClight.Ready.Labels
 
 /-!
 # Static readiness for a function section
@@ -20,6 +22,8 @@ closure calls, reference constructors, and scalar boxing results, together
 with return-representation agreement. This module checks and packages them
 once for every generated-C certificate.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.FunctionSectionReadiness
 

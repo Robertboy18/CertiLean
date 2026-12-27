@@ -4,9 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.Basic
-import CertiLean.Contract.Rows.Claim
-import CertiLean.Contract.Rows.Generate.FloatModel
+module
+
+public meta import CertiLean.Contract.Rows.Generate.Float
+public meta import Lean
+
+public import CertiLean.Contract.Rows.Claim
+public import CertiLean.Contract.Rows.Generate.FloatModel
+public import CertiLean.Simulation.Rows.Basic
 
 /-!
 # The header theorems of the floating-point operations of `lean.h`, from one text per format
@@ -43,6 +48,8 @@ The proofs use the lemmas of `Tactic.Header.LeanF` and `B` that `float_model_the
 `B.ofBits_add`, `B.equal_eq_beq`, …). The generated text names the constants of the concrete model
 by their full names and is not hygienic.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Header.Generate
 

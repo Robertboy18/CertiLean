@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Int.DivisionBig
-import CertiLean.Contract.Rows.Nat.ArithRun
+module
+
+public import CertiLean.Contract.Rows.Int.DivisionBig
+public import CertiLean.Contract.Rows.Nat.ArithRun
 
 /-!
 # The call runs of the `Int` arithmetic of `lean.h` for the source steps, under the contracts
@@ -49,6 +51,8 @@ every number of arguments:
 `IntArithBig.intNeg_callReturn`, `IntArithBig.intBinary_callReturn` and
 `IntArithBig.DivisionTargets.callReturn` give `returns` (`IntArithRun.Slice.returnsEval`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntArithRun
 

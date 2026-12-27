@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.BodyReady
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.BodyReady
 
 /-!
 # Checked calls of callees that apply closures
@@ -22,6 +25,8 @@ derives that node from the decidable call check of the body validator (`BodyModu
 All results hold for every program, runtime, module, closure map and body.
 Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

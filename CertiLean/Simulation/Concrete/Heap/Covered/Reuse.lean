@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Reset.ReuseEntry
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Reset.ReuseEntry
 
 /-!
 # The covered run of a `resetjp` block whose body is a reuse switch
@@ -36,6 +38,8 @@ steps are in `CertiLean.Simulation.Concrete.Heap.Reset.ReuseEntry`.
 The run of the whole block, from the reset switch to the body of `resetjp`, is in
 `CertiLean.Simulation.Concrete.Heap.Covered.ResetEntry`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

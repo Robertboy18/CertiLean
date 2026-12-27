@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Boundary
-import CertiLean.Simulation.Concrete.Layers.RefCountLinkReady
-import CertiLean.Simulation.Concrete.Data.ReleaseFields
+module
+
+public import CertiLean.Simulation.Concrete.Data.ReleaseFields
+public import CertiLean.Simulation.Concrete.Heap.Boundary
+public import CertiLean.Simulation.Concrete.Layers.RefCountLinkReady
 
 /-!
 # The linked release premise from the heap relation
@@ -20,6 +22,8 @@ link encoding places every block below the frontier under `2 ^ 48`. The other bl
 memory, such as the locals of the generated frame, are not constrained, and the linked run keeps
 them (`HeapBoundary.coldRelease_linked`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

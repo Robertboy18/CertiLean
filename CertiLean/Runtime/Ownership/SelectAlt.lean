@@ -5,10 +5,10 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Impure.Semantics
-import all Lean.Compiler.LCNF.Basic
 
-@[expose] public section
+public import CertiLean.Impure.Semantics
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The alternative that `selectAlt?` selects
@@ -21,6 +21,8 @@ alternative. These lemmas give the alternative together with that fact about its
 * `selectAlt?_alt`: the code that `selectAlt? tag` selects is the code of an alternative that is
   the default alternative or a constructor alternative of tag `tag`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

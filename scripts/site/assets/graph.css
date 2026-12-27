@@ -1,0 +1,99 @@
+/* The call graph remains scrollable and every box remains a link without JavaScript. */
+main.wide:has(.full-map) { max-width: 1460px; }
+.call-map {
+  color: var(--ink, #193139);
+  background: #fff;
+  border: 1px solid var(--rule, #cfddde);
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 1rem 0 .7rem;
+  font-size: .925rem;
+}
+.call-map [hidden] { display: none !important; }
+.dep-controls, .dep-find, .dep-zoom { display: flex; gap: .4rem; align-items: center; }
+.dep-controls { justify-content: space-between; flex-wrap: wrap; padding: .75rem; }
+.dep-find { flex: 1 1 18rem; min-width: 0; }
+.dep-find label { font-weight: 650; }
+.call-map button, .dep-find select, .dep-find input {
+  border: 1px solid #c2d1d6;
+  border-radius: 7px;
+  background: #fff;
+  color: #16353d;
+  padding: .4rem .65rem;
+  min-height: 2.4rem;
+  font: inherit;
+}
+.call-map button { cursor: pointer; font-weight: 560; }
+.call-map button:hover { border-color: #31795e; color: #075d4a; background: #eff8f4; }
+.call-map button:disabled { cursor: default; color: #657982; border-color: #e0e7e9; background: #f6f8f9; }
+.call-map :focus-visible { outline: 3px solid #28765e; outline-offset: 2px; }
+.dep-find input { flex: 1; min-width: 5rem; max-width: 20rem; }
+.dep-zoom output { font-variant-numeric: tabular-nums; text-align: center; min-width: 3.1rem; }
+.dep-zoom button[aria-label] { font-size: 1.18rem; line-height: 1; min-width: 2.4rem; }
+.dep-options { display: flex; align-items: center; justify-content: space-between; flex: 1 0 100%;
+  flex-wrap: wrap; gap: .4rem; padding-top: .25rem; font-size: .94em; }
+.dep-options label { display: flex; align-items: center; gap: .45rem; }
+.dep-options input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: #16664e; }
+.dep-totals { color: #385562; font-variant-numeric: tabular-nums; }
+#dep-status { overflow-wrap: anywhere; border-block: 1px solid #dce5e8; margin: 0; padding: .55rem .85rem; font-size: .92em; }
+#dep-status a { font-weight: 650; }
+.call-map .graphwrap {
+  overflow: auto;
+  max-height: clamp(21rem, 60vh, 40rem);
+  background: #f4f8f9;
+  scrollbar-color: #76939e #eaf1f3;
+  scrollbar-gutter: stable;
+}
+.full-map .graphwrap { max-height: clamp(22rem, 69vh, 54rem); }
+.call-map .graphwrap:focus-visible { outline-offset: -3px; }
+.call-map .dep-controls:not([hidden]) ~ .graphwrap { cursor: grab; user-select: none; }
+.call-map .dep-controls:not([hidden]) ~ .graphwrap.dragging { cursor: grabbing; }
+.call-map svg.depgraph { display: block; min-width: 0; height: auto; max-width: none; margin-inline: auto; }
+.depgraph a { cursor: pointer; text-decoration: none; }
+.depgraph a.isolated > rect:first-of-type { stroke-dasharray: 5 3; }
+.depgraph.filtered path[data-open="0"] { display: none; }
+.depgraph a:hover > rect:first-of-type,
+.depgraph a:focus-visible > rect:first-of-type { stroke: #075d4a; stroke-width: 3; }
+.depgraph path[data-from]:hover { stroke: #335866; stroke-width: 3; }
+.depgraph.tracing path[data-from] { stroke: #d4e1e5; }
+.depgraph.tracing a:not([data-related]) > rect:first-of-type { fill: #f4f8f9; stroke: #d3e1e4; }
+.depgraph.tracing a:not([data-related]) > text { fill: #50646c; }
+.depgraph.tracing a:not([data-related]) > rect[data-category] { opacity: .42; }
+.depgraph.tracing path[data-flow="from"] { stroke: #09644e; stroke-width: 3; }
+.depgraph.tracing path[data-flow="to"] { stroke: #2458a2; stroke-width: 3; stroke-dasharray: 8 3; }
+.depgraph a[data-related] > rect:first-of-type { stroke-width: 3; stroke-dasharray: none; }
+.depgraph a[data-related="to"] > rect:first-of-type { stroke: #2458a2; fill: #eef5ff; }
+.depgraph a[data-related="from"] > rect:first-of-type { stroke: #09644e; fill: #e7f7ed; }
+.depgraph a[data-related="both"] > rect:first-of-type { stroke: #57438a; fill: #f5f0ff; }
+.depgraph a[data-related="self"] > rect:first-of-type { stroke: #12343c; fill: #12343c; }
+.depgraph a[data-related="self"] text { fill: #fff; }
+.dep-info { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); padding: .75rem; gap: .75rem; scroll-margin-top: 6rem; }
+.dep-info strong { display: block; margin-bottom: .35rem; }
+.dep-info strong::before { content: ""; display: inline-block; width: 1.7rem; vertical-align: middle; margin-right: .4rem; }
+.dep-info .dep-from strong::before { border-top: 3px solid #09644e; }
+.dep-info .dep-to strong::before { border-top: 3px dashed #2458a2; }
+.dep-info ul { list-style: none; margin: 0; padding: .2rem; max-height: 10rem; overflow: auto; }
+.dep-info li + li { margin-top: .3rem; }
+.dep-info button { overflow-wrap: anywhere; display: flex; justify-content: space-between; gap: .4rem; width: 100%; text-align: left; }
+.dep-info button span { color: #4d6570; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dep-index { scroll-margin-top: 6rem; }
+.dep-index pre { max-height: 25rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dep-index a { text-decoration-thickness: 1px; }
+@media (max-width: 760px) {
+  .dep-controls { gap: .65rem; }
+  .dep-find { flex-basis: 100%; flex-wrap: wrap; }
+  .dep-find label { width: 100%; }
+  .dep-find input { font-size: 1rem; max-width: none; }
+  .dep-zoom { flex-wrap: wrap; }
+  .dep-zoom button { padding-inline: .5rem; }
+  .dep-info { grid-template-columns: minmax(0,1fr); }
+  .dep-info button { min-height: 2.65rem; }
+  .dep-info ul { max-height: 8.5rem; }
+  .call-map .graphwrap { max-height: 55vh; }
+  .dep-index pre { padding-inline: 0; }
+}
+@media print {
+  .call-map .dep-controls, .call-map .dep-info, #dep-status { display: none; }
+  .call-map .graphwrap { max-height: none; overflow: visible; }
+  .call-map svg.depgraph { width: 100% !important; }
+}

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Main.Header
-import CertiLean.Simulation.Concrete.State
-import CertiLean.Simulation.Main.Tail
+module
+
+public import CertiLean.Simulation.Concrete.Main.Header
+public import CertiLean.Simulation.Concrete.State
+public import CertiLean.Simulation.Main.Tail
 
 /-!
 # Concrete generated-main results
@@ -15,6 +17,8 @@ The callback's result at generated `main`: the state relation with a reserved ca
 frame, its preservation, the `IO.Result` representation and its assignment to
 `res`, and the shapes of a source main result.
 -/
+
+@[expose] public section
 
 /-!
 ## Source-state to concrete-memory constructor correspondence

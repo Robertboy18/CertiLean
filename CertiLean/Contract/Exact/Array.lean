@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Empty
-import CertiLean.Contract.Array.Replicate
-import CertiLean.Contract.Array.Size
-import CertiLean.Contract.Array.Writes
-import CertiLean.Contract.Exact.Counts
+module
+
+public import CertiLean.Contract.Array.Empty
+public import CertiLean.Contract.Array.Replicate
+public import CertiLean.Contract.Array.Size
+public import CertiLean.Contract.Array.Writes
+public import CertiLean.Contract.Exact.Counts
 
 /-!
 # The contracts of the array functions have one outcome
@@ -18,6 +20,8 @@ allocations. The contract of a write that copies a shared array has two kinds of
 write on a copy. No call is of both kinds, since the first is for an array with one reference
 (`AfterCopy.not_write`, `AfterCopy.not_push`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Rows.WarmBinary.Execute
-import CertiLean.Tactic.Certify.Arithmetic.WarmResult
-import CertiLean.EndToEnd.Closing.Once
+
+module
+
+public import CertiLean.Contract.Rows.WarmBinary.Execute
+public import CertiLean.EndToEnd.Closing.Once
+public import CertiLean.Tactic.Certify.Arithmetic.WarmResult
 
 /-!
 # Total correctness of the `Int` scaling wrappers at the dispatcher
@@ -19,6 +22,8 @@ determinism of the Clight system at the dispatcher from the stop continuation. T
 `WarmBinary.Ready.execute` on `Scale.Op.computes`, the `Computes` theorem of that function on small
 operands with a small result.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.Scale
 open Lean Lean.Compiler.LCNF

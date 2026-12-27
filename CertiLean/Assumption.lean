@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean
 
-@[expose] public section
+public import Lean
 
 /-!
 # Stated assumptions
@@ -40,6 +39,8 @@ certificate that uses it. An assumption must be true. Fixpoint equations of `par
 definitions, the purity of pointer equality and the determinism of concurrent code are never
 assumed.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Assumption
 
@@ -86,7 +87,8 @@ initialize registerBuiltinAttribute {
     let `(attr| certilean_assumption $witness:ident) := stx
       | throwUnsupportedSyntax
     let witness ← realizeGlobalConstNoOverloadWithInfo witness
-    let env ← getEnv
+    -- Inspect the original witness. The exported interface can hide a theorem as an axiom.
+    let env := (← getEnv).setExporting false
     let some info := env.find? decl
       | throwError "{decl} is not a declaration"
     unless info matches .defnInfo _ do

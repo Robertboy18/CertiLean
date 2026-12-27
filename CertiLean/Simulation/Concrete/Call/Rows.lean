@@ -4,14 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Header
-import CertiLean.Simulation.Rows.UInt16
-import CertiLean.Simulation.Rows.UInt32
-import CertiLean.Simulation.Rows.UInt64
-import CertiLean.Simulation.Rows.USize
-import CertiLean.Simulation.Rows.Bool
-import CertiLean.Contract.Rows.FloatCast
-import CertiLean.Simulation.Rows.SignedWord
+module
+
+public import CertiLean.Contract.Rows.FloatCast
+public import CertiLean.Simulation.Rows.Bool
+public import CertiLean.Simulation.Rows.SignedWord
+public import CertiLean.Simulation.Rows.UInt16
+public import CertiLean.Simulation.Rows.UInt32
+public import CertiLean.Simulation.Rows.UInt64
+public import CertiLean.Simulation.Rows.USize
+public import CertiLean.Source.Header
 
 /-!
 # The table bodies of the header rows
@@ -40,6 +42,8 @@ definition of its `lean.h` function (`UIntHeaderClight`) and the header theorem 
   (by `rfl`), and `rowBodyOf? name`, the body of an extern, with `rowBodyOf?_row`: its row is
   `Source.rowOf? name`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Header
 

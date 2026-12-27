@@ -4,8 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Elab.Tactic.ElabTerm
-import CertiLean.Base.Attributes
+module
+
+public meta import Lean.Elab.Tactic.ElabTerm
+public meta import Lean.Meta.Tactic.Cases
+public meta import Lean.Meta.Tactic.Subst
+
+public import CertiLean.Base.Attributes
+public import Lean.Elab.Tactic.ElabTerm
+public import Lean.Meta.Tactic.Cases
+public import Lean.Meta.Tactic.Subst
 
 /-!
 # Inverting successful monadic lowerings
@@ -25,6 +33,8 @@ simp set `lower_monad_simps` and evaluates single steps with
 `lower_step_simps` (both registered in `Tactic/Attributes`); this module tags
 the lemmas it proves and the core lemmas it needs into those sets.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.LoweringCases
 

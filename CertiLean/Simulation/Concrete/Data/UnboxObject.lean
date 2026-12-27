@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Exact.Scalar
-import CertiLean.Contract.Scalar.Unbox
-import CertiLean.Simulation.Concrete.Data.Box
-import CertiLean.Simulation.Concrete.Data.CallAssign
-import CertiLean.Simulation.Concrete.Data.Unbox
+
+module
+
+public import CertiLean.Contract.Exact.Scalar
+public import CertiLean.Contract.Scalar.Unbox
+public import CertiLean.Simulation.Concrete.Data.Box
+public import CertiLean.Simulation.Concrete.Data.CallAssign
+public import CertiLean.Simulation.Concrete.Data.Unbox
 
 /-!
 # Unboxing a `UInt64`, a `USize`, a `Float` or a `Float32`
@@ -30,6 +33,8 @@ header:
 * `LocatedEntryRelation.objectUnboxLetSimulation`: the step of the `let` for every result relation,
   the case of `LocatedEntryRelation.unboxLetSimulationOf` at these types.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

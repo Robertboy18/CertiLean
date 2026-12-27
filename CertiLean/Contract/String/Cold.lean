@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.String.Byte
+module
+
+public import CertiLean.Contract.String.Byte
 
 /-!
 # The contracts of the slow paths of the fast UTF-8 reads
@@ -25,6 +27,8 @@ Neither changes the memory. The models that meet the contracts are in `stringGet
 `stringNextCold_rule`. `first_ascii` and `size_of_first` connect the two halves of the inline
 functions with the decoder of Lean.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

@@ -1,9 +1,17 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.NameCall
+
+module
+
+public import CertiLean.Source.Claim.NameCall
+
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-! # Source tests on borrowed strings -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

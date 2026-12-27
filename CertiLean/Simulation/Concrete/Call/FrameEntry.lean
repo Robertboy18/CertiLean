@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.InitMem.Preserved
-import CertiLean.Simulation.Concrete.Call.Frame
-import CertiLean.Simulation.Concrete.HeapImage
+module
+
+public import CertiLean.Program.InitMem.Preserved
+public import CertiLean.Simulation.Concrete.Call.Frame
+public import CertiLean.Simulation.Concrete.HeapImage
 
 /-!
 # The complete-program frame across a call
@@ -25,6 +27,8 @@ program and runtime:
   blocks valid in the initialized memory, as the `reserved` blocks of a framed callee
   (`State.PreservesReservedBlocks`), keeps the memory baseline.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Global
 

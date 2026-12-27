@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.LetCall
-import CertiLean.Simulation.Concrete.HeapImage
-import CertiLean.Source.Model
+module
+
+public import CertiLean.Simulation.Concrete.Data.LetCall
+public import CertiLean.Simulation.Concrete.HeapImage
+public import CertiLean.Source.Model
 
 /-!
 # Calls between the declarations of one module
@@ -92,6 +94,8 @@ caller's frame and `post` at the outcome's world, the source state after the cal
 after the call, and keeps every block of a set that the caller's world avoids;
 `LetCallOutcome.nonempty_of_callRun_of_avoids` is its instance at an internal callee.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

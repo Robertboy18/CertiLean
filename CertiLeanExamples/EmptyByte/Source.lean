@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Unit
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Program.Unit
+public import CertiLean.Base.Kernel
 
 /-!
 # A one-declaration module: a function out of `Empty`
@@ -33,6 +35,8 @@ limit and C text. This is the emitter bridge for this module: the
 kernel-checked certificates in `CertiLeanExamples.EmptyByte` are stated over the
 recorded data.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.EmptyByte
 
@@ -107,7 +111,7 @@ runtime by the bridge check.
 def recording : Recording where
   moduleName
   declarationNames
-  environment := .ofView environment [``emptyByte]
+  environment := .ofView { environment with isModule := true } [``emptyByte]
   localDeclarations := #[declaration]
   internalized := {
     declarations := #[internalDeclaration]

@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Locals.Params
+module
+
+public import CertiLean.Simulation.Locals.Params
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Generated-local stores at jumps
@@ -29,6 +33,8 @@ assignment at a time across stores to locals with other names, lowering and temp
 bookkeeping, the `lean_box(0)` call and the parameter store itself. As a result, every
 source local readable after the assignment keeps an exact generated-Clight read.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated-local allocation at an entry
@@ -289,7 +295,7 @@ def ofEmission
 Re-index an exact destination after lowering changes only temporary or
 string-table bookkeeping and leaves the generated local list unchanged.
 -/
-def rebaseLoweringState
+@[no_expose] def rebaseLoweringState
     {primitives : Runtime.Primitives}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}

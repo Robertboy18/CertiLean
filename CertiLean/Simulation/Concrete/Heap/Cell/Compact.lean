@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.PrimFrame
+module
+
+public import CertiLean.Simulation.Concrete.Heap.PrimFrame
 
 /-!
 # The state without a cell, with the address of the cell out of the range
@@ -44,6 +46,8 @@ range and back, for every state, cell, world and memory:
   compact world, renamed by `skipAddress cell` and with the cell put back, is related to the
   later memory in an extension of the first world, when that memory keeps the block of the cell.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

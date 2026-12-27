@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Data
-import CertiLean.Simulation.Let.BoxLowering
-import CertiLean.ToClight.Call.RefCount
-import CertiLean.ToClight.Emitted
+module
+
+public import CertiLean.Runtime.Header.Data
+public import CertiLean.Simulation.Let.BoxLowering
+public import CertiLean.ToClight.Call.RefCount
+public import CertiLean.ToClight.Emitted
 
 /-!
 # Lowering of `isShared` lets
@@ -20,6 +22,8 @@ statement. `prefixLowering` joins them for a generated let local `c` and a captu
 argument `x`: the real emission of the `let` is one statement, which lowers to
 `clightStatement` with destination `c` and argument `x`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.IsShared
 

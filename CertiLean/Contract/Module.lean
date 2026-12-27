@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Header
-import CertiLean.EndToEnd.Closing.Module
+
+module
+
+public import CertiLean.Contract.Header
+public import CertiLean.EndToEnd.Closing.Module
 
 /-!
 # The contract route for a module with members
@@ -44,6 +47,8 @@ whose bodies may call each other:
 * `Closing.Input.contractModuleLines`: the premise `lines` of these theorems, over the bodies of
   the module, from the members' bodies and the readiness of each member (`values`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

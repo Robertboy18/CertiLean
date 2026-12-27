@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Box
+module
+
+public import CertiLean.Simulation.Call.Box
 
 /-!
 # Executions of the inline natural helpers
@@ -12,6 +14,8 @@ import CertiLean.Simulation.Call.Box
 The source-stage Clight behavior of `lean_usize_to_nat` (tagged branch) and
 `lean_unsigned_to_nat`, where parameters live in memory.
 -/
+
+@[expose] public section
 
 /-!
 ## Source-stage execution of inline natural-literal helpers

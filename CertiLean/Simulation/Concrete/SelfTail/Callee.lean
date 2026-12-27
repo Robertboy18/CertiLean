@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.SelfTail.Let
-import CertiLean.Simulation.Concrete.Call.Callee
+module
+
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Simulation.Concrete.SelfTail.Let
 
 /-!
 # The self tail call of a generated function
@@ -23,6 +25,8 @@ A located simulation at an invariant under the entry premises that restate it
 restart may be given the invariant at the call; further entry premises weaken a restart
 (`SelfTailRestartWith.append_entryPremises`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

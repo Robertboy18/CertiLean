@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ObjTag
-import CertiLean.Simulation.Concrete.Data.ProjLet
-import CertiLean.Simulation.Concrete.Data.ScalarProjCall
-import CertiLean.Simulation.Concrete.Heap.Run
-import CertiLean.Simulation.Concrete.Heap.Shape
+module
+
+public import CertiLean.Simulation.Concrete.Body.ObjTag
+public import CertiLean.Simulation.Concrete.Data.ProjLet
+public import CertiLean.Simulation.Concrete.Data.ScalarProjCall
+public import CertiLean.Simulation.Concrete.Heap.Run
+public import CertiLean.Simulation.Concrete.Heap.Shape
 
 /-!
 # Scalar and `size_t` projections in recursive generated-body simulations
@@ -36,6 +38,8 @@ The step has three parts:
 `ScalarHeapReady` among premises that survive the step (`KeepsLetAssign`: `ScalarHeapReady` and
 `CountsReady` do).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

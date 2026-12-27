@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Covered.JoinsRoute
-import CertiLean.EndToEnd.Closing.CalleeJoins
+
+module
+
+public meta import CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck
+
+public import CertiLean.EndToEnd.Closing.CalleeJoins
+public import CertiLean.Tactic.Certify.Covered.JoinsRoute
 
 /-!
 # The counted route with join points
@@ -31,6 +36,8 @@ program; the route decides one declaration by two kernel evaluations
 
 It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CountedJoins
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Extern
-import CertiLean.Simulation.Main.Entry
+module
+
+public import CertiLean.Runtime.Header.Extern
+public import CertiLean.Simulation.Main.Entry
 
 /-!
 # `lean_run_main`
@@ -13,6 +15,8 @@ import CertiLean.Simulation.Main.Entry
 The `lean_run_main` statement of generated `main` and the execution boundary of the
 generated `run_main` callback.
 -/
+
+@[expose] public section
 
 /-!
 ## Execution boundary for generated `run_main`

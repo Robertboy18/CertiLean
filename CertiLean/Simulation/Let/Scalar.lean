@@ -4,13 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Let.Literal
+module
+
+public import CertiLean.Simulation.Let.Literal
 
 /-!
 # Scalar-literal lets
 
 The exact execution of an unboxed scalar literal.
 -/
+
+@[expose] public section
 
 /-!
 ## Execution of scalar literals

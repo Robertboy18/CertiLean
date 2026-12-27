@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Certify.ArrayPersistent.Publication
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.Publication
 
 /-! # Memory effects of a publication
 
@@ -12,6 +15,8 @@ describe what a later initializer may rely on, and `Effect.transition` composes 
 these stores into a `Transition`. `markKeeps` shows that the source-side mark run
 (`CertiLean.Runtime.MarkPersistentRun`) leaves uncounted heap objects unchanged.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 open Lean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

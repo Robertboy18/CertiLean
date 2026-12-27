@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Resolve
-import CertiLean.EmitC.Upstream
-import CertiLean.ToClight.Function
-import CertiLean.Base.LoweringCases
+module
+
+public import CertiLean.Base.LoweringCases
+public import CertiLean.EmitC.Envelope
+public import CertiLean.EmitC.Resolve
+public import CertiLean.ToClight.Function
+
+import all Lean.Compiler.LCNF.Types
 
 /-!
 # Module initializer emission
@@ -28,6 +32,8 @@ holds only the static guards and function definitions. `Certificate` and `certif
 the build, the rendered text, the specification text and the Clight lowering together,
 and `Certificate.sound` yields `HasCheckedInitialization`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Initialization
 

@@ -34,6 +34,41 @@ example : (appendText (State.empty.allocate
     ((HeapObject.initialString "λ").withReferences .uncounted)).1 0 0).map Prod.snd =
     some (.heap 1) := by rfl
 
+/-! ## Copying byte slices -/
+
+/-- A borrowed source and a destination with room for one more byte. -/
+private def buffers : State :=
+  ((State.empty.allocate (ByteWriteOp.buffer 3 [1, 2, 3])).1.allocate
+    (ByteWriteOp.buffer 3 [7, 8])).1
+
+/-- Observe the returned address, capacity and bytes through the primitive dispatcher. -/
+private def copied (s : State) (i dst j n : Nat) (flag : UInt8) :
+    Option (Address × Nat × List UInt8) := do
+  let (t, .heap a) ← primitiveAt true (fun _ => none) ``ByteArray.copySlice
+    [.heap 0, .tagged i, .heap dst, .tagged j, .tagged n, .scalar (.uint8 flag)] s | none
+  let o ← t.heap a
+  let .scalarArray 1 _ c bytes := o.payload | none
+  return (a, c, bytes)
+
+-- A skipped copy and a write with room keep the destination address.
+example : copied buffers 4 1 0 1 1 = some (1, 3, [7, 8]) := by rfl
+example : copied buffers 1 1 1 2 1 = some (1, 3, [7, 2, 3]) := by rfl
+
+-- Growth consumes the old reference and observes the requested capacity policy.
+example : copied buffers 0 1 2 3 1 = some (2, 5, [7, 8, 1, 2, 3]) := by rfl
+example : copied buffers 0 1 2 3 0 = some (2, 10, [7, 8, 1, 2, 3]) := by rfl
+
+-- The borrow can alias a published buffer, but cannot outlive its only owner.
+example : copied (State.empty.allocate
+    ((ByteWriteOp.buffer 2 [3, 4]).withReferences .uncounted)).1 1 0 0 1 1 =
+    some (1, 2, [4, 4]) := by rfl
+example : copied buffers 0 0 2 2 1 = none := by rfl
+example : copied buffers 1 0 0 1 1 = none := by rfl
+
+-- A byte outside the Boolean range or a missing destination is rejected.
+example : copied buffers 1 1 0 1 2 = none := by rfl
+example : copied buffers 1 9 0 1 1 = none := by rfl
+
 end CertiLeanTest.Certify.CellCopy
 
 /-! # Scalar exports and boxed values during initializer replay -/

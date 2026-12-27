@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Ground
-import CertiLean.Contract.Certify.ArrayCall
+module
+
+public import CertiLean.Contract.Certify.ArrayCall
+public import CertiLean.Simulation.Concrete.Body.Ground
 
 /-!
 # The ties of the array route at the initial source state
@@ -30,6 +32,8 @@ and the source state of the ground statics satisfies the ties of the array route
   array object, so it satisfies the array tie in every world, and it satisfies the string tie in a
   world whose block at every address below the frontier holds a string object of the text there.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Counted.DecrementReady
-import CertiLean.Simulation.Concrete.Heap.OwnedFlow
+module
+
+public import CertiLean.Contract.Counted.DecrementReady
+public import CertiLean.Simulation.Concrete.Heap.OwnedFlow
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The owned-locals flow as the facts of the counted route
@@ -26,6 +30,8 @@ optional fact per code node (`CountedSites`). This module takes the facts of the
 
 Both hold for every program, frame, state and object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

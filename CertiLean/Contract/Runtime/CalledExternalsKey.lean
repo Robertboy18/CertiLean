@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Runtime.CalledExternals
+module
+
+public import CertiLean.Contract.Runtime.CalledExternals
 
 /-!
 # The checks of `CalledExternals` with the identifiers compared as numbers
@@ -34,6 +36,8 @@ the original check:
 
 All hold for every program, list of identifiers and list of external functions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Jump.Framed
+module
+
+public import CertiLean.Simulation.Concrete.Jump.Framed
 
 /-!
 # Join bodies under every join environment that extends a syntactic one
@@ -47,6 +49,8 @@ Compiler IR → C refinement: every statement here is a framed generated-body si
 (`FramedLocatedRecursiveOn`), the operational refinement of `Jump/Framed.lean`. Nothing here
 states that executions return or terminate.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

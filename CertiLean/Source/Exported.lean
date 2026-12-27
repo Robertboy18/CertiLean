@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean.Compiler.LCNF.Basic
 
-public section
+public import Lean.Compiler.LCNF.Basic
 
 /-!
 # Calls of exported Lean functions
@@ -22,6 +21,8 @@ it to the declarations of a root (`CertiLean.Tactic.Decide.redirectExtern`), and
 `Source.exec_redirect` and `Source.exportedCall_redirect` (`Simulation/Concrete/Layers/Forward.lean`)
 prove which runs the result has.
 -/
+
+public section
 
 open Lean Lean.Compiler.LCNF
 

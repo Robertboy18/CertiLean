@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Contract.Row
-import CertiLean.Simulation.Claim.Fresh
+module
+
+public import CertiLean.Simulation.Claim.Fresh
+public import CertiLean.Simulation.Contract
+public import CertiLean.Simulation.Contract.Row
 
 /-!
 # The contracts of the string reads at a byte position
@@ -79,6 +81,8 @@ character: `String.Pos.next` takes a position and a proof that it is not the end
 results of `2 ^ 63` or more. A position that is not a scalar object (a `Nat` of `2 ^ 63` or
 more) is outside all four, also for `lean_string_utf8_at_end`, which returns 1 there.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

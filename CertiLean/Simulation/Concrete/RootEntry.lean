@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Layout
-import CertiLean.Simulation.Concrete.HeapImage
-import CertiLean.Simulation.Concrete.Root
+module
+
+public import CertiLean.Impure.Layout
+public import CertiLean.Simulation.Concrete.HeapImage
+public import CertiLean.Simulation.Concrete.Root
 
 /-!
 # World-indexed roots at a function entry
@@ -38,6 +40,8 @@ which relates them at the entry of the function in some world for every `o`
 and every initial memory, is an instance of
 `GeneratedFunctionStateRelation.ofHeapImage`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

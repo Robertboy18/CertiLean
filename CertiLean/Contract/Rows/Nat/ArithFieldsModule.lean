@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.FieldsModule
-import CertiLean.Contract.Rows.Nat.ArithCountedModule
+
+module
+
+public import CertiLean.Contract.FieldsModule
+public import CertiLean.Contract.Rows.Nat.ArithCountedModule
 
 /-!
 # The contract module route with projected parameter fields and the Nat arithmetic of `lean.h`
@@ -31,6 +34,8 @@ contracts, those of `Contract.NatArith.family` included.
 `EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines` and
 `EndToEnd.HeaderCountedDropsNatArithModuleCallRefines`. It holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

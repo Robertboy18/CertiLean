@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Array.Empty
-import CertiLean.EndToEnd.Certify.ArrayPersistent.Copy
+
+module
+
+public import CertiLean.Contract.Array.Empty
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.Copy
 
 /-!
 # Fresh array after a persistent push
@@ -11,6 +14,8 @@ A persistent input needs readable fields and slots. It can be a read-only static
 The returned array has an exclusive count, a writable header and slots, and extends
 the original memory with precisely the pushed sequence.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 

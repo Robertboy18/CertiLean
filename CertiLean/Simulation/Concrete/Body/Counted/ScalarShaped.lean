@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Counted.Shaped
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
+module
+
+public import CertiLean.Simulation.Concrete.Body.Counted.Shaped
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Counted bodies with object `cases` and scalar field reads
@@ -43,6 +47,8 @@ objects of the source heap related to the target memory (`ScalarHeapReady`).
 
 It holds for every program, function, shape context and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Built.Numbers
-import CertiLean.Tactic.Certify.Built.Writes
+
+module
+
+public import CertiLean.Tactic.Certify.Built.Numbers
+public import CertiLean.Tactic.Certify.Built.Writes
 
 /-! # Caller graphs for modules that modify byte buffers
 
@@ -10,6 +13,8 @@ Keep the full tie left by initialization. Its permissions for existing
 buffers and the permissions installed for newly allocated buffers suffice
 for every graph of caller objects, with the same warm tables.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

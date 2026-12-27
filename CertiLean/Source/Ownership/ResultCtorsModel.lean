@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.ResultCtors
-import CertiLean.Source.EraseRC
-import CertiLean.Source.Model
+module
+
+public import CertiLean.Source.EraseRC
+public import CertiLean.Source.Model
+public import CertiLean.Source.Ownership.ResultCtors
 
 /-!
 # The constructors of call results in the concrete model
@@ -31,6 +33,8 @@ returning to the caller's locals changes a tag (`caseTag?_write`, `caseTag?_leav
   premise at `resultCtors P` for every program whose functions with a constructor in
   `resultCtors P` are named like no modeled extern.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.Runtime

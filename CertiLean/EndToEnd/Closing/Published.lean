@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Once
-import CertiLean.Simulation.Concrete.Body.Once.Cold
+
+module
+
+public import CertiLean.EndToEnd.Closing.Once
+public import CertiLean.Simulation.Concrete.Body.Once.Cold
 
 /-! # Readers after publishing a once cell
 
@@ -14,6 +17,8 @@ distinct, reserved and writable, and whose related object lies outside the reser
 a header count word of 0: the stores of its pointer in the slot and of 1 and 0 in the cell exist,
 the mark walk changes nothing, and `OnceRunsAt` holds afterwards.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

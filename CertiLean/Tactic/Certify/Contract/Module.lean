@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ContractModule.Builder
-import CertiLean.Tactic.Certify.DropsInitialClaim
-import CertiLean.Tactic.Certify.OwnedBigClaim
+module
+
+public import CertiLean.Tactic.Certify.ContractModule.Builder
+public import CertiLean.Tactic.Certify.DropsInitialClaim
+public import CertiLean.Tactic.Certify.OwnedBigClaim
 
 /-!
 # The contract route of `certilean` for a module with members
@@ -201,6 +203,8 @@ witness has holes under the contract profile, such as a member that calls an ext
 contract or a header row); `keptFailure` keeps that error in the rejection that the decision without
 the shaped routes gives a candidate at the inline-closure header.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ContractModule
 

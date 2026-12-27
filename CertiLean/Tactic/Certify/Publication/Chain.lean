@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Closing.Pack.Chain
-import CertiLean.Tactic.Closing.Pack.Alone
-import CertiLean.Tactic.Certify.PushPublication
+
+module
+
+public import CertiLean.Tactic.Certify.PushPublication
+public import CertiLean.Tactic.Closing.Pack.Alone
+public import CertiLean.Tactic.Closing.Pack.Chain
 
 /-! # Composing initializer calls through the final getter
 
@@ -11,6 +14,8 @@ A stage may read any cell published and any global assigned at an earlier stage.
 prefix carries the heap relation, the published cells, the assigned globals and the images of the
 arrays of the current run of pushes through the actual sequence of calls.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Once
 open Lean Meta Elab CertiLean.EndToEnd Closing.Pack

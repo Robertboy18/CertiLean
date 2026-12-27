@@ -203,6 +203,7 @@ class Census:
             self._put(f"given:{key}", flags.count(value) if known else "unknown")
         self._put("greenall", counts["green"] + counts["assumed"])
         self._put("level3", sum(r.level3 for r in rows))
+        self._put("green_source", sum(r.level3 and r.now == "green" for r in rows))
         self._put("nolevel3", sum(bool(r.nolevel3) for r in rows))
         for k in NO_LEVEL3:
             self._put(f"nolevel3:{k}", sum(r.nolevel3 == k for r in rows))
@@ -240,6 +241,7 @@ class Census:
                 for c in ("missing", "unreported"):
                     self._put(f"{scope}:{key}:{c}", here[c])
                 self._put(f"{scope}:{key}:level3", sum(r.level3 for r in part))
+                self._put(f"{scope}:{key}:green_source", sum(r.level3 and r.now == "green" for r in part))
         red = [r for r in rows if r.now == "red"]
         only, listed = Counter(), Counter()
         for r in red:

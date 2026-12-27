@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ObjTagAt
-import CertiLean.Contract.Concrete.Closure.Restart
+
+module
+
+public import CertiLean.Contract.Concrete.Closure.Restart
+public import CertiLean.Simulation.Concrete.Closure.ObjTagAt
 
 /-!
 # The call of a self tail callee certified by the closure cases
@@ -25,6 +28,8 @@ The self tail calls of the top run restart the body at `_start` with the runs of
 
 All results hold for every program, runtime, module, primitives, code map and certificate.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

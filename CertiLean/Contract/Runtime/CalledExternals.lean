@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Link
-import CertiLean.Source.ClaimExternal
+module
+
+public import CertiLean.CompCert.V318.Concrete.Link
+public import CertiLean.Source.ClaimExternal
 
 /-!
 # The external functions that a set of functions calls, computed from their bodies
@@ -36,6 +38,8 @@ internal functions of a program, instead of listing it by hand:
 
 All hold for every program, list of identifiers, runtime interface and identifier set.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318
 

@@ -10,9 +10,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.CompCert.V318.Concrete.Value
 
-@[expose] public section
+public import CertiLean.CompCert.V318.Concrete.Value
 
 /-!
 # Concrete CompCert 3.18 layouts
@@ -21,6 +20,8 @@ Type sizes and alignments from `cfrontend/Ctypes.v` on the LP64 target, and the
 struct and union field lookups (offsets and bitfields) that Clight expression
 evaluation reads from the checked composite layouts.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete CompCert 3.18 type layout

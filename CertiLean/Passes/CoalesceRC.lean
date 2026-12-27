@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Fuel
-import CertiLean.Runtime.Model
+module
+
+public import CertiLean.Impure.Fuel
+public import CertiLean.Runtime.Model
 
 /-!
 # Coalescing reference-count increments
@@ -29,6 +31,8 @@ the concrete runtime, `model_incrementAdditive` discharges the additivity laws,
 observation, and `Exec.incrementsAcrossIsSharedLet_iff` merges two increments across an
 `isShared` binding.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 
@@ -302,7 +306,7 @@ Proof-producing checker for the recursive coalescing pass contract.
 Fuel exhaustion can only reject. Every successful result contains a proof over
 Lean's `Code .impure`.
 -/
-def checkCoalesceCodeWithFuel :
+@[no_expose] def checkCoalesceCodeWithFuel :
     (fuel : Nat) → (code : Code .impure) →
       Except CoalesceCheckError (PLift (Code.CoalesceInputReady code))
   | 0, _ => .error .outOfFuel

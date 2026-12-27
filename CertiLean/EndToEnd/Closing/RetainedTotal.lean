@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Claim.Retained.Body
-import CertiLean.EndToEnd.Closing.Counted.TreeTotal
+
+module
+
+public import CertiLean.EndToEnd.Claim.Retained.Body
+public import CertiLean.EndToEnd.Closing.Counted.TreeTotal
 
 /-! # Total correctness for retained parameters and fields
 
@@ -15,12 +18,14 @@ the `CountedReachedRuns` receiver for the declaration and function, an initial m
 the runtime and the external calls. The conclusion is `TotalCorrect` with the outputs of `MemRep.image ids encoding`.
 -/
 
+public section
+
 namespace CertiLean.EndToEnd
 
 open Lean Lean.Compiler.LCNF CompCert.V318 Concrete Concrete.Runtime EmitC Source.Claim
 
 /-- Constructor-only images need no code pointers, and every argument is buildable. -/
-private theorem imageTrees_build {A : Type} (images : A → List Image)
+theorem imageTrees_build {A : Type} (images : A → List Image)
     (valid : ∀ a, ∃ n, ∀ i ∈ images a, i.Buildable n) :
     ∀ a, ∀ tree ∈ (images a).map Image.tree, tree.Builds (fun _ => .undefined) true := by
   intro a tree member

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.ReleaseKinds
-import CertiLean.Simulation.Concrete.Data.Release
+module
+
+public import CertiLean.Runtime.RefCount.ReleaseKinds
+public import CertiLean.Simulation.Concrete.Data.Release
 
 /-!
 # Facts about the blocks of the heap objects
@@ -39,6 +41,8 @@ its laws once:
 
 All results hold for every heap, world and memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.BodyReady
-import CertiLean.Simulation.Concrete.Closure.Signatures
-import CertiLean.Simulation.Concrete.Closure.Return
-import CertiLean.Simulation.Contract.CountedReturnAt
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.BodyReady
+public import CertiLean.Simulation.Concrete.Closure.Return
+public import CertiLean.Simulation.Concrete.Closure.Signatures
+public import CertiLean.Simulation.Contract.CountedReturnAt
 
 /-!
 # Certified bodies that apply closures, to the closure blocks after the return
@@ -40,6 +43,8 @@ closure heap relation asks of a callee whose body applies closures.
 of the module return the closure blocks too. The results hold for every program, runtime and
 callee and are operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

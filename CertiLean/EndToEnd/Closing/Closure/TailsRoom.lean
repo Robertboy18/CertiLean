@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.TailsCall
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.TailsCall
 
 /-!
 # Self tail callees and closure applications at a room of the counts
@@ -27,6 +30,9 @@ counts in their range (`CountsFit 0`), so they start from counts with any room
 
 For every program, runtime, code map, room and heap predicate.
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean

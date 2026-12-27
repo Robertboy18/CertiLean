@@ -4,10 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Elab.Deriving.ToExpr
-import CertiLean.EmitC.Surface
+module
+
+public import CertiLean.EmitC.Surface
+public import Lean.Elab.Deriving.ToExpr
+public import Lean.ToExpr
 
 /-! # Quotation of the Surface C syntax emitted by the compiler model -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Quote
 

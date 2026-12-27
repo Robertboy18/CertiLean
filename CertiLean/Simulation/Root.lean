@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Region
+module
+
+public import CertiLean.Simulation.Region
 
 /-!
 # Root occurrence
@@ -12,6 +14,8 @@ import CertiLean.Simulation.Region
 The root occurrence of a generated function's code in the complete program, derived
 from the function emission.
 -/
+
+@[expose] public section
 
 /-!
 ## Root occurrence of generated code

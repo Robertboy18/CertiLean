@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.Unbox
-import CertiLean.Simulation.Concrete.Heap.Run
+module
+
+public import CertiLean.Simulation.Concrete.Data.Unbox
+public import CertiLean.Simulation.Concrete.Heap.Run
 
 /-!
 # The counted scalar unbox `let`
@@ -21,6 +23,8 @@ unbox leaves the state unchanged (`LocatedEntryRelation.unboxLetSimulation`), th
 destination local, whose block is not reserved; the counts carry over by
 `LetCallOutcome.countsReady`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.Wrapper
-import CertiLean.Simulation.Concrete.Heap.ShapedCalls
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Wrapper
+public import CertiLean.Simulation.Concrete.Heap.ShapedCalls
 
 /-!
 # The wrapper route over a body accepted by the shape checker
@@ -27,6 +29,8 @@ claim of `g` applies at each of them:
   model of the closed calls of `[g]` from arguments with the parameter shapes of `callerShapes`
   (`CountedShapedModuleCallRefines`, compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

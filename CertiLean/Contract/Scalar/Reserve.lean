@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ScalarReserve
-import CertiLean.Contract.Byte.ArraySpace
+
+module
+
+public import CertiLean.Contract.Byte.ArraySpace
+public import CertiLean.Source.Claim.ScalarReserve
 
 /-!
 # The allocation and four stores of `lean_alloc_sarray`
@@ -11,6 +14,8 @@ The header holds the element width. The two size fields count elements, while
 the leading allocation word and block permissions use bytes. All stores are
 confined to one fresh block. No fact about uninitialized slots is required.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.ScalarReserve
 

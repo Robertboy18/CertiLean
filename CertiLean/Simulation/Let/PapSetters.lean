@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Let.PapLowering
+module
+
+public import CertiLean.Simulation.Let.PapLowering
 
 /-!
 # Lowering and run of the setter statements of a partial-application let
@@ -36,6 +38,8 @@ After the allocation `x = lean_alloc_closure((void*)(f), arity, n);`, a partial-
 The target is assumed to lower without setup or state change at every state the arguments
 lower from; `lowerClosureSetEntries_zipIdx` assumes the same of every argument.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

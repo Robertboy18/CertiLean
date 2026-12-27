@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean
 
-@[expose] public section
+public import Lean
 
 /-!
 # The simp set of the header-function tactic
@@ -19,6 +18,8 @@ relate the words of the concrete model to the Lean operations at each width
 (`Simulation.Rows.Word`). It is declared here, apart from its members, because a simp attribute
 can only be used in the modules that import the one that registers it.
 -/
+
+@[expose] public section
 
 /-- The definitions and lemmas that `header_exec` and `header_computes` unfold and rewrite
 with. -/

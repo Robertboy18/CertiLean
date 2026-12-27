@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Rows.Generate
 
-@[expose] public meta section
+public import CertiLean.Runtime.Rows.Generate
 
 /-!
 # The lemmas of both binary formats, generated from one text
@@ -45,6 +44,8 @@ namespace it runs in and the operations by their names in `FloatFormat`, and the
 the commands open `Float.Model` and `Float.Model.UnpackedFloat` (`Tactic.Header.LeanFloat`,
 `Tactic.Header.LeanFloat32`).
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Header.Generate
 

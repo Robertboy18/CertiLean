@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Owned.BigOwners
-import CertiLean.Tactic.Certify.CheckedDecl
-import CertiLean.Tactic.Certify.Module
+module
+
+public meta import CertiLean.Simulation.Contract.CountedLine
+
+public import CertiLean.Contract.Owned.BigOwners
+public import CertiLean.Tactic.Certify.CheckedDecl
+public import CertiLean.Tactic.Certify.Module
 
 /-!
 # The owned-big claim of the linked drops route
@@ -33,6 +37,8 @@ caller world whose counts have that room (`CountsReady room`): a claim by compil
 premise. The theorems hold for every program; `add` is the front end, and the kernel's check of the
 theorem it adds is the evidence for the function at hand.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.OwnedBigClaim
 

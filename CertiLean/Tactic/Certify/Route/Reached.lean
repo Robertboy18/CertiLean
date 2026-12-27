@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.StaticReached
-import CertiLean.EndToEnd.Closing.Scalar.ShapedInitial
-import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
-import CertiLean.Tactic.Certify.Route.Ready
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.StaticReached
+public import CertiLean.EndToEnd.Closing.Scalar.ShapedInitial
+public import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
+public import CertiLean.Tactic.Certify.Route.Ready
 
 /-!
 # The tie of a counted body at the memories that a program reaches
@@ -34,6 +37,8 @@ yet, so a claim that reads scalar fields is about the reached memories where all
 
 All results hold for every program, need, code map and ghost.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

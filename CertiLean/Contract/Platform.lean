@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Concrete.Call.Rows
-import CertiLean.Source.Claim.NumberCall
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Rows
+public import CertiLean.Simulation.Contract
+public import CertiLean.Source.Claim.NumberCall
+
+import all Init.Meta.Defs
 
 /-!
 # Target platform queries
@@ -14,6 +19,8 @@ This contract states the result of the external call. Lean's opaque
 `System.Platform.getNumBits` is still architecture dependent. For the four
 platform flags we leave each build flag symbolic and check both branches.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

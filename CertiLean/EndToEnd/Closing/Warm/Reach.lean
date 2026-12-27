@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ColdMark
-import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.EndToEnd.Closing.Once.ObjectReads
-import CertiLean.Simulation.Concrete.Call.Warm
-import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+module
+
+public import CertiLean.EndToEnd.Closing.ColdMark
+public import CertiLean.EndToEnd.Closing.Ground
+public import CertiLean.EndToEnd.Closing.Once.ObjectReads
+public import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+public import CertiLean.Simulation.Concrete.Call.Warm
 
 /-!
 # Initializers that read tagged statics keep and return constructor values
@@ -47,6 +49,8 @@ is tagged, for every program:
   `OnceCellsCallRefinesWarm` at the placed statics of a body that starts with an object once read
   whose initializer reads tagged statics under `StaticCallRefines`.
 -/
+
+@[expose] public section
 
 open Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

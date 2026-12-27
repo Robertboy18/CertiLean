@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Shaped.Members
+module
+
+public import CertiLean.EndToEnd.Closing.Shaped.Members
 
 /-!
 # A member of a shaped module as the input
@@ -30,6 +32,8 @@ the input needs no check beyond the one of the member:
 
 Both hold for every module, every declaration and every witness that the validators accept.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

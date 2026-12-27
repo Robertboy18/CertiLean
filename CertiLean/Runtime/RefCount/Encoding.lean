@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import CertiLean.Runtime.RefCount.Machine
 public import CertiLean.Runtime.Release
-
-@[expose] public section
 
 /-!
 # Logical reference counts and the 32-bit `m_rc` field
@@ -27,6 +26,8 @@ stuck count has many encodings: `Encodes.unique` and `Encodes.refCountNat` exclu
 `Encodes.run` restates the model's `run_spec` for a count that a `RefCount` encodes; for a stuck
 count it holds because the word never leaves the never-freed range (`RcModel.run_never_frees`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

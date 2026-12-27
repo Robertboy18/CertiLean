@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import CertiLean.Runtime.Closure
 public import CertiLean.Runtime.Model
-
-@[expose] public section
 
 /-!
 # The concrete partial application
@@ -30,6 +29,9 @@ of `lean_alloc_closure`, `lean.h:987`, and the readiness condition of `pap`).
 * `RuntimeModel.withPartialApply`, `exec_withPartialApply`: a model with its partial applications
   replaced, and the monotonicity of `Exec` in them.
 -/
+
+@[expose] public section
+
 namespace CertiLean.Runtime
 
 open Lean Lean.Compiler.LCNF

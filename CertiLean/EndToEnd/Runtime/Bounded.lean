@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Runtime.Completed
-import CertiLean.Contract.Allocate
+
+module
+
+public import CertiLean.Contract.Allocate
+public import CertiLean.EndToEnd.Runtime.Completed
 
 /-!
 # A runtime with a bounded allocator
@@ -16,6 +19,8 @@ of the claims. The theorems about any runtime (`SilentSteps.of_completed` and th
 
 Proof scope: facts of the runtime model, no claim about a source function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

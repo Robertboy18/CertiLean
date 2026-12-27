@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Scalar.Member
+module
+
+public import CertiLean.Simulation.Concrete.Body.Scalar.Member
 
 /-!
 # The call knot of the members of a module, from and to a premise
@@ -32,6 +34,8 @@ proves the runs of all the members at once, by induction on the closed calls of 
 For every program, runtime, module, primitive set, pair of premises, call table, shape signature
 and member claims.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

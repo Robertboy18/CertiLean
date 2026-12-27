@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.RunKeeps
-import CertiLean.Source.Model
-import CertiLean.Simulation.Concrete.Body.Once.Read
+module
+
+public import CertiLean.Runtime.RefCount.RunKeeps
+public import CertiLean.Simulation.Concrete.Body.Once.Read
+public import CertiLean.Source.Model
 
 /-!
 # The source primitives keep uncounted objects
@@ -21,6 +23,8 @@ below its frontier (`Primitives.KeepsUncounted`), for every program and run:
   at the frontier;
 * `Primitives.KeepsUncounted.withWarmCells`: a warm read of a once-cell keeps the state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

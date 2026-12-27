@@ -4,16 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.RefCount.RunCalls
-import CertiLean.Simulation.Concrete.Heap.Call.ContractBound
-import CertiLean.Simulation.Concrete.Heap.Call.Run
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
-import CertiLean.Simulation.Concrete.Heap.Covered.Fact
-import CertiLean.Simulation.Concrete.Heap.Covered.Locals
-import CertiLean.Simulation.Concrete.Heap.Covered.Share
-import CertiLean.Simulation.Concrete.Heap.Covered.Store
-import CertiLean.Simulation.Concrete.Heap.Decrement.Known
-import CertiLean.Simulation.Concrete.SelfTail.Bind
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Call.ContractBound
+public import CertiLean.Simulation.Concrete.Heap.Call.Run
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+public import CertiLean.Simulation.Concrete.Heap.Covered.Fact
+public import CertiLean.Simulation.Concrete.Heap.Covered.Locals
+public import CertiLean.Simulation.Concrete.Heap.Covered.Share
+public import CertiLean.Simulation.Concrete.Heap.Covered.Store
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Known
+public import CertiLean.Simulation.Concrete.SelfTail.Bind
+public import CertiLean.Simulation.RefCount.RunCalls
 
 /-!
 # Calls that keep a covered heap
@@ -22,6 +24,8 @@ The calls, count steps and projections of a body whose owned objects are covered
 (`LocatedEntryRelation.covered…`), and the assumption `CoveredCallRuns` on the calls of a program that
 `Heap/CoveredRun.lean` takes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

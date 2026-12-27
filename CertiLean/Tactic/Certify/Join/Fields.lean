@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Contract.Shaped
-import CertiLean.Tactic.Certify.Join.Shaped
+
+module
+
+public import CertiLean.Tactic.Certify.Contract.Shaped
+public import CertiLean.Tactic.Certify.Join.Shaped
 
 /-!
 # The join route with object `cases` on fields of parameters
@@ -29,6 +32,8 @@ the route keeps its form, with these shapes as the parameter shapes of its premi
 
 It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.JoinFields
 

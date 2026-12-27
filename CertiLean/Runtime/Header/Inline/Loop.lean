@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Concrete
+module
+
+public import CertiLean.Runtime.Header.Inline.Concrete
 
 /-!
 # Header bodies with loops and assigned locals
@@ -33,6 +35,8 @@ This module gives the big-step relation of such bodies and proves it sound once:
   exact `free_list` of the locals, and the final memory preserves every block of the incoming
   memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

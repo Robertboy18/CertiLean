@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Shape
-import CertiLean.Simulation.Concrete.Jump.Recursive
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Shape
+public import CertiLean.Simulation.Concrete.Jump.Recursive
 
 /-!
 # Join declarations and jumps in the framed recursion
@@ -42,6 +44,8 @@ continuation of the `if` followed by the tail. This file has:
   simulation at the tail of the lowered join points (`body_of_locatedJoins`), under entry premises
   that hold at the function entry (none by default).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

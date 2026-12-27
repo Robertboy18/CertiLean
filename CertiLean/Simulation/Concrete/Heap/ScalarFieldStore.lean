@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Counts
-import CertiLean.Simulation.Concrete.HeapImage
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counts
+public import CertiLean.Simulation.Concrete.HeapImage
 
 /-!
 # One store into the scalar area of a constructor object
@@ -26,6 +29,8 @@ that the new source values are the stored ones: a relation of the scalar areas
 
 All results hold for every world, source state and memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,9 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.Source.Corpus.Recorded
-import CertiLeanExamples.Source.Corpus.Rank
-import CertiLean.Source.Sx
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+public import CertiLean.EmitC.NameBytes
+import all CertiLeanExamples.Source.Corpus.Recorded
+import all Lean.Compiler.LCNF.Types
+public import CertiLeanExamples.Source.Corpus.Recorded
+public import CertiLeanExamples.Source.Corpus.Rank
+public import CertiLean.Source.Sx
 
 /-!
 # Top-half check for `evenM 7 = false`: mutual recursion
@@ -27,6 +33,8 @@ membership only, and nothing here is about the emitted C. `certificateEvenM7` is
 statement of `certificateEvenM7.topHalf` is an example in `CertiLeanTest.Source.HeapChanges`.
 -/
 
+@[expose] public section
+
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.Runtime
 
 namespace CertiLean.Source.Corpus.EvenMCheck
@@ -37,6 +45,8 @@ open CertiLean renaming uniqFVarId → u
 /-- The compiled name of `rootEvenM7._redArg`. -/
 abbrev redArgEvenM7 : Name := `CertiLean.Source.Corpus.rootEvenM7._redArg
 
+-- Compare name components by their bytes so public key types reduce in an importing module.
+attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq in
 /-- The specifications of the program. -/
 def spec (n : Name) : Spec rt :=
   if n = ``evenM then natBoolSpec evenM
@@ -63,6 +73,7 @@ share a level). -/
 def level (n : Name) : Nat :=
   if n = ``evenM ∨ n = ``oddM then 0 else if n = redArgEvenM7 then 1 else 2
 
+attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq in
 /-- The source measure: the structural argument of `evenM` and `oddM`. -/
 def measure : Key specs → Nat
   | ⟨n, a⟩ =>
@@ -208,9 +219,9 @@ noncomputable def certificateEvenM7 :
   check :=
     { guard := programEvenM7_guard
       root_mem := by simp [programEvenM7]
-      root_sig := ⟨rfl, rfl⟩
+      root_sig := by exact ⟨rfl, rfl⟩
       S := specs
-      root_spec := rfl
+      root_spec := by rfl
       rank := rankRel.rel
       rank_wf := rankRel.wf
       steps := by

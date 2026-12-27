@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.ApplyShared
-import CertiLean.Simulation.Concrete.Heap.Call.Frame
+module
+
+public import CertiLean.Simulation.Concrete.Heap.ApplyShared
+public import CertiLean.Simulation.Concrete.Heap.Call.Frame
 
 /-!
 # The ownership contract of a saturating closure application
@@ -28,6 +30,8 @@ of `call`, and joins it with the shared case:
 
 All three hold for every call relation, signature, heap condition, cost and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

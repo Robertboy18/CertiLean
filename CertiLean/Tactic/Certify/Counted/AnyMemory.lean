@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Route.Callee
-import CertiLean.Tactic.Certify.Built.Claim
-import CertiLean.Tactic.Certify.RunCheck
-import CertiLean.Tactic.Certify.Selected
-import CertiLean.Tactic.Certify.Shaped
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.Callee
+public import CertiLean.Tactic.Certify.Built.Claim
+public import CertiLean.Tactic.Certify.RunCheck
+public import CertiLean.Tactic.Certify.Selected
+public import CertiLean.Tactic.Certify.Shaped
 
 /-!
 # Claims at any memory that ask less of the whole heap
@@ -26,6 +29,8 @@ for them, in one of two ways:
   those of all parameters, and the C function has none for a void parameter. They would say nothing there, so a function
   with a void parameter has no such claim.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CountedRoute
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ContractTyped
-import CertiLean.EndToEnd.Closing.Counted.ContractReached
-import CertiLean.EndToEnd.Closing.Join.Wrapper
+
+module
+
+public import CertiLean.EndToEnd.Closing.ContractTyped
+public import CertiLean.EndToEnd.Closing.Counted.ContractReached
+public import CertiLean.EndToEnd.Closing.Join.Wrapper
 
 /-!
 # The shaped header contract claims at reached memories
@@ -30,6 +33,8 @@ of the generated-main projection identifiers.
 All of this holds for every program, shape context, type table and context, module, function and
 body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

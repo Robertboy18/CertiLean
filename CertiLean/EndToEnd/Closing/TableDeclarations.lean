@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation
+module
+
+public import CertiLean.EndToEnd.Evaluation
 
 /-!
 # Declarations of the function table of an evaluation
@@ -18,6 +20,8 @@ with the partial applications at the arities `GlobalInfo.ofDecls` of the declara
 of the other definitions it partially applies (`Evaluation.declarationsAt`) and of the functions
 of other modules it partially applies (`Evaluation.tableDeclarations`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

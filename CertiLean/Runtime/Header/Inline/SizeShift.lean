@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.SignedShift
+module
+
+public import CertiLean.Runtime.Header.Inline.SignedShift
 
 /-!
 # The Clight of the shifts of `size_t` and `ptrdiff_t` in `lean.h`
@@ -44,6 +46,8 @@ as the `int64_t` shifts of `Runtime.Header.Inline.SignedShift` with the local `s
 through `lift` and read for `N`. `clightgen` (CompCert 3.18) prints these four bodies, after
 `SimplLocals`, with the same expressions and types.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.UIntHeaderClight
 

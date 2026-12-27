@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Rename
-import CertiLean.Runtime.Lowering.LP64Names
+module
+
+public import CertiLean.CompCert.V318.Rename
+public import CertiLean.Runtime.Lowering.LP64Names
 
 /-!
 # Functions with their names as arguments
@@ -26,6 +28,8 @@ two versions are one function applied to two lists of names.
   function with its local names renamed (`Function.Template.renameLocals_between`), so the kernel
   compares the two versions of a function without computing a renaming.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight
 

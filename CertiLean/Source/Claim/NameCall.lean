@@ -3,8 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Program.Ground.NameHash
-import CertiLean.Source.Claim.ArrayCall
+
+module
+
+public import CertiLean.Program.Ground.NameHash
+public import CertiLean.Source.Claim.ArrayCall
+
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # Source steps of the comparison of two names and of the hash of a string
@@ -29,6 +35,8 @@ library that borrow their arguments, return one scalar and change no object. The
 The value of a name determines the name (`NameAt.unique`), so the steps are deterministic
 (`NameOp.Step.unique`).
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Steps
+module
+
+public import CertiLean.CompCert.V318.Semantics.Steps
 
 /-!
 # A checker for the bodies of `static inline` header functions
@@ -35,6 +37,8 @@ concrete model (`Concrete.clightModel`) they reduce by `simp` or by the kernel. 
 specific to `lean.h`; `Header.Inline.Concrete` instantiates it at the concrete model and the
 Clight1 entry, and `Header.Inline.UInt` applies it to the transcribed header functions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

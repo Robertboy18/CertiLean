@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Drops
-import CertiLean.Contract.Deep.Fields
+
+module
+
+public import CertiLean.Contract.Counted.Drops
+public import CertiLean.Contract.Deep.Fields
 
 /-!
 # The calls and bodies with checked drops that project nested constructor objects
@@ -20,6 +23,8 @@ field of a projected field and write the local of the inner object. The body has
 the bodies of a module, at a list of locals and depths for each body, from the calls of
 `deepSetsArguments`. It holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

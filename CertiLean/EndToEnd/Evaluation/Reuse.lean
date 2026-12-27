@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Evaluation
+
+module
+
+public import CertiLean.EndToEnd.Evaluation
 
 /-!
 # Reuse successful function evaluations during emission and lowering
@@ -12,6 +15,8 @@ Clight lowering, passing the outgoing string table to the next declaration.
 omitted definitions, public names and string globals. The remaining checks
 still run on the declarations, the file header and the initialization code.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 
@@ -87,7 +92,7 @@ private def declarations (resolved : Resolve.FunctionSection)
   Direct.emitDeclarationList (resolved.context runtime) (resolved.otherModuleNames ++ names)
 
 /-- Emit the declarations and append the function items from the checked evaluations. -/
-def emitWithDefinitions (resolved : Resolve.FunctionSection) (runtime : Resolve.RuntimeBoundary)
+@[no_expose] def emitWithDefinitions (resolved : Resolve.FunctionSection) (runtime : Resolve.RuntimeBoundary)
     (fs : List FunctionEvaluation) : Except Direct.Error Surface.TranslationUnit := do
   let front ← declarations resolved runtime
   return { items := front ++ fs.map fun f => .functionDefinition f.definition }
@@ -206,7 +211,7 @@ private theorem lowerKnownItems_ok {ctx : ToClight.Context} {base : Direct.Conte
 
 /-- Lower the translation unit, reusing the function bodies and checking its
 headers and every initializer address against all its definitions. -/
-def lowerWithDefinitions (ctx : ToClight.Context) (front : List Surface.ExternalItem)
+@[no_expose] def lowerWithDefinitions (ctx : ToClight.Context) (front : List Surface.ExternalItem)
     (fs : List FunctionEvaluation) (after : List Surface.ExternalItem) :
     Result LoweredTranslationUnit := do
   let items := front ++ (definitionItems fs ++ after)

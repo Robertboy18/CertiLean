@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Claim.Retained.Layout
-import CertiLean.Simulation.Claim.ImageList
+
+module
+
+public import CertiLean.EndToEnd.Claim.Retained.Layout
+public import CertiLean.Simulation.Claim.ImageList
 
 /-!
 # Buildable images and encodings
@@ -19,6 +22,8 @@ Facts about `Image.Buildable` and the encodings whose images are buildable:
 `smallNatBound RuntimeLimits.lean64`; `option`, `prod` and `list` give buildable encodings from
 buildable components, with no bound on the length of a list.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

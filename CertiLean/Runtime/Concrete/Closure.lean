@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.Alloc
+module
+
+public import CertiLean.Runtime.Concrete.Alloc
 
 /-!
 # Closure objects in CompCert memory
@@ -31,6 +33,8 @@ the size.
 * `closureAllocationMemory_referenceCountRead`, `_headerRead`, `_tagRead`, `_functionRead`,
   `_arityRead`, `_fixedCountRead`: the initialized header and fields.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

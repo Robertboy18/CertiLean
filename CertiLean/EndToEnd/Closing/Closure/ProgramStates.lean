@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.ClosedTerms
-import CertiLean.EndToEnd.Closing.Route.RunStatic
-import CertiLean.Simulation.Concrete.Closure.FixedCalls
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.ClosedTerms
+public import CertiLean.EndToEnd.Closing.Route.RunStatic
+public import CertiLean.Simulation.Concrete.Closure.FixedCalls
 
 /-!
 # The claims in the states of a program
@@ -52,6 +55,8 @@ an external object, for the model of `lean_mark_persistent` has no run on a valu
 
 All results are for every program and every closed world.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Text
-import CertiLean.Source.Claim.AllTables
-import CertiLean.Source.Readback
+
+module
+
+public import CertiLean.Runtime.Text
+public import CertiLean.Source.Claim.AllTables
+public import CertiLean.Source.Readback
 
 /-! # Selected table calls for replay of initializers -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 

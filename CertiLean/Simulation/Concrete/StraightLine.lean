@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Let.BoxedScalar
-import CertiLean.Simulation.Cases.Region
-import CertiLean.Simulation.Concrete.Recursive
-import CertiLean.Simulation.Concrete.Let.Scalar
+module
+
+public import CertiLean.Simulation.Cases.Region
+public import CertiLean.Simulation.Concrete.Let.BoxedScalar
+public import CertiLean.Simulation.Concrete.Let.Scalar
+public import CertiLean.Simulation.Concrete.Recursive
 
 /-!
 # Straight-line generated bodies
@@ -43,6 +45,8 @@ The theorem attaching that simulation to the emitted function body is
 (the bodies with optimized ifs) at the straight-line certificate
 `CasesLineReady.ofStraightLine`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

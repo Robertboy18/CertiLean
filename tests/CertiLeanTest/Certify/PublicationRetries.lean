@@ -79,4 +79,14 @@ example (r : Retries) (budget size step grant : Nat) (hb : budget ≠ 0)
     all_goals simp only [Option.some.injEq, reduceCtorEq] at ha
     all_goals split at h <;> omega
 
+/-- The last publication used just the remainder of the module budget. The initializer check
+can run on its own budget, unless it too would receive at most that remainder. -/
+example : ({} : Retries).canResume 1200 22 200000 1000 = true ∧
+    ({ spent := 1199000 } : Retries).canResume 1200 22 200000 1000 = false ∧
+    ({ spent := 1600000 } : Retries).canResume 1200 22 200000 1000 = false := by decide
+
+/-- A full per-retry allowance, including an unlimited one, leaves no room for improvement. -/
+example : ({} : Retries).canResume 1200 22 200000 400000 = false ∧
+    ({} : Retries).canResume 0 22 0 0 = false := by decide
+
 end CertiLeanTest.PublicationRetries

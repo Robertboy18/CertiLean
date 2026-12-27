@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Init.Sequence
-import CertiLean.EndToEnd.Closing.Once.Cold
+
+module
+
+public import CertiLean.EndToEnd.Closing.Init.Sequence
+public import CertiLean.EndToEnd.Closing.Once.Cold
 
 /-!
 # Statics initialized from the initial memory
@@ -36,6 +39,8 @@ What stays an input: the Clight runs of the initializers in the program of the c
 (`InitializerCallsRun`), each refining the source call of the body of its static, and the program
 facts of each static (`DirectStatic.Ready`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Global
 

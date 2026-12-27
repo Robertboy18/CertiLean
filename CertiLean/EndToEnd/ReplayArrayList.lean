@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.ReplayHeap
-import CertiLean.Simulation.Claim.ArrayToList
-import CertiLean.Contract.Byte.ArrayGrow
-import CertiLean.Contract.Array.Get
+module
+
+public import CertiLean.Contract.Array.Get
+public import CertiLean.Contract.Byte.ArrayGrow
+public import CertiLean.Contract.ReplayHeap
+public import CertiLean.Simulation.Claim.ArrayToList
 
 /-! # Checked conversions from boxed arrays
 
@@ -16,6 +18,8 @@ release. The model in `Simulation.Claim.ArrayToList` treats only tagged elements
 builds the fresh list from the released memory. When a slot contains a pointer,
 use the reverse fold of `Array.toListImpl`, incrementing the elements before
 releasing the array. -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Replay
 
@@ -89,7 +93,7 @@ theorem arrayToList_unique {base : Runtime.Interface} {ef vs m t t' v m' w m''}
 /-- The replay operation of `lean_array_to_list` on an array of small boxed naturals
 (`ArrayToListRuntimeLayer.Call`). The check reads the array at a pointer with offset zero,
 releases it, and builds the list of its entries in the released memory. -/
-def arrayToList : Operation where
+@[no_expose] def arrayToList : Operation where
   rule vs m v m' := ArrayToListRuntimeLayer.Call Runtime.Interface.empty
     arrayToListExternal vs m () v m'
   unique := arrayToList_unique
@@ -181,7 +185,7 @@ private def bytePair (read : List UInt8 → List UInt8 → Option Value) : Opera
 one of the entries tried here: `lean_byte_array_mk`, `lean_sarray_size`,
 `lean_mk_empty_byte_array`, push, `lean_byte_array_copy_slice`, size, decidable equality and
 order, validation, `lean_byte_array_uget`, and the checked and proof-indexed byte reads. -/
-def byteArrayOperation (ef : Clight.ExternalFunction) : Option Operation :=
+@[no_expose] def byteArrayOperation (ef : Clight.ExternalFunction) : Option Operation :=
   let ctx := LP64ClightContext.context
   let obj := RuntimeHeaderClight.objectPointerType ctx
   let word := ScalarClight.sizeType ctx
@@ -327,7 +331,7 @@ private def listOperation (vs : List Value) (m : Memory.State) : Operation :=
 /-- The replay operation of `lean_array_to_list` for any slot contents: per call it is the
 incrementing fold when a slot of the array holds a pointer, and `arrayToList` otherwise
 (`listOperation`). -/
-def arrayToListAny : Operation where
+@[no_expose] def arrayToListAny : Operation where
   rule vs m := (listOperation vs m).rule vs m
   unique := fun {vs m} => (listOperation vs m).unique
   check fuel vs m := (listOperation vs m).check fuel vs m

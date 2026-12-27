@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Contract.Row
-import CertiLean.Source.Claim.ArrayRep
+module
+
+public import CertiLean.Simulation.Contract
+public import CertiLean.Simulation.Contract.Row
+public import CertiLean.Source.Claim.ArrayRep
 
 /-!
 # The contract of `lean_array_pop`
@@ -34,6 +36,8 @@ decrements) is outside the contract: such a call has no admitted result.
   whose last slot holds a scalar object.
 * The contract row of `arrayPopEntry` for `Array.pop` (`@[contract_row]`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

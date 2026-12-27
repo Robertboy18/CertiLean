@@ -4,8 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Data
-import CertiLean.Runtime.Header.Setter
+module
+
+public meta import CertiLean.Runtime.Header.Data
+public meta import CertiLean.Runtime.Lowering.LP64
+
+public import CertiLean.Runtime.Header.Data
+public import CertiLean.Runtime.Header.Setter
+
+import all Init.Data.List.Basic
+import all Init.Data.String.Basic
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The runtime header with the integer and `size_t` setter bodies
@@ -51,6 +61,8 @@ with `lp64Header_eq` come from the commands `data_header_certificates` and
 `data_header_lp64` of `DataRuntimeHeaderClight`, and `build_compositeTypes_eq` from the
 command `header_compositeTypes_eq` of `InlineRuntimeHeaderClight`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMain.DataSetterRuntimeHeaderClight
 
@@ -98,7 +110,7 @@ theorem externalSpecs_eq_filter
     externalSpecs context =
       (DataRuntimeHeaderClight.externalSpecs context).filter fun specification =>
         !isSetterName specification.name :=
-  rfl
+  by rfl
 
 /--
 A member of `DataRuntimeHeaderClight.externalSpecs` whose name is not in

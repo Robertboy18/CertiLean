@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.DropsOnceModule
+
+module
+
+public import CertiLean.Contract.DropsOnceModule
 
 /-!
 # The counted simulation of the suffix after a builder call
@@ -23,6 +26,8 @@ primitives keep big numbers (`KeepsBig`); and the calls of `P` through `function
 source calls at warm worlds (`length`, `entries`). The calls are resolved in the table of `P`, which need not contain
 the caller. The proof applies `CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 open Lean Lean.Compiler.LCNF CertiLean

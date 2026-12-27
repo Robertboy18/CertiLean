@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Model
+module
+
+public import CertiLean.CompCert.V318.Concrete.Model
 
 /-!
 # Adding external-call rules to a runtime interface
@@ -25,6 +27,8 @@ rule at `runtime`), `includes_externalUnion`, `Includes.lift` and `Includes.exte
 prove once, for every layer, that the layer's extension includes its rules, that adding further
 rules keeps them, and that extending a runtime that includes them gives back the runtime.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

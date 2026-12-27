@@ -3,16 +3,19 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.CountedLine
-import CertiLean.Simulation.Contract.Increment
-import CertiLean.Simulation.Contract.Route
-import CertiLean.Simulation.Concrete.Call.AllTables
-import CertiLean.Simulation.Concrete.Call.ErasedSetup
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
-import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
-import CertiLean.Simulation.Concrete.Heap.Counted.Release
-import CertiLean.Simulation.Concrete.Heap.Decrement.Mpz
-import CertiLean.Simulation.Concrete.Call.OrdinaryWarm
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.AllTables
+public import CertiLean.Simulation.Concrete.Call.ErasedSetup
+public import CertiLean.Simulation.Concrete.Call.OrdinaryWarm
+public import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
+public import CertiLean.Simulation.Concrete.Heap.Counted.Release
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Mpz
+public import CertiLean.Simulation.Contract.CountedLine
+public import CertiLean.Simulation.Contract.Increment
+public import CertiLean.Simulation.Contract.Route
 
 /-!
 # The nodes of the contract route with count steps
@@ -62,6 +65,8 @@ in `Simulation/Contract/Counted.lean`.
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

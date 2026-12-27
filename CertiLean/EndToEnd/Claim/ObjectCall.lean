@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Module
-import CertiLean.Source.Claim.Image
-import CertiLean.EndToEnd.Claim.ScalarCall
+module
+
+public import CertiLean.EndToEnd.Claim.ScalarCall
+public import CertiLean.EndToEnd.Closing.Module
+public import CertiLean.Source.Claim.Image
 
 /-!
 # Lean source → C correctness for a closed body with an object result in the final memory
@@ -52,6 +54,8 @@ final memory), on immediate arguments:
 The first two hold for every runtime interface, the generated-runtime theorems for every base
 without a transition for a payload, and the dispatcher theorems at the empty base only.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.ElimDead.Ready
+module
+
+public import CertiLean.Passes.ElimDead.Ready
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Retained join environments for dead-local elimination
@@ -21,6 +25,8 @@ or dead joins, and a lookup theorem that returns the stored certificate.
 `DeadJoinDeclCompatible` and `JoinEnv.DeadCompatibleOnUsed` allow each declaration to
 be either unchanged or traced, and they preserve jump metadata and parameter binding.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.Claim.Report
+module
+
+public import CertiLeanCertify.Claim.Report
 
 /-!
 # The claims that the report lists, and what a linked certificate keeps of them
@@ -19,6 +21,8 @@ claims stay beside the linked ones.
 
 This is code of the report: it states no theorem.
 -/
+
+public meta section
 
 open Lean Elab Meta
 open CertiLean.EndToEnd

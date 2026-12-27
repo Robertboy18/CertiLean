@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.ObjectTagDefinitions
-import CertiLean.Runtime.Header.Inline.Original.Scalar
-import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
+public import CertiLean.Runtime.Header.Inline.ObjectTagDefinitions
+public import CertiLean.Runtime.Header.Inline.Original.Scalar
 
 /-!
 # Definitions of the original immediate-object header
@@ -22,6 +24,8 @@ wrapper `lean_obj_tag_nat` and its two temporaries):
 * `wrapperFunction ids`: the Clight1 `lean_obj_tag_nat` (`ObjectTagNatClight.objectTagNat`), which
   is not added to the header but looked up among the definitions of the lowered unit.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OriginalImmediateHeader
 

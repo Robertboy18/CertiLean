@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.IsScalar
-import CertiLean.Simulation.Concrete.Layers
+module
+
+public import CertiLean.Simulation.Concrete.IsScalar
+public import CertiLean.Simulation.Concrete.Layers
 
 /-!
 # Runtime layers included in a generic runtime
@@ -24,6 +26,8 @@ read only the trace type and the empty trace, and the generic facts of
   layer gives back the same runtime, which transports a statement proved at
   `extend runtime` to `runtime`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.ConstructorRuntimeLayer
 

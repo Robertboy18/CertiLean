@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Main.Body
+module
+
+public import CertiLean.Simulation.Main.Body
+
+import all Lean.Compiler.NameMangling
 
 /-!
 # Function entry of generated `main`
@@ -29,6 +33,8 @@ facts for the incoming values. With these the module evaluates the arguments of 
 `initializationPrefixWithSelectedModuleInAdapter` (`Simulation/Init/Run.lean`) builds
 the module-initializer call and assembles the three calls into the prefix resource.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMainSimulation
 

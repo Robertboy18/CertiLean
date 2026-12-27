@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Main.Result
-import CertiLean.Simulation.Concrete.Main.Return
+module
+
+public import CertiLean.Simulation.Concrete.Main.Result
+public import CertiLean.Simulation.Concrete.Main.Return
 
 /-!
 # Concrete generated-main body
@@ -13,6 +15,8 @@ import CertiLean.Simulation.Concrete.Main.Return
 The complete body of generated `main` with a verified callback: the
 return dispatch and the result at the successful tail.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated-main return dispatch

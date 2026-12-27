@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.ErasedExtern
-import CertiLean.Simulation.Concrete.Call.Module
-import CertiLean.Source.Claim.CallTable
+module
+
+public import CertiLean.Simulation.Concrete.Call.ErasedExtern
+public import CertiLean.Simulation.Concrete.Call.Module
+public import CertiLean.Source.Claim.CallTable
 
 /-!
 # The calls of a table of standard externs refine
@@ -40,6 +42,8 @@ the operation.
 Proof scope: none by itself. Each statement holds for every table, every program and every
 caller.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

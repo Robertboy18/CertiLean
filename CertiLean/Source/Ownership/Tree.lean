@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Jump
+module
+
+public import CertiLean.Source.Ownership.Jump
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The lift of a run of a checked tree body
@@ -55,6 +59,8 @@ import CertiLean.Source.Ownership.Jump
 
 So for these bodies the checker's acceptance gives the ownership invariant along the whole run.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

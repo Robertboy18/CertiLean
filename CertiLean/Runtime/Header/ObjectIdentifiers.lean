@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Lowering.Scalar
+module
+
+public import CertiLean.Runtime.Lowering.Scalar
 
 /-!
 # The identifiers of the `lean_object` header
@@ -17,6 +19,8 @@ types `lean_object` and `lean_object *`, the argument `o`, the type of a unary h
 `lean_object *` and the `lean_object` composite definition are defined once here, for every
 identifier choice, and each slice names them by field notation (`ids.objectPointerType`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC
 

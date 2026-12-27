@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Return
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Return
 
 /-!
 # Counted runs whose `inc` and `dec` run at every count, on owned locals covered by their counts
@@ -114,6 +116,8 @@ objects other than constructors and of thread-shared counts, which `State.Cascad
 not covered. `return` of a borrowed local is not covered: the caller would receive a reference that
 no count covers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

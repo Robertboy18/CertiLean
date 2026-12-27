@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Rows.Generate.Signed
 
-@[expose] public meta section
+public import CertiLean.Runtime.Rows.Generate.Signed
 
 /-!
 # The rows of the `double` and `float` functions of `lean.h`, generated from one table
@@ -58,6 +57,8 @@ The module imports only `CertiLean.Runtime.Rows.Generate` and `CertiLean.Runtime
 declarations name their constants by their full names, which the modules that run the commands
 import.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Header.Generate
 

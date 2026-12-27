@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Extern
+module
+
+public import CertiLean.Runtime.Header.Extern
 
 /-!
 # The runtime header before `SimplLocals`
@@ -14,6 +16,8 @@ theorem starts at Clight1, where parameters and source locals live in memory. Th
 module restores the Clight1 forms of the header helpers: boxing, initialization,
 natural literals and scalar boxing, and the source-stage runtime header that contains them.
 -/
+
+@[expose] public section
 
 /-!
 ## Source-stage initialization header helpers

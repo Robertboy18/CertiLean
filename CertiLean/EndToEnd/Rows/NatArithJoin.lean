@@ -3,8 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.Contract
-import CertiLean.Contract.Rows.Nat.ArithCounted
+
+module
+
+public import CertiLean.Contract.Rows.Nat.ArithCounted
+public import CertiLean.EndToEnd.Closing.Join.Contract
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The Nat arithmetic route of bodies with join points, object `cases` and calls
@@ -27,6 +34,8 @@ selections and body that the premises accept.
 `joinStepCheck` of the contract profile and a call table over that function map, which the kernel
 evaluates (`joinStepCheck_sound`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

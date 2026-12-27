@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Decl
-import CertiLean.Simulation.SubStatement
-import CertiLean.Simulation.Lexical.Nested
+module
+
+public import CertiLean.Simulation.Lexical.Nested
+public import CertiLean.Simulation.SubStatement
+public import CertiLean.ToClight.Decl
 
 /-!
 # Lowered members of lowered lists
@@ -37,6 +39,8 @@ whole lowering when it holds at its end; in particular the local bindings agree 
 context's identifiers at the body of a nested label when they agree at the start
 (`State.SourceIdentifiersAgree`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

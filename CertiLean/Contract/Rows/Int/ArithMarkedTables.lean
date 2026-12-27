@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Marked.Warm
-import CertiLean.Contract.Rows.Int.ArithDropsTables
+
+module
+
+public import CertiLean.Contract.Marked.Warm
+public import CertiLean.Contract.Rows.Int.ArithDropsTables
 
 /-!
 # The contract module route with the `Int` arithmetic and both tables, at marked call positions
@@ -26,6 +29,8 @@ numbers, and a body may drop the result of a call of a member whose results are 
   `countedBigArgumentsAt`, at every base runtime with a `lean_is_scalar` layer and all projection
   identifiers. It holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

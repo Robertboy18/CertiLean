@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Counted.Member
-import CertiLean.Tactic.Certify.Wrapper
+module
+
+public import CertiLean.Simulation.Concrete.Body.Counted.Member
+public import CertiLean.Tactic.Certify.Wrapper
 
 /-!
 # Counted members of a body with field reads
@@ -25,6 +27,8 @@ The closing theorem `Closing.Input.scalarShapedCallRefinesWith_of_memberCalls` h
 and module of these forms; the route instantiates it at the body at hand. `route?` returns `none`
 when the module is not of this form.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CountedMembers
 

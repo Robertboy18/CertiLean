@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.ObjTag
-import CertiLean.Simulation.Concrete.Data.Root
+module
+
+public import CertiLean.Simulation.Concrete.Cases.ObjTag
+public import CertiLean.Simulation.Concrete.Data.Root
+
+import all CertiLean.Simulation.Concrete.Cases.ObjTag
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Object-discriminant `cases` with straight-line arms
@@ -23,6 +28,8 @@ after the tag comparison.
 exact generated-body certificate of an emitted function whose body is such a
 `cases`, entered at its located root.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

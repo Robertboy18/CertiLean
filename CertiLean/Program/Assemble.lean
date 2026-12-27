@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Function
+module
+
+public import CertiLean.ToClight.Function
 
 /-!
 # Assembly of the CompCert 3.18 program input
@@ -32,6 +34,8 @@ declarations that a lowered internal function defines at the same Clight type
 namespace lists the exact `runtimeHelpers` of the pinned x86_64-linux target and assigns them
 consecutive identifiers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Program
 
@@ -786,7 +790,7 @@ private def helper
 The exact helper list prepended by CompCert 3.18's C frontend on the pinned
 x86_64-linux target.
 -/
-def runtimeHelpers : List RuntimeHelper := [
+@[no_expose] def runtimeHelpers : List RuntimeHelper := [
   helper "__compcert_va_int32"
     [.pointer] .int [(.pointer .void noAttr)] uint32Type,
   helper "__compcert_va_int64"
@@ -841,11 +845,11 @@ private def helperIdentifiers :
       identifier :: helperIdentifiers tail (positiveSucc identifier)
 
 /-- Assign consecutive positive identifiers to the pinned helper list. -/
-def definitions (first : Positive) : List (Ident × GlobDef) :=
+@[no_expose] def definitions (first : Positive) : List (Ident × GlobDef) :=
   bindHelpers runtimeHelpers first
 
 /-- The identifiers assigned by `definitions`, in the same order. -/
-def identifiers (first : Positive) : List Ident :=
+@[no_expose] def identifiers (first : Positive) : List Ident :=
   helperIdentifiers runtimeHelpers first
 
 end CertiLean.CompCert.V318.FrontendHelpers

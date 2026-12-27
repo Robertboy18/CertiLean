@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Exact.Counts
-import CertiLean.Contract.String.Append
-import CertiLean.Contract.String.Push
-import CertiLean.Contract.String.Set
+module
+
+public import CertiLean.Contract.Exact.Counts
+public import CertiLean.Contract.String.Append
+public import CertiLean.Contract.String.Push
+public import CertiLean.Contract.String.Set
 
 /-!
 # The contracts of the string writes have one outcome
@@ -20,6 +22,8 @@ import CertiLean.Contract.String.Set
   text and frees the old block, and the one of the C code. They leave the same memory (`StringPush.grow_eq`). To compare
   them, `SameBut` says that two memories differ in some cells of one block only.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

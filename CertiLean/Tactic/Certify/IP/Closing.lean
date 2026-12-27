@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.IP.Call
-import CertiLean.Tactic.Certify.Table.Closing
+
+module
+
+public import CertiLean.Tactic.Certify.IP.Call
+public import CertiLean.Tactic.Certify.Table.Closing
 
 /-!
 # Closing functions that parse or print an IP address
@@ -10,6 +13,8 @@ import CertiLean.Tactic.Certify.Table.Closing
 All four signatures are checked against the lowered unit. The caller
 supplies the representations of any strings and addresses it passes.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ScalarArray
-import CertiLean.Source.Claim.ArrayRep
+
+module
+
+public import CertiLean.Source.Claim.ArrayRep
+public import CertiLean.Source.Claim.ScalarArray
 
 /-!
 # Empty scalar arrays
@@ -10,6 +13,8 @@ import CertiLean.Source.Claim.ArrayRep
 The initializer allocates a header and space for the requested number of elements.
 Its live prefix is empty. The tagged capacity and the byte extent must both fit.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

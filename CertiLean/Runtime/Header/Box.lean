@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Main.Statements
-import CertiLean.Runtime.Header.ObjTag
-import CertiLean.Runtime.Header.Inline.BoxDefinitions
+module
+
+public import CertiLean.Program.Main.Statements
+public import CertiLean.Runtime.Header.Inline.BoxDefinitions
+public import CertiLean.Runtime.Header.ObjTag
 
 /-!
 # Pinned Clight shape of initializer result helpers
@@ -22,6 +24,8 @@ These bodies follow CompCert 3.18's `clightgen` output: they retain the redundan
 temporary. The two functions that `lean_io_result_mk_ok` calls, `lean_alloc_ctor` and
 `lean_ctor_set`, are declared as Clight external functions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.InitializationHeaderClight
 

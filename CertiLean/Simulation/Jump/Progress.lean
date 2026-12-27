@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Jump.Erased
+module
+
+public import CertiLean.Simulation.Jump.Erased
 
 /-!
 # Progressive execution of jump arguments
@@ -23,6 +25,8 @@ the generated store preserves. Its erased step moves every later read through th
 `lean_box(0)` call and the parameter store, using that the lowering of `lean_box(0)`
 leaves the source-local bindings unchanged (`erasedArgumentLowering_preserves_locals`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 

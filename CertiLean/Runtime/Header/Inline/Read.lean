@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.StoreStore
-import CertiLean.Runtime.Header.Inline.Run
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.StoreStore
+public import CertiLean.Runtime.Header.Inline.Run
 
 /-!
 # What the bodies of `lean.h` do to the memory of the caller
@@ -28,6 +30,8 @@ blocks of the frames:
   or `ExternalUpdates` of its callee.
 * `Updates.of_body`: the call of a function whose body does so.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

@@ -3,12 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 
-import CertiLean.EndToEnd.Closing.Route.OrderedRuns
-import CertiLean.EndToEnd.Closing.Line
-import CertiLean.Contract.Route.Nodes
-import CertiLean.Tactic.Certify.Route.Tables
-import CertiLean.EndToEnd.Concrete.Let.LiteralRooted
-import CertiLean.Contract.CstrToNat
+module
+
+public import CertiLean.Contract.CstrToNat
+public import CertiLean.Contract.Route.Nodes
+public import CertiLean.EndToEnd.Closing.Line
+public import CertiLean.EndToEnd.Closing.Route.OrderedRuns
+public import CertiLean.EndToEnd.Concrete.Let.LiteralRooted
+public import CertiLean.Tactic.Certify.Route.Tables
 
 /-! # Counted heap after a decimal natural literal
 
@@ -17,6 +19,8 @@ and the ghost reading of the fresh MPZ object, as natural arithmetic does. They
 survive the assignment of the result to the generated local. All results hold at
 every runtime that meets this contract.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

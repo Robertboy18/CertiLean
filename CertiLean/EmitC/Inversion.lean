@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Text
+module
+
+public import CertiLean.EmitC.Text
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Inversion of the transparent emitter
@@ -24,6 +28,8 @@ continuation spines `JoinOnSpine` and `DeclaredJoinOnSpine` and proves where
 `emitJoinPoints` and `emitCode` place each join label, with the join's parameter
 declarations before it.
 -/
+
+@[expose] public section
 
 /-!
 ### Basic-block emission readiness
@@ -392,7 +398,7 @@ def isTailCall_decompose
         simp only [hvalue, Bool.and_eq_true] at htail
         have hresult :
             resultId = declaration.fvarId :=
-          fvarId_eq_of_name_eq (Name.beq_iff_eq.mp htail.1)
+          eq_of_beq htail.1
         have hfunction :
             context.currentFunction = functionName :=
           Name.beq_iff_eq.mp htail.2

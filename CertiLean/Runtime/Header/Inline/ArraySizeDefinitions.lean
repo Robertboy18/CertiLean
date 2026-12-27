@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
 
 /-!
 # The Clight body of `lean_array_get_size`
@@ -31,6 +33,8 @@ their executions.
 * `getSizeCalls`, `getSizeFunction`: the calls and the function `lean_array_get_size`, at the
   `lean_object *` type `pointer` and the identifiers `StringSizeClight.Identifiers`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ArraySizeClight
 

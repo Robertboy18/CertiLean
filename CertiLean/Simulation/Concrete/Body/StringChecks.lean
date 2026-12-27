@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
-import CertiLean.Source.Claim.FreshBytes
-import CertiLean.Source.Claim.StringTests
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
+public import CertiLean.Source.Claim.FreshBytes
+public import CertiLean.Source.Claim.StringTests
 
 /-! # Result types of string and byte operations -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Call.Floor
-import CertiLean.Simulation.Concrete.Heap.Unbox
-import CertiLean.CompCert.V318.Semantics.Unrebase
+
+module
+
+public import CertiLean.CompCert.V318.Semantics.Unrebase
+public import CertiLean.Simulation.Concrete.Heap.Call.Floor
+public import CertiLean.Simulation.Concrete.Heap.Unbox
 
 /-!
 # The counted simulation of a body with counted calls
@@ -38,6 +41,8 @@ are a `CountedModule` (`CountedCallees.countedModule`, `Heap/CalleesModule.lean`
 
 Compiler IR → C refinement: the source calls are those of `primitives.call`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

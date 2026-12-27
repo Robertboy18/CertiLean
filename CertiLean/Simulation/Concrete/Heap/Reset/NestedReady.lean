@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Reset.NestedChain
-import CertiLean.Simulation.Concrete.Heap.HolderScalarReads
-import CertiLean.Simulation.Concrete.Closure.ApplicationLet
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ApplicationLet
+public import CertiLean.Simulation.Concrete.Heap.HolderScalarReads
+public import CertiLean.Simulation.Concrete.Heap.Reset.NestedChain
 
 /-!
 # The ready premise of reset blocks nested at every depth
@@ -34,6 +36,8 @@ import CertiLean.Simulation.Concrete.Closure.ApplicationLet
 
 So one premise and one proof cover every nesting depth, for every program, runtime and context.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

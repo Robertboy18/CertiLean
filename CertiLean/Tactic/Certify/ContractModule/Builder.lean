@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ContractModule.Premises
-import CertiLean.Tactic.Certify.Contract.Cells
+module
+
+public import CertiLean.Tactic.Certify.Contract.Cells
+public import CertiLean.Tactic.Certify.ContractModule.Premises
 
 /-!
 # The caller of a certified builder
@@ -13,6 +15,8 @@ import CertiLean.Tactic.Certify.Contract.Cells
 `builderClaim` proves the caller of an `Int` builder from the certified table of its helpers and the validated
 rest of its body. It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ContractModule
 

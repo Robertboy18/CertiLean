@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict
-import CertiLean.Tactic.Certify.Assumed
-import CertiLean.Tactic.Certify.Closure.Result
-import CertiLean.EndToEnd.Closing.ForwardArguments
-import CertiLean.EndToEnd.Closing.ForwardingSite
+module
+
+public import CertiLean.EndToEnd.Closing.ForwardArguments
+public import CertiLean.EndToEnd.Closing.ForwardingSite
+public import CertiLean.Tactic.Certify.Assumed
+public import CertiLean.Tactic.Certify.Closure.Result
+public import CertiLean.Tactic.Certify.Verdict
 
 /-!
 # The forwarding route of `certify`
@@ -35,6 +37,8 @@ The verdict has no total. `buildSite` proves
 `f.certified.forward` for the caller alone, with the helper's refinement as a premise
 (`Closing.Input.LineCalleeReady.forwardingSite`, used by `Tactic.Certify.forwardingSite`).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 open Lean Meta Elab

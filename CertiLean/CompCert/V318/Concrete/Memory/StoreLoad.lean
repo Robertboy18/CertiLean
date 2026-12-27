@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
 
 /-!
 # Storing back a loaded integer
@@ -15,6 +17,8 @@ The load reads `bits` only from four concrete bytes, and the store writes the sa
 back. `RefCountRuntimeLayer.IncrementMemory.functional` uses it for an increment that leaves the
 count unchanged.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.Routes
-import CertiLean.Tactic.Certify.Reuse
+module
+
+public import CertiLean.Tactic.Certify.Reuse
+public import CertiLean.Tactic.Certify.Verdict.Routes
 
 /-!
 # Step K of the certification decision
@@ -15,6 +17,8 @@ import CertiLean.Tactic.Certify.Reuse
 (`Tactic.Certify.Verdict`) and the closed execution of `Tactic.Decide` run it. It is meta code and states no
 theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

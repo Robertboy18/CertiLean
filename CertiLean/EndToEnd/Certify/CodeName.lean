@@ -5,16 +5,17 @@ Authors: Robert Joseph George
 -/
 
 module
+
+public import Lean.Compiler.ExternAttr
 public import Lean.Compiler.ImplementedByAttr
 public import Lean.Compiler.LCNF.Util
 public import Lean.Meta.Constructions.CtorIdx
-public import Lean.Compiler.ExternAttr
-
-@[expose] public section
 
 /-! The code name of a constructor index can differ from the name of its safe specification.
 Recognize the two terms built by the pinned `Lean.Meta.Constructions.CtorIdx` generator. This
 selects which declaration to record; it is not a proof that a C function computes its spec. -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify
 

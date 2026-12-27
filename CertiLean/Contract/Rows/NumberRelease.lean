@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Route.Parts
-import CertiLean.Contract.Rows.NumberTie
+
+module
+
+public import CertiLean.Contract.Route.Parts
+public import CertiLean.Contract.Rows.NumberTie
 
 /-!
 # A runtime call that consumes a big number
@@ -21,6 +24,8 @@ last reference is gone: the source erases one object, and the runtime frees one 
 
 All results hold for every program, world, memory and ghost.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.PartialApply
-import CertiLean.Runtime.RefCount.RunKeeps
-import CertiLean.Simulation.Concrete.Body.Once.Read
-import CertiLean.Source.Ownership.CasesLayoutSteps
-import CertiLean.Simulation.Concrete.Call.Callee
+
+module
+
+public import CertiLean.Runtime.PartialApply
+public import CertiLean.Runtime.RefCount.RunKeeps
+public import CertiLean.Simulation.Concrete.Body.Once.Read
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Source.Ownership.CasesLayoutSteps
 
 /-!
 # Relations that hold along every run of the counted model
@@ -29,6 +32,8 @@ The instance here is `State.KeepsConstructors`: below the heap frontier an addre
 again, and a constructor stays one. It is what a deletion needs from the calls between the read
 that shows the object to be a constructor and the `del`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

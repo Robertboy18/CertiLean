@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.WordAssignment
+module
+
+public import CertiLean.EndToEnd.Evaluation.WordAssignment
+
+import all CertiLean.EndToEnd.Evaluation.Assembly
 
 /-! # Reaching the big-number allocator from the word wrapper
 
@@ -14,6 +18,8 @@ that the wrapper body reaches the call of the external `lean_big_uint64_to_nat` 
 in 4 steps with empty traces and preserves existing blocks. The behavior of the external itself is
 not covered here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Config.WordLinked
 

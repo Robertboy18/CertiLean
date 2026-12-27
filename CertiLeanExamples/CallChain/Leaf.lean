@@ -4,12 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ParameterEntry
-import CertiLean.EndToEnd.Closing.CalleeParameters
-import CertiLeanExamples.CallChain.Certificate
-import CertiLean.EndToEnd.Body.Profile
-import CertiLean.Tactic.CodeReady
-import CertiLean.EndToEnd.Target
+module
+
+import all CertiLeanExamples.CallChain.Certificate
+public import CertiLean.EndToEnd.ParameterEntry
+public import CertiLean.EndToEnd.Closing.CalleeParameters
+public import CertiLeanExamples.CallChain.Certificate
+public import CertiLean.EndToEnd.Body.Profile
+public import CertiLean.Tactic.CodeReady
+public import CertiLean.EndToEnd.Target
 
 /-!
 # `leaf` as a framed callee
@@ -42,6 +45,8 @@ route, `Tactic.Certify.calleeGeneratedTotal?`); this module stays as the fixture
 with calls (`tests/CertiLeanTest/Body/Module.lean`, `ShapedCall.lean`, `Validate.lean`,
 `Setters.lean`, `RefCount.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CallChain
 

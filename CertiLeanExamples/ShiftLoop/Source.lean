@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.RecordingOf
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Tactic.Certify.RecordingOf
+public import CertiLean.Base.Kernel
 
 /-!
 # A self tail call that moves one parameter into another: `shiftLoop`
@@ -21,6 +23,8 @@ at the end of the file runs the real compiler, preparation and emitter in this m
 environment and fails the build unless they compute the recorded declarations, environment
 answers, closure-arity limit and C text.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ShiftLoop
 

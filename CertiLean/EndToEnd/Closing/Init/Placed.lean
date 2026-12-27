@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Warm.Tables
+
+module
+
+public import CertiLean.EndToEnd.Closing.Warm.Tables
 
 /-!
 # Statics placed by their initializers
@@ -27,6 +30,8 @@ What is not proved here: the steps of the generated statement that calls an init
 assigns its result to the global (and marks an object persistent) are not composed with these
 runs; the sequence records the Clight run of the initializer function and the store of its result.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

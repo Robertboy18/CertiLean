@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.ContractsLayout
-import CertiLean.EndToEnd.Closing.Closure.OwnedInitial
-import CertiLean.EndToEnd.Closing.Closure.RootsReached
-import CertiLean.EndToEnd.Concrete.Closure.OwnedPapCasesAt
-import CertiLean.EndToEnd.Concrete.Closure.OwnedPapPaths
-import CertiLean.Tactic.Certify.Closure.Steps
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.ContractsLayout
+public import CertiLean.EndToEnd.Closing.Closure.OwnedInitial
+public import CertiLean.EndToEnd.Closing.Closure.RootsReached
+public import CertiLean.EndToEnd.Concrete.Closure.OwnedPapCasesAt
+public import CertiLean.EndToEnd.Concrete.Closure.OwnedPapPaths
+public import CertiLean.Tactic.Certify.Closure.Steps
 
 /-!
 # The owned calls of the counted route at the pointed closure relation
@@ -56,6 +59,8 @@ index, is one at every index once that argument is replaced (`reindex`), and so 
 of a `cases` block once its theorems at the default index are replaced by the constructors of
 `ClosureCasesReadyOn` (`casesAt`); the kernel checks every theorem the route adds.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

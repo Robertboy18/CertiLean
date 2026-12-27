@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.WarmShaped
+module
+
+public import CertiLean.Contract.WarmShaped
 
 /-!
 # The contract claim of a shaped body with self tail calls that reads statics and once cells
@@ -27,6 +29,8 @@ with self tail calls that reads both tables:
 It holds for every program, every table of statics, every table of once cells and every stored
 value of the types of the cells.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

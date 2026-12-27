@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Nat.External
-import CertiLean.Simulation.Concrete.Heap.Header.Keeps
-import CertiLean.Simulation.Concrete.Heap.Header.Alloc
-import CertiLean.Simulation.Concrete.Heap.PayloadHeaderKeeps
-import CertiLean.Simulation.Contract.Counted
-import CertiLean.Contract.Rows.Nat.ArithCounted
+
+module
+
+public import CertiLean.Contract.Rows.Nat.ArithCounted
+public import CertiLean.Contract.Rows.Nat.External
+public import CertiLean.Simulation.Concrete.Heap.Header.Alloc
+public import CertiLean.Simulation.Concrete.Heap.Header.Keeps
+public import CertiLean.Simulation.Concrete.Heap.PayloadHeaderKeeps
+public import CertiLean.Simulation.Contract.Counted
 
 /-!
 # The headers of the heap objects through the `Nat` runtime calls
@@ -39,6 +42,8 @@ import CertiLean.Contract.Rows.Nat.ArithCounted
 
 It holds for every program, runtime, ghost, entry world, invariant and selection.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatExternal
 

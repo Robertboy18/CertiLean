@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim
+module
+
+public import CertiLean.Source.Claim
 
 /-!
 # The return of a call from every continuation, from the return from `stop`
@@ -33,6 +35,8 @@ Proof scope: facts of the Clight semantics, no claim about a source function, ex
 `Returns.of_forall_totalValue` and `Returns.of_forall_totalCorrect`, which read a total correctness total of a
 Lean function (every program).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

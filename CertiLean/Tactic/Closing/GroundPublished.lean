@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Closing.PublishedImages
-import CertiLean.EndToEnd.Closing.Ground.Run
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground.Run
+public import CertiLean.Tactic.Closing.PublishedImages
 
 /-! # Publishing a constructor image in an ordinary global
 
@@ -14,6 +17,8 @@ loading it back gives a memory in which the reader returns the object (`GroundRe
 `readReturn?`, and a `GroundCallRefines` claim of the reader for every source address. The
 initializer that would build the image is not covered.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.Row
-import CertiLean.Contract.Rows.Inline.Sample
-import CertiLean.Contract.Rows.Int.ArithCounted
+module
+
+public meta import CertiLean.Contract.Rows.Int.ArithRoute
+
+public import CertiLean.Contract.Rows.Inline.Row
+public import CertiLean.Contract.Rows.Inline.Sample
+public import CertiLean.Contract.Rows.Int.ArithCounted
 
 /-!
 # The claims of the `Int` arithmetic of `lean.h`
@@ -20,6 +24,8 @@ integers, small or big, over the contracts of the big number functions
 `0`, with one more reference, so their claims are at the tie with the reference counts (`Counted`);
 the others are at the tie of the big numbers (`MpzTied`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.IntArith
 

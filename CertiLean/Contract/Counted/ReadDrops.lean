@@ -1,12 +1,19 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
-import CertiLean.Contract.Counted.DecrementReady
-import CertiLean.Contract.BranchDrops
-import CertiLean.Contract.ReadRoom
-import CertiLean.Contract.Certify.ArrayTie
-import CertiLean.Simulation.Concrete.Heap.OwnedFlowCheck
-import CertiLean.Simulation.Contract.CoveredContract
+
+module
+
+public import CertiLean.Contract.BranchDrops
+public import CertiLean.Contract.Certify.ArrayTie
+public import CertiLean.Contract.Counted.DecrementReady
+public import CertiLean.Contract.ReadRoom
+public import CertiLean.Simulation.Concrete.Heap.OwnedFlowCheck
+public import CertiLean.Simulation.Contract.CoveredContract
+
+import all Lean.Compiler.LCNF.Basic
 
 /-! # Deriving ownership facts for read-only lets interleaved with drops -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

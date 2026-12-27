@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.CasesKnown
-import CertiLean.Runtime.Ownership.SelectAlt
+module
+
+public import CertiLean.Runtime.Ownership.SelectAlt
+public import CertiLean.Source.Ownership.CasesKnown
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # `AltValue` from the layouts of the constructors of a type
@@ -37,6 +41,8 @@ scrutinee instead, for every program and every state:
 Not derived here: `LayoutAt` of the scrutinee at each `cases` of a run. It needs the source types
 of the variables, which the types of impure LCNF do not keep.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

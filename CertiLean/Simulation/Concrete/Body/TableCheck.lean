@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
 
 /-!
 # One check for standard extern calls
@@ -9,6 +12,8 @@ import CertiLean.Simulation.Concrete.Body.ArrayCheck
 The operation fixes the symbol and drop mask. The table supplies the result kind
 and proves that every source step produces a value of that kind.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

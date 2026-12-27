@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Pack.Helpers
-import CertiLean.EndToEnd.Closing.Route.Cells
+
+module
+
+public import CertiLean.EndToEnd.Closing.Pack.Helpers
+public import CertiLean.EndToEnd.Closing.Route.Cells
 
 /-!
 # The source runs of the initializers of a list of once cells
@@ -29,6 +32,8 @@ be met.
 * `CellsSource.exists_run`: then there are values and a last state with `InitializersRun`, for every
   list and every module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

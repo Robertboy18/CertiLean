@@ -4,15 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Answers
-import CertiLean.Tactic.Certify.Certify
-import CertiLean.Contract.Rows.Domain
-import CertiLean.Source.Claim.ArrayCall
-import CertiLeanCertify.ClosureRuns
-import CertiLeanCertify.Returns
-import CertiLeanCertify.TableClaim
-import CertiLeanCertify.Takes
-import CertiLeanCertify.Trees
+module
+
+public import CertiLean.Contract.Rows.Domain
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Certify
+public import CertiLeanCertify.ClosureRuns
+public import CertiLeanCertify.Returns
+public import CertiLeanCertify.TableClaim
+public import CertiLeanCertify.Takes
+public import CertiLeanCertify.Trees
 
 /-!
 # Reading the premises of a claim
@@ -20,6 +22,8 @@ import CertiLeanCertify.Trees
 The binders, tables and caller premises that the statement of a claim has, read from its type for the report
 of `lake exe certify`.
 -/
+
+public meta section
 
 open Lean Elab Meta
 open CertiLean.EndToEnd

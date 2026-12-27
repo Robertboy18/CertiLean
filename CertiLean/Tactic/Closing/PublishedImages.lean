@@ -1,13 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Heap.Boundary
-import CertiLean.Source.Ownership.MarkTotal
-import CertiLean.EndToEnd.Closing.StoredReader
-import CertiLean.EndToEnd.Closing.Once.Initial
-import CertiLean.EndToEnd.Certify.ArrayPersistent.Cold
-import CertiLean.Simulation.Concrete.Heap.Covered.Image
-import CertiLean.Simulation.Claim.ImageList
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.Cold
+public import CertiLean.EndToEnd.Closing.Once.Initial
+public import CertiLean.EndToEnd.Closing.StoredReader
+public import CertiLean.Simulation.Claim.ImageList
+public import CertiLean.Simulation.Concrete.Heap.Boundary
+public import CertiLean.Simulation.Concrete.Heap.Covered.Image
+public import CertiLean.Source.Ownership.MarkTotal
 
 /-! # Publishing constructor images in once cells
 
@@ -20,6 +23,8 @@ proves the first from an object type, `cellsDefinedCheck` and a `OnceCallRefines
 typed value, and `OnceImageRuns.getter` derives the second for a nullary body recognized by
 `readsStored`. No initializer is shown to compute the image.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 open Lean Lean.Compiler.LCNF

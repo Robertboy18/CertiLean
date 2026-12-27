@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.Reached
-import CertiLean.Tactic.Certify.Route.Submodule
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Reached
+public import CertiLean.Tactic.Certify.Route.Submodule
 
 /-! # Closed source calls at reached memories of a larger checked module -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

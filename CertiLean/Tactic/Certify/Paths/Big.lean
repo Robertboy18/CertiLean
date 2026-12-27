@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Closure.ContractLet
-import CertiLean.Contract.Closure.NatSubCases
-import CertiLean.Tactic.Certify.Paths.Head
+module
+
+public import CertiLean.Contract.Closure.ContractLet
+public import CertiLean.Contract.Closure.NatSubCases
+public import CertiLean.Tactic.Certify.Paths.Head
 
 /-!
 # `Nat.sub` results held across object `cases` blocks
@@ -43,6 +45,8 @@ and builds its proof of `ClosureCasesReadyOn`:
 
 The kernel checks every proof that these functions build.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

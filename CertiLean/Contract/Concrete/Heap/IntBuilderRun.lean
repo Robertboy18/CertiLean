@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Concrete.Heap.IntBuilderSite
-import CertiLean.Simulation.Concrete.Heap.Int.BuilderEntry
-import CertiLean.Contract.Concrete.Heap.WarmCountedSuffix
+
+module
+
+public import CertiLean.Contract.Concrete.Heap.IntBuilderSite
+public import CertiLean.Contract.Concrete.Heap.WarmCountedSuffix
+public import CertiLean.Simulation.Concrete.Heap.Int.BuilderEntry
 
 /-!
 # The warm call rule for a caller of an arithmetic constructor builder
@@ -37,6 +40,8 @@ The proof joins `BodyModule.intBuilderPrefix` for the inputs,
 `BodyModule.retainedPresentApplication` for the call, the optional release and the retained
 fields, and `CalleeBodyReadyWith.warmCountedSuffix` for the suffix.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder
 open Lean Lean.Compiler.LCNF CertiLean

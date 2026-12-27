@@ -4,15 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.Bool
-import CertiLean.Contract.Rows.FloatCast
-import CertiLean.Contract.Rows.LeanFloat32
-import CertiLean.Simulation.Rows.SignedWord
-import CertiLean.Contract.Rows.Strict
-import CertiLean.Simulation.Rows.UInt16
-import CertiLean.Simulation.Rows.UInt32
-import CertiLean.Simulation.Rows.UInt64
-import CertiLean.Simulation.Rows.USize
+module
+
+public import CertiLean.Contract.Rows.FloatCast
+public import CertiLean.Contract.Rows.LeanFloat32
+public import CertiLean.Contract.Rows.Strict
+public import CertiLean.Simulation.Rows.Bool
+public import CertiLean.Simulation.Rows.SignedWord
+public import CertiLean.Simulation.Rows.UInt16
+public import CertiLean.Simulation.Rows.UInt32
+public import CertiLean.Simulation.Rows.UInt64
+public import CertiLean.Simulation.Rows.USize
 
 /-!
 # The header theorems of the extern functions
@@ -92,6 +94,8 @@ Every registered theorem is a `Computes` statement about a body with no call, so
 extern function: the theorems are about the `lean.h` function alone, not about its call sites in
 the generated C.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 

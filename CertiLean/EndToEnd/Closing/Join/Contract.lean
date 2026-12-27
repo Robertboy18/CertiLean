@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.ShapedCalls
-import CertiLean.Contract.HeaderCountedShaped
-import CertiLean.Contract.JoinCounted
+
+module
+
+public import CertiLean.Contract.HeaderCountedShaped
+public import CertiLean.Contract.JoinCounted
+public import CertiLean.EndToEnd.Closing.Join.ShapedCalls
 
 /-!
 # The contract route of bodies with join points, object `cases` and calls
@@ -25,6 +28,8 @@ shape context, list of links, selection and body that the premises accept.
 `joinStepCheck` of the contract profile `BodyProfile.headerContractOver` and a call table over the
 function map of the contracts, which the kernel evaluates (`joinStepCheck_sound`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Replay
-import CertiLean.Simulation.Concrete.Data.GeneratedClosures
-import CertiLean.Contract.Runtime.ReleaseFunctional
-import CertiLean.CompCert.V318.Concrete.Link
-import CertiLean.Source.ClaimExternal
+module
+
+public import CertiLean.CompCert.V318.Concrete.Link
+public import CertiLean.Contract.Replay
+public import CertiLean.Contract.Runtime.ReleaseFunctional
+public import CertiLean.Simulation.Concrete.Data.GeneratedClosures
+public import CertiLean.Source.ClaimExternal
 
 /-!
 # Checked runtime calls for Clight replay
@@ -16,6 +18,8 @@ import CertiLean.Source.ClaimExternal
 These handlers construct calls in the existing dispatcher. Its functionality theorems
 exclude any other result and memory for the same external, arguments and initial memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Replay
 
@@ -179,7 +183,7 @@ private def intOf : Option Value → UInt32
 
 /-- `SizedBlock` is decided by reading its words: the capacity, the size word, of a scalar array the
 size of an element, and of an external object its class. -/
-instance (kind : SpecialTag) (m : Memory.State) (b : Block) : Decidable (SizedBlock kind m b) :=
+@[no_expose] instance (kind : SpecialTag) (m : Memory.State) (b : Block) : Decidable (SizedBlock kind m b) :=
   let capacity := longOf (m.load .int64 b 16)
   let other := intOf (Memory.dereferenceLocation ProjectionHeaderClight.signedIntType m b
     Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8))
@@ -511,7 +515,7 @@ theorem setTagEffect {p : CheckedProgram} {m out : Memory.State} {b : Block} {ta
 
 /-- Check the exact external signature and memory transition at each call. The fuel also
 bounds the worklist of the reference-count deletion loop. -/
-def heap (p : CheckedProgram) (fuel : Nat) : Handler (dispatcher p)
+@[no_expose] def heap (p : CheckedProgram) (fuel : Nat) : Handler (dispatcher p)
   | ef, [.int tag, .int fields, .int size], m => do
     if ext : ef = ConstructorAllocation.external ctx then
       if fit : tag.toNat ≤ RuntimeLimits.lean64.maxCtorTag ∧

@@ -4,9 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.Source.Corpus.Recorded
-import CertiLeanExamples.Source.Corpus.Rank
-import CertiLean.Source.Sx
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+public import CertiLean.EmitC.NameBytes
+import all CertiLeanExamples.Source.Corpus.Recorded
+import all Lean.Compiler.LCNF.Types
+public import CertiLeanExamples.Source.Corpus.Recorded
+public import CertiLeanExamples.Source.Corpus.Rank
+public import CertiLean.Source.Sx
 
 /-!
 # Top-half checks for `isEven 10` and `isEven 7`
@@ -25,6 +31,8 @@ the compiled call graph, `Nat` argument). The results are `Model.Certificate`s, 
 primitives and ABI are the pinned ones of `CertiLean.Source.Model`.
 -/
 
+@[expose] public section
+
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.Runtime
 
 namespace CertiLean.Source.Corpus.IsEvenCheck
@@ -37,6 +45,8 @@ abbrev redArg10 : Name := `CertiLean.Source.Corpus.rootIsEven10._redArg
 /-- The compiled name of `rootIsEven7._redArg`. -/
 abbrev redArg7 : Name := `CertiLean.Source.Corpus.rootIsEven7._redArg
 
+-- Compare name components by their bytes so public key types reduce in an importing module.
+attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq in
 /-- The specifications of both programs. -/
 def spec (n : Name) : Spec rt :=
   if n = ``isEven then natBoolSpec isEven
@@ -65,6 +75,7 @@ def specs : Specs frame where
 def level (n : Name) : Nat :=
   if n = ``isEven then 0 else if n = redArg10 ∨ n = redArg7 then 1 else 2
 
+attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq in
 /-- The source measure: the structural argument of `isEven`. -/
 def measure : Key specs → Nat
   | ⟨n, a⟩ => if h : n = ``isEven then (cast (congrArg (fun m => (specs.spec m).A) h) a : Nat) else 0
@@ -212,9 +223,9 @@ noncomputable def certificate10 : Certificate program10 rootIsEven10.impure (isE
   check :=
     { guard := program10_guard
       root_mem := by simp [program10]
-      root_sig := ⟨rfl, rfl⟩
+      root_sig := by exact ⟨rfl, rfl⟩
       S := specs
-      root_spec := rfl
+      root_spec := by rfl
       rank := rankRel.rel
       rank_wf := rankRel.wf
       steps := by
@@ -233,9 +244,9 @@ noncomputable def certificate7 : Certificate program7 rootIsEven7.impure (isEven
   check :=
     { guard := program7_guard
       root_mem := by simp [program7]
-      root_sig := ⟨rfl, rfl⟩
+      root_sig := by exact ⟨rfl, rfl⟩
       S := specs
-      root_spec := rfl
+      root_spec := by rfl
       rank := rankRel.rel
       rank_wf := rankRel.wf
       steps := by

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.CallSite
+module
+
+public import CertiLean.Runtime.Header.Inline.CallSite
 
 /-!
 # Frame memories that own blocks
@@ -27,6 +29,8 @@ outside a set `owned` of blocks and the frame memory that owns `owned`.
   variables (`evalVar`, `preserved`) and its assignments (`assignBy`, with the reader after an
   assignment `reads_assignBy`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

@@ -5,12 +5,11 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import CertiLean.Runtime.Ownership
-public import CertiLean.Runtime.ReleaseOrder
 public import CertiLean.Runtime.RefCount.Encoding
 public import CertiLean.Runtime.RefCount.KeptFields
-
-@[expose] public section
+public import CertiLean.Runtime.ReleaseOrder
 
 /-!
 # Sufficient counts for the deletion worklist
@@ -98,6 +97,8 @@ so the source run that matches it takes the items of the worklist in another ord
 
 All results hold for every state and every worklist.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

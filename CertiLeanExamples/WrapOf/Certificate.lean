@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.WrapOf.Source
-import CertiLean.Tactic.Certify.Certificate
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+import all CertiLeanExamples.WrapOf.Source
+public meta import CertiLean.EndToEnd.Evaluation
+public meta import CertiLeanExamples.WrapOf.Source
+public import CertiLeanExamples.WrapOf.Source
+public import CertiLean.Tactic.Certify.Certificate
 
 /-!
 # The checked complete program generated for `wrap` and `wrapOf`
@@ -31,6 +37,8 @@ and `valid` gives the facts of every stage. From them:
 Each computation is evaluated by the kernel (`decide +kernel`, `kernel_eval`);
 no emitter run occurs in this module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.WrapOf
 

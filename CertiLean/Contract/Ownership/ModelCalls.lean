@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Nat.Compare
-import CertiLean.Source.Ownership.Enter
+
+module
+
+public import CertiLean.Contract.Nat.Compare
+public import CertiLean.Source.Ownership.Enter
 
 /-!
 # The classes of the source model's externs
@@ -39,6 +42,8 @@ list of argument values, and `OwningCall.closedShaped` under the source model:
 Compiler IR → C refinement: each result is a fact about every step of these externs, or about every
 program that meets its premises.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

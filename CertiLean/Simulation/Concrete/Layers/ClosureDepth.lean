@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Data.Runtime
-import CertiLean.Simulation.Concrete.Layers.Closure
-import CertiLean.Simulation.Concrete.Layers.ClosureApplication
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.Runtime
+public import CertiLean.Simulation.Concrete.Layers.Closure
+public import CertiLean.Simulation.Concrete.Layers.ClosureApplication
 
 /-!
 # Nested layers of closure applications
@@ -17,6 +20,8 @@ the symbols of `base` and program (`closureRuntime_silent`, `findFunction_closur
 `findSymbol_closureRuntime`), and the data and closure layers that `base` includes
 (`DataRuntimeIncludes.closureRuntime`, `ClosureRuntimeLayer.Includes.closureRuntime`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

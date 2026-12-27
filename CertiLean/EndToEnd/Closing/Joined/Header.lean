@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Header
-import CertiLean.EndToEnd.Closing.Joined.Calls
-import CertiLean.EndToEnd.Body.Profile
+
+module
+
+public import CertiLean.EndToEnd.Body.Profile
+public import CertiLean.EndToEnd.Closing.Closure.Header
+public import CertiLean.EndToEnd.Closing.Joined.Calls
 
 /-!
 # Bodies with join points, calls and projections at the inline-closure header
@@ -24,6 +27,8 @@ of an input evaluated with the inline-closure header has.
 
 Compiler IR → C refinement, for every such input, list of links and call table.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

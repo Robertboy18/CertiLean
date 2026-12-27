@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Nat.Closing
+
+module
+
+public import CertiLean.Tactic.Certify.Nat.Closing
 
 /-!
 # Closing a module under one runtime table
@@ -12,6 +15,8 @@ A family supplies its source calls, a world invariant and a call simulation for 
 The body simulation, closure of recursive calls and specialization to a single declaration
 are shared by the scalar-array and number tables.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

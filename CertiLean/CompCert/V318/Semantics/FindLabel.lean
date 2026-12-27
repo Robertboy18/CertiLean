@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Eval
+module
+
+public import CertiLean.CompCert.V318.Semantics.Eval
 
 /-!
 # Invariants kept by label search
@@ -23,6 +25,8 @@ alternatives, and `sequenceOfLabeledStatements_of_cons` that the statement of a 
 alternatives satisfies every statement predicate that holds of `skip`, passes to
 sequences and holds of each alternative.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

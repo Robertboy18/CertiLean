@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.CellInitial
-import CertiLean.EndToEnd.Closing.Counted.Trees
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.CellInitial
+public import CertiLean.EndToEnd.Closing.Counted.Trees
 
 /-! # Calls on tagged source arguments after checked cell stores -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

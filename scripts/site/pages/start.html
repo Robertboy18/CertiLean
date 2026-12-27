@@ -1,35 +1,77 @@
 <h1 class="page-title">Get started</h1>
-<p class="page-sub">Let’s check the C for a small Lean function.</p>
-<h2>Build the library</h2>
-<p>With Git and <a href="https://github.com/leanprover/elan">elan</a> installed, run the commands below. The <a href="{{blob:lean-toolchain}}">toolchain file</a> selects Lean {{block:lean}}. Tests and assembly packages are separate builds.</p>
+<p class="page-sub">Check the C for a function, then use the certificate in a Lean proof.</p>
+<p class="jump"><a href="#project">Your project</a> · <a href="#retry">HTTP retries</a> · <a href="#checkout">Fresh checkout</a> · <a href="#float">FloatLib</a> · <a href="#module">Module reports</a></p>
+
+<h2 id="project">Add CertiLean to your project</h2>
+<p>The core library uses Lean {{block:lean}} and has no Mathlib dependency. If your Lake project uses the same toolchain, add this to <code>lakefile.toml</code>.</p>
+{{example:lakefile.toml}}
+<details><summary>Using <code>lakefile.lean</code> instead?</summary>
+<p>Add this alongside your other <code>require</code> declarations.</p>
+{{example:lakefile.lean}}
+</details>
+<p>Save this as <code>CheckBytes.lean</code> in the project root. A <code>UTF-8</code> continuation byte starts with the bits <code>10</code>. This function tests whether a byte is outside that range.</p>
+{{example:CheckBytes.lean}}
+<p>Run these commands from the project root.</p>
+{{example:build.sh}}
+<p>Keep <code>lake-manifest.json</code> to record the revision that Lake resolved for <code>main</code>. You can also put a full commit hash in place of <code>main</code>.</p>
+<p>Look for <code>TotalCorrect</code>. For every byte, the Clight model of the emitted C call terminates and returns the Boolean that <code>notContinuation</code> computes. The last line lists the axioms used in this proof, <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>.</p>
+<h3 id="use-proof">From one byte to every byte</h3>
+<p>Append these examples to <code>CheckBytes.lean</code> and rerun <code>lake env lean CheckBytes.lean</code>.</p>
+{{example:returns.lean}}
+<p>The first proof is about the Lean expression. The second uses the certificate to show that the modeled C call returns the byte <code>0</code> for <code>false</code>. The theorem <code>notContinuationC</code> covers every input byte. <a href="{{blob:CertiLean/EndToEnd/Returns.lean}}"><code>Returns</code></a> gives a returning execution. <a href="how.html#proof-scope"><code>TotalCorrect</code></a> covers every execution from a represented input.</p>
+<p>Try <code>certilean f</code> after a definition of your own. If the command succeeds, check which theorem it added under <code>f.certified</code>. If it stops, the message tells you where and why. See <a href="how.html#verdicts">how to read the verdict</a>.</p>
+
+<h2 id="retry">Carry an HTTP retry rule from Lean to C</h2>
+<p>Suppose a client retries rate-limited requests and server errors. First prove the rule about the Lean function in <code>Retry.lean</code>.</p>
+{{example:Retry.lean}}
+<p>Now add the compiler check and a proof about the return value. Run <code>lake env lean Retry.lean</code>.</p>
+{{example:retryC.lean}}
+<p><code>certified_run</code> matches the call to the return theorem and leaves the result to prove. Now we can use <code>retryServerError</code> directly. For <code>429</code> the tactic can close the corresponding goal on its own.</p>
+<p>The <a href="{{blob:README.md}}">README</a> links the full example. It uses <code>List.find?</code> and <code>List.foldl</code> to find and count retries. The predicate gets a Lean source → C proof. The two list traversals get compiler IR → C proofs. <a href="index.html#proofs">See the difference</a>.</p>
+
+<h2 id="flags">Prove that toggling a mask twice restores the word</h2>
+<p>In <code>Flags.lean</code> the specification gives the result directly. It should equal the original word for every pair of inputs.</p>
+{{example:Flags.lean}}
+<p>Run <code>lake env lean Flags.lean</code>. The certificate connects the modeled C return value to the Lean expression. A bitwise identity closes the proof.</p>
+
+<h2 id="callbacks">Pass a function as an argument</h2>
+<p>In a fresh file, certify a function that calls its argument twice and a second function to pass to it. Combine their certificates in a single program.</p>
+{{example:Callbacks.lean}}
+<p><code>CallbackFile.runGraphs</code> checks the required callbacks and constructs the caller memory. This proof relates terminating, well-typed compiler IR calls to C for supported argument graphs that use the certified callbacks. It leaves termination and the connection to the Lean definition open.</p>
+
+<h2 id="checkout">Try a fresh checkout</h2>
+<p>With Git and <a href="https://github.com/leanprover/elan">elan</a> installed, run the commands below. The <a href="{{blob:lean-toolchain}}">toolchain file</a> selects Lean {{block:lean}}. The default build includes the core library and examples.</p>
 <div class="code"><pre><code>git clone https://github.com/Robertboy18/CertiLean.git
 cd CertiLean
 lake build</code></pre></div>
-<h2>Check a function</h2>
+<details><summary>Another example with integer wraparound</summary>
 <p>Save this as <code>First.lean</code> in the repository root.</p>
-<div class="code"><pre><code>import CertiLean
-
-def addOne (x : UInt32) : UInt32 := x + 1
-
-example : addOne 4294967295 = 0 := by decide
-
-certilean addOne
-#check addOne.certified.total
-#print axioms addOne.certified.total</code></pre></div>
+{{example:First.lean}}
 <div class="code"><pre><code>lake env lean First.lean</code></pre></div>
-<p>The <code>example</code> proves wraparound at one input in Lean. Look for <code>TotalCorrect</code> in the output of <code>#check</code>. That theorem covers the compiled call in Clight for every <code>UInt32</code>. The last line lists the axioms the proof depends on. <a href="index.html#example">Compare the Lean, intermediate code, C and theorem.</a></p>
-<h2>Check a module</h2>
+<p>The <code>example</code> proves wraparound at one input in Lean. The <code>TotalCorrect</code> theorem covers the Clight call for every <code>UInt32</code>. <a href="index.html#example">Compare the Lean, intermediate code, C and theorem.</a></p>
+</details>
+<h2 id="float">Use FloatLib to check a sum</h2>
+<p>The <a href="{{blob:packages/Float/README.md}}">optional FloatLib package</a> connects modeled operations to IEEE arithmetic. For every pair of binary64 values, does addition through the bit API agree with FloatLib after canonicalizing NaNs?</p>
+<p>In the checkout, save this as <code>packages/Float/CheckSum.lean</code>.</p>
+{{example:CheckSum.lean}}
+<p>From the repository root, run</p>
+{{example:float.sh}}
+<p>The check reports one theorem within Lean’s three standard axioms. The equation covers canonicalized input and output bits. Exception flags and physical hardware conformance are separate questions. See <a href="{{blob:packages/Float/CertiLeanFloat/Export.lean}}"><code>export_binary</code></a> for the general theorem.</p>
+
+<h2 id="module">Check a module</h2>
+<p>From the root of the CertiLean checkout, run</p>
 <div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Array.Basic</code></pre></div>
-<p>Find <a href="{{name:Array.allDiff}}"><code>Array.allDiff</code></a> in the report and look at <code>premises</code>. Then try replacing <code>Init.Data.Array.Basic</code> with your own module. The report gives each function’s theorems or its remaining blockers. The checker searches the working directory, <code>tests/</code> and the pinned toolchain’s Lean sources. Use <code>--strict</code> to fail when a function lacks a certificate or the trust policy allows further axioms.</p>
+<p>Find <a href="{{name:Array.allDiff}}"><code>Array.allDiff</code></a> in the report. Read <code>reported</code> to identify the principal claim. Check <code>premises</code> and <code>assumptions</code> to see what the caller needs. For a rejection, the report lists the phase and reason.</p>
+<p>The checker searches the working directory, <code>tests/</code> and the pinned toolchain’s Lean sources. <code>--strict</code> fails when a function lacks a certificate or the trust policy lists an unapproved axiom. A successful check can still have <a href="{{blob:docs/COVERAGE.md}}#reading-a-verdict">conditions</a>.</p>
 <h2>Run the tests and axiom audit</h2>
 <div class="code"><pre><code>lake test
 lake env lean audit/Axioms.lean</code></pre></div>
-<p>For assembly, follow the separate instructions for <a href="{{blob:Asm/README.md}}">CompCert4Lean</a> or <a href="{{blob:MetaAsm/README.md}}">Meta’s Lean CompCert</a>. The <a href="assembly.html">assembly guide</a> explains which evidence each route takes.</p>
+<p>For assembly, follow the separate instructions for <a href="{{blob:packages/Asm/README.md}}">CompCert4Lean</a> or <a href="{{blob:packages/MetaAsm/README.md}}">Meta’s Lean CompCert</a>. The <a href="assembly.html">assembly guide</a> explains which evidence each route takes.</p>
 <p>Lean checks the generated proofs. Our audit permits <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The <a href="{{blob:docs/TRUST.md}}">trust inventory</a> lists the modeling assumptions and the extra trust required for native execution.</p>
 <h2>Contribute a proof</h2>
 <p>If you find a function we can’t handle, I’d love to see a small example in a GitHub issue. If you’d like to work on a proof, pick an open problem on the <a href="roadmap.html">roadmap</a> or find a blocker shared by several functions in the <a href="progress.html">census</a>. <a href="{{blob:CONTRIBUTING.md}}">CONTRIBUTING.md</a> and <a href="{{blob:AGENTS.md}}">AGENTS.md</a> describe how to check a change.</p>
 <details><summary>License and dependencies</summary>
-<p>The library and the assembly package are Apache-2.0, copyright Robert Joseph George. The thirteen files under <code>CertiLean/CompCert/V318</code> that transcribe CompCert's dual-licensed definitions are LGPL-3.0-or-later. Two files of the package adapt CompCert4Lean code under CompCert's INRIA Non-Commercial License Agreement, so they are under that agreement too: <code>Asm/CertiLeanAsm/ClightAsm.lean</code> (a proof of <code>Driver/Compiler.lean</code>) and <code>Asm/CertiLeanAsm/Entry/Switch.lean</code> (the switch compilation of <code>Prototype/RuntimeHelpers.lean</code>), for educational, research or evaluation use only.</p>
+<p>The library and the assembly package are Apache-2.0, copyright Robert Joseph George. The thirteen files under <code>CertiLean/CompCert/V318</code> that transcribe CompCert's dual-licensed definitions are LGPL-3.0-or-later. Two files of the package adapt CompCert4Lean code under CompCert's INRIA Non-Commercial License Agreement, so they are under that agreement too: <code>packages/Asm/CertiLeanAsm/ClightAsm.lean</code> (a proof of <code>Driver/Compiler.lean</code>) and <code>packages/Asm/CertiLeanAsm/Entry/Switch.lean</code> (the switch compilation of <code>Prototype/RuntimeHelpers.lean</code>), for educational, research or evaluation use only.</p>
 <p>Building the assembly package needs CompCert4Lean, whose LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for its compiler passes, so that build is also for educational, research or evaluation use only. <a href="{{blob:NOTICE}}">NOTICE</a> lists the files under each license and credits CompCert, CompCert4Lean and Lean.</p>
 <p>The site's fonts are Noto Sans and Source Code Pro, both under the SIL Open Font License (<a href="assets/fonts/LICENSE-OFL-NotoSans.txt">assets/fonts</a>).</p>
 </details>

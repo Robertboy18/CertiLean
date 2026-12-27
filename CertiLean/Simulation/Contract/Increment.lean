@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Call
-import CertiLean.Simulation.Contract.Extent
-import CertiLean.Simulation.Concrete.Data.Release
-import CertiLean.Simulation.Concrete.Heap.Tracked
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.Release
+public import CertiLean.Simulation.Concrete.Heap.Tracked
+public import CertiLean.Simulation.Contract.Call
+public import CertiLean.Simulation.Contract.Extent
 
 /-!
 # The memory-reading invariant across the count steps
@@ -55,6 +58,8 @@ ghost, every block and every count (all programs, not one example):
   (`countedIncRecursiveWith_zero` and the steps of the counted simulation that carry a further
   entry premise) ask of that premise.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

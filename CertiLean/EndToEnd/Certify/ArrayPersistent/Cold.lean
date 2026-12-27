@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation
-import CertiLean.Simulation.Concrete.Body.Once.Cold
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation
+public import CertiLean.Simulation.Concrete.Body.Once.Cold
 
 /-!
 # Publishing the result of a cold initializer
@@ -18,6 +21,8 @@ writable access to the three words, distinct reserved slot and cell blocks and n
 at a global (`OffGlobals`); stores to reserved blocks keep `MarkState` (`MarkState.storeReserved`).
 `MarkState.coldWalk` and `MarkState.publish` are the forms where every global block is reserved.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime

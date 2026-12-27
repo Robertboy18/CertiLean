@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Fresh.Bytes
+
+module
+
+public import CertiLean.Tactic.Certify.Fresh.Bytes
 
 /-! # What the tie of the counted route has for the calls that return a text or its bytes -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RouteTie
 

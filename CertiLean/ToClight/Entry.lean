@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Emitted
-import CertiLean.ToClight.Labels
+module
+
+public import CertiLean.ToClight.Emitted
+public import CertiLean.ToClight.Labels
 
 /-!
 # Lowering of function entry and boxed arguments
@@ -28,6 +30,8 @@ function, including the `_start` label, from `emitFunctionDefinition_components`
 (`EmitC.FunctionDefinition`). The module ends with the void-call lowerings
 `lower_void_call_with_argument_setup`, `lower_void_call` and `lower_single_void_call`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 

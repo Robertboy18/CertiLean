@@ -27,7 +27,7 @@ Lean, as the default order does before any C code. It rejects a goal with a free
 `Decidable` instance. No declaration of this file or of the roots it adds is an axiom. The goals
 whose roots call other functions, on the call route, are in `CertiLeanTest.Decide.KernelCalls`, a
 module of its own so that the two build in parallel. The mode `+native` is `CertiLeanAsm.Native`,
-in the package of the directory Asm, and is tested there (`CertiLeanAsm.Witness.Native`).
+in `packages/Asm`, and is tested there (`CertiLeanAsm.Witness.Native`).
 -/
 
 namespace CertiLean.Tactic.DecideTests

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Main
-import CertiLean.ToClight.Call.RefCount
+module
+
+public import CertiLean.Simulation.Call.Main
+public import CertiLean.ToClight.Call.RefCount
 
 /-!
 # Executions of reference-count calls
@@ -16,6 +18,8 @@ and for `lean_del_object`, and resolution of the generated ownership increments.
 `NamedVoidExternal.ofExternalFunction` for every fundef equal to an emitted external; the
 selected external certificates of the decrements and increments are its instances.
 -/
+
+@[expose] public section
 
 /-!
 ## Execution of generated direct-deletion arguments

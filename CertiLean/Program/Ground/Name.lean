@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Program.Ground.Layout
-import CertiLean.Program.Ground.NameHash
-import CertiLean.Source.Claim.ArrayCall
+
+module
+
+public import CertiLean.Program.Ground.Layout
+public import CertiLean.Program.Ground.NameHash
+public import CertiLean.Source.Claim.ArrayCall
+
+import all CertiLean.Source.Extern
 
 /-!
 # `Name` literals: their ground values and their calls in the source model
@@ -44,6 +49,8 @@ runtime's `lean_string_hash` is `stringHash` and that the compiled `mixHash` is
 `lean_uint64_mix_hash`, which the kernel cannot check. That the body of `lean_uint64_mix_hash` in
 lean.h computes `mixHash64` is a theorem (`Contract.MixHash`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 
@@ -185,6 +192,7 @@ def NameCall (name : Name) (values : List Value) (state state' : CertiLean.Runti
 def _root_.CertiLean.Runtime.Primitives.withNameCalls (p : Primitives) : Primitives :=
   { p with call := fun f vs s s' r => p.call f vs s s' r ∨ NameCall f vs s s' r }
 
+attribute [local instance high] Utf8.Name.bytesDecEq Utf8.Name.bytesBEq in
 /-- No name of `nameOpNames` is a modeled extern or an `Array` call of the table, and
 `strOverride` and `numOverride` are not in `mkStrNames`. -/
 theorem nameOpNames_facts :

@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Pack.Source
-import CertiLean.Program.Ground.Layout
+
+module
+
+public import CertiLean.EndToEnd.Closing.Pack.Source
+public import CertiLean.Program.Ground.Layout
 
 /-! # Constructor reads and scalar writes during initializer replay -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 

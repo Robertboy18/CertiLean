@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
-import CertiLean.Simulation.Concrete.Layers.RefCount
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
+public import CertiLean.Simulation.Concrete.Layers.RefCount
 
 /-!
 # The deletion loop of `lean_dec_ref_cold` with its worklist links
@@ -53,6 +55,8 @@ counts only of blocks that are neither queued nor freed, and `lean_del_core` rea
 The converse, a run of the linked loop for every `ColdRelease` run, is `ColdRelease.linked`
 (`Layers/RefCountLinkReady.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
 

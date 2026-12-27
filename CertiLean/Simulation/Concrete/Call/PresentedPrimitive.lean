@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.ErasedExtern
-import CertiLean.Source.Claim.AllTables
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.ErasedExtern
+public import CertiLean.Source.Claim.AllTables
 
 /-!
 # A framed primitive at its checked extern presentation
@@ -14,6 +17,8 @@ call's function definition, parameter types and dropped-parameter presentation. 
 any invariant stable under world extension and preservation of existing blocks. It does not
 change the ordinary module function map or the presentation of undeclared primitive entries.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

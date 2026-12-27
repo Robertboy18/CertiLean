@@ -1,7 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Scalar.Array
+
+module
+
+public import CertiLean.Contract.Scalar.Array
+
+import all CertiLean.Contract.Scalar.Array
 
 /-!
 # Scalar array externs
@@ -10,6 +15,8 @@ The two `uget` entries take `size_t`. The bounds proof takes no C argument.
 Both floating-point accessors return `double`, preserving all 64 bits.
 `lean_sarray_size` is one C function for the arrays of both formats.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

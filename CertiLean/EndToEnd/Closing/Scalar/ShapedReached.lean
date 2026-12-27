@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.StaticsReached
-import CertiLean.Simulation.Concrete.Body.Counted.ScalarShapedModule
+
+module
+
+public import CertiLean.EndToEnd.Closing.StaticsReached
+public import CertiLean.Simulation.Concrete.Body.Counted.ScalarShapedModule
 
 /-!
 # The counted scalar shaped claims at memories reached from an initial world with statics
@@ -26,6 +29,8 @@ at the room `1 + 0 < 2 ^ 31`), so only `ScalarHeapReady` stays a premise on the 
 Both hold for every program, runtime, projection identifiers, primitives, shape context, module,
 function and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

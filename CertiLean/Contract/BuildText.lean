@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.CanonicalAnswer
-import CertiLean.Source.Claim.FreshCall
+
+module
+
+public import CertiLean.Contract.CanonicalAnswer
+public import CertiLean.Source.Claim.FreshCall
 
 /-!
 # Build strings returned as Lean objects
@@ -15,6 +18,8 @@ room for the terminator, and no change to an earlier block. It does not say whic
 the string gets, where the C string is, or which other blocks the function allocates and
 frees. The three C functions allocate the string alone.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.Build
 

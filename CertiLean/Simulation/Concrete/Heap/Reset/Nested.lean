@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.ResetEntry
-import CertiLean.Simulation.Concrete.Heap.Covered.ObjTag
-import CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldJoin
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.ObjTag
+public import CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls
+public import CertiLean.Simulation.Concrete.Heap.Covered.ResetEntry
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldJoin
 
 /-!
 # A reset block in the body of an enclosing reset block
@@ -65,6 +67,8 @@ through the inner block; on the slow arm the outer flag reads `1`.
   body runs such `let`s, none or more, before a reuse switch on the owned locals `letsHeld` that
   they leave, whose `reusejp` body runs at the entry fact of the enclosing reuse switch.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

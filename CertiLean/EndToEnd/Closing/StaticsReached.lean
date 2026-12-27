@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.StaticReached
-import CertiLean.Simulation.Concrete.Body.StaticsRunCases
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.StaticReached
+public import CertiLean.Simulation.Concrete.Body.StaticsRunCases
 
 /-!
 # The counted statics claims at memories reached from an initial world with statics
@@ -35,6 +38,8 @@ that memory:
   for the counted claims without statics, for every program, runtime, projection identifiers,
   primitives, function and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

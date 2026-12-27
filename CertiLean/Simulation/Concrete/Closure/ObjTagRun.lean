@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ObjTag
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ObjTag
 
 /-!
 # The counted calls of generated functions with object `cases` in front of closure applications
@@ -34,6 +37,8 @@ The calls of generated functions whose bodies `ClosureCasesReadyOn` certifies
 
 The results hold for every program, runtime, primitives, continuation and code map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

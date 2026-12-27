@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.ReuseRun
-import CertiLean.Source.Ownership.Values
+module
+
+public import CertiLean.Source.Ownership.ReuseRun
+public import CertiLean.Source.Ownership.Values
 
 /-!
 # The two arms of the `isShared` switch in the logical and the counted run
@@ -55,6 +57,8 @@ do not decide the arm.
 * No relation over all locals holds after mixed arms: the flag `f` reads `0` and `1`, and
   `RelRenamed.not_of_read_scalar_ne` excludes every renaming.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

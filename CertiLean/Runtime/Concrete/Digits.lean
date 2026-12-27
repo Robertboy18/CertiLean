@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.CompCert.V318.Concrete.Value
 
-@[expose] public section
+public import CertiLean.CompCert.V318.Concrete.Value
 
 /-!
 # Tables of digits
@@ -20,6 +19,8 @@ world is a claim for every table.
 The table of an execution says which number was stored at each block of digits. CompCert never uses a block twice, so
 one table serves for the whole run, over all its calls.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

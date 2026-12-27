@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Clight1
-import CertiLean.Program.Header.ImmediateAssembly
+module
+
+public import CertiLean.Program.Header.ImmediateAssembly
+public import CertiLean.Runtime.Header.Clight1
 
 /-!
 # The original immediate-object header
@@ -23,6 +25,8 @@ header stage `EndToEnd.HeaderStage.originalImmediate`: the Clight1 header `Cligh
   built header, every entry of `ByteTagCaller.required context ids` is a definition of the
   assembled program; no separate premise on the box is needed.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OriginalImmediateHeader
 

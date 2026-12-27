@@ -1,7 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.IP
+
+module
+
+public import CertiLean.Source.Claim.IP
+
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # Source steps for the four pure address conversions
@@ -10,6 +16,8 @@ Each call borrows one object. A failed parse returns a tagged zero.
 A successful parse allocates the address vector first, then the one-field
 constructor for `some`. Rendering allocates just the result string.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Byte.WriteTie
-import CertiLean.Contract.IntOfNat
+
+module
+
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.Tactic.Certify.Byte.WriteTie
 
 /-!
 # Moving a byte buffer in the allocation relation
@@ -11,6 +14,8 @@ The runtime allocates before releasing the old reference. The source records
 the drop first. Dropping a leaf preserves the allocation frontier, so both
 orders give the same address for the new buffer.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ByteWrite
 

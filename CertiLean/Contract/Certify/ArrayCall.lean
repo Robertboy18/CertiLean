@@ -4,30 +4,32 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Empty
-import CertiLean.Contract.Array.Get
-import CertiLean.Contract.Array.Pop
-import CertiLean.Contract.Array.Push
-import CertiLean.Contract.Array.Replicate
-import CertiLean.Contract.Array.Set
-import CertiLean.Contract.Array.Size
-import CertiLean.Contract.Array.SwapIfInBounds
-import CertiLean.Contract.IntOfNat
-import CertiLean.Contract.String.Extract
-import CertiLean.Simulation.Concrete.Call.External
-import CertiLean.Simulation.Concrete.Data.LetCall
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Simulation.Claim.StringData
-import CertiLean.Contract.Rows.ArraySize
-import CertiLean.Contract.Certify.StringCall
-import CertiLean.Tactic.Certify.Array.NewCall
-import CertiLean.Tactic.Certify.Array.TieKeeps
-import CertiLean.Tactic.Certify.String.NewCall
-import CertiLean.Contract.Certify.ThunkCall
-import CertiLean.Contract.Exact.Array
-import CertiLean.Contract.Exact.String
-import CertiLean.Simulation.Concrete.Layers.CountedIncrement
-import CertiLean.Simulation.Contract.Counted
+module
+
+public import CertiLean.Contract.Array.Empty
+public import CertiLean.Contract.Array.Get
+public import CertiLean.Contract.Array.Pop
+public import CertiLean.Contract.Array.Push
+public import CertiLean.Contract.Array.Replicate
+public import CertiLean.Contract.Array.Set
+public import CertiLean.Contract.Array.Size
+public import CertiLean.Contract.Array.SwapIfInBounds
+public import CertiLean.Contract.Certify.StringCall
+public import CertiLean.Contract.Certify.ThunkCall
+public import CertiLean.Contract.Exact.Array
+public import CertiLean.Contract.Exact.String
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.Contract.Rows.ArraySize
+public import CertiLean.Contract.String.Extract
+public import CertiLean.Simulation.Claim.StringData
+public import CertiLean.Simulation.Concrete.Call.External
+public import CertiLean.Simulation.Concrete.Data.LetCall
+public import CertiLean.Simulation.Concrete.Layers.CountedIncrement
+public import CertiLean.Simulation.Contract.Counted
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Tactic.Certify.Array.NewCall
+public import CertiLean.Tactic.Certify.Array.TieKeeps
+public import CertiLean.Tactic.Certify.String.NewCall
 
 /-!
 # The call of an `Array` extern as a call run
@@ -152,6 +154,8 @@ array route of `certilean` lowers bodies with calls of `Array.mkEmpty`,
 and under the counts `Array.getInternal`, `Array.uget`, `Array.get!Internal` and `Array.replicate`
 (`ownedOp`): the count word of the object of the element is a premise of the counts alone.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 

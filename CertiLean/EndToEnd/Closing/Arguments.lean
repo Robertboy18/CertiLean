@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Assumption
-import CertiLean.EndToEnd.Closing.TableTyped
-import CertiLean.EndToEnd.Closing.Counted.StaticReached
-import CertiLean.Simulation.Concrete.Closure.SpineEntry
+
+module
+
+public meta import CertiLean.Assumption
+
+public import CertiLean.Assumption
+public import CertiLean.EndToEnd.Closing.Counted.StaticReached
+public import CertiLean.EndToEnd.Closing.TableTyped
+public import CertiLean.Simulation.Concrete.Closure.SpineEntry
 
 /-!
 # Arguments that represent Lean values of the parameter types
@@ -46,6 +51,8 @@ of the caller (`CountsReady`), the frontier of its heap (`State.HeapBelowNext`),
 parameters of other types (`countedBigArguments`), and the typed fields below a frontier of
 `State.DeepParams`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

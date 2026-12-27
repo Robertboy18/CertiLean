@@ -4,21 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.Shaped
-import CertiLean.EndToEnd.Closing.Counted.ShapedLinked
-import CertiLean.EndToEnd.Closing.Counted.ShapedNonTail
-import CertiLean.EndToEnd.Closing.ClaimedTyped
-import CertiLean.EndToEnd.Closing.Counted.ScalarShaped
-import CertiLean.EndToEnd.Closing.Counted.Typed
-import CertiLean.EndToEnd.Closing.FieldShaped
-import CertiLean.EndToEnd.Closing.Scalar.Shaped
-import CertiLean.EndToEnd.Closing.Shaped.Linked
-import CertiLean.EndToEnd.Closing.Typed
-import CertiLean.Tactic.Certify.Calls
-import CertiLean.Tactic.Certify.Counted
-import CertiLean.Tactic.Certify.Counted.Reads
-import CertiLean.Tactic.Certify.Module
-import CertiLean.Tactic.Certify.SelfTail
+module
+
+public import CertiLean.EndToEnd.Closing.ClaimedTyped
+public import CertiLean.EndToEnd.Closing.Counted.ScalarShaped
+public import CertiLean.EndToEnd.Closing.Counted.Shaped
+public import CertiLean.EndToEnd.Closing.Counted.ShapedLinked
+public import CertiLean.EndToEnd.Closing.Counted.ShapedNonTail
+public import CertiLean.EndToEnd.Closing.Counted.Typed
+public import CertiLean.EndToEnd.Closing.FieldShaped
+public import CertiLean.EndToEnd.Closing.Scalar.Shaped
+public import CertiLean.EndToEnd.Closing.Shaped.Linked
+public import CertiLean.EndToEnd.Closing.Typed
+public import CertiLean.Tactic.Certify.Calls
+public import CertiLean.Tactic.Certify.Counted
+public import CertiLean.Tactic.Certify.Counted.Reads
+public import CertiLean.Tactic.Certify.Module
+public import CertiLean.Tactic.Certify.SelfTail
 
 /-!
 # The candidates of the shaped route of `certilean`
@@ -31,6 +33,8 @@ claims, field-read trees, scalar `cases` and members that the routes of `Tactic/
 take, or a body without an object `cases` that starts with scalar or `size_t` field reads of a
 parameter.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Shaped
 

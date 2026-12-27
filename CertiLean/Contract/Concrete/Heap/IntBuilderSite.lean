@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Int.BuilderTarget
-import CertiLean.Simulation.Concrete.Heap.RetainedApplication
-import CertiLean.Contract.DropsOnceModule
+
+module
+
+public import CertiLean.Contract.DropsOnceModule
+public import CertiLean.Simulation.Concrete.Heap.Int.BuilderTarget
+public import CertiLean.Simulation.Concrete.Heap.RetainedApplication
 
 /-!
 # The call site of an arithmetic constructor builder
@@ -32,6 +35,8 @@ and the suffix `rest`.
 * `Site.continuationReady`: a passing check of the continuation gives the check of `body` and the
   readiness of the optional release.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder
 open Lean Lean.Compiler.LCNF CertiLean

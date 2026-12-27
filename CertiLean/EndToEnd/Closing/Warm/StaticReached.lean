@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.StaticReached
-import CertiLean.EndToEnd.Closing.Counted.Read
-import CertiLean.EndToEnd.Closing.Once.Counted
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.StaticReached
+public import CertiLean.EndToEnd.Closing.Counted.Read
+public import CertiLean.EndToEnd.Closing.Once.Counted
 
 /-!
 # The counted warm claims at memories reached from an initial world with statics
@@ -31,6 +34,8 @@ tables hold:
   (`Closing.WarmModuleCountedRefinesAt`, `EndToEnd/Closing/Counted/Read.lean`), whose caller premise
   is `warm` and whose calls of the module are closed.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

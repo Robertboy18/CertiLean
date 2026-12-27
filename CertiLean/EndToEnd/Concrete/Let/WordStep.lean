@@ -4,11 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Concrete.Let.Word
-import CertiLean.Simulation.Concrete.Let.WordNames
-import CertiLean.Simulation.Concrete.Let.LiteralStep
+module
+
+public import CertiLean.EndToEnd.Concrete.Let.Word
+public import CertiLean.Simulation.Concrete.Let.LiteralStep
+public import CertiLean.Simulation.Concrete.Let.WordNames
 
 /-! Recursive word-literal steps at every lexical root. -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

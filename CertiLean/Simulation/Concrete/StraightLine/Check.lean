@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.StraightLine
+module
+
+public import CertiLean.Simulation.Concrete.StraightLine
 
 /-!
 # Deciding the straight-line shape
@@ -16,6 +18,8 @@ type, or a scalar literal (`LiteralLowering.isScalarLiteral`), ending in a
 `return`. `StraightLineReady.of_check` shows the test sound, so a closed body
 gets its certificate from `decide +kernel` on the test.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.LiteralLowering
 

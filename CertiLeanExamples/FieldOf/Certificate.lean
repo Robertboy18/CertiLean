@@ -4,10 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.FieldOf.Source
-import CertiLean.EndToEnd.Target
-import CertiLean.Simulation.Concrete.Main.Program
-import CertiLean.Tactic.Certify.Certificate
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+import all CertiLeanExamples.FieldOf.Source
+public meta import CertiLeanExamples.FieldOf.Source
+public meta import CertiLean.EndToEnd.Evaluation
+public import CertiLeanExamples.FieldOf.Source
+public import CertiLean.EndToEnd.Target
+public import CertiLean.Simulation.Concrete.Main.Program
+public import CertiLean.Tactic.Certify.Certificate
 
 /-!
 # The checked complete program generated for `field` and `fieldOf`
@@ -39,6 +45,8 @@ the facts of every stage. From them:
 Each computation is evaluated by the kernel (`decide +kernel`, `kernel_eval`); no emitter run
 occurs in this module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FieldOf
 

@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.ShiftLoop.Source
-import CertiLean.Tactic.Certify.Certificate
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+import all CertiLeanExamples.ShiftLoop.Source
+public meta import CertiLeanExamples.ShiftLoop.Source
+public meta import CertiLean.EndToEnd.Evaluation
+public import CertiLeanExamples.ShiftLoop.Source
+public import CertiLean.Tactic.Certify.Certificate
 
 /-!
 # The checked complete program generated for `shiftLoop`
@@ -54,6 +60,8 @@ assigned.
 Each computation is evaluated by the kernel (`decide +kernel`, `kernel_eval`); no emitter run
 occurs in this module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ShiftLoop
 

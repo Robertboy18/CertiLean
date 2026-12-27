@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.FieldShaped
-import CertiLean.Simulation.Concrete.Body.Shaped
-import CertiLean.Simulation.Concrete.Data.PremisedLet
+module
+
+public import CertiLean.Simulation.Concrete.Body.FieldShaped
+public import CertiLean.Simulation.Concrete.Body.Shaped
+public import CertiLean.Simulation.Concrete.Data.PremisedLet
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Object `cases` with scalar and `size_t` field reads, on the states of the field invariant
@@ -86,6 +90,8 @@ tail call starts from both (`ScalarCallReady`, `ScalarShapedReadyWith.memberTail
 The results hold for every program, runtime, primitives, shape context, claim context, generated
 callee and `counted`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

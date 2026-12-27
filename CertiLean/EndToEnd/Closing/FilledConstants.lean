@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Static.ByteArea
-import CertiLean.EndToEnd.Closing.Static.Filled
-import CertiLean.EndToEnd.Closing.Route.Constants
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.Constants
+public import CertiLean.EndToEnd.Closing.Static.ByteArea
+public import CertiLean.EndToEnd.Closing.Static.Filled
 
 /-!
 # The counted route after direct assignments and once publication
@@ -15,6 +18,8 @@ inherits its ordinary counted claim after the two sequences of initializers. Bot
 conditional on source runs. This describes their calls, stores and marks, without claiming that
 program startup or a particular first access reaches this memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

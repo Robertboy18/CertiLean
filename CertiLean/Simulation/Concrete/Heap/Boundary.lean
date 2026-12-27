@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Shape
-import CertiLean.Simulation.Concrete.Heap.Counted
-import CertiLean.Simulation.Concrete.Layers.CountedIncrement
-import CertiLean.Runtime.SetGuard
+module
+
+public import CertiLean.Runtime.SetGuard
+public import CertiLean.Simulation.Concrete.Heap.Counted
+public import CertiLean.Simulation.Concrete.Heap.Shape
+public import CertiLean.Simulation.Concrete.Layers.CountedIncrement
 
 /-!
 # The heap boundary of the simulation points
@@ -52,6 +54,8 @@ inside them is permitted at every level (`constructorBlock_validAccess`,
   (`ImageArguments`), with the source and C arguments related, and `HeapBoundary.of_imageArguments`
   without the avoided blocks.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

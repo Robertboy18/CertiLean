@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Concrete.Call.Rows
-import CertiLean.Source.Claim.NumberCall
-import CertiLean.Contract.Rows.MixHash
+
+module
+
+public import CertiLean.Contract.Rows.MixHash
+public import CertiLean.Simulation.Concrete.Call.Rows
+public import CertiLean.Simulation.Contract
+public import CertiLean.Source.Claim.NumberCall
 
 /-!
 # The contracts of `lean_uint64_mix_hash` and `lean_uint32_mix_hash`
@@ -31,6 +34,8 @@ body allocates and frees its own locals, so its final memory differs in the next
 theorem relates the two. `CertiLeanTest.Program.NameHash` compares the compiled functions with the
 models in the interpreter.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.MixHash
 

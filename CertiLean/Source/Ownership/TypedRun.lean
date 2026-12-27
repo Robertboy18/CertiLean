@@ -3,7 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.HeapFields
+
+module
+
+public import CertiLean.Source.Ownership.HeapFields
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Typed calls of a body
@@ -64,6 +69,8 @@ decidable check of the body, for every program and every body, join points and j
   `cases`, and whose primitive calls keep `FieldsObjects` and return values of the kinds
   `callKinds`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

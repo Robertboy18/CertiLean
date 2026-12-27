@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Above
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Above
 
 /-!
 # Modules of covered bodies after reads, from warm caller worlds
@@ -35,6 +37,8 @@ of such modules, for every program, module, premise and pair of tables:
   calls): the callee's body runs from `CoveredFact.bindParams`, its target half is
   `CoveredReadReady.countedClightCallReturnAbove` and its source half `CoveredReadReady.returns`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

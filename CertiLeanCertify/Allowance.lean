@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.Context
-import CertiLean.Tactic.Certify.Counted.Route
+module
+
+public import CertiLean.Tactic.Certify.Counted.Route
+public import CertiLeanCertify.Context
 
 /-!
 # The heartbeats of a certification by the size of its recording
@@ -28,6 +30,8 @@ All of this bounds the work of certify's own checks. It never decides what they 
 checks a certificate in the same way under every limit. The module that certify elaborates runs
 under the limits of its own file.
 -/
+
+public meta section
 
 open Lean
 

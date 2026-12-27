@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Certify.Total
+
+module
+
+public import CertiLean.EndToEnd.Certify.Total
 
 /-!
 # Equations between source values, by evaluation and cases on decisions
@@ -18,6 +21,8 @@ proof goes by cases on this value, and in each case the evaluation goes on.
 * `moved?`: the branch of a match on a literal, such as `c matches ' ' | '\t'`. Lean moves its value
   along the proof of `c = ' '`, which evaluation cannot remove for a variable `c`. It is the same value.
 -/
+
+public section
 
 namespace CertiLean.Tactic.Certify
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Values
+module
+
+public import CertiLean.Source.Ownership.Values
 
 /-!
 # `Values.cases` where the checker state determines the scrutinee
@@ -30,6 +32,8 @@ these need the representation of the source type, which no invariant of the libr
 `tests/CertiLeanTest/Ownership/CasesKnown.lean` has a cell whose tag selects an alternative of
 another layout, after which `Values` fails.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

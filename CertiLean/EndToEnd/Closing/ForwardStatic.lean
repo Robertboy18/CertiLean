@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Ground.Run
-import CertiLean.EndToEnd.Closing.Counted.Read
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Read
+public import CertiLean.EndToEnd.Closing.Ground.Run
 
 /-!
 # Initializers forwarding a ground static through an erased-argument helper
@@ -10,6 +13,8 @@ import CertiLean.EndToEnd.Closing.Counted.Read
 The source execution needs only a persistent stored value. It returns that value and restores
 the caller's state. The helper neither invokes the stored value nor examines its payload.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

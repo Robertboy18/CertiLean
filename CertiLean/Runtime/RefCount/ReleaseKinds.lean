@@ -5,11 +5,10 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import CertiLean.Runtime.RefCount.OwnedRelease
 public import CertiLean.Runtime.RefCount.ReleaseRun
 public import CertiLean.Runtime.ReleaseOrder
-
-@[expose] public section
 
 /-!
 # Releases of objects of the kinds that the cascade frees
@@ -43,6 +42,8 @@ other code (`Payload.synchronousChildren?` is `none`), so no run that ends frees
 
 All hold for every state and every worklist.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -3,13 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Certify.Total
-import CertiLean.EndToEnd.Claim.ImmediateCall
-import CertiLean.EndToEnd.Closing.RetainedRoute
-import CertiLean.EndToEnd.Closing.Static.Tie
-import CertiLean.EndToEnd.Runtime.EveryRuntime
-import CertiLean.Tactic.Certify.Instruction.Rows
-import CertiLean.Tactic.Certify.Route.Claim
+
+module
+
+public import CertiLean.EndToEnd.Certify.Total
+public import CertiLean.EndToEnd.Claim.ImmediateCall
+public import CertiLean.EndToEnd.Closing.RetainedRoute
+public import CertiLean.EndToEnd.Closing.Static.Tie
+public import CertiLean.EndToEnd.Runtime.EveryRuntime
+public import CertiLean.Tactic.Certify.Instruction.Rows
+public import CertiLean.Tactic.Certify.Route.Claim
 
 /-!
 # Total correctness from a claim of the counted route
@@ -34,6 +37,8 @@ C call terminates at every runtime, although the claim is at the runtime of cert
   `lean_inc_ref` than the generated runtime. So a function that returns an argument, or a field of one, is
   totally correct there (`Closing.Input.retainedUnary`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

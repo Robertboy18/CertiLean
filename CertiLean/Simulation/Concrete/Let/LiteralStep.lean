@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.StraightLine
-import CertiLean.Simulation.Concrete.Let.ObjectLiteral
+module
+
+public import CertiLean.Simulation.Concrete.Let.ObjectLiteral
+public import CertiLean.Simulation.Concrete.StraightLine
 
 /-! Generic recursive composition for a literal emitted as one statement. -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

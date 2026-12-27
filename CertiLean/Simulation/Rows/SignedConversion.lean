@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.UInt8
+module
+
+public import CertiLean.Simulation.Rows.UInt8
 
 /-!
 # The conversions between the signed integer types of `lean.h`
@@ -28,6 +30,8 @@ The conversions from and to `ISize` (`lean.h` lines 2636, 2777, 2917, 3059 and 3
 whose `size_t` is 64 bits in C and `System.Platform.numBits` bits in Lean, are rows of 64-bit
 targets of `Simulation.Rows.SignedWord`, from these theorems at `Int64`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 

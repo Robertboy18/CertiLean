@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Calls
-import CertiLean.Contract.Rows.Int.ArithClosing
+module
+
+public meta import CertiLean.Contract.Rows.Int.ArithRun
+public meta import CertiLean.Contract.Rows.Nat.ArithClosing
+
+public import CertiLean.Contract.Rows.Int.ArithClosing
+public import CertiLean.Tactic.Certify.Calls
 
 /-!
 # The `Int` arithmetic calls of the contract route
@@ -32,6 +37,8 @@ program facts of its kind (`IntArithRun.SliceCore.ofInput`): only the route with
 (`Closing.Input.CalleeEntryReady.countedIntArithCallRefines_linked`) selects it, with the program
 facts of every selected kind (`intArithSelection` with `core`).
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Calls
 

@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.HeapLaw
-import CertiLean.Source.Ownership.Reuse
+
+module
+
+public import CertiLean.Runtime.RefCount.HeapLaw
+public import CertiLean.Source.Ownership.Reuse
+
+import all CertiLean.Runtime.Box
 
 /-!
 # The part of the heap that a run can reach
@@ -31,6 +36,8 @@ The set `S` is fixed for a whole run: a fresh address is in it before the run al
 results hold for every state and all sets. Proof scope: none by itself.
 -/
 
+@[expose] public section
+
 namespace CertiLean.Runtime
 
 open Lean Lean.Compiler.LCNF
@@ -41,6 +48,10 @@ open Lean Lean.Compiler.LCNF
 def Value.In (S : Address → Prop) : Value → Prop
   | .heap address => S address
   | .tagged _ | .scalar _ => True
+
+/-- With every address in scope, arguments and captures require no reachability proof. -/
+theorem Value.in_all (value : Value) : value.In (fun _ => True) := by
+  cases value <;> trivial
 
 /-- The values that a task state holds. -/
 def TaskState.values : TaskState → List Value

@@ -1,10 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Publication.Chain
-import CertiLean.Tactic.Certify.Tagged.Publication
-import CertiLean.Tactic.Certify.Array.Publication
-import CertiLean.EndToEnd.Closing.Pack.Publication
+
+module
+
+public meta import CertiLean.EndToEnd.Closing.ForwardStatic
+
+public import CertiLean.EndToEnd.Closing.Pack.Publication
+public import CertiLean.Tactic.Certify.Array.Publication
+public import CertiLean.Tactic.Certify.Publication.Chain
+public import CertiLean.Tactic.Certify.Tagged.Publication
 
 /-!
 # Certifying the initializer of a once reader that forwards a stored value
@@ -13,6 +18,8 @@ The additional claim follows the initializer named by the original object read. 
 module has two members, the initializer and its helper. The ordinary warm and cold theorems
 remain available even when the initializer falls outside this fragment.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Once
 

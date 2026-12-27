@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Leaf
-import CertiLean.Simulation.Concrete.Call.Frame
+module
+
+public import CertiLean.Simulation.Concrete.Call.Frame
+public import CertiLean.Simulation.Concrete.Leaf
 
 /-!
 # Recursive generated-body simulations with an optional root frame
@@ -43,6 +45,8 @@ for every frame, invariant and result relation.
 `RootFrame.ReturnReady` and `LetPreservesWith` are the premises
 of a `return` and of a `let` at a frame and an invariant.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

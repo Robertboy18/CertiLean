@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.AllTables
-import CertiLean.Contract.Rows.Nat.CallDropsModule
-import CertiLean.Contract.Certify.ArrayTie
-import CertiLean.EndToEnd.Certify.ContractArrayModule
-import CertiLean.Contract.Counted.OwnedClaim
+
+module
+
+public import CertiLean.Contract.Certify.ArrayTie
+public import CertiLean.Contract.Counted.OwnedClaim
+public import CertiLean.Contract.Rows.Nat.CallDropsModule
+public import CertiLean.EndToEnd.Certify.ContractArrayModule
+public import CertiLean.Simulation.Concrete.Call.AllTables
 
 /-!
 # The contract module route at the owned-locals flow, with the Nat arithmetic and the `Nat` table
@@ -25,6 +28,8 @@ import CertiLean.Contract.Counted.OwnedClaim
 
 Every result holds for every program and every module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

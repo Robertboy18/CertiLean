@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Ready.Jumps
-import CertiLean.EmitC.Ready.Names
+module
+
+public import CertiLean.EmitC.Ready.Jumps
+public import CertiLean.EmitC.Ready.Names
 
 /-!
 # Join-resolution readiness
@@ -25,6 +27,8 @@ across `ParametersAgree`, and closes with inversions that carry `CodeReady` to t
 continuations of in-place updates and reference-count operations and to selected case
 alternatives.
 -/
+
+@[expose] public section
 
 /-!
 ### Join-resolution readiness for C emission
@@ -253,7 +257,8 @@ attribute [-instance] String.instLinearOrderPackage
 /- The string comparisons of this check decide the C names by their UTF-8 bytes (`Utf8.decEq`, which is
 `instDecidableEqString` by `Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide
 `String.decEq`. -/
-private def checkParameters :
+/-- Check that the lists of parameters describe the same C expressions. -/
+@[no_expose] def checkParameters :
     (left right : List (Param .impure)) →
       Except CheckError
         (PLift (ParametersAgree left right))
@@ -291,7 +296,8 @@ private def checkParameters :
   | left, right =>
       .error .parameterCountMismatch
 
-private def checkJoin
+/-- Check that the resolved join has the declared label and parameters. -/
+@[no_expose] def checkJoin
     (context : Direct.Context)
     (target : FunDecl .impure) :
     Except CheckError (JoinAgreement context target) :=
@@ -356,7 +362,7 @@ private def checkAltsWithFuel
 Total proof-producing traversal of all impure LCNF code constructors. Fuel
 exhaustion rejects and cannot manufacture a readiness certificate.
 -/
-def checkCodeWithFuel :
+@[no_expose] def checkCodeWithFuel :
     (fuel : Nat) →
     (context : Direct.Context) →
     (code : Code .impure) →

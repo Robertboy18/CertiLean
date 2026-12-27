@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EmitC.NameTable
-import CertiLean.EndToEnd.Closing.Static.ByteArea
-import CertiLean.EndToEnd.Closing.CompleteReached
-import CertiLean.EndToEnd.Closing.Static.Tie
-import CertiLean.EndToEnd.Contract.TablesInitial
-import CertiLean.Tactic.Certify.Route.Closures
+
+module
+
+public import CertiLean.EmitC.NameTable
+public import CertiLean.EndToEnd.Closing.CompleteReached
+public import CertiLean.EndToEnd.Closing.Static.ByteArea
+public import CertiLean.EndToEnd.Closing.Static.Tie
+public import CertiLean.EndToEnd.Contract.TablesInitial
+public import CertiLean.Tactic.Certify.Route.Closures
 
 /-!
 # The claims of the counted route from the statics of the program
@@ -41,6 +44,8 @@ All results hold for every program, plan of its statics, module, function and bo
 about the calls of a function, not about the startup of the program: a function whose module reads a
 once cell has its claim after the initializers (`CountedFilledCellRuns`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

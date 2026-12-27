@@ -1,13 +1,20 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ForeignCall
-import Lean.Compiler.LCNF
-import Lean.Compiler.IR.CompilerM
-import Std.Internal.UV
-import Std.Net
-import Std.Sync
-import Std.Time.DateTime.Timestamp
+
+module
+
+public meta import CertiLean.Source.Claim.ForeignCall
+public meta import Lean.Compiler.IR.CompilerM
+public meta import Lean.Compiler.LCNF.ToImpureType
+
+public import CertiLean.Source.Claim.ForeignCall
+public import Lean.Compiler.IR.CompilerM
+public import Lean.Compiler.LCNF
+public import Std.Internal.UV
+public import Std.Net
+public import Std.Sync
+public import Std.Time.DateTime.Timestamp
 
 /-! # Rows of foreign calls from their extern declarations
 
@@ -32,6 +39,8 @@ An opaque type of a C object with a finalizer is in `handleTypes`, the one hand-
 whether the runtime gives a new object of the type an atomic count. A type with no shape is an error, so
 a row is never a guess.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Source.Model.Foreign
 

@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EmitC.Direct.Basic
-import CertiLean.EmitC.NumberTrie
+
+module
+
+public import CertiLean.EmitC.Direct.Basic
+public import CertiLean.EmitC.NumberTrie
 
 /-!
 # A structural fold for emitted labels
@@ -11,6 +14,8 @@ The two lists contain the labels in the basic block and its deferred
 join points, respectively. The proof in `Ready.Labels` identifies both
 with the emitter's original inventories for every direct context.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedLabelReadiness
 

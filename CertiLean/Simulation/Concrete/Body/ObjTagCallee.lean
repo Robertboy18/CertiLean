@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.ObjTagHeader
+module
+
+public import CertiLean.Simulation.Concrete.Cases.ObjTagHeader
 
 /-!
 # The run of the tag callee at the entries of an object `cases`
@@ -30,6 +32,8 @@ its source case tag at every entry. This module states that premise and proves i
 Both hold for every program, runtime `IsScalarRuntimeLayer.extend base` with the `lean_obj_tag`
 slice, invariant and local.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Ownership
 
-@[expose] public section
+public import CertiLean.Runtime.Ownership
 
 /-!
 # Ownership coverage with exclusive reuse cells
@@ -32,6 +31,8 @@ fields of the exclusive cell become owned while the cell still holds the fields:
 
 `Source/Ownership/Holds.lean` relates the checker's states to `State.CoversExcept`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

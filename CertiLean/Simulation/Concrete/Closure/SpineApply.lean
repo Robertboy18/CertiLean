@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.Spine
-import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
+public import CertiLean.Simulation.Concrete.Closure.Spine
 
 /-!
 # Applications of calls that keep the shapes of the further values
@@ -26,6 +29,8 @@ relation:
 * `SpineConstructors.applyClosure_erased`: the spine value of an owned local that an application of
   owned locals leaves alone survives it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

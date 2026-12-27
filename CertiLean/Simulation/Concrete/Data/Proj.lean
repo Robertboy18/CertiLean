@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.CallAssign
-import CertiLean.ToClight.Call.Proj
-import CertiLean.Simulation.Concrete.Main.Inline
-import CertiLean.Simulation.Let.Proj
+module
+
+public import CertiLean.Simulation.Concrete.Data.CallAssign
+public import CertiLean.Simulation.Concrete.Main.Inline
+public import CertiLean.Simulation.Let.Proj
+public import CertiLean.ToClight.Call.Proj
 
 /-!
 # Constructor object-field projection on the concrete model
@@ -32,6 +34,8 @@ relation at the written source state. The projected field is an object, and
 its index is below `2 ^ 32`, by well-formedness of the source state
 (`ObjectProjection.isObject_of_wellFormed`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

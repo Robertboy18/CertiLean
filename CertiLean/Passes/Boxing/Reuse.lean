@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Reset
+module
+
+public import CertiLean.Passes.Boxing.Reset
 
 /-!
 # Explicit boxing of constructor reuse
@@ -26,6 +28,8 @@ the heap correspondence and the two result values are related.
 `ExplicitReuseRefinement` contract for `Primitives.withConcreteReuse`.
 `Passes.Boxing.Fields` imports this module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

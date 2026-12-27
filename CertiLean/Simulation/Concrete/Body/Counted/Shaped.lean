@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ShapedValidate
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
-import CertiLean.Simulation.Concrete.Heap.Call.BelowNext
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+module
+
+public import CertiLean.Simulation.Concrete.Body.ShapedValidate
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+public import CertiLean.Simulation.Concrete.Heap.Call.BelowNext
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Bodies with object `cases` and increments, from callers with the counts
@@ -76,6 +80,8 @@ validator at `checkObjectCases`, sound at the constructor claims
 predicate, and `BodyModule.validateCountedShaped` is the validator at `tails = false` with the
 leaf check `setsGuarded true [] []`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

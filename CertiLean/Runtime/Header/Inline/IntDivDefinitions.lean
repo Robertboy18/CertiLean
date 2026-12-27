@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.IntArithDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 
 /-!
 # The Clight bodies of `lean_int_div`, `lean_int_mod`, `lean_int_ediv` and `lean_int_emod`
@@ -61,6 +63,8 @@ with the identifiers `divisionIdentifiersOf`) and their C symbols (`symbolsOf`):
 division functions, and `lean_int_to_int`, which their 32-bit branches call, has no Clight body:
 on LP64 those branches do not run.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.IntArithClight
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Wrapper
-import CertiLean.Simulation.Concrete.Closure.Continuation
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Wrapper
+public import CertiLean.Simulation.Concrete.Closure.Continuation
 
 /-! # Wrappers that branch on the result of a closure call
 
@@ -22,6 +25,8 @@ objects, a box header certificate of `input`'s header (`HeaderBoundaryCertificat
 name fresh for `frame`, a common base context of the two callees, and a code map `code` that sends
 each partially applied function of the member to the pointer of its symbol at offset zero.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

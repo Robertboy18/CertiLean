@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.Bool
+module
+
+public import CertiLean.Simulation.Rows.Bool
 
 /-!
 # `lean_strict_or` and `lean_strict_and` compute `strictOr` and `strictAnd`
@@ -25,6 +27,8 @@ interface and distinct parameter identifiers, at every `System.Platform.numBits`
 header rows (`@[header_row]`) of `strictOr` and `strictAnd`, both proved by `header_computes` on
 the four pairs of Booleans.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Bool
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Entry
-import CertiLean.Simulation.Concrete.Laws
-import CertiLean.Simulation.Program
+module
+
+public import CertiLean.Simulation.Concrete.Entry
+public import CertiLean.Simulation.Concrete.Laws
+public import CertiLean.Simulation.Program
 
 /-!
 # Concrete scalar literals
@@ -15,6 +17,8 @@ The unboxed scalar literals on the concrete model: the assignment, the exact
 execution, the recursive relation and entry, the edge, and its framed and
 complete-program forms.
 -/
+
+@[expose] public section
 
 /-!
 ## World-indexed scalar-literal assignments
@@ -1069,7 +1073,7 @@ Advance a framed located entry through one exact scalar-literal assignment.
 The assignment touches only the generated destination local, whose block was
 allocated after complete-program initialization.
 -/
-def afterScalarLiteral
+@[no_expose] def afterScalarLiteral
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}

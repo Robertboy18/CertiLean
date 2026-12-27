@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Route.Numbers.Read
-import CertiLean.Tactic.Certify.Route.Numbers.Replay
+
+module
+
+public import CertiLean.Tactic.Certify.Route.Numbers.Read
+public import CertiLean.Tactic.Certify.Route.Numbers.Replay
 
 /-! # Checked numeric initializer sites
 
@@ -10,6 +13,8 @@ The proof for one conversion records the exact identifier of its generated
 function and the body checked at that identifier. Its read can only use an
 earlier entry of the table.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit.Cast
 

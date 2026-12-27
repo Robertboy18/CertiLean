@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.BuiltClosures
-import CertiLean.Tactic.Certify.Counted.Module
+module
+
+public import CertiLean.EndToEnd.Closing.BuiltClosures
+public import CertiLean.Tactic.Certify.Counted.Module
 
 /-!
 # The module route of the counted route for bodies that apply closures
@@ -24,6 +26,8 @@ claim is `Closing.moduleEntryBuiltChecked`, with no premise on their runs. The r
 that cannot be members, or of all of them when that route does not certify the module, are the
 premise `Closing.BuiltClosuresRun` of the claim, which the report lists.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Once.Cold
-import CertiLean.Tactic.Certify.BoundedHeartbeats
-import CertiLean.Tactic.Certify.Call.Route
-import CertiLean.Tactic.Certify.Once
+module
+
+public import CertiLean.EndToEnd.Closing.Once.Cold
+public import CertiLean.Tactic.Certify.BoundedHeartbeats
+public import CertiLean.Tactic.Certify.Call.Route
+public import CertiLean.Tactic.Certify.Once
 
 /-!
 # The initializer of a once cell on the call route
@@ -47,6 +49,8 @@ of the cold claims (`OnceColdCallRefines`, `OnceInitialRefines`) is about that i
 These hold for every closed term whose meaning checks and whose initializer the call route
 takes, at every program; the pinned tests are examples.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 
@@ -163,6 +167,10 @@ noncomputable def BodyProfile.inlineHeader {program : CheckedProgram} {runtime :
         (input.inlineHeader_build_eq inline)⟩ }
 
 end CertiLean.CompCert.V318.Concrete.Runtime
+
+end
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

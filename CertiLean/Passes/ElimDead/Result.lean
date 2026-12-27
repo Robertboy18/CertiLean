@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.ElimDead.Join
-import CertiLean.Passes.ElimDead.Primitive
+module
+
+public import CertiLean.Passes.ElimDead.Join
+public import CertiLean.Passes.ElimDead.Primitive
 
 /-!
 # Result agreement and retained-join simulation
@@ -22,6 +24,8 @@ callback for its join body: it inserts the body certificate into both join envir
 and weakens the result back to the caller's predicate. `ExplicitExecResultsRelated.transportTargetAgrees` makes the
 explicit-boxing result relation stable under this observation equivalence.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

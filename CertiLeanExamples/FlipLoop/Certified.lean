@@ -4,9 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.FlipLoop.Execution
-import CertiLean.EndToEnd.Runtime.CallFree
-import CertiLean.Tactic.Certify.Certify
+module
+
+import all CertiLeanExamples.FlipLoop.Execution
+public import CertiLeanExamples.FlipLoop.Execution
+public import CertiLean.EndToEnd.Runtime.CallFree
+public import CertiLean.Tactic.Certify.Certify
 
 /-!
 # `certilean flipLoop` and the result of the call of `flipLoop`
@@ -22,6 +25,8 @@ checked program and the lowered function of `CertiLeanExamples.FlipLoop.Certific
 interface: `returns`, stated over the checked program and the lowered function, is a corollary of
 `flipLoop.certified.returnsAtCalls`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FlipLoop
 

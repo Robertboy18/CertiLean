@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.Names
-import CertiLean.Tactic.Certify.Call.Route
-import CertiLean.Tactic.Certify.Module
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.Names
+public import CertiLean.Tactic.Certify.Call.Route
+public import CertiLean.Tactic.Certify.Module
 
 /-! # Sharing kernel checks across initializer certificates
 
@@ -11,6 +14,8 @@ The concrete reads and push certificates use the readiness proofs. The final get
 depends on the builder proofs. Bundle each group once, then expose the original
 declarations through projections. The kernel validates every component.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Once
 

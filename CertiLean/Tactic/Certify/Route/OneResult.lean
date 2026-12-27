@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Chosen
-import CertiLean.Contract.Exact.Array
-import CertiLean.Tactic.Certify.Route.Externs
-import CertiLean.Tactic.Certify.Route.Selected
+module
+
+public import CertiLean.Contract.Chosen
+public import CertiLean.Contract.Exact.Array
+public import CertiLean.Tactic.Certify.Route.Externs
+public import CertiLean.Tactic.Certify.Route.Selected
 
 /-!
 # The contracts of the counted route, each once
@@ -32,6 +34,8 @@ of another one. For a runtime with one result per call that meets them all (`Con
 They are the contracts without answers of the system and without changes of other threads (`ForeignAnswers.none`): each
 answer, and each choice of changes, is a further result of the same call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

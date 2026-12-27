@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ClosedIntInit
-import CertiLean.Tactic.Certify.Once.InitCalls
+module
+
+public meta import CertiLean.EndToEnd.Closing.ClosedIntInit
+
+public import CertiLean.EndToEnd.Closing.ClosedIntInit
+public import CertiLean.Tactic.Certify.Once.InitCalls
 
 /-!
 # The initializer of an object once cell whose closed term is a small `Int` literal
@@ -28,6 +32,8 @@ term whose body is `let x := n; let y := Int.ofNat x; return y` with `n < 2 ^ 31
 This holds for every such closed term whose initializer the call route takes; the pinned test is
 an example.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

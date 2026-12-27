@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Number
-import CertiLean.Contract.ObjectTie
-import CertiLean.Simulation.Concrete.Heap.Counts
-import CertiLean.Contract.Rows.Nat.External
+
+module
+
+public import CertiLean.Contract.Number
+public import CertiLean.Contract.ObjectTie
+public import CertiLean.Contract.Rows.Nat.External
+public import CertiLean.Simulation.Concrete.Heap.Counts
 
 /-!
 # Reference counts for consuming number operations
@@ -12,6 +15,8 @@ import CertiLean.Contract.Rows.Nat.External
 A program that can consume a number needs the count of its MPZ objects
 to match the source. Borrowing operations need only the usual MPZ tie.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NumberExternal
 

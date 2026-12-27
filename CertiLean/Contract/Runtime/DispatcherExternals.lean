@@ -4,7 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Runtime.ReleaseFunctional
+module
+
+public import CertiLean.Contract.Runtime.ReleaseFunctional
+
+import all Init.Data.String.Pattern.Memcmp
+import all Init.Data.String.Pattern.String
+import all Init.Data.String.Slice.Pattern
+import all Init.Data.String.TakeDrop
 
 /-!
 # The external functions of a total correctness claim at the dispatcher
@@ -38,6 +45,8 @@ for that list followed by big-number externals that `bignumExternal` accepts.
 
 Proof scope: facts of the runtime model, no claim about a source function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

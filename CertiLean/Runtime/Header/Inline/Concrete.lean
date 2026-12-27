@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Eval
-import CertiLean.Runtime.Header.Inline.Width
-import CertiLean.Simulation.Concrete.Inline
+module
+
+public import CertiLean.Runtime.Header.Inline.Eval
+public import CertiLean.Runtime.Header.Inline.Width
+public import CertiLean.Simulation.Concrete.Inline
 
 /-!
 # Header function bodies on the concrete model
@@ -29,6 +31,8 @@ and the Clight1 function entry, where parameters live in memory.
   `uintN_t` (the arguments `UInt8`, …, `UInt64` of the scalar header functions).
   `castedValue_float64` and `_float32`: the floating-point arguments are canonical for their types.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

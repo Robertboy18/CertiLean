@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Nat.ArithCalls
-import CertiLean.Tactic.Certify.Nat.AbsCalls
-import CertiLean.Contract.Rows.Nat.CallDropsModule
+module
+
+public import CertiLean.Contract.Rows.Nat.CallDropsModule
+public import CertiLean.Tactic.Certify.Nat.AbsCalls
+public import CertiLean.Tactic.Certify.Nat.ArithCalls
 
 /-!
 # The externals of the runtime tables
@@ -14,6 +16,8 @@ import CertiLean.Contract.Rows.Nat.CallDropsModule
 The proof that a program declares the functions of a table of runtime operations as the
 contracts of the counted routes read them. It is meta code and states no theorem itself.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

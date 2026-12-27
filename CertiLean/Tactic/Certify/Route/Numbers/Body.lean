@@ -1,11 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Route.Numbers.Cast
-import CertiLean.Contract.Route.Nodes
-import CertiLean.Simulation.Concrete.Body.Validate
-import CertiLean.Simulation.Concrete.Heap.Call.Let
-import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+
+module
+
+public import CertiLean.Contract.Route.Nodes
+public import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Simulation.Concrete.Heap.Call.Let
+public import CertiLean.Tactic.Certify.Route.Numbers.Cast
 
 /-! # The call and return of a signed word initializer
 
@@ -13,6 +16,8 @@ The ordinary call validator establishes that the actual conversion in C
 has the expected argument and return types. Its semantic rule is supplied
 by `Cast.run` for either representation of the argument.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit.Cast
 

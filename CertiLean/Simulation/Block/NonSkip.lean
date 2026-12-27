@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Derivation
-import CertiLean.Simulation.Block.Cases
+module
+
+public import CertiLean.Simulation.Block.Cases
+public import CertiLean.Simulation.Block.Derivation
 
 /-!
 # Nonempty executable suffixes for recursive simulations
@@ -14,6 +16,8 @@ Every successfully lowered basic block contains an executable
 Clight statement. Recursive successor nodes inherit this fact from their
 child; this module isolates the remaining control-flow leaf arguments.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

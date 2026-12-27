@@ -1,11 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.IP
-import CertiLean.Tactic.Certify.Fresh.Foreign
-import CertiLean.Contract.IntOfNat
-import CertiLean.Tactic.Certify.PayloadTie
-import CertiLean.Contract.Certify.StringCall
+
+module
+
+public import CertiLean.Contract.Certify.StringCall
+public import CertiLean.Contract.IP
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.Tactic.Certify.Fresh.Foreign
+public import CertiLean.Tactic.Certify.PayloadTie
 
 /-!
 # Relating source and target address conversions
@@ -18,6 +21,8 @@ appears as a source address.
 `run` takes one outcome chosen by the runtime. `each` proves that every layout
 admitted by the contract preserves the payload tie.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.IPCall
 

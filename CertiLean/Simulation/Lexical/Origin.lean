@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Lexical.History
+module
+
+public import CertiLean.Simulation.Lexical.History
 
 /-!
 # Origins of locals
@@ -27,6 +29,8 @@ resolves to the captured read's exact binding at a selected join body.
 package these origins for a whole lexical history and for the captured reads at one
 entry.
 -/
+
+@[expose] public section
 
 /-!
 ## Lowering-state origins of locals
@@ -403,7 +407,7 @@ namespace EmittedFunctionLocalOrigin
 Resolve one stable emitted-local origin at a declared join body, using the
 exact checked binding already carried by the current lexical entry.
 -/
-def toBindingOriginAtDeclaredJoin
+@[no_expose] def toBindingOriginAtDeclaredJoin
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {directContext : Direct.Context}
@@ -618,7 +622,7 @@ Resolve every stable emitted-local origin at one declared join body and pair
 it with the exact current origin. Each pair records that the generated label
 retains the same checked C binding.
 -/
-noncomputable def relocateBindingsAtDeclaredJoin
+@[no_expose] noncomputable def relocateBindingsAtDeclaredJoin
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {directContext : Direct.Context}

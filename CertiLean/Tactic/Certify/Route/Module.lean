@@ -3,13 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Joined.Callee
-import CertiLean.Contract.JoinedCall
-import CertiLean.Contract.Route.Body
-import CertiLean.Simulation.Concrete.Body.Once.ReadLet
-import CertiLean.Simulation.Concrete.Call.WarmLet
-import CertiLean.EndToEnd.Certify.ReleasedModule
-import CertiLean.Tactic.Certify.Route.Tie
+
+module
+
+public import CertiLean.Contract.JoinedCall
+public import CertiLean.Contract.Route.Body
+public import CertiLean.EndToEnd.Certify.ReleasedModule
+public import CertiLean.EndToEnd.Closing.Joined.Callee
+public import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+public import CertiLean.Simulation.Concrete.Call.WarmLet
+public import CertiLean.Tactic.Certify.Route.Tie
 
 /-!
 # The claim of a module on the counted route
@@ -28,6 +31,8 @@ closed terms, build and apply closures, and call themselves in tail position and
 
 All results hold for every program and every module of such bodies.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

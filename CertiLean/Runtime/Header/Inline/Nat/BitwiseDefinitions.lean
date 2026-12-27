@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
 
 /-!
 # The Clight bodies of `lean_nat_land` and `lean_nat_lor`
@@ -31,6 +33,8 @@ kept as variables. It uses the identifiers of `lean_nat_sub` (`NatSubClight.Iden
 scalar tests and the slow path are those of `lean_nat_sub`, and the small path calls nothing.
 `Tactic.Header.NatBitwise.computes_natBitwise_small` runs the small path.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatArithClight
 

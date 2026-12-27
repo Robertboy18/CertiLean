@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Pack.Publication
-import CertiLean.Tactic.Certify.ArrayPersistent.PushReceipt
-import CertiLean.EndToEnd.Closing.Pack.PushReadOnly
+
+module
+
+public import CertiLean.EndToEnd.Closing.Pack.Publication
+public import CertiLean.EndToEnd.Closing.Pack.PushReadOnly
+public import CertiLean.Tactic.Certify.ArrayPersistent.PushReceipt
 
 /-! # A persistent array push between two publication boundaries -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

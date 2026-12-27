@@ -4,20 +4,24 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Byte.IndexRoute
-import CertiLean.Tactic.Certify.ObjectIndexRoute
-import CertiLean.Tactic.Certify.GroundVerdict
-import CertiLean.Tactic.Certify.Closure.Forward
-import CertiLean.Tactic.Certify.Closure.Paths
-import CertiLean.Tactic.Certify.Counted.Images
-import CertiLean.Tactic.Certify.Counted.Source
-import CertiLean.Tactic.Certify.Selected
-import CertiLean.Tactic.Certify.Counted.ClosedTerms
-import CertiLean.Tactic.Certify.Counted.Route
-import CertiLean.Tactic.Certify.Covered.Keep
-import CertiLean.Tactic.Certify.RetainedHelper
-import CertiLean.Base.Heartbeats.Basic
-import CertiLean.Tactic.Certify.OwnAccount
+module
+
+public meta import CertiLean.EmitC.Calls
+
+public import CertiLean.Base.Heartbeats.Basic
+public import CertiLean.Tactic.Certify.Byte.IndexRoute
+public import CertiLean.Tactic.Certify.Closure.Forward
+public import CertiLean.Tactic.Certify.Closure.Paths
+public import CertiLean.Tactic.Certify.Counted.ClosedTerms
+public import CertiLean.Tactic.Certify.Counted.Images
+public import CertiLean.Tactic.Certify.Counted.Route
+public import CertiLean.Tactic.Certify.Counted.Source
+public import CertiLean.Tactic.Certify.Covered.Keep
+public import CertiLean.Tactic.Certify.GroundVerdict
+public import CertiLean.Tactic.Certify.ObjectIndexRoute
+public import CertiLean.Tactic.Certify.OwnAccount
+public import CertiLean.Tactic.Certify.RetainedHelper
+public import CertiLean.Tactic.Certify.Selected
 
 /-!
 # The certification of one declaration and the names of its certificates
@@ -34,6 +38,8 @@ ground declaration goes to the ground route first (`groundVerdict?`).
 constants that the certification adds; `headerCallsOf` and `calleesOf` give the functions of
 `lean.h` and the external C functions that the C code of a declaration calls.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 
@@ -439,11 +445,12 @@ def voidParameterCheck (f : Name) (recording : Recording) (certified : Certified
 /-- What `certifyRecordedWithMembers` decides: the decision before the last passes and, when it
 rejects the body, the passes (`whole`); that decision alone, marking the passes in `seen` (`old`);
 or the passes alone that `seen` marks (`passes`). With `cells` the decision before the passes adds
-the claim from the filled once cells (`withFilledCells`), as at `whole`. -/
+the claim from the filled once cells (`withFilledCells`), as at `whole`. With `keepApplied` the
+applied pass goes first to reproduce its claim alongside the counted one. -/
 inductive Verdict.Last.Stage where
   | whole
   | old (seen : Verdict.Last.Seen) (cells : Bool := true)
-  | passes (seen : Verdict.Last.Seen)
+  | passes (seen : Verdict.Last.Seen) (keepApplied : Bool := false)
 
 /-- The claims that start at the initial memory of the program and fill the once cells that the
 function reads. -/
@@ -790,7 +797,7 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   let start ← IO.getNumHeartbeats
   let seen : Verdict.Last.Seen ← match stage with
     | .whole => IO.mkRef []
-    | .old seen _ | .passes seen => pure seen
+    | .old seen _ | .passes seen _ => pure seen
   -- The other routes, at the pass `last?`.
   let routes (last? : Option Verdict.Last) : DecisionM Certified := do
     let attempt (object : Bool) : DecisionM Certified := do
@@ -861,7 +868,8 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
     -- Keep the reached-memory theorem when closing over a supplied function
     -- would require warm memory. A rejection still falls back to the full module.
     let marked (last : Verdict.Last) := marks.any fun mark => mark.1 == last && mark.holds
-    let closureFirst := marked .applied && marked .counted && closureAddsReads f recording
+    let closureFirst := marked .applied && marked .counted &&
+      ((stage matches .passes _ true) || closureAddsReads f recording)
     let tail : List Verdict.Last :=
       if closureFirst then [.applied, .counted] else [.counted, .applied]
     for last in .fieldMembers :: .registry :: .arrays :: tail do
@@ -883,9 +891,9 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
         | .ok certified =>
           if let .whole := stage then dropped "routes before the last passes" rejection
           for why in tried do noteDropped ((certileanNamespace original f).str why.pass) why.summary
-          -- A winning earlier pass can still leave caller objects outside its domain.
-          -- Never repeat the counted pass once it has been tried.
-          if last != .counted && last != .applied && memberRoots.isEmpty &&
+          -- An applied pass that wins first can still require runs of closures it built.
+          -- Let the report request the marked counted pass only if it has yet to run.
+          if last != .counted && (last != .applied || closureFirst) && memberRoots.isEmpty &&
               closeResidual?.isNone && marks.any (·.1 == .counted) then
             return ← addCountedClaims entry f recording certified retry true
           return certified
@@ -904,7 +912,7 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   reusingChecks <| withStopped (certileanNamespace original f) <| match stage with
     | .whole => tryCatchThe Rejection filled passes
     | .old _ cells => if cells then filled else old
-    | .passes _ => passes { phase := "S (selection)", reason := s!"no last pass certifies {f}" }
+    | .passes _ _ => passes { phase := "S (selection)", reason := s!"no last pass certifies {f}" }
 
 /-- The original entry point, with no explicitly requested members. -/
 def certifyRecorded (f : Name) (recording : Recording) (counts : List (Option Nat))

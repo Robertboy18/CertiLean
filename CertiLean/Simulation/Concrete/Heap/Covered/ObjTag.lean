@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Shaped
-import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
-import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
+module
+
+public import CertiLean.Simulation.Concrete.Body.Shaped
+public import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
+public import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Covered bodies that begin with object `cases`
@@ -45,6 +49,8 @@ Every program, frame, owned locals, headroom and fact `extra`. For `extra := Hea
 with a constructor shape for the discriminant, `HeapInvariant.discriminantShape`
 (`Heap/Shape.lean`) proves `discriminantShape`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

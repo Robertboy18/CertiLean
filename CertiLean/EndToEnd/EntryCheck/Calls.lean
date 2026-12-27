@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.EntryCheck
-import CertiLean.Runtime.Header.Inline.CallSite
-import CertiLean.Simulation.Concrete.Data.GeneratedClosures
+
+module
+
+public import CertiLean.EndToEnd.EntryCheck
+public import CertiLean.Runtime.Header.Inline.CallSite
+public import CertiLean.Simulation.Concrete.Data.GeneratedClosures
 
 /-!
 # A Boolean check of the entry run of a function that calls internal functions (every program)
@@ -76,6 +79,8 @@ flags and the index of `c` and the fuel `fuel` (`toCalls_input?`). When `EntryCh
 one whose calls stay in a closed set (`closedCheck`, `check_of_entryCheck_of_closedCheck`). The run
 is a theorem at a call-free body (`check_of_check`); the call segments are in `CallSteps`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Scalar
 
@@ -404,7 +409,7 @@ private theorem byValue_of_parameter {type : Clight.CType} (checked : byValuePar
 
 /-- Keep the scalar reader for scalar frames. Other by-value frames read arguments at their
 declared types, including object pointers. Neither reader dereferences a pointer. -/
-def nestedFrame? (composites : CompositeEnvironment) (function : Clight.Function)
+@[no_expose] def nestedFrame? (composites : CompositeEnvironment) (function : Clight.Function)
     (arguments : List Value) : Option (Clight.Ident → Clight.CType → Option Value) :=
   if entered composites function arguments then some (parameterValue? function.parameters arguments)
   else if entered composites function arguments byValueParameter then

@@ -1,13 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Ref
-import CertiLean.Tactic.Certify.Array.WriteCall
-import CertiLean.Tactic.Certify.InPlaceCall
-import CertiLean.Tactic.Certify.ReadyReleases
-import CertiLean.Tactic.Certify.Route.Share
-import CertiLean.Simulation.Concrete.Call.TableCalls
-import CertiLean.Simulation.Concrete.Body.RefCheck
+
+module
+
+public import CertiLean.Contract.Ref
+public import CertiLean.Simulation.Concrete.Body.RefCheck
+public import CertiLean.Simulation.Concrete.Call.TableCalls
+public import CertiLean.Tactic.Certify.Array.WriteCall
+public import CertiLean.Tactic.Certify.InPlaceCall
+public import CertiLean.Tactic.Certify.ReadyReleases
+public import CertiLean.Tactic.Certify.Route.Share
 
 /-!
 # Cell allocation, reference reads and reference writes at a counted tie
@@ -20,6 +23,8 @@ takes, which has its run on the memory by `exists_takes`.
 `refines` is about the step of the calling thread alone. The changes of other threads before and after it are
 added for all tables at once (`TableCallsRefineAt.beside`).
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

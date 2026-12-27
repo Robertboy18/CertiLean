@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.MallocGhost
+module
+
+public import CertiLean.Contract.MallocGhost
 
 /-! # When a digit table represents the numbers in a source heap -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

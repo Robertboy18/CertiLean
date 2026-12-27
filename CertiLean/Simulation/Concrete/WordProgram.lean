@@ -4,11 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.UnsignedToNat
-import CertiLean.Simulation.Concrete.WordNat
-import CertiLean.Simulation.Let.Word
+module
+
+public import CertiLean.Simulation.Concrete.UnsignedToNat
+public import CertiLean.Simulation.Concrete.WordNat
+public import CertiLean.Simulation.Let.Word
 
 /-! Exact word-literal calls in any checked program with the certified wrapper. -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete
 

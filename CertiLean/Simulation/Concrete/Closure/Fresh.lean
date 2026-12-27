@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.Let
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.Let
 
 /-!
 # The fresh closure block of a partial-application let
@@ -17,6 +20,8 @@ of `HeapObject.initialClosure function arity fixedArgs`. Nothing is assumed abou
 other closures, so captured persistent static closures need no `malloc` size word or freeable
 permission.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 open Lean CertiLean.EmitC CertiLean.CompCert.V318

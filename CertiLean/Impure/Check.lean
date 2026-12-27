@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Fuel
-import CertiLean.Impure.Ready
+module
+
+public import CertiLean.Impure.Fuel
+public import CertiLean.Impure.Ready
 
 /-!
 # A proof-producing readiness checker
@@ -29,6 +31,8 @@ accepted. The tests in `tests/CertiLeanTest/Impure.lean` and
 `tests/CertiLeanTest/Passes.lean` run `validateDecl` with `RuntimeLimits.lean64`.
 -/
 
+@[expose] public section
+
 namespace CertiLean
 
 open Lean
@@ -46,7 +50,7 @@ private def fvarIdDecEq (left right : FVarId) : Decidable (left = right) :=
 
 /-- Decidable equality of `FVarId` by the equality of the names (`fvarIdDecEq`), local to this
 module. -/
-local instance : DecidableEq FVarId := fvarIdDecEq
+@[no_expose] local instance : DecidableEq FVarId := fvarIdDecEq
 
 private def listMemDecidable [DecidableEq α] (value : α) :
     (values : List α) → Decidable (value ∈ values)
@@ -342,7 +346,7 @@ def requireProof (error : CheckError) (proposition : Prop)
 
 /-- Decide `LetReady` of a `let` value in the denoted scope; a failure is
 `CheckError.invalidLetValue`. -/
-def checkLetValue (globals : GlobalInfo) (limits : RuntimeLimits)
+@[no_expose] def checkLetValue (globals : GlobalInfo) (limits : RuntimeLimits)
     (scope : CheckScope) (resultType : Expr) (value : LetValue .impure) :
     Except CheckError
       (PLift (LetReady globals limits scope.denote resultType value)) :=
@@ -387,7 +391,7 @@ Fuel is explicit so the checker itself is total. Any successful result contains
 a proof of `CodeReady`; fuel exhaustion can only reject, never certify an
 invalid declaration.
 -/
-def checkCodeWithFuel : (fuel : Nat) → (globals : GlobalInfo) →
+@[no_expose] def checkCodeWithFuel : (fuel : Nat) → (globals : GlobalInfo) →
     (limits : RuntimeLimits) → (scope : CheckScope) → (code : Code .impure) →
     Except CheckError (PLift (CodeReady globals limits scope.denote code))
   | 0, _, _, _, _ => .error .outOfFuel
@@ -502,7 +506,7 @@ its parameters are pairwise distinct (and fresh for the empty scope), and a body
 value) passes `checkCodeWithFuel fuel` in the scope of the parameters. Returns a proof of
 `DeclReady` or the first `CheckError`.
 -/
-def checkDeclWithFuel (fuel : Nat) (globals : GlobalInfo)
+@[no_expose] def checkDeclWithFuel (fuel : Nat) (globals : GlobalInfo)
     (limits : RuntimeLimits) (decl : Decl .impure) :
     Except CheckError (PLift (DeclReady globals limits decl)) := do
   let ⟨hsignature⟩ ← requireProof .invalidSignature

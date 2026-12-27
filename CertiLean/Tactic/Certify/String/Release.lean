@@ -1,9 +1,14 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
-import CertiLean.Contract.Exact.String
-import CertiLean.Runtime.RefCount.ScalarRelease
-import CertiLean.Tactic.Certify.String.Drops
+
+module
+
+public import CertiLean.Contract.Exact.String
+public import CertiLean.Runtime.RefCount.ScalarRelease
+public import CertiLean.Tactic.Certify.String.Drops
 
 /-! # Measuring a string and consuming its owned reference -/
+
+@[expose] public section
 
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime CertiLean.EmitC

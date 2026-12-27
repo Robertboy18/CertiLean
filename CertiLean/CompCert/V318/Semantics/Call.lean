@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.StepTactic
+module
+
+public import CertiLean.CompCert.V318.Semantics.StepTactic
 
 /-!
 # Calls in the Clight semantics
@@ -27,6 +29,8 @@ call-return helpers at every argument list (`CallReturnExecution.steps`, with th
 helper `BinaryCallReturnExecution` as an instance), and callee executions at every argument
 list (`CalleeExecution`, with the unary and binary callee executions as instances).
 -/
+
+@[expose] public section
 
 /-!
 ### Resolution of internal Clight functions

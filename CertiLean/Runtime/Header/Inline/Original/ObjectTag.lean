@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.ObjectTagDefinitions
-import CertiLean.Runtime.Header.Inline.Original.ScalarEval
+module
+
+public import CertiLean.Runtime.Header.Inline.ObjectTagDefinitions
+public import CertiLean.Runtime.Header.Inline.Original.ScalarEval
 
 /-!
 # The Clight1 `lean_unbox` and `lean_obj_tag` on an immediate
@@ -28,6 +30,8 @@ payload `payload < 2 ^ 63`, the word that `lean_box(payload)` produces on LP64:
 Both runs hold for every runtime interface and continuation and keep every existing block.
 Heap objects, and so `lean_ptr_tag`, are not covered.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer
 

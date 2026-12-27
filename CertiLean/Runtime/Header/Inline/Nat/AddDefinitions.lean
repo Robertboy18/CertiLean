@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.IntArithDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 
 /-!
 # The Clight body of `lean_nat_add`
@@ -26,6 +28,8 @@ The statement is the one CompCert 3.18's `clightgen` gives for this C text (the 
 `_t'1` to `_t'7` in its order), with the parameters kept as variables.
 `Tactic.Header.NatAdd.computes_natAdd_small` runs the small path.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatAddClight
 

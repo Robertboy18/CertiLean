@@ -1,10 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Ground.String
-import CertiLean.EndToEnd.Certify.ArrayPersistent.PushMemory
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.PushMemory
+public import CertiLean.EndToEnd.Closing.Ground.String
 
 /-! # The copying runtime preserves static read-only objects -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

@@ -3,7 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.StepsKeep
+
+module
+
+public import CertiLean.Source.Ownership.StepsKeep
+
+import all CertiLean.Source.Ownership.StepsKeep
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The fit of `cases` from the layouts of typed variables
@@ -83,6 +89,8 @@ scrutinees instead, for every program:
   `FieldsObjects` and `CallLayouts`: the closed calls at arguments with the layouts of the types
   of the callee's parameters in the caller state, at every type, with no premise on the binding.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

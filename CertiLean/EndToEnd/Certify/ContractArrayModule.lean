@@ -3,14 +3,21 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Nat.CallDropsModule
-import CertiLean.Contract.Big.Results
-import CertiLean.Contract.Counted.DropsModuleTails
-import CertiLean.Contract.Marked.Module
-import CertiLean.EndToEnd.Certify.ArraySelfTail
-import CertiLean.EndToEnd.Certify.ReadTie
-import CertiLean.Contract.Rows.Nat.ArithCountedModule
-import CertiLean.Contract.Rows.Nat.ArithDropsHeader
+
+module
+
+public import CertiLean.Contract.Big.Results
+public import CertiLean.Contract.Counted.DropsModuleTails
+public import CertiLean.Contract.Marked.Module
+public import CertiLean.Contract.Rows.Nat.ArithCountedModule
+public import CertiLean.Contract.Rows.Nat.ArithDropsHeader
+public import CertiLean.Contract.Rows.Nat.CallDropsModule
+public import CertiLean.EndToEnd.Certify.ArraySelfTail
+public import CertiLean.EndToEnd.Certify.ReadTie
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract module route with checked drops and reads of the `Array` table
@@ -50,6 +57,8 @@ the tie of the ghost and the read tie of the array route at once
 
 It holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 open CertiLean.CompCert.V318

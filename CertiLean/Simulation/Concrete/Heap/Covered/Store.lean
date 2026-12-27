@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Final
+module
+
+public import CertiLean.Source.Ownership.Final
 
 /-!
 # The facts of the covered route across a scalar store
@@ -27,6 +29,8 @@ counts, Heap/CoveredRun.lean):
   every `kind` that holds of every constructor payload; the `State.CascadeHeap` lemmas are their
   instances.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

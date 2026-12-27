@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.Wrapper
-import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
-import CertiLean.Source.Closed.Transfer
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Wrapper
+public import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
+public import CertiLean.Source.Closed.Transfer
 
 /-!
 # The wrapper route over a module of several declarations
@@ -35,6 +37,8 @@ claim of the wrapper route for `g = f._redArg` is at the module `Q` of the decla
 
 The theorems hold for every module and body of these forms.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

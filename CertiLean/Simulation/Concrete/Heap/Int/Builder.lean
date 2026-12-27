@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.RetainedSuffix
-import CertiLean.Simulation.Concrete.Heap.Covered.LeafCheck
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.LeafCheck
+public import CertiLean.Simulation.Concrete.Heap.RetainedSuffix
 
 /-!
 # Ownership and increment room at arithmetic constructor calls
@@ -14,6 +17,8 @@ Each arithmetic result owns a reference, including the retained-input branch
 of remainders by zero. The final allocation moves the references into the
 constructor while preserving every caller token.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

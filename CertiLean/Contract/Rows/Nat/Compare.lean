@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.CallSite
-import CertiLean.Contract.IntArith
-import CertiLean.Contract.Nat.Compare
-import CertiLean.Contract.Rows.UnboxCall
+module
+
+public import CertiLean.Contract.IntArith
+public import CertiLean.Contract.Nat.Compare
+public import CertiLean.Contract.Rows.UnboxCall
+public import CertiLean.Runtime.Header.Inline.CallSite
 
 /-!
 # The `Nat` and `Int` comparisons on two small tagged words, at a runtime with only the
@@ -51,6 +53,8 @@ words (`computes_compare_word`) or on the two `int`s of `lean_scalar_to_int`
 (`Contract.NatComparison.wordTest_of_read`). `Runtime.Contract.NatCompare.dec_callReturn` is the
 same run under the contracts of the slow paths, on every two values a ghost reads.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatCompare
 

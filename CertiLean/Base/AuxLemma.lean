@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean.Meta.Tactic.AuxLemma
 
-@[expose] public section
+public import Lean.Meta.Tactic.AuxLemma
 
 /-!
 # A proof without the auxiliary lemmas of the file
@@ -16,6 +15,8 @@ public import Lean.Meta.Tactic.AuxLemma
 for it. That lemma can depend on an axiom, or have no check by the kernel (`debug.skipKernelTC`).
 `withoutFileLemmas` hides these lemmas from a tactic whose proof must not depend on them.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

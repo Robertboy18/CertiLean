@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.Route
-import CertiLean.Simulation.Concrete.Jump.Calls
-import CertiLean.Simulation.Concrete.Jump.Premised
-import CertiLean.Simulation.Concrete.Jump.Ready
-import CertiLean.Simulation.Concrete.Jump.ScalarPrefix
+module
+
+public import CertiLean.Simulation.Concrete.Jump.Calls
+public import CertiLean.Simulation.Concrete.Jump.Premised
+public import CertiLean.Simulation.Concrete.Jump.Ready
+public import CertiLean.Simulation.Concrete.Jump.ScalarPrefix
+public import CertiLean.Simulation.Contract.Route
 
 /-!
 # Bodies with join points and jumps under entry premises
@@ -47,6 +49,8 @@ a body with no leaf whose other `let` steps are field reads, and gives every pre
 the second `example` gives. They hold for every program, body, join environment and list of
 premises.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

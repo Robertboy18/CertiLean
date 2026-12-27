@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.IsShared
+module
+
+public import CertiLean.Runtime.Header.IsShared
 
 /-!
 # The Clight1 bodies of the exclusivity helpers
@@ -20,6 +22,8 @@ so they sit in this module, below both builds. The facts about them (`exclusiveG
 `exclusiveDefinitions_mem_definitions`, `ExclusiveBoundaryCertificate.of_members`) are in
 `DataRuntimeHeaderClight`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight
 

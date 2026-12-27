@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Reset.Join
-import CertiLean.Simulation.Concrete.Heap.Run.Reuse
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Reset.Join
+public import CertiLean.Simulation.Concrete.Heap.Run.Reuse
 
 /-!
 # The entry facts of the body of a `resetjp` block
@@ -58,6 +60,8 @@ that body; the counted runs of the block are in `CertiLean.Simulation.Concrete.H
   and `ResetLets.countedAt_naturalLet`: after a constructor or literal `let`, the counted locals
   stay counted and so is its local (by `State.CountedAt.write`, `.write_unheaped`, `.cons_write`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ObjTagRun
-import CertiLean.Simulation.Concrete.Heap.Boundary
-import CertiLean.Simulation.Concrete.Heap.Header.Steps
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ObjTagRun
+public import CertiLean.Simulation.Concrete.Heap.Boundary
+public import CertiLean.Simulation.Concrete.Heap.Header.Steps
 
 /-!
 # The entry facts of a kinded closure call
@@ -44,6 +47,8 @@ does not give the premise.
 Not proved here: that a call keeps `OtherHeaders` after it returns (the call relates the final
 worlds by no further fact), so a caller that cases on any kind after a call must obtain it again.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

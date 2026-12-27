@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.OwnedModule
-import CertiLean.Contract.Counted.DropsModuleTails
+
+module
+
+public import CertiLean.Contract.Counted.DropsModuleTails
+public import CertiLean.Contract.Counted.OwnedModule
 
 /-!
 # The members of a module at the owned-locals flow, at every framed ghost
@@ -25,6 +28,8 @@ the signatures of every ghost give them (`signatureFlagsCosts`, `signatureObject
 read only the declaration and the cost of a signature. The tie of the headed ghost has the laws of
 the drops (`MpzGhost.Framed.dropsKeeps`). It holds for every program and every framed ghost.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

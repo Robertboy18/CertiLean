@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Shape
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Shape
 
 /-!
 # Values of the types of a type table
@@ -37,6 +39,8 @@ compiler's layout of each constructor (`ConstructorLayout.ofInfo`), with the obj
 types are those types, `TypeTable.Holds` is the typing of the values as Lean's code generator
 represents them, up to the fields at other positions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

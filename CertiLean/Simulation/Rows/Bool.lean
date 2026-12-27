@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.UInt8
-import CertiLean.Runtime.Header.Inline.Original.Box
+module
+
+public import CertiLean.Runtime.Header.Inline.Original.Box
+public import CertiLean.Simulation.Rows.UInt8
 
 /-!
 # The `Bool` conversions of `lean.h` compute their Lean definitions
@@ -48,7 +50,10 @@ Lean function `f` whose C function is `lean_box`, and none is (the generated C c
 for the instruction `box`, not for a Lean function).
 -/
 
+@[expose] public section
+
 namespace CertiLean.Tactic.Header.Generate
+meta section
 
 open Lean Elab Command
 
@@ -90,6 +95,7 @@ elab "bool_word_lemmas" : command => do
           ($(mkCIdent (.str `Bool s!"toInt{n}")) $b)))
         (← widen n) (.mkSimple s!"UInt{n}") `UInt8 b)
 
+end
 end CertiLean.Tactic.Header.Generate
 
 namespace CertiLean.Tactic.Header.Bool

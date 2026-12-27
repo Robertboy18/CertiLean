@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.ObjTag
-import CertiLean.Runtime.Header.Projection
-import CertiLean.Runtime.Lowering.LP64
+module
+
+public import CertiLean.Runtime.Header.ObjTag
+public import CertiLean.Runtime.Header.Projection
+public import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # Concrete runtime layouts
@@ -18,6 +20,8 @@ projection header's `lean_object` and `lean_ctor_object` composites are those of
 environment of the LP64 object composites gives them the layouts
 `ObjectHeaderIdentifiers.objectLayout` and `ctorLayout` that the header proofs use.
 -/
+
+@[expose] public section
 
 /-!
 ## Pinned LP64 Lean object offsets

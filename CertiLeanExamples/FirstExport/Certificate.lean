@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.DropExport.Certificate
-import CertiLeanExamples.FirstExport.Source
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+import all CertiLeanExamples.DropExport.Certificate
+import all CertiLeanExamples.FirstExport.Source
+public import CertiLeanExamples.DropExport.Certificate
+public import CertiLeanExamples.FirstExport.Source
 
 /-!
 # The checked complete program generated for `firstExport`
@@ -40,6 +45,8 @@ and the `ofChecks` constructors of `EndToEnd.Evaluation.Certificates` build the
 certificates from these checks; no proof runs Lean's compiler or emitter (`check_bridge recording`
 in `CertiLeanExamples.FirstExport.Source` runs them outside any proof).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FirstExport
 

@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Route.Body
-import CertiLean.Contract.Route.FillCheck
-import CertiLean.Simulation.Concrete.Body.ApplyCheck
-import CertiLean.Simulation.Concrete.Body.SelfTailCheck
-import CertiLean.Simulation.Concrete.Jump.Check
-import CertiLean.Simulation.Concrete.Jump.Data
+
+module
+
+public import CertiLean.Contract.Route.Body
+public import CertiLean.Contract.Route.FillCheck
+public import CertiLean.Simulation.Concrete.Body.ApplyCheck
+public import CertiLean.Simulation.Concrete.Body.SelfTailCheck
+public import CertiLean.Simulation.Concrete.Jump.Check
+public import CertiLean.Simulation.Concrete.Jump.Data
 
 /-!
 # The check of the bodies of the counted route
@@ -27,6 +30,8 @@ every value that the validator takes and the route simulates is taken here witho
 A node outside `RouteBodyReady` fails the check at every witness.
 -/
 
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean
@@ -43,7 +48,8 @@ open CertiLean.EmitC.Simulation
 alone with the witness `node`, `filled` for a constructor with its setters,
 `plain next` for a node that the route checks itself (`plainCheck`),
 `join` for a join declaration with the witnesses of its body and of the code after it, `jump` for a
-jump, and `cases` with one witness per arm. -/
+jump, and `cases` with one witness per arm. For a shared setter prefix, `fillJoin` checks
+the reuse arm and the continuation after the prefix once for both arms. -/
 inductive RouteWitness : Type where
   | leaf
   | tail
@@ -53,6 +59,7 @@ inductive RouteWitness : Type where
   | join (body next : RouteWitness)
   | jump
   | cases (arms : List RouteWitness)
+  | fillJoin (reuse next : RouteWitness)
   deriving Inhabited
 
 /-- The facts of a module that the check of the counted route reads: those of the body validator
@@ -310,12 +317,42 @@ def memberCheck (profile : RouteProfile program runtime projectionIds runtimeHea
         callee.directContext callee.lowered.function index declaration next
   | _ => false
 
+/-- A fresh constructor can jump to its setters. Require the same join and local,
+a single parameter and argument, and a complete prefix of writes to that parameter. -/
+def joinFill? (decl : FunDecl .impure) (code : Code .impure) : Option (Code .impure) :=
+  match decl.params.toList, code with
+  | [p], .let d (.jmp target ⟨[.fvar x]⟩) =>
+    match d.value with
+    | .ctor info args =>
+      if target == decl.fvarId && x == d.fvarId && !smallCheck (.ctor info args) then
+        fill? p.fvarId info (.initial info.ssize) decl.value
+      else none
+    | _ => none
+  | _, _ => none
+
+/-- The recognized jump enters the checked setters with the newly allocated object. -/
+theorem joinFill?_sound {decl : FunDecl .impure} {code tail : Code .impure}
+    (h : joinFill? decl code = some tail) : JoinFill decl tail code := by
+  unfold joinFill? at h
+  split at h <;> try contradiction
+  rename_i p d target x param
+  split at h <;> try contradiction
+  rename_i info args shape
+  split at h <;> try contradiction
+  rename_i ok
+  simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at ok
+  obtain ⟨⟨rfl, rfl⟩, wide⟩ := ok
+  refine .mk param shape ?_ (fill?_sound _ _ _ _ _ h)
+  intro empty
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at empty
+  simp [smallCheck, empty.1.2, empty.2] at wide
+
 mutual
 
 /-- `witness.check profile module P callee tails joins drops tags scalars closures excluded checked
 env code`: the witness matches the body `code` node by node, and every node is one that the counted
 route simulates under the join declarations `env`, the innermost first (`RouteBodyReady`). -/
-def check (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+@[no_expose] def check (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
     (module : BodyModule program functions) (P : List (Decl .impure))
     (callee : JoinedCallee program runtime)
     (tails joins drops tags scalars closures : Bool) (excluded : List Name)
@@ -382,6 +419,23 @@ def check (profile : RouteProfile program runtime projectionIds runtimeHeader pr
             check profile module P callee tails joins drops tags scalars closures excluded checked
               next (declaration :: env) rest
       | _ => false
+  | .fillJoin again next, env, code =>
+    match code with
+    | .jp decl (.cases (.mk _ _ discr ⟨[reuse, fresh]⟩)) =>
+      match joinFill? decl fresh.getCode with
+      | some suffix =>
+        (joins && (JoinEnv.ofList env decl.fvarId).isNone &&
+          (callee.directContext.localType discr).any (isConstType ``UInt8 ·) &&
+          !caseAlternativesUseSwitch [reuse, fresh]) &&
+        (profile.boxHeader.isSome && profile.constructorLayer.isSome &&
+          profile.setterHeader.isSome && profile.setterLayer.isSome && profile.setters.isSome &&
+          profile.littleEndian.isSome) &&
+        check profile module P callee tails joins drops tags scalars closures excluded checked
+          again (decl :: env) reuse.getCode &&
+        check profile module P callee tails joins drops tags scalars closures excluded checked
+          next env suffix
+      | none => false
+    | _ => false
   | .jump, env, code =>
       match code with
       | .jmp target _ =>
@@ -398,7 +452,7 @@ def check (profile : RouteProfile program runtime projectionIds runtimeHeader pr
   termination_by structural witness => witness
 
 /-- `check` of every arm of `alternatives` against its witness of `arms`. -/
-def checkArms (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+@[no_expose] def checkArms (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
     (module : BodyModule program functions) (P : List (Decl .impure))
     (callee : JoinedCallee program runtime)
     (tails joins drops tags scalars closures : Bool) (excluded : List Name)
@@ -420,6 +474,24 @@ variable {profile : RouteProfile program runtime projectionIds runtimeHeader pri
   {callee : JoinedCallee program runtime}
   {tails joins drops tags scalars closures : Bool} {excluded : List Name}
   {checked : List (Decl .impure)}
+
+/-- The same setters also work on a reused constructor, whose scalar fields
+were already readable. Check the shared continuation only once. -/
+private theorem readyOfFill {x info suffix mask code env}
+    (includes : ScalarSetRuntimeLayer.Includes runtime program)
+    (setters : ScalarSetters program runtimeHeader)
+    (little : primitives.byteOrder = .little)
+    (chain : FillChain x info suffix mask code)
+    (ready : RouteBodyReady certified program runtime projectionIds P primitives functions callee
+      module.statics module.cells tails joins drops tags scalars closures excluded checked env
+      suffix) :
+    RouteBodyReady certified program runtime projectionIds P primitives functions callee
+      module.statics module.cells tails joins drops tags scalars closures excluded checked env
+      code := by
+  induction chain with
+  | done => exact ready
+  | scalar fit aligned _ ih => exact .scalarSet includes setters little fit aligned ih
+  | usize fit _ ih => exact .usizeSet includes setters fit ih
 
 /-- `plainCheck` is sound: a node that passes it is a node of the route when the code after it is
 certified. -/
@@ -653,6 +725,32 @@ theorem check_sound :
           exact .jp valid.1.1.1 valid.1.1.2 (check_sound body env _ valid.1.2)
             (check_sound next (declaration :: env) rest valid.2)
       | _ => simp [check] at valid
+  | .fillJoin again next, env, code, valid => by
+      unfold check at valid
+      split at valid <;> try contradiction
+      rename_i decl name ty discr reuse fresh
+      split at valid <;> try contradiction
+      rename_i suffix found
+      simp only [Bool.and_eq_true, Bool.not_eq_true', Option.isNone_iff_eq_none] at valid
+      obtain ⟨⟨⟨⟨⟨⟨on, free⟩, typed⟩, route⟩, support⟩, left⟩, right⟩ := valid
+      have lookup : callee.directContext.localType discr = some ImpureType.uint8 := by
+        cases h : callee.directContext.localType discr <;> rw [h] at typed
+        · contradiction
+        · exact congrArg some (eq_of_isConstType typed)
+      obtain ⟨⟨⟨⟨⟨box, ctor⟩, header⟩, includes⟩, setters⟩, little⟩ := support
+      obtain ⟨⟨⟨box⟩⟩, _⟩ := Option.isSome_iff_exists.mp box
+      obtain ⟨⟨ctor⟩, _⟩ := Option.isSome_iff_exists.mp ctor
+      obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp header
+      obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp includes
+      obtain ⟨setters, _⟩ := Option.isSome_iff_exists.mp setters
+      obtain ⟨⟨little⟩, _⟩ := Option.isSome_iff_exists.mp little
+      have final := check_sound next env _ right
+      have fill := joinFill?_sound found
+      refine .fillJoin on free lookup route box ctor header includes setters little fill ?_
+        (check_sound again (decl :: env) _ left) final
+      generalize fresh.getCode = code at fill
+      obtain ⟨_, _, _, chain⟩ := fill
+      exact readyOfFill includes setters little chain final
   | .jump, env, code, valid => by
       cases code with
       | jmp target arguments =>

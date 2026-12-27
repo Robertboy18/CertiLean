@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Closing.GroundStringTie
-import CertiLean.CompCert.V318.Concrete.Memory.ByteRangeJoin
-import CertiLean.Runtime.Concrete.CtorData
-import CertiLean.Tactic.Certify.Built.Objects
+
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteRangeJoin
+public import CertiLean.Contract.Closing.GroundStringTie
+public import CertiLean.Runtime.Concrete.CtorData
+public import CertiLean.Tactic.Certify.Built.Objects
 
 /-!
 # Scalar arrays in a held heap
@@ -21,6 +24,8 @@ import CertiLean.Tactic.Certify.Built.Objects
 With the theorems of `Built/Objects.lean` every kind of object that a single-threaded release frees
 can be placed beside every held heap.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 open CertiLean.CompCert.V318

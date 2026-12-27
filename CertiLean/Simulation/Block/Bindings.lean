@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Locals
+module
+
+public import CertiLean.Simulation.Block.Locals
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Generated-local bindings
@@ -22,6 +26,8 @@ automatic-variable list of the generated Clight function, and the exact jump-lab
 placement is extracted from the lowering certificate of the generated function
 (`toJumpLabelPlacement`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 
@@ -276,7 +282,7 @@ def BoxedArgumentListExecution.consParameterStore
       functionEntry function continuation locals temps
       initialMemory finalMemory (entry :: entries)
       (surfaceStatement :: surfaceStatements) clightSuffix :=
-  BoxedArgumentListExecution.cons tail head hlowering
+  BoxedArgumentListExecution.cons (converted := converted) tail head hlowering
     (ClightSemantics.EvalLValue.local destinationLookup)
     (argumentCertificate.evalBoxedArgumentRight argumentType
       indexEvaluation pointerAddition elementDereference)

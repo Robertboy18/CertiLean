@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Closing
-import CertiLean.Contract.Rows.Nat.ArithClosing
-import CertiLean.Contract.Rows.Nat.Remainder
+
+module
+
+public import CertiLean.Contract.Counted.Closing
+public import CertiLean.Contract.Rows.Nat.ArithClosing
+public import CertiLean.Contract.Rows.Nat.Remainder
 
 /-!
 # The call runs of the Nat arithmetic of `lean.h` under the counts of the heap
@@ -49,6 +52,8 @@ route.
 It holds for every program, every operation with a source step and every function that returns
 the number of the operation, and for every function of `Nat.mod` with the two runs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatArithRun
 

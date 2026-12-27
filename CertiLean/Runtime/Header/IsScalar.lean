@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Steps
-import CertiLean.Runtime.Lowering.Scalar
+module
+
+public import CertiLean.CompCert.V318.Semantics.Steps
+public import CertiLean.Runtime.Lowering.Scalar
 
 /-!
 # The adapted `lean_is_scalar` boundary
@@ -33,6 +35,8 @@ the assumption it rests on, and the reason that assumption holds on the
 target machine are in
 `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.AdaptedHeader
 

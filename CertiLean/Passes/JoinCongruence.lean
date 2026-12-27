@@ -1,10 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-module
-public import CertiLean.Impure.Semantics
 
-@[expose] public section
+module
+
+public import CertiLean.Impure.Semantics
 
 /-!
 # Replacing join bodies in impure LCNF
@@ -12,6 +12,8 @@ public import CertiLean.Impure.Semantics
 A jump can loop back to its own declaration. Induction on a terminating run
 lets us change environments before invoking the body proof at the destination.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 open Lean Lean.Compiler.LCNF

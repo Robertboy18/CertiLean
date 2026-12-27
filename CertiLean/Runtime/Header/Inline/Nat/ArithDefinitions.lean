@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Nat.AddDefinitions
-import CertiLean.Runtime.Header.Inline.Nat.BitwiseDefinitions
-import CertiLean.Runtime.Header.Inline.Nat.DivDefinitions
-import CertiLean.Runtime.Header.Inline.Nat.MulDefinitions
-import CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions
-import CertiLean.Runtime.Header.Inline.Nat.XorDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.Nat.AddDefinitions
+public import CertiLean.Runtime.Header.Inline.Nat.BitwiseDefinitions
+public import CertiLean.Runtime.Header.Inline.Nat.DivDefinitions
+public import CertiLean.Runtime.Header.Inline.Nat.MulDefinitions
+public import CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions
+public import CertiLean.Runtime.Header.Inline.Nat.XorDefinitions
 
 /-!
 # The definitions of the `Nat` arithmetic of `lean.h` in a lowered unit
@@ -29,6 +31,8 @@ Clight1 body over the identifiers of its C names in the context (`Kind.functionI
 call `lean_is_scalar`, `lean_unbox`, `lean_box` and `lean_usize_to_nat`, which the unit takes from
 the header.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatArithClight
 

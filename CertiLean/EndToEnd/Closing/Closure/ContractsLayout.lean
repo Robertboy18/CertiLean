@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.ContractsReached
-import CertiLean.EndToEnd.Closing.Closure.RootsReached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.ContractsReached
+public import CertiLean.EndToEnd.Closing.Closure.RootsReached
 
 /-!
 # The closure claim with contract calls at arguments laid out from the initial memory
@@ -26,6 +29,8 @@ that premise is proved (`InitialLayout.argumentsReady`):
 * `ModuleEntryClosureContractsLayoutRefines.nilRun`: with no spine parameter the run at a layout
   has no spine premise either.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

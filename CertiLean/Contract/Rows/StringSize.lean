@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
-import CertiLean.Simulation.Header.Inline.CallSiteOwned
-import CertiLean.Simulation.Claim.ObjectReading
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Rows.Bool
+module
+
+public import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
+public import CertiLean.Simulation.Claim.ObjectReading
+public import CertiLean.Simulation.Contract
+public import CertiLean.Simulation.Header.Inline.CallSiteOwned
+public import CertiLean.Simulation.Rows.Bool
 
 /-!
 # The execution of `lean_string_utf8_byte_size` on every string object
@@ -43,6 +45,8 @@ object of the size only below `2^63`, hence the extra premise of the last coroll
 The inline string rows and `Contract.Certify.StringCall` use these results to
 connect the loads to the source primitive.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.StringSize
 

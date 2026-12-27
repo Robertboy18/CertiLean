@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.String.Byte
+module
+
+public import CertiLean.Contract.String.Byte
+
+import all CertiLean.Contract.String.Byte
 
 /-!
 # The contracts of `lean_string_utf8_next` and `lean_string_utf8_prev`
@@ -35,6 +39,8 @@ or more) and a result position of `2 ^ 63` or more, which has no scalar object, 
 contracts: the rule admits no call there, so no theorem built on it says what the runtime returns
 at such a position.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

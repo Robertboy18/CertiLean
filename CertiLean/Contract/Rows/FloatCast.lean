@@ -4,13 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.Basic
-import CertiLean.Contract.Rows.LeanFloat
-import CertiLean.Contract.Rows.FloatOrder
-import CertiLean.Contract.Rows.FloatSingle
-import CertiLean.Contract.Rows.LeanFloat32
-import CertiLean.Runtime.Header.Inline.FloatCast
-import CertiLean.Runtime.Header.Inline.CallSite
+module
+
+public import CertiLean.Contract.Rows.FloatOrder
+public import CertiLean.Contract.Rows.FloatSingle
+public import CertiLean.Contract.Rows.LeanFloat
+public import CertiLean.Contract.Rows.LeanFloat32
+public import CertiLean.Runtime.Header.Inline.CallSite
+public import CertiLean.Runtime.Header.Inline.FloatCast
+public import CertiLean.Simulation.Rows.Basic
+
+import all Init.Data.BitVec.BasicAux
+import all Init.Data.Float.Float
+import all Init.Data.Float.Float32
+import all Init.Data.SInt.Basic
+import all Init.Data.SInt.Float
+import all Init.Data.SInt.Float32
+import all Init.Data.UInt.BasicAux
 
 /-!
 # Header rows of the casts of `double` and `float` to the fixed-width integers
@@ -60,6 +70,8 @@ call. `lean_float_to_isize` and `lean_float32_to_isize` have no row: their bodie
 * `cast_i8_signed_mod` and `cast_i16_signed_mod`: the sign extension of an `int` to `int8_t` or
   `int16_t` keeps the low byte or the low 16 bits, which the return of `result` reads.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.FloatCast
 

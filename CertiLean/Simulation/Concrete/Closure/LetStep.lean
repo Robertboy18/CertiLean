@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Closure.Allocation
-import CertiLean.Simulation.Concrete.Closure.Erased
-import CertiLean.Simulation.Concrete.Closure.Fresh
+module
+
+public import CertiLean.Simulation.Concrete.Closure.Allocation
+public import CertiLean.Simulation.Concrete.Closure.Erased
+public import CertiLean.Simulation.Concrete.Closure.Fresh
+
+import all CertiLean.Simulation.Locals.Declared
 
 /-!
 # The target run of a partial-application let at a located entry
@@ -45,6 +49,8 @@ header for erased arguments) and `PapLetCallee` (the emitted callee `f`, its ari
 code pointer); a `PapLetRun` starts from a `PapLetState`, the source and target states at the
 entry of the let.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -861,7 +867,7 @@ temporaries after the allocation statement, in `allocation.extend` and at the me
 `run.setMemory` of the closure stores: its generated local holds the pointer to
 `targetMemory.nextBlock`, related to the result of the source allocation.
 -/
-noncomputable def capturedRead
+@[no_expose] noncomputable def capturedRead
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
     {header :

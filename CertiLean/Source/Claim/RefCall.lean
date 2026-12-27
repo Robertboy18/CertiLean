@@ -1,9 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Runtime.Ownership
-import CertiLean.Runtime.RefCount.Share
-import CertiLean.Source.Claim.ArrayCall
+
+module
+
+public import CertiLean.Runtime.Ownership
+public import CertiLean.Runtime.RefCount.Share
+public import CertiLean.Source.Claim.ArrayCall
+
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # Allocation of runtime cells, and reads and writes of references
@@ -25,6 +31,8 @@ describes a persistent reference or one whose count is frozen.
 A tagged argument needs no release of heap memory, including the unit passed by
 `runST` and `runEST`. A heap argument has no step in this table.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

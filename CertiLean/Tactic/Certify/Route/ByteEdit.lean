@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Route.Bytes
+
+module
+
+public import CertiLean.Tactic.Certify.Route.Bytes
 
 /-! # Counted writes of byte arrays -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ByteWrite
 

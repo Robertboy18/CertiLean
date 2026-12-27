@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Scalar.Member
-import CertiLean.Simulation.Concrete.Jump.Shaped
+module
+
+public import CertiLean.Simulation.Concrete.Body.Scalar.Member
+public import CertiLean.Simulation.Concrete.Jump.Shaped
 
 /-!
 # Call tables of members with member claims
@@ -23,6 +25,8 @@ the call refinement that the call `let`s of a body with join points ask of the c
 
 The results hold for every program, runtime, primitives, invariant, module and call table.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

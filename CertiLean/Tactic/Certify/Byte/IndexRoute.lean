@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Byte.IndexProof
-import CertiLean.Tactic.Certify.HeaderRoute
-import CertiLean.Simulation.Claim.TotalNat
+module
+
+public import CertiLean.Simulation.Claim.TotalNat
+public import CertiLean.Tactic.Certify.Byte.IndexProof
+public import CertiLean.Tactic.Certify.HeaderRoute
 
 /-!
 # The byte-enumeration index route of `certify`
@@ -20,6 +22,8 @@ Its principal claim is `spec.certified.refines`, under `Source.Model.ByteTagSoun
 `byteIndexRecordRoute` adds only the recording constants and `refines` (`addByteIndexRefines`),
 with no claim about the Lean function of the same name.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

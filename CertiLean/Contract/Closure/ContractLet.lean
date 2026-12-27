@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ObjTag
-import CertiLean.Contract.Owned.BigCalls
+
+module
+
+public import CertiLean.Contract.Owned.BigCalls
+public import CertiLean.Simulation.Concrete.Closure.ObjTag
 
 /-!
 # Checked contract call `let`s of the closure `cases` bodies
@@ -22,6 +25,8 @@ freshness of `y`. This module gives those premises from Boolean checks that the 
   a certified code is certified at every primitives whose calls are the source model's
   (`BodyModule.contractCall_sound`, `ContractLet.ofCalls`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

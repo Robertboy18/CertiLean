@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Reached
-import CertiLean.EndToEnd.Closing.Scalar.ShapedReached
-import CertiLean.EndToEnd.Closing.StaticsReached
-import CertiLean.EndToEnd.Closing.Warm.StaticReached
-import CertiLean.Tactic.Certify.Counted.Pointed
-import CertiLean.Tactic.Certify.Decision
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Reached
+public import CertiLean.EndToEnd.Closing.Scalar.ShapedReached
+public import CertiLean.EndToEnd.Closing.StaticsReached
+public import CertiLean.EndToEnd.Closing.Warm.StaticReached
+public import CertiLean.Tactic.Certify.Counted.Pointed
+public import CertiLean.Tactic.Certify.Decision
 
 /-!
 # The counted warm claims from the memories reached from an initial world with statics
@@ -37,6 +40,8 @@ premises on the arguments and on the scalar heap of the caller. `add?` adds the
 corollary under the same binders, named after its source claim `n` as `n_reached`, at the
 principal claim of the route.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.WarmReached
 

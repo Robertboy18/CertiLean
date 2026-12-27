@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.HeapImage
+
+module
+
+public import CertiLean.Simulation.Concrete.HeapImage
 
 /-!
 # A one-field constructor returned by a runtime call
@@ -11,6 +14,8 @@ a constructor and writes the supplied pointer to its only slot. This
 uses the constructor store proof for generated code, with an empty
 local environment inside the runtime call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

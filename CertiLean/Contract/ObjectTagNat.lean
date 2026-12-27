@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Of.Nat
-import CertiLean.Runtime.Header.Inline.Original.ObjectTagNat
-import CertiLean.Simulation.Concrete.Cases.ObjTagNat
-import CertiLean.Simulation.Concrete.Call.Present
-import CertiLean.Simulation.Concrete.Layers.Includes
+
+module
+
+public import CertiLean.Contract.Of.Nat
+public import CertiLean.Runtime.Header.Inline.Original.ObjectTagNat
+public import CertiLean.Simulation.Concrete.Call.Present
+public import CertiLean.Simulation.Concrete.Cases.ObjTagNat
+public import CertiLean.Simulation.Concrete.Layers.Includes
 
 /-!
 # Object-tag calls with the erased source argument omitted
@@ -19,6 +22,8 @@ retained by the C extern.
 These are call lemmas. A generated caller still needs its actual global resolution, erased-extern
 lowering and function-map selection; these lemmas do not select or measure module members.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.ObjectTagNat
 

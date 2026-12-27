@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Call.Frame
-import CertiLean.Simulation.Ownership.ResetDelete
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Call.Frame
+public import CertiLean.Simulation.Ownership.ResetDelete
+
+import all CertiLean.Runtime.Box
 
 /-!
 # The frame laws of the source primitives
@@ -32,6 +37,8 @@ object. Every result below is for every state, cell and object.
 * `Source.Model.prims_closeCallsAt_frameOut`: the closed calls of every program over the modeled
   externs, the calls of `prims.closeCallsAt globals P`, have the frame law `CallFrameOut`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.MixHash
-import CertiLean.Runtime.Header.Inline.Run
-import CertiLean.Contract.Rows.Inline.Row
-import CertiLean.Contract.Rows.Inline.Sample
+module
+
+public import CertiLean.Contract.MixHash
+public import CertiLean.Contract.Rows.Inline.Row
+public import CertiLean.Contract.Rows.Inline.Sample
+public import CertiLean.Runtime.Header.Inline.Run
 
 /-!
 # The claims of the bodies of `lean.h` that call nothing
@@ -21,6 +23,8 @@ invariant that a step keeping every block keeps. `refines_mixHash` is the claim 
 (`CertiLean.EmitC.ToClight.mixHash64`, `mixHash32`), and the claim says that the C function computes
 it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Joined.Once
+
+module
+
+public import CertiLean.EndToEnd.Closing.Joined.Once
 
 /-!
 # Bodies with join points and calls after scalar once reads from cold or warm cells
@@ -35,6 +38,8 @@ joins are `LocatedRecursiveWith.joinPoints` before them, and the call is
 declaration, profile, call table, list of leading joins, list of reads and value of the cells of
 its IR types.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

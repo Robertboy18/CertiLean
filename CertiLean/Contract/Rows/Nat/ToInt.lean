@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.CallSite
-import CertiLean.Contract.IntOfNat
-import CertiLean.Contract.Rows.Unbox
-import CertiLean.Contract.Rows.UnboxCall
+module
+
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.Contract.Rows.Unbox
+public import CertiLean.Contract.Rows.UnboxCall
+public import CertiLean.Runtime.Header.Inline.CallSite
 
 /-!
 # `lean_nat_to_int` returns a small tagged word, at a runtime with the `lean_is_scalar` layer
@@ -41,6 +43,8 @@ local `v` by `CallsReturn.assign`, and the rest (the `LEAN_MAX_SMALL_INT` condit
 and `return a`) by `execStmt?`. `Runtime.Contract.IntOfNat.tagged_callReturn` is the same run
 under the contracts of the external `lean_unbox` and `lean_big_size_t_to_int`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatToInt
 

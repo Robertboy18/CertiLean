@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Scalar.Shaped
-import CertiLean.EndToEnd.Closing.Shaped.Module
-import CertiLean.Simulation.Concrete.Body.FieldShapedCalls
-import CertiLean.Simulation.Concrete.SelfTail.Shaped
+module
+
+public import CertiLean.EndToEnd.Closing.Scalar.Shaped
+public import CertiLean.EndToEnd.Closing.Shaped.Module
+public import CertiLean.Simulation.Concrete.Body.FieldShapedCalls
+public import CertiLean.Simulation.Concrete.SelfTail.Shaped
 
 /-!
 # Modules whose members need shaped arguments
@@ -59,6 +61,8 @@ are made on shaped arguments (`HeapInvariant.exec_shapedCalls`).
   `Closing.Input.bodiesRefineShaped_of_tails_linked`; the two `_of_members_linked` theorems are
   their instances with no self tail recursive member.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

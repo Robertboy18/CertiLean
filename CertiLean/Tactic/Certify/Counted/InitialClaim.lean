@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.Initial
-import CertiLean.EndToEnd.Closing.Counted.Trees
-import CertiLean.EndToEnd.Closing.Counted.Placement
-import CertiLean.Tactic.Certify.Answers
-import CertiLean.Tactic.Certify.Module
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Initial
+public import CertiLean.EndToEnd.Closing.Counted.Placement
+public import CertiLean.EndToEnd.Closing.Counted.Trees
+public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Module
 
 /-!
 # The claims of the counted route from the initial memory
@@ -41,6 +44,8 @@ route:
   `refines_placed` also permits caller allocations of
   opaque objects with count stores among the constructors and closures.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify
 

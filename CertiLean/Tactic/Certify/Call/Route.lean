@@ -4,17 +4,22 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Module
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Certify.Returns
-import CertiLean.Tactic.Certify.DispatcherNodes
-import CertiLean.Tactic.Certify.Recursion
-import CertiLean.Tactic.Certify.Calls.IntArith
-import CertiLean.Tactic.Certify.Nat.ArithCalls
-import CertiLean.Tactic.Certify.Nat.AbsCalls
-import CertiLean.Simulation.Contract.Counted
-import CertiLean.Tactic.Certify.ReadDrops
-import CertiLean.Tactic.Certify.Once
+module
+
+public meta import CertiLean.Simulation.Contract.CountedLine
+public meta import CertiLean.Tactic.Certify.ReadDrops
+
+public import CertiLean.Simulation.Contract.Counted
+public import CertiLean.Tactic.Certify.Calls.IntArith
+public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Certify.DispatcherNodes
+public import CertiLean.Tactic.Certify.Module
+public import CertiLean.Tactic.Certify.Nat.AbsCalls
+public import CertiLean.Tactic.Certify.Nat.ArithCalls
+public import CertiLean.Tactic.Certify.Once
+public import CertiLean.Tactic.Certify.ReadDrops
+public import CertiLean.Tactic.Certify.Recursion
+public import CertiLean.Tactic.Certify.Returns
 
 /-!
 # The call route of the certification decision
@@ -27,6 +32,8 @@ also `f.certified.returns` (`EndToEnd.Returns` of the Lean definition applied to
 leaves a hole in, before the kernel evaluation. The phases and the verdict types are in
 `Tactic.Certify.Decision`; `Tactic.Certify.Verdict` runs the route and describes every phase.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

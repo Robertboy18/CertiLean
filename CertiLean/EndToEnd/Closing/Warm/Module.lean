@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.EndToEnd.Closing.Module
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground
+public import CertiLean.EndToEnd.Closing.Module
 
 /-!
 # Modules whose bodies read statics and once cells
@@ -39,6 +42,8 @@ that, for every module and every premise that passes to later worlds:
   return the stored values, refine their bodies under the closed calls of the module from the
   caller worlds that satisfy `warm` (compiler IR → C refinement under the premise `warm`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

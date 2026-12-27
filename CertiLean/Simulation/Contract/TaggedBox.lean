@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Call
-import CertiLean.Simulation.Concrete.Body.Callee
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Callee
+public import CertiLean.Simulation.Contract.Call
 
 /-!
 # The tagged box `let` of the contract routes
@@ -17,6 +20,8 @@ continuation at every entry premise `good` whose laws across a step that keeps e
 of `TieKeeps`, and the route with count steps (`CalleeBodyReadyWith.countedFramedLocatedRecursiveOn`,
 Simulation/Contract/Counted.lean) at the entry premise `WithCounts 0 good` with the laws at the counts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

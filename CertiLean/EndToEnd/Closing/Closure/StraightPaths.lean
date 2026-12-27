@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.PathCalls
-import CertiLean.EndToEnd.Closing.Closure.OwnedInitial
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.OwnedInitial
+public import CertiLean.EndToEnd.Closing.Closure.PathCalls
 
 /-! # Field paths for entries with closure applications in the leaves -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.TailsCall
-import CertiLean.EndToEnd.Closing.Closure.Owned
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Owned
+public import CertiLean.EndToEnd.Closing.Closure.TailsCall
 
 /-!
 # The claim of a self tail body of the line route at the inline-closure header
@@ -17,6 +20,8 @@ import CertiLean.EndToEnd.Closing.Closure.Owned
 
 Compiler IR → C refinement, for every program, runtime and code map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

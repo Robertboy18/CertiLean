@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.FieldShaped
-import CertiLean.Simulation.Concrete.Body.Scalar.LetCheck
-import CertiLean.Simulation.Concrete.Body.Scalar.Member
-import CertiLean.Simulation.Concrete.Body.Scalar.Shaped
-import CertiLean.Simulation.Concrete.Body.ShapedValidate
+module
+
+public import CertiLean.Simulation.Concrete.Body.FieldShaped
+public import CertiLean.Simulation.Concrete.Body.Scalar.LetCheck
+public import CertiLean.Simulation.Concrete.Body.Scalar.Member
+public import CertiLean.Simulation.Concrete.Body.Scalar.Shaped
+public import CertiLean.Simulation.Concrete.Body.ShapedValidate
 
 /-!
 # The validator of bodies with scalar and `size_t` field reads
@@ -60,6 +62,8 @@ members (`MemberCalls … true`) refine from `ScalarCallReady true`, with the co
 The results hold for every profile, call table, layer, shape context, claim context, module, calls
 of members, refinement of the calls of the call table and generated callee.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

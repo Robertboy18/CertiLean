@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Values
+
+module
+
+public import CertiLean.Source.Ownership.Values
 
 /-!
 # The objects that the usable variables of the checker reach
@@ -33,6 +36,8 @@ keep:
 * `Backed.alivePresent`: with `Tracks` and `ChildrenPresent`, every alive variable that points to
   an object points to a present one (`AlivePresent`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

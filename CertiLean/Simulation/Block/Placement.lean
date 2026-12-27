@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Pipeline
-import CertiLean.Simulation.Block.Basic
-import CertiLean.ToClight.Entry
+module
+
+public import CertiLean.Program.Pipeline
+public import CertiLean.Simulation.Block.Basic
+public import CertiLean.ToClight.Entry
 
 /-!
 # Start and join label placement
@@ -30,6 +32,8 @@ variants add the recursive execution index, and `CertifiedJoinPlacement` connect
 function-section label certificate to this placement through
 `ofFunctionSectionCertificate`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
-import CertiLean.Simulation.Concrete.Body.Covered.Cases
-import CertiLean.EndToEnd.Closing.Covered.Cases
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.Cases
+public import CertiLean.Simulation.Concrete.Body.Covered.Cases
+public import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
 
 /-!
 # The covered route for a wrapper of a body that begins with object `cases`
@@ -33,6 +35,8 @@ The main results:
 * `CoveredCasesEntryRefines.swap`: the claim does not depend on the order of the module, since a
   closed call reads its module only by membership (`Source.closedCall_of_subset`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

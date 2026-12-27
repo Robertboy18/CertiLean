@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.CheckedDecl
+module
+
+public import CertiLean.Tactic.Certify.CheckedDecl
 
 /-!
 # The limit of a bounded attempt
@@ -21,6 +23,8 @@ estimate, and `halfOfRest` asks that half of the limit is not spent. An attempt 
 found out that the claim is one for the function. The error counts as a limit that stopped the claim, so the
 verdict names it (`claimFails`): a larger limit can give the claim.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify
 

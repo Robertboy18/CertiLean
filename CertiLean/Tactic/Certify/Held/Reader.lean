@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Route.All
-import CertiLean.Tactic.Certify.Held.Cells
-import CertiLean.EndToEnd.Closing.Route.BuilderRuns
+
+module
+
+public import CertiLean.Contract.Route.All
+public import CertiLean.EndToEnd.Closing.Route.BuilderRuns
+public import CertiLean.Tactic.Certify.Held.Cells
 
 /-! # Reusing a reader after its initializers
 
@@ -13,6 +16,8 @@ An initializer can need more of the heap than the function reading the result.
 Keep the reader's checked program, code and runtime. Project the stronger
 invariant of the final heap to the components its call proof expects.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

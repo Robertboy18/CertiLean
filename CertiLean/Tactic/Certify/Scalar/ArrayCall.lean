@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Exact.Scalar
-import CertiLean.Tactic.Certify.PayloadTie
-import CertiLean.Contract.Scalar.Reads
+
+module
+
+public import CertiLean.Contract.Exact.Scalar
+public import CertiLean.Contract.Scalar.Reads
+public import CertiLean.Tactic.Certify.PayloadTie
 
 /-!
 # Scalar array reads in Clight
@@ -11,6 +14,8 @@ import CertiLean.Contract.Scalar.Reads
 For either element layout and either index convention the represented array
 supplies every load. Each read preserves the memory and the caller's invariant.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ScalarArrayCall
 

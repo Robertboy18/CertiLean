@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Closure.TailsHeader
-import CertiLean.Tactic.Certify.Counted.Module
-import CertiLean.Tactic.Certify.Paths.Cases
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.TailsHeader
+public import CertiLean.Tactic.Certify.Counted.Module
+public import CertiLean.Tactic.Certify.Paths.Cases
 
 /-!
 # Callees with self tail calls on the closure cases
@@ -34,6 +36,8 @@ counts in their range, so the restarts of the self tail calls ask no premise.
 * `takesTails`: whether the route may take a body, which `Verdict` evaluates at the inline-closure
   header for it.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

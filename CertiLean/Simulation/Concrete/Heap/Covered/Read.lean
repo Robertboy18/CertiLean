@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
-import CertiLean.Simulation.Concrete.Heap.Counted.OnceRead
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.OnceRead
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
 
 /-!
 # Covered runs after reads of ground statics and once cells
@@ -32,6 +34,8 @@ covered fact `CoveredFact frame owned` carries over (`OwnedLocalsCovered.write`,
 
 It holds for every program, function, table and covered body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

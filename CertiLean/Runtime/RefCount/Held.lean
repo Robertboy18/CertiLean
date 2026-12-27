@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.RefCount.ReleaseReady
 
-@[expose] public section
+public import CertiLean.Runtime.RefCount.ReleaseReady
 
 /-!
 # A held reference keeps its object alive, at every count
@@ -31,6 +30,8 @@ into its fields. This module proves that rule for every count, without a headroo
 
 All results hold for every state, worklist, object and count.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

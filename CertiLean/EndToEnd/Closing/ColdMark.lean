@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ClosedInit
+module
+
+public import CertiLean.EndToEnd.Closing.ClosedInit
 
 /-!
 # `lean_mark_persistent` ends on constructor values, and cold reads exist
@@ -36,6 +38,8 @@ an initializer that satisfies `ObjectInitRefines`, for every program:
   nest; `ClosedInitRun.keepsReach`: the runs of a closed term built from constructors only do;
   `onceInitsAt_cold`: the premise of `withOnceCells_cellsReach` at one empty cell.
 -/
+
+@[expose] public section
 
 open Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

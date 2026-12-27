@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.StaticReached
-import CertiLean.EndToEnd.Closing.Warm.CellInitial
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.StaticReached
+public import CertiLean.EndToEnd.Closing.Warm.CellInitial
 
 /-!
 # The warm tables at a memory reached from an initial world with statics
@@ -26,6 +29,8 @@ their cells, at the initial memory (`Closing.Input.cellStores`), are a step of
 So the caller premise `Closing.TablesWarm` of the counted warm claims holds at a reached memory
 for every such program; it is no premise that only an empty table of cells meets.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

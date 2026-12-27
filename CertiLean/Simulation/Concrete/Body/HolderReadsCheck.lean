@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.NameBytes
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldNested
+module
+
+public import CertiLean.EmitC.NameBytes
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldNested
 
 /-!
 # The check of the field reads of a holder before its reset block
@@ -24,6 +26,8 @@ soundness, for every code:
 * `HolderFields.of_shaped`: a local with known constructor layouts, all with `count` object fields,
   has `HolderFields` at `count`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

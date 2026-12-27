@@ -3,19 +3,22 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Route.Callee
-import CertiLean.Simulation.Concrete.Body.Exclusive
-import CertiLean.EndToEnd.Closing.Counted.ContractReached
-import CertiLean.EndToEnd.Closing.CompleteReached
-import CertiLean.EndToEnd.Closing.Counted.StaticReached
-import CertiLean.EndToEnd.Closing.Scalar.Shaped
-import CertiLean.EndToEnd.Closing.Warm.Tables
-import CertiLean.EndToEnd.Closing.Words
-import CertiLean.Contract.Route.Check
-import CertiLean.Tactic.Certify.Route.Functions
-import CertiLean.Tactic.Certify.Route.Module
-import CertiLean.Tactic.Certify.Route.Reached
-import CertiLean.Contract.Rows.ObjectTagDrops
+
+module
+
+public import CertiLean.Contract.Route.Check
+public import CertiLean.Contract.Rows.ObjectTagDrops
+public import CertiLean.EndToEnd.Closing.CompleteReached
+public import CertiLean.EndToEnd.Closing.Counted.ContractReached
+public import CertiLean.EndToEnd.Closing.Counted.StaticReached
+public import CertiLean.EndToEnd.Closing.Route.Callee
+public import CertiLean.EndToEnd.Closing.Scalar.Shaped
+public import CertiLean.EndToEnd.Closing.Warm.Tables
+public import CertiLean.EndToEnd.Closing.Words
+public import CertiLean.Simulation.Concrete.Body.Exclusive
+public import CertiLean.Tactic.Certify.Route.Functions
+public import CertiLean.Tactic.Certify.Route.Module
+public import CertiLean.Tactic.Certify.Route.Reached
 
 /-!
 # The claim of the counted route
@@ -50,6 +53,8 @@ standard externs (`Primitives.withTables`), and the runtime has their contracts 
 (`Primitives.smallTags`), so that a default arm may be taken: the C code reads the tag of an object
 with `lean_obj_tag`, which has 32 bits, and a boxed scalar can hold 63.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost
 

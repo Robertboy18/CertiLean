@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.ObjectIndexCaller
-import CertiLean.EndToEnd.Evaluation.Assembly
-import CertiLean.Program.Certificate.FunctionMember
+module
+
+public import CertiLean.EndToEnd.Evaluation.Assembly
+public import CertiLean.Program.Certificate.FunctionMember
+public import CertiLean.Simulation.Concrete.Cases.ObjectIndexCaller
+
+import all CertiLean.EndToEnd.Evaluation.Assembly
 
 /-!
 # Linking the object-index caller
@@ -15,6 +19,8 @@ The two lookups are checked on the lowered translation unit. Assembly preserves 
 internal definition, while the link certificate supplies the callee's header slice in the very
 same program. No separate evaluation or link with an empty initializer list is needed.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ObjectIndexTarget
 

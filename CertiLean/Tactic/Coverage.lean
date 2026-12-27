@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean.Elab.Command
-public import Lean.Compiler.LCNF.Basic
 
-@[expose] public section
+public import Lean.Compiler.LCNF.Basic
+public import Lean.Elab.Command
 
 /-!
 # The coverage inventory of impure LCNF
@@ -52,6 +51,8 @@ source specification or total correctness of the compiled function.
 The examples of a row are in the existential form `ReturnsCorrectly`: the Clight
 function has a run returning the value of the Lean definition.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Coverage
 

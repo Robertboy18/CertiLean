@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.NestedCalls
-import CertiLean.Simulation.Concrete.Heap.TableKeeping
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.NestedCalls
+public import CertiLean.Simulation.Concrete.Heap.TableKeeping
 
 /-!
 # Calls never change a fixed object
@@ -36,6 +39,8 @@ runs of checked bodies that they change no fixed object:
 All results hold for every module, every heap below its frontier and every run. They are about the
 source model alone.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

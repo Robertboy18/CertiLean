@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ScalarArea
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarArea
 
 /-!
 # `sset` and `uset` across the source heap
@@ -44,6 +46,8 @@ relation is not part of them, and `ScalarLocatedRecursive`
 (Data/ScalarRecursive.lean) carries it beside them. It holds for the empty
 heap of an entry state (`EmbeddedConstructorScalarHeapRelation.empty`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

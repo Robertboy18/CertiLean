@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Callee
+module
+
+public import CertiLean.EndToEnd.Closing.Callee
 
 /-!
 # The parameter fields of a generated callee, from one check
@@ -27,6 +29,8 @@ These are the parameter fields `origins`, `parameters_eq`, `parametersByValue` a
 `parameterTypes` of a `GeneratedCallee`; `certilean_certificate callee` takes them from the kernel's
 evaluation of the check.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

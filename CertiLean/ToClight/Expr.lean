@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Lowering.Basic
-import CertiLean.Base.LoweringCases
+module
+
+public import CertiLean.Base.LoweringCases
+public import CertiLean.Runtime.Lowering.Basic
 
 /-!
 # Expression and statement lowering
@@ -27,6 +29,8 @@ for expressions evaluated for their effects, `declarationType` for automatic
 declarations, `lowerArrayInitializers` and `lowerInitializer`, and finally the mutually
 recursive `lowerStatement`, `lowerStatements` and `lowerArms`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

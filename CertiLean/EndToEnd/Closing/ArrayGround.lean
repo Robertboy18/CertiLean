@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Certify.ArrayClosing
-import CertiLean.Contract.OnceModule
-import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.EndToEnd.Closing.Ground.String
+
+module
+
+public import CertiLean.Contract.OnceModule
+public import CertiLean.EndToEnd.Certify.ArrayClosing
+public import CertiLean.EndToEnd.Closing.Ground
+public import CertiLean.EndToEnd.Closing.Ground.String
 
 /-!
 # The claim of a body with `Array` calls that reads statics
@@ -62,6 +65,8 @@ under the tie of the array route from the caller worlds that place the table.
 Every input, every program and every table of statics that meets the premises: the theorems are
 not about one example.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

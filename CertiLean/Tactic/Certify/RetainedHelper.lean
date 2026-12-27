@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Call.Route
+module
+
+public import CertiLean.Tactic.Certify.Call.Route
 
 /-!
 # `Computes` theorems of the other roots of a joint recording
@@ -24,6 +26,8 @@ with `Computes` theorems for its other explicit roots `roots`.
 * A root without such a derivation is skipped. The axioms of each added theorem must be in
   `Axioms.defaultAllowed`.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.RetainedHelper
 

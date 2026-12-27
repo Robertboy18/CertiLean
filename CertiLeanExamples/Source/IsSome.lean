@@ -4,9 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.IsSome
-import CertiLean.EndToEnd.Clight
-import CertiLean.Source.Sx
+module
+
+import all CertiLeanExamples.IsSome
+public import CertiLeanExamples.IsSome
+public import CertiLean.EndToEnd.Clight
+public import CertiLean.Source.Sx
 
 /-!
 # From the definition `isSome'` to Clight
@@ -20,6 +23,8 @@ program. The argument is `lean_box(0)` for `none` and the address of an `Option.
 `isSome_clight` is about the Clight function of the program CompCert receives and the kernel
 constant `isSome'`, with no premise.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

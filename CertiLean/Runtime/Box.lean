@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Literal
+module
+
+public import CertiLean.Runtime.Literal
 
 /-!
 # Boxing and unboxing on the 64-bit runtime
@@ -36,6 +38,8 @@ explicit-boxing proofs, starting with `Passes.Boxing.Basic`, run on
 `Simulation.Concrete.Data.Box` and `Simulation.Concrete.Data.Unbox` use `BoxingRefinement`.
 -/
 
+@[expose] public section
+
 namespace CertiLean.Runtime
 
 open Lean
@@ -51,7 +55,7 @@ The tag-zero constructor object used by the 64-bit boxing primitives.
 `USize` occupies the machine-word region. The remaining allocating scalar
 types occupy the byte region in the target's native byte order.
 -/
-def HeapObject.initialBoxedScalar
+@[no_expose] def HeapObject.initialBoxedScalar
     (byteOrder : ByteOrder) (scalar : Scalar) : HeapObject where
   header := {
     references := .singleThreaded 1

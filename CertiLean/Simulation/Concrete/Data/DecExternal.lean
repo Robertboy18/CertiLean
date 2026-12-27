@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Data.Decrement
-import CertiLean.Simulation.Concrete.Main.DecRef
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.Decrement
+public import CertiLean.Simulation.Concrete.Main.DecRef
 
 /-! # Internal `lean_dec` with an external `lean_dec_ref`
 
@@ -12,6 +15,8 @@ The checked decrement calls the scalar test and branches on its result.
 The scalar branch is already covered by `DecScalarExecution`. The heap
 branch runs an external drop inside the frame of the internal call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount
 

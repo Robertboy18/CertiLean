@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Claim.ImageCount
-import CertiLean.Simulation.Claim.ObjectReading
+module
+
+public import CertiLean.Simulation.Claim.ImageCount
+public import CertiLean.Simulation.Claim.ObjectReading
 
 /-!
 # The list of a string (`lean_string_data`)
@@ -67,6 +69,8 @@ it), so the layer models the Lean 4.35 runtime only. A string whose release free
 250, and a string has the tag 249. No route runs over the layer yet. Proof scope: none by
 itself; a callee model for total correctness routes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

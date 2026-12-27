@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract
-import CertiLean.Source.Claim.ArrayRep
+
+module
+
+public import CertiLean.Simulation.Contract
+public import CertiLean.Source.Claim.ArrayRep
 
 /-!
 # The contract of `lean_array_get_size`
@@ -26,6 +29,8 @@ the memory unchanged and returns the scalar object of the size (`lean_box(m_size
   `size_t lean_array_size(b_lean_obj_arg a)` (lean.h:1040), the unboxed size behind `Array.usize`,
   whose result is `m_size` itself; its contract row is for `Array.usize`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

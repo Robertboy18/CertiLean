@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Byte.Slice
-import CertiLean.Contract.Exact.Scalar
-import CertiLean.Source.Claim.ByteSlice
-import CertiLean.Tactic.Certify.Byte.ArrayCall
+
+module
+
+public import CertiLean.Contract.Byte.Slice
+public import CertiLean.Contract.Exact.Scalar
+public import CertiLean.Source.Claim.ByteSlice
+public import CertiLean.Tactic.Certify.Byte.ArrayCall
 
 /-!
 # Byte slice comparison under the existing byte-array invariant
@@ -14,6 +17,8 @@ import CertiLean.Tactic.Certify.Byte.ArrayCall
 The ordinary constructor relation supplies the three field loads. Only the
 backing buffer needs the byte-array invariant, including for overlapping views.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ByteArrayCall
 

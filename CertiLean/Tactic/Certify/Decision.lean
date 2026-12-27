@@ -4,19 +4,29 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Axioms
-import CertiLean.Tactic.Certify.CheckedDecl
-import CertiLean.Tactic.Certify.Diagnostics
-import CertiLean.Contract.Rows.Table
-import CertiLean.Tactic.Certify.Ground
-import CertiLean.Tactic.Certify.Size
-import CertiLean.EndToEnd.Closing.Joins
-import CertiLean.EndToEnd.Closing.PapLine
-import CertiLean.EndToEnd.Closing.Joined.Callee
-import CertiLean.EndToEnd.Closing.Joined.Calls
-import CertiLean.EndToEnd.Closing.Joined.Statics
-import CertiLean.EndToEnd.Closing.Joined.OnceCold
-import CertiLean.EndToEnd.Closing.Scalar.Prefix
+module
+
+public meta import CertiLean.Contract.Rows.Table
+public meta import CertiLean.EndToEnd.Closing.Joined.Calls
+public meta import CertiLean.EndToEnd.Closing.PapLine
+public meta import CertiLean.EndToEnd.Closing.Scalar.Prefix
+public meta import CertiLean.Simulation.Concrete.Jump.Spine
+public meta import CertiLean.Tactic.Certify.Diagnostics
+public meta import CertiLean.Tactic.Certify.Size
+
+public import CertiLean.Contract.Rows.Table
+public import CertiLean.EndToEnd.Closing.Joined.Callee
+public import CertiLean.EndToEnd.Closing.Joined.Calls
+public import CertiLean.EndToEnd.Closing.Joined.OnceCold
+public import CertiLean.EndToEnd.Closing.Joined.Statics
+public import CertiLean.EndToEnd.Closing.Joins
+public import CertiLean.EndToEnd.Closing.PapLine
+public import CertiLean.EndToEnd.Closing.Scalar.Prefix
+public import CertiLean.Tactic.Axioms
+public import CertiLean.Tactic.Certify.CheckedDecl
+public import CertiLean.Tactic.Certify.Diagnostics
+public import CertiLean.Tactic.Certify.Ground
+public import CertiLean.Tactic.Certify.Size
 
 /-!
 # Verdicts and the phases R, B and S of the certification decision
@@ -29,6 +39,8 @@ limit `Size.tooLarge?`, `addRecorded`), B (bridge: `bridgeRecorded`) and S (sele
 `selectBody`). The call route is in `Tactic.Certify.Call.Route`, the other phases and
 `certifyDeclaration` in `Tactic.Certify.Verdict`, whose module docstring describes every phase.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

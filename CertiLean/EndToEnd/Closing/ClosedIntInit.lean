@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ClosedInit
-import CertiLean.Contract.IntOfNat
+module
+
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.EndToEnd.Closing.ClosedInit
 
 /-!
 # The initializer of an object once cell whose closed term is a small `Int` literal
@@ -25,6 +27,8 @@ the object cold claim for such bodies, for every program:
   initializer that computes the tagged word of `n` (`Computes`), at an IR type that the emitter
   prints as an object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

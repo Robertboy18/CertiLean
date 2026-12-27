@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Copy
-import CertiLean.Contract.Array.Replicate
-import CertiLean.Simulation.Concrete.Data.AtBlocks
-import CertiLean.Simulation.Concrete.Heap.Header.Alloc
+module
+
+public import CertiLean.Contract.Array.Copy
+public import CertiLean.Contract.Array.Replicate
+public import CertiLean.Simulation.Concrete.Data.AtBlocks
+public import CertiLean.Simulation.Concrete.Heap.Header.Alloc
 
 /-!
 # The blocks of the arrays that the runtime makes are ones that a release frees
@@ -26,6 +28,8 @@ every sequence of the pushes in place of `lean_array_push` (`ArrayPushes`).
 
 Every result holds for every memory, capacity and list of elements.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

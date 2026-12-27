@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.OwnedBody
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.OwnedBody
 
 /-!
 # The call of a body that releases owned parameters, to the closure blocks
@@ -21,6 +24,8 @@ such a body:
 
 The results hold for every program, runtime, primitives and code map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

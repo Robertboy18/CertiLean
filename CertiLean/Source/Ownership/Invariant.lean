@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Ownership
-import CertiLean.Runtime.ReuseCells
-import CertiLean.Source.Concrete.Heap.Ghost
-import CertiLean.Runtime.RefCount.KnownCovers
-import CertiLean.Simulation.Concrete.Call.Module
+
+module
+
+public import CertiLean.Runtime.Ownership
+public import CertiLean.Runtime.RefCount.KnownCovers
+public import CertiLean.Runtime.ReuseCells
+public import CertiLean.Simulation.Concrete.Call.Module
+public import CertiLean.Source.Concrete.Heap.Ghost
 
 /-!
 # The ownership invariant between a logical and a counted run
@@ -98,6 +101,8 @@ and reuse; constructor allocation and calls
 inside a lifted run; checked `inc` of a scalar and unchecked `inc`, which need the types of the
 locals.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

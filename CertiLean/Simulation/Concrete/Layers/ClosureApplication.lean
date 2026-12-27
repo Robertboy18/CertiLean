@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.ClosureApply
-import CertiLean.Simulation.Concrete.Layers.RefCount
+module
+
+public import CertiLean.Runtime.Concrete.ClosureApply
+public import CertiLean.Simulation.Concrete.Layers.RefCount
 
 /-!
 # Runtime layer for the saturating cases of `lean_apply_n`
@@ -53,6 +55,8 @@ convention above `closureMaxArgs` have no rule.
 * `exclusive_external`: the external call of `lean_apply_n` in `extend program base` from the
   halves above.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer
 

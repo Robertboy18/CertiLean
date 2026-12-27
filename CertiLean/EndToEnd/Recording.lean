@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Main
+module
+
+public import CertiLean.ToClight.Main
 
 /-!
 # Recordings of one code generator run
@@ -28,6 +30,8 @@ constructor information of `Option` (`noneInfo`, `someInfo`) is in `Impure.Layou
 compiler, and `check_bridge` (in `Tactic.Certify.Bridge`) checks a recording
 against the real compiler, preparation run, environment and emitter.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

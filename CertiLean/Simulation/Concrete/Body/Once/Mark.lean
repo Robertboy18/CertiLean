@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Boundary
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Boundary
 
 /-!
 # The memory walk of `lean_mark_persistent`
@@ -53,6 +55,8 @@ model's walk is `MarkPersistentRun` (`Runtime/Literal.lean`).
   global block, the memory is related to the source state after `MarkPersistent value` in the
   allocation that related the source state before it, for a value that reaches only constructors.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

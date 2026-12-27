@@ -4,13 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ParameterEntry
-import CertiLean.EndToEnd.Target
-import CertiLeanExamples.WrapOf.Certificate
-import CertiLean.Simulation.Concrete.Body.Callee
-import CertiLean.EndToEnd.Body.Profile
-import CertiLean.Tactic.CodeReady
-import CertiLean.EndToEnd.Closing.CalleeParameters
+module
+
+import all Lean.Compiler.LCNF.Types
+import all CertiLeanExamples.WrapOf.Certificate
+public import CertiLean.EndToEnd.ParameterEntry
+public import CertiLean.EndToEnd.Target
+public import CertiLeanExamples.WrapOf.Certificate
+public import CertiLean.Simulation.Concrete.Body.Callee
+public import CertiLean.EndToEnd.Body.Profile
+public import CertiLean.Tactic.CodeReady
+public import CertiLean.EndToEnd.Closing.CalleeParameters
 
 /-!
 # `wrap` as a framed callee
@@ -41,6 +45,8 @@ the body on the `UInt32` scalar `.scalar (.uint32 w)` has a run that ends in `wr
 callee with that certificate (`ModuleCallee.ofReady`), so that `bodiesRefine_of_moduleCallees`
 refines the body of `wrap`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.WrapOf
 

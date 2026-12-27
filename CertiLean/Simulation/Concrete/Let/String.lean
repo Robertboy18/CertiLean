@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Let.LiteralCall
-import CertiLean.Simulation.Concrete.Layers.StringAllocation
+module
+
+public import CertiLean.Simulation.Concrete.Layers.StringAllocation
+public import CertiLean.Simulation.Concrete.Let.LiteralCall
 
 /-!
 # Concrete string literals
@@ -15,6 +17,8 @@ outcomes, the assignment, the exact execution and its object-literal facts
 (`StringLetExecution.toObjectLiteral`, through which Let/ObjectLiteral.lean
 advances the recursive relation and entry), and the edge.
 -/
+
+@[expose] public section
 
 /-!
 ## World-indexed outcome of `lean_mk_string_unchecked`

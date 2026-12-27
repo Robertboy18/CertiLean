@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.NestedRuns
-import CertiLean.Simulation.Concrete.Layers.SameCalls
-import CertiLean.Tactic.Certify.Route.Closures
+
+module
+
+public import CertiLean.EndToEnd.Closing.NestedRuns
+public import CertiLean.Simulation.Concrete.Layers.SameCalls
+public import CertiLean.Tactic.Certify.Route.Closures
 
 /-!
 # The claims in two programs with the same calls
@@ -27,6 +30,8 @@ functions have other local names (`SameCalls.renameLocals`):
 
 All results are for every pair of programs with the same calls (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

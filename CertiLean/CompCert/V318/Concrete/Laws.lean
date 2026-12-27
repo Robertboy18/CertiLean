@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Locals
-import CertiLean.CompCert.V318.Semantics.Call
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Locals
+public import CertiLean.CompCert.V318.Semantics.Call
 
 /-!
 # Clight model laws discharged on the concrete model
@@ -16,6 +18,8 @@ function classification, function entry (allocation, writable locals, local bloc
 distinct from existing memory, pointer stores after a boxed parameter binding),
 global-environment resolution, and the pointer-memory laws.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete scalar assignment laws for the generated-C simulation
@@ -469,7 +473,7 @@ private theorem resolvedBlock_resolution
     And.intro symbol definitionResolution
 
 /-- Resolve every generated global variable through the concrete environment. -/
-def globalVariableEnvironment
+@[no_expose] def globalVariableEnvironment
     (program : CheckedProgram)
     (runtime : Runtime.Interface) :
     LeanObjectTagClight.ProgramGlobalVariableEnvironmentLaws
@@ -494,7 +498,7 @@ def globalVariableEnvironment
 Resolve every generated function and its zero-offset designator through the
 concrete environment, uniformly across memory states.
 -/
-def globalEnvironmentAtEveryMemory
+@[no_expose] def globalEnvironmentAtEveryMemory
     (program : CheckedProgram)
     (runtime : Runtime.Interface) :
     LeanObjectTagClight.ProgramGlobalEnvironmentLawsAtEveryMemory

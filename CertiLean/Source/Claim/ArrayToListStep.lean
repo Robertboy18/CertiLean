@@ -4,9 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.ReleaseOrder
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Source.Ownership.Invariant
+module
+
+public import CertiLean.Runtime.ReleaseOrder
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Source.Ownership.Invariant
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The source step of `Array.toList`
@@ -62,6 +68,8 @@ object, whatever its count and whatever its elements:
 Scope: every array object and every list of elements, at every count of the array and of the
 elements. Proof scope: none by itself; the source side of a route over `lean_array_to_list`.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 open CertiLean.Source.Ownership.Invariant (PresentValue ChildrenPresent)

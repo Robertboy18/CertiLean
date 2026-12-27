@@ -10,9 +10,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Init
 
-@[expose] public section
+public import Init
 
 /-!
 # CompCert 3.18 Clight syntax
@@ -33,6 +32,8 @@ with lemmas about appending and about when the result is not `skip`. The
 `FrontendHelpers` namespace adds successor and offset arithmetic on positive identifiers
 (`positiveSucc`, `positiveAdvance`) and their injectivity facts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight
 

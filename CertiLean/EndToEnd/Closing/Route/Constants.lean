@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Route.Cells
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.Cells
 
 /-!
 # Direct assignments in module initialization order
@@ -12,6 +15,8 @@ import CertiLean.EndToEnd.Closing.Route.Cells
 is a static or a result placed earlier. For a linked program the earlier results may include those
 of imported modules. Only the slot identifier of a direct initializer is used.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

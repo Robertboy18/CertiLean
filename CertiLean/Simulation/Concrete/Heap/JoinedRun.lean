@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Run
-import CertiLean.Simulation.Concrete.Jump.Returning
-import CertiLean.Simulation.Concrete.Heap.JoinedRunAt
+module
+
+public import CertiLean.Simulation.Concrete.Heap.JoinedRunAt
+public import CertiLean.Simulation.Concrete.Heap.Run
+public import CertiLean.Simulation.Concrete.Jump.Returning
 
 /-!
 # The counted call of a callee whose body may declare join points
@@ -32,6 +34,8 @@ with lexical entries anchored at those parameters and the body, for every callee
 included. `CountedClightCallReturn.of_entries` turns such a call, at the premise that no parameter
 is void, into one from all the arguments.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

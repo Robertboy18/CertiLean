@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Nat.Compare
-import CertiLean.Contract.Rows.Inline.Row
-import CertiLean.Contract.Rows.Inline.Sample
-import CertiLean.Contract.Rows.Nat.ArithCounted
+module
+
+public import CertiLean.Contract.Nat.Compare
+public import CertiLean.Contract.Rows.Inline.Row
+public import CertiLean.Contract.Rows.Inline.Sample
+public import CertiLean.Contract.Rows.Nat.ArithCounted
 
 /-!
 # The claims of the comparisons of `Nat` and `Int` in `lean.h`
@@ -18,6 +20,8 @@ they call `lean_nat_big_eq` and its siblings, which `lean.h` declares only. `ref
 each that its body implements the source step of its extern on every pair of numbers, over the
 contracts of the comparisons of big numbers (`Contract.NatComparison.entry`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.Compare
 

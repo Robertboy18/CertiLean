@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.SwapIfInBounds
-import CertiLean.Contract.Array.Written
-import CertiLean.Source.Claim.ArrayCopy
-import CertiLean.Tactic.Certify.InPlaceCall
+module
+
+public import CertiLean.Contract.Array.SwapIfInBounds
+public import CertiLean.Contract.Array.Written
+public import CertiLean.Source.Claim.ArrayCopy
+public import CertiLean.Tactic.Certify.InPlaceCall
 
 /-!
 # The writes of arrays with any number of references
@@ -38,6 +40,8 @@ arrays.
 
 All results hold for every world, state, memory, tie, capacity and list of elements.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

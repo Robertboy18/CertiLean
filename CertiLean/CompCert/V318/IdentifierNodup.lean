@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.CompCert.V318.Clight
 
-@[expose] public section
+public import CertiLean.CompCert.V318.Clight
 
 /-!
 # Duplicate-free identifier lists, decided on natural numbers
@@ -21,6 +20,8 @@ natural-number values of the identifiers, which the kernel computes once per ide
 compares with its built-in arithmetic. The tactic `identifiers_nodup` closes a goal
 `names.Nodup` for a closed list `names` of identifiers this way, by `decide +kernel`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight
 

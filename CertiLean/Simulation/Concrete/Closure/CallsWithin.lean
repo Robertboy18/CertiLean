@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.RefCount.RunWithin
-import CertiLean.Simulation.Concrete.Closure.NestedCalls
-import CertiLean.Source.Claim.TableWithin
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.NestedCalls
+public import CertiLean.Simulation.RefCount.RunWithin
+public import CertiLean.Source.Claim.TableWithin
 
 /-!
 # Which closures a run can apply
@@ -28,6 +31,8 @@ closures of functions of a set `N`, then the calls of other functions do not mat
 All results hold for every module, every set of functions and all primitives. They are about the
 source model alone.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

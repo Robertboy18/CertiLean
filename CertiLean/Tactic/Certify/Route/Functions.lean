@@ -3,10 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.Externs
-import CertiLean.Tactic.Certify.Route.Selected
-import CertiLean.EndToEnd.Rows.NatAbsCall
-import CertiLean.EndToEnd.Closing.OfBitVec
+
+module
+
+public import CertiLean.EndToEnd.Closing.OfBitVec
+public import CertiLean.EndToEnd.Rows.NatAbsCall
+public import CertiLean.Tactic.Certify.Route.Externs
+public import CertiLean.Tactic.Certify.Route.Selected
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The function map of a module on the counted route
@@ -35,6 +42,8 @@ with its proof and changes no claim.
 
 All results hold for every program, module, ghost of the route and entry memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

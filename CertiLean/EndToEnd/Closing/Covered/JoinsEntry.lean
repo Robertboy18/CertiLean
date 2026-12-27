@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Closure.Header
-import CertiLean.EndToEnd.Closing.Covered.Joins
-import CertiLean.EndToEnd.Closing.Join.Line
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Header
+public import CertiLean.EndToEnd.Closing.Covered.Joins
+public import CertiLean.EndToEnd.Closing.Join.Line
 
 /-!
 # The covered claim of a call-free body whose object `cases` arms may declare reset blocks
@@ -34,6 +36,8 @@ import CertiLean.EndToEnd.Closing.Join.Line
   parameters are not void, and `Closing.Input.coveredJoinsEntryRefines` the same at
   `boxes = false`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

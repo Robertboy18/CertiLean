@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals
-import CertiLean.Contract.Rows.Int64Sint
-import CertiLean.Contract.Rows.Int.ArithBig
+
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals
+public import CertiLean.Contract.Rows.Int.ArithBig
+public import CertiLean.Contract.Rows.Int64Sint
 
 /-!
 # Signed 64-bit conversion on every machine word
@@ -13,6 +16,8 @@ The outer cast and assignment preserve the bit pattern, and so does the cast of 
 existing contract of `lean_big_int64_to_int`. The fresh result survives the
 return from both Clight frames.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntArithBig
 

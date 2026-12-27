@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Jump.Bodies
-import CertiLean.Simulation.Concrete.Body.Once.ReadLet
-import CertiLean.Simulation.Concrete.Body.Validate
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Simulation.Concrete.Jump.Bodies
 
 /-!
 # Closed constant reads and once reads in bodies with join points
@@ -26,6 +29,8 @@ a once read whose cell is filled at the root frame, and
 
 Compiler IR → C refinement, for every program, body, join environment and Clight tail.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Route.Keeps
-import CertiLean.Simulation.Concrete.Heap.Counted.Pap
+
+module
+
+public import CertiLean.Contract.Route.Keeps
+public import CertiLean.Simulation.Concrete.Heap.Counted.Pap
 
 /-!
 # The tie of a counted body at the steps of the constructors and the partial applications
@@ -30,6 +33,8 @@ The setters of scalar and `size_t` fields need no such theorem: their steps take
 
 All results hold for every program, world, memory and tie with the laws.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

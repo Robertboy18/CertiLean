@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Byte.ArrayWrite
-import CertiLean.Source.Claim.ByteWrite
-import CertiLean.Contract.Closing.GroundStringTie
+
+module
+
+public import CertiLean.Contract.Byte.ArrayWrite
+public import CertiLean.Contract.Closing.GroundStringTie
+public import CertiLean.Source.Claim.ByteWrite
 
 /-!
 # The contract of `lean_byte_array_copy_slice`
@@ -18,6 +21,8 @@ the same result.
 `ByteSlice.InPlace.result_rep` proves that the stored prefix, copied range and preserved suffix
 equal Lean's `ByteArray.copySlice`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

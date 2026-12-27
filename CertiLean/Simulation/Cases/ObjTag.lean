@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Relation
+module
+
+public import CertiLean.Simulation.Relation
 
 /-!
 # Object-tag dispatch through `lean_obj_tag`
@@ -20,6 +22,8 @@ definitions package each branch as an internal-callee certificate, and
 pinned global. `Simulation.Concrete.IsScalar` and `Simulation.Concrete.Cases.ObjTag`
 use them for the object-tag `if`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.LeanObjectTagClight
 

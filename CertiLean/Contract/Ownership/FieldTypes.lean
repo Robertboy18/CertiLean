@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Ownership.TypedVerdict
-import CertiLean.Simulation.Concrete.Closure.Erased
+
+module
+
+public import CertiLean.Contract.Ownership.TypedVerdict
+public import CertiLean.Simulation.Concrete.Closure.Erased
 
 /-!
 # Field types of the heap
@@ -80,6 +83,8 @@ every state:
   (`projectionTyped`, `ctorFieldsTyped`, or an object projection of a variable without a type)
   keeps `DeepsHold`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.Simulation.Concrete.Body.ObjectCasesHeaders
-import CertiLean.Simulation.Concrete.Heap.Header.Steps
-import CertiLean.Simulation.Concrete.Heap.Header.Shape
+
+module
+
+public import CertiLean.Contract.Counted.Shaped
+public import CertiLean.Simulation.Concrete.Body.ObjectCasesHeaders
+public import CertiLean.Simulation.Concrete.Heap.Header.Shape
+public import CertiLean.Simulation.Concrete.Heap.Header.Steps
 
 /-!
 # The header tags of the objects other than constructors on the counted shaped routes
@@ -33,6 +36,8 @@ a constructor, can be added to every such `good`:
 
 Every result holds for every program, every ghost, every world, every memory and every heap.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

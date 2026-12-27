@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
 
 /-!
 # Memory operations on a block without write permission
@@ -29,6 +31,8 @@ writable permission has no freeable permission either (`State.hasPermission_free
 These are the memory-operation cases of a frame theorem for the read-only blocks of the ground
 statics.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

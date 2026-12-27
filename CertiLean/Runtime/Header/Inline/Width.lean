@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.UInt
-import CertiLean.CompCert.V318.Concrete.Cop
+module
+
+public import CertiLean.CompCert.V318.Concrete.Cop
+public import CertiLean.Runtime.Header.Inline.UInt
 
 /-!
 # The unsigned widths of `lean.h`
@@ -25,6 +27,8 @@ those of every width relate the bit vectors to the comparisons (`ult_toBitVec`, 
 They are proved once, over the width; the `header_simp` lemmas of `Simulation.Rows.Word` are their
 instances.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.LastReference
-import CertiLean.Simulation.RefCount.RunCalls
+
+module
+
+public import CertiLean.Runtime.RefCount.LastReference
+public import CertiLean.Simulation.RefCount.RunCalls
 
 /-!
 # Frames of counted runs
@@ -24,6 +27,8 @@ The steps of a counted run on `CountedArgumentsReady` values beside a frame of
 They are the frame halves of the step lemmas of `OwnedPersistentReady`, for a theorem that a
 counted run keeps the values of its callers (`Runtime.RunCallsKeep`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

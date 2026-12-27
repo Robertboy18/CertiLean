@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
 
 /-!
 # Byte ranges in concrete memory
@@ -22,6 +24,8 @@ Byte range reads (`State.loadBytes`, CompCert `Mem.loadbytes`) and copies (`Stat
   a copy reads back its cells and leaves a typed load before it unchanged, and a typed store
   leaves a range read before it unchanged.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

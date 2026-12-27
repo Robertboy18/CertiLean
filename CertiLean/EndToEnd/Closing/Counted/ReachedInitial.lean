@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.Reached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Reached
 
 /-!
 # The counted claims at reached memories, from the initial memory
@@ -25,6 +28,8 @@ This holds for every program, runtime map, projection identifiers, source model,
 premise, function and body: every claim stated as `CountedReachedRuns` (the counted, shaped,
 array, contract and drops claims at reached memories) has this form at the initial memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.DecrementRefinement
-import CertiLean.Runtime.RefCount.RunKeeps
-import CertiLean.Simulation.Concrete.Heap.ShapedCalls
+
+module
+
+public import CertiLean.Runtime.DecrementRefinement
+public import CertiLean.Runtime.RefCount.RunKeeps
+public import CertiLean.Simulation.Concrete.Heap.ShapedCalls
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The shape checker through releases
@@ -31,6 +36,8 @@ that also accepts `dec` and `del`, and checks the code after them under the empt
 
 All statements hold for every module, signature, witness, body and run.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Of.BitVec
+module
+
+public import CertiLean.Contract.Of.BitVec
 
 /-!
 # The `ofBitVec` externs on the call route
@@ -33,6 +35,8 @@ the small domain `n < smallNatBound lean64` (`Source.Model.Prim.uintOfBitVec`); 
 for a larger `n`. No `certify` route uses these theorems;
 tests/CertiLeanTest/Header/OfBitVec.lean instantiates `callsRefine_ofBitVec`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfBitVec
 

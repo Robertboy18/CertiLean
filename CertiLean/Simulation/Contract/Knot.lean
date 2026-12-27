@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Call
-import CertiLean.Simulation.Concrete.Body.Callee
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Callee
+public import CertiLean.Simulation.Contract.Call
 
 /-!
 # The call knot under an invariant
@@ -35,6 +38,8 @@ states the knot at an invariant `good` of the world, the source state and the me
   `moduleCallRunAt_of_closedCall` is the knot at `pre = fun _ _ _ => True` (`CallsRefineAt.on`,
   `ModuleCallRunOn.at`) after `ClightCallRunAt.allArguments`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

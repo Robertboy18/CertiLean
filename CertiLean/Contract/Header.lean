@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Closing
-import CertiLean.EndToEnd.Closing.Shaped
+
+module
+
+public import CertiLean.Contract.Closing
+public import CertiLean.EndToEnd.Closing.Shaped
 
 /-!
 # The contract route at the inline-closure header
@@ -32,6 +35,8 @@ layers over `EndToEnd.dispatcherBase` at the generated-main projection identifie
   their once cells, `ContractOnceCallRefinesOver` at those layers and identifiers, an instance of
   `Closing.Input.CalleeEntryReady.contractOnceCallRefinesOver_linked`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

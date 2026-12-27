@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Claim.ByteArrayCall
-import Std.Data.ByteSlice
+
+module
+
+public import CertiLean.Source.Claim.ByteArrayCall
+public import Std.Data.ByteSlice
+
+import all Std.Data.ByteSlice
 
 /-!
 # Reading a byte slice
@@ -12,6 +17,8 @@ import Std.Data.ByteSlice
 A slice carries a buffer and two tagged positions. They describe a half-open
 range, possibly empty. Both arguments may refer to the same buffer or slice.
 -/
+
+@[expose] public section
 
 open CertiLean.Runtime
 

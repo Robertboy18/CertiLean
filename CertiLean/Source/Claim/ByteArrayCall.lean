@@ -3,8 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Release
-import CertiLean.Source.Claim.ArrayCall
+
+module
+
+public import CertiLean.Runtime.Release
+public import CertiLean.Source.Claim.ArrayCall
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The source step of `ByteArray.mk`
@@ -27,6 +34,8 @@ and releases the argument (`lean_dec`). An `Array UInt8` holds boxed bytes.
 * `byteArrayMkStep_of_final`: a step exists from every state with an array of boxed bytes of count
   one.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

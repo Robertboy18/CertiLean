@@ -3,10 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.DropsOnceModule
-import CertiLean.Contract.Rows.Nat.AbsClosing
-import CertiLean.Contract.Rows.Nat.ArithDropsModule
-import CertiLean.Contract.Marked.Warm
+
+module
+
+public import CertiLean.Contract.DropsOnceModule
+public import CertiLean.Contract.Marked.Warm
+public import CertiLean.Contract.Rows.Nat.AbsClosing
+public import CertiLean.Contract.Rows.Nat.ArithDropsModule
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract module route with checked drops, `Int.natAbs` and both tables
@@ -36,6 +43,8 @@ file joins them, for every program, every module and every two tables:
   `memberMarks P` and no names (`markedWarmModule_memberMarks`,
   `countedBigArgumentsAt_memberMarks`). It holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

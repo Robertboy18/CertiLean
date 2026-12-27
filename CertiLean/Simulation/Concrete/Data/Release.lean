@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ColdRelease
+module
+
+public import CertiLean.Simulation.Concrete.Data.ColdRelease
 
 /-!
 # Releasing a constructor or a big number whose count reaches zero
@@ -62,6 +64,8 @@ number:
   which discharges the release premise (`PairCell.keptFields`); the checked decrement takes the
   same premise in `checkedDecReleaseSimulation_of_keptFields`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

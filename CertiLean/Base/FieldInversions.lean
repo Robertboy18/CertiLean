@@ -5,14 +5,14 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean.Elab.Command
-public import Lean.Meta.Tactic.Assumption
-public import Lean.Meta.Tactic.Cases
+
 public meta import Lean.Elab.Command
 public meta import Lean.Meta.Tactic.Assumption
 public meta import Lean.Meta.Tactic.Cases
 
-@[expose] public meta section
+public import Lean.Elab.Command
+public import Lean.Meta.Tactic.Assumption
+public import Lean.Meta.Tactic.Cases
 
 /-!
 # Generated premise inversions of inductive predicates
@@ -39,6 +39,8 @@ generated constant gets a docstring that prints its hypothesis and conclusion.
 the conclusion gives `Nonempty` of the premise. These are theorems; their value is `cases` on
 `ready`, then on the readiness inside, then `Nonempty.intro` and `assumption`.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.FieldInversions
 

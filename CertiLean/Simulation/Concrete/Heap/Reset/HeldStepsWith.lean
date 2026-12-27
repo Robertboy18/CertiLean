@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldSteps
-import CertiLean.Simulation.Concrete.Heap.Reset.DeleteToken
-import CertiLean.Simulation.Concrete.Cases.IfJoins
+module
+
+public import CertiLean.Simulation.Concrete.Cases.IfJoins
+public import CertiLean.Simulation.Concrete.Heap.Reset.DeleteToken
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldSteps
+
+import all CertiLean.Simulation.Concrete.Heap.Reset.HeldBox
 
 /-!
 # The code before the reuse switch of a reset block, at a further entry premise
@@ -26,6 +30,8 @@ block) as one step, built from the steps of `CertiLean.Simulation.Concrete.Heap.
 It holds for every program, runtime, context, frame, list of locals, list of indices, size, token,
 flag, set of signatures and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

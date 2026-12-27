@@ -4,9 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Init.Run
-import CertiLean.Simulation.Concrete.Main.Program
-import CertiLean.Simulation.Concrete.Layers.Includes
+module
+
+public import CertiLean.Simulation.Concrete.Layers.Includes
+public import CertiLean.Simulation.Concrete.Main.Program
+public import CertiLean.Simulation.Init.Run
+
+import all Init.Data.String.Pattern.String
+import all Init.Data.String.Slice.Pattern
+import all Init.Data.String.TakeDrop
 
 /-!
 # The runtime calls of the initialization prefix in the concrete layer
@@ -100,6 +106,8 @@ make, executed by the concrete generated-main runtime layer
 `CertiLean.Simulation.Concrete.Main.Terminal` assembles these facts into
 the execution of that body and of the initializer's successful terminal.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Program
 

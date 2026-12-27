@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.CallSiteFrom
-import CertiLean.Simulation.Concrete.Layers.Closure
+module
+
+public import CertiLean.Runtime.Header.Inline.CallSiteFrom
+public import CertiLean.Simulation.Concrete.Layers.Closure
 
 /-!
 # The call of `lean_alloc_closure` at a call site, from a set of states
@@ -29,6 +31,8 @@ instance for the allocation.
   succeeds from every memory (`exists_closureAllocationMemory`) and preserves its blocks
   (`closureAllocationMemory_preservesExistingBlocks`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

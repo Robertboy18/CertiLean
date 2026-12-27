@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.NumberTail
-import CertiLean.Contract.Rows.Nat.ArithDropsTail
-import CertiLean.Contract.Rows.Nat.ArithFieldsTail
+
+module
+
+public import CertiLean.Contract.Rows.Nat.ArithDropsTail
+public import CertiLean.Contract.Rows.Nat.ArithFieldsTail
+public import CertiLean.Tactic.Certify.Route.NumberTail
 
 /-! # Transport checked drops to the original dispatcher at reached heaps -/
+
+public section
 
 namespace CertiLean.Tactic.Certify
 

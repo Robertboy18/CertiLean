@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Contract.ReleasedTie
-import CertiLean.EndToEnd.Certify.ContractArrayModule
-import CertiLean.Contract.Rows.Nat.Headers
+
+module
+
+public import CertiLean.Contract.Rows.Nat.Headers
+public import CertiLean.EndToEnd.Certify.ContractArrayModule
+public import CertiLean.EndToEnd.Contract.ReleasedTie
 
 /-!
 # The contract module route with releases of owned objects of any kind
@@ -31,6 +34,8 @@ handle, so a claim says nothing of a run that makes one.
 
 All results hold for every program and every module of such bodies.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

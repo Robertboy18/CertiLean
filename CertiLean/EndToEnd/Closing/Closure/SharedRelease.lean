@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.SharedReached
-import CertiLean.Runtime.RefCount.ReleaseRun
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.SharedReached
+public import CertiLean.Runtime.RefCount.ReleaseRun
 
 /-!
 # The source release of a shared root
@@ -19,6 +22,8 @@ gives that release, for every program:
   (`ReleaseReady.exists_release`), and the final state agrees with the start state at every
   address that the object does not reach.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

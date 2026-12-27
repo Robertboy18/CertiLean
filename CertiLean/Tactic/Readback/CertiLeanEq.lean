@@ -4,7 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.EraseRC
+module
+
+public meta import Lean
+
+public import CertiLean.Source.EraseRC
+
+import all CertiLean.Source.Readback
 
 /-!
 # `certilean_eq`: symbolic evaluation of recorded impure LCNF
@@ -60,6 +66,8 @@ references: the missing link is that the Clight run of the default-pipeline outp
 `inc` and `dec`, refines the `ghostRC` source run on the returned value (counted reference-counting
 steps in the bottom half and an erasure lemma relating them to `ghostRC`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 
@@ -159,51 +167,51 @@ variable (s : rt.State)
 
 /-- `prim?` on `Nat.add`. -/
 theorem prim?_nat_add (va vb : rt.Value) : prim? ``Nat.add [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a + b) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a + b) : rt.State × rt.Value) := by rfl
 
 /-- `prim?_nat_add` for arguments of type `Value`. -/
 theorem prim?_nat_add' (va vb : Value) : prim? ``Nat.add [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a + b) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a + b) : rt.State × rt.Value) := by rfl
 
 /-- `prim?` on `Nat.sub`. -/
 theorem prim?_nat_sub (va vb : rt.Value) : prim? ``Nat.sub [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a - b) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a - b) : rt.State × rt.Value) := by rfl
 
 /-- `prim?_nat_sub` for arguments of type `Value`. -/
 theorem prim?_nat_sub' (va vb : Value) : prim? ``Nat.sub [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a - b) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a - b) : rt.State × rt.Value) := by rfl
 
 /-- `prim?` on `Nat.mul`. -/
 theorem prim?_nat_mul (va vb : rt.Value) : prim? ``Nat.mul [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a * b) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a * b) : rt.State × rt.Value) := by rfl
 
 /-- `prim?_nat_mul` for arguments of type `Value`. -/
 theorem prim?_nat_mul' (va vb : Value) : prim? ``Nat.mul [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a * b) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => (natResult? s (a * b) : rt.State × rt.Value) := by rfl
 
 /-- `prim?` on `Nat.decEq`. -/
 theorem prim?_nat_decEq (va vb : rt.Value) : prim? ``Nat.decEq [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a = b))) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a = b))) : rt.State × rt.Value) := by rfl
 
 /-- `prim?_nat_decEq` for arguments of type `Value`. -/
 theorem prim?_nat_decEq' (va vb : Value) : prim? ``Nat.decEq [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a = b))) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a = b))) : rt.State × rt.Value) := by rfl
 
 /-- `prim?` on `Nat.decLt`. -/
 theorem prim?_nat_decLt (va vb : rt.Value) : prim? ``Nat.decLt [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a < b))) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a < b))) : rt.State × rt.Value) := by rfl
 
 /-- `prim?_nat_decLt` for arguments of type `Value`. -/
 theorem prim?_nat_decLt' (va vb : Value) : prim? ``Nat.decLt [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a < b))) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a < b))) : rt.State × rt.Value) := by rfl
 
 /-- `prim?` on `Nat.decLe`. -/
 theorem prim?_nat_decLe (va vb : rt.Value) : prim? ``Nat.decLe [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a ≤ b))) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a ≤ b))) : rt.State × rt.Value) := by rfl
 
 /-- `prim?_nat_decLe` for arguments of type `Value`. -/
 theorem prim?_nat_decLe' (va vb : Value) : prim? ``Nat.decLe [va, vb] s =
-    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a ≤ b))) : rt.State × rt.Value) := rfl
+    (natOf? s va).bind fun a => (natOf? s vb).map fun b => ((s, boolVal (decide (a ≤ b))) : rt.State × rt.Value) := by rfl
 
 set_option hygiene false in
 /-- `prim_decEq name T ctor extern doc` declares, with the docstring `doc`, the `rfl` equation
@@ -270,7 +278,7 @@ theorem scalar_eq_scalar (a b : Scalar) :
 /-- The lemmas and definitions `certilean_eq_step` simplifies with: the denotation equations, the
 frame lemmas, the `prim?` equations of the modeled externs, the `Option`, `Prod` and
 arithmetic facts that close the evaluated goals, and the equations of `eraseRC`. -/
-def certileanEqSimps : Array Name := #[
+meta def certileanEqSimps : Array Name := #[
     ``bindParams, ``List.toList_toArray, ``denote_let, ``denote_return, ``denote_cases,
     ``denote_jp, ``denote_jmp, ``evalLet?, ``evalArgs?, ``evalArg?, ``JoinDen.insert,
     ``JoinDen.empty, ``read_write, ``read_write_state, ``read_write_value,
@@ -402,7 +410,7 @@ open Lean Elab Tactic Meta in
 proof of `p`, `p` a proposition) has a premise `p` that `omega` proves from the context, adds
 `certilean_eq_pre : p` and replaces the hypothesis by its application to that proof, at most `fuel`
 times. -/
-def specializeHyp : Nat → MVarId → FVarId → TacticM MVarId
+meta def specializeHyp : Nat → MVarId → FVarId → TacticM MVarId
   | 0, g, _ => pure g
   | fuel + 1, g, fv => g.withContext do
     let ldecl ← fv.getDecl

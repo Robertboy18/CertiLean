@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Ready.Declarations
+module
+
+public import CertiLean.EmitC.Ready.Declarations
 
 /-!
 # Return-representation readiness for generated C
@@ -17,6 +19,8 @@ The certificate follows every continuation, join body, and case alternative.
 It therefore supplies the exact local fact selected by recursive execution,
 including returns nested below join declarations.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ReturnTypeReadiness
 
@@ -210,7 +214,7 @@ private def checkAltsWithFuel
 Total proof-producing checker for return representation over every
 impure-LCNF code constructor.
 -/
-def checkCodeWithFuel :
+@[no_expose] def checkCodeWithFuel :
     (fuel : Nat) →
     (context : Direct.Context) →
     (resultType : Expr) →

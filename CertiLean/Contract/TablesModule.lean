@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.OnceModule
-import CertiLean.EndToEnd.Closing.Warm.Tables
+
+module
+
+public import CertiLean.Contract.OnceModule
+public import CertiLean.EndToEnd.Closing.Warm.Tables
 
 /-!
 # The contract module route with ground statics and once reads
@@ -30,6 +33,8 @@ of every member and the cells are warm (`Closing.TablesWarm`):
   `contractWarmModuleCallRefinesOver_of_ready` with the primitive calls of the contract module
   route (`CalleeEntryReady.contractModulePrimitivesRefineAt`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

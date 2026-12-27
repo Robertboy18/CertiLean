@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
-import CertiLean.Runtime.Box
-import CertiLean.Runtime.Concrete.Layout
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
+public import CertiLean.Runtime.Box
+public import CertiLean.Runtime.Concrete.Layout
+
+import all CertiLean.Runtime.Box
 
 /-!
 # Concrete allocation images
@@ -16,6 +20,8 @@ The Lean heap in CompCert memory at allocation: the memory image of
 runtime functions that allocate one object (MPZ naturals, strings and other
 runtime objects).
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete `lean_alloc_ctor` memory image

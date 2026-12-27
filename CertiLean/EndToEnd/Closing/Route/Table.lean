@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.EndToEnd.Closing.Once.Cold
-import CertiLean.EndToEnd.Evaluation.Globals
-import CertiLean.EndToEnd.Closing.Route.Shared
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground
+public import CertiLean.EndToEnd.Closing.Once.Cold
+public import CertiLean.EndToEnd.Closing.Route.Shared
+public import CertiLean.EndToEnd.Evaluation.Globals
 
 /-!
 # Name checks shared across a module
@@ -13,6 +16,8 @@ Each declaration must be distinct from the other declarations, the ground
 statics and the once cells. The table checks share the resolver and use an
 index of each table. A collision still checks the complete names.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Input
 

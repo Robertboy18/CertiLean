@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Deterministic
-import CertiLean.CompCert.V318.Semantics.Rebase
+module
+
+public import CertiLean.CompCert.V318.Semantics.Deterministic
+public import CertiLean.CompCert.V318.Semantics.Rebase
 
 /-!
 # Executions from a rebased state
@@ -22,6 +24,8 @@ caller frame `.call (some temporary) caller locals temps .stop` to that caller e
 with a value in `temporary` is a call with the continuation `stop` that returns that value in the
 same memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

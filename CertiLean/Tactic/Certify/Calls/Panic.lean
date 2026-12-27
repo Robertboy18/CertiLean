@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Exact.Objects
-import CertiLean.Contract.Panic
-import CertiLean.Source.Claim.PanicCall
-import CertiLean.Tactic.Certify.Array.WriteCall
-import CertiLean.Tactic.Certify.Calls.Name
-import CertiLean.Tactic.Certify.Table.Closing
+
+module
+
+public import CertiLean.Contract.Exact.Objects
+public import CertiLean.Contract.Panic
+public import CertiLean.Source.Claim.PanicCall
+public import CertiLean.Tactic.Certify.Array.WriteCall
+public import CertiLean.Tactic.Certify.Calls.Name
+public import CertiLean.Tactic.Certify.Table.Closing
 
 /-!
 # The calls of `panicCore`
@@ -26,6 +29,8 @@ The results hold for every related world, source state and memory, every default
 (one that is shared, one that is never counted, and one that the call frees) and every reading of the
 strings (`ObjectReading`).
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

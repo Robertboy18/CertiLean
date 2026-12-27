@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Assemble
+module
+
+public import CertiLean.Program.Assemble
 
 /-!
 # Exclusivity helpers
@@ -14,6 +16,8 @@ CompCert 3.18 compiles them from Lean 4.37's header, their executions, their
 resolution in an assembled program, and the concrete composition of the
 single-threaded branch.
 -/
+
+@[expose] public section
 
 /-!
 ## Pinned Clight shape of Lean's exclusivity helpers

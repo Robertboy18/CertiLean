@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.ScalarArray
-import CertiLean.Contract.Rows.Inline.Callees
+module
+
+public import CertiLean.Contract.Rows.Inline.Callees
+public import CertiLean.Source.Claim.ScalarArray
 
 /-!
 # The Clight bodies of the functions that read arrays, strings and scalar arrays
@@ -25,6 +27,8 @@ has its C text. An `assert` gives no statement, since release builds define `NDE
 This module holds definitions only. `CertiLean.Contract.Rows.Inline.ObjectReads` states what the
 functions return.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.ObjectBody
 

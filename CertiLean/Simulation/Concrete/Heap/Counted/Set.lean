@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Run
-import CertiLean.Simulation.Concrete.Heap.ScalarSet
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Run
+public import CertiLean.Simulation.Concrete.Heap.ScalarSet
+
+import all CertiLean.Runtime.Box
 
 /-!
 # Counted framed setters, constructor lets and box lets
@@ -66,6 +71,8 @@ allocation, boxing, `sset`/`uset` and counted `inc`/`dec`.
 Every result is a compiler IR → C refinement operational refinement: a recursive basic-block simulation of the
 source execution by the Clight execution.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

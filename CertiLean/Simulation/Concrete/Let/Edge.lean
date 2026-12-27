@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Entry
-import CertiLean.Simulation.Program
+module
+
+public import CertiLean.Simulation.Concrete.Entry
+public import CertiLean.Simulation.Program
 
 /-!
 # Concrete small-natural edges and the `lean_box` program environment
@@ -15,6 +17,8 @@ translation-unit evidence (`ErasedLetProgramEnvironment`) that resolves the sour
 `lean_box` of a generated function. The boxed-scalar edges that use it, including the erased
 lets, are in `Concrete/Let/BoxedScalar.lean`.
 -/
+
+@[expose] public section
 
 /-!
 ## The `size_t` argument of `lean_box(0)`

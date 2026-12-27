@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Big.Results
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.Simulation.Concrete.Jump.Shaped
+
+module
+
+public import CertiLean.Contract.Big.Results
+public import CertiLean.Contract.Counted.Shaped
+public import CertiLean.Simulation.Concrete.Jump.Shaped
 
 /-!
 # The counted claim of a module of bodies with self tail calls and checked drops
@@ -38,6 +41,8 @@ states below the heap frontier with big numbers at those locals, and
 `SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls` the same with the `Array` table, from
 any precondition of the drops (`DropsPre`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

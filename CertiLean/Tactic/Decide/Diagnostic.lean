@@ -1,15 +1,19 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
 
-import CertiLean.Base.Heartbeats
-import Lean.Compiler.Old
-import Lean.Elab.PreDefinition.WF.Eqns
-import Lean.Meta.Tactic.Delta
+module
+
+public import CertiLean.Base.Heartbeats
+public import Lean.Compiler.Old
+public import Lean.Elab.PreDefinition.WF.Eqns
+public import Lean.Meta.Tactic.Delta
 
 /-! # The constant that stops the evaluation of a decision
 
 `stopOf` follows an evaluation of a closed term to the constant whose value it waits for, with the
 reason why that constant has no value (`Blocker`). It is a diagnostic: no proof depends on it.
 -/
+
+public section
 
 namespace CertiLean.Tactic.Decide
 open Lean Meta

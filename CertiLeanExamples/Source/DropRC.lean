@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Compiler.LCNF.Passes
+module
+
+public meta import Lean.Compiler.LCNF.Passes
+public import Lean.Compiler.LCNF.Passes
 
 /-!
 # Compiling without reference counting
@@ -16,6 +19,8 @@ installer `dropRC` makes each of them skippable: a module that sets
 four, and every other module is compiled exactly as before. Corpus modules also set
 `compiler.extract_closed false`.
 -/
+
+public meta section
 
 open Lean Lean.Compiler.LCNF
 

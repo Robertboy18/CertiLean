@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Closure.Resolution
-import CertiLean.Simulation.Concrete.Layers.Closure
+module
+
+public import CertiLean.Simulation.Concrete.Closure.Resolution
+public import CertiLean.Simulation.Concrete.Layers.Closure
 
 /-!
 # Allocation statement of a partial application in the concrete Clight model
@@ -22,6 +24,8 @@ a runtime that includes the closure layer:
 
 The `lean_closure_set` statements that follow are not covered here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Closure
 

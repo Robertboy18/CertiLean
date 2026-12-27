@@ -3,10 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-module
-public import CertiLean.CompCert.V318.Clight
 
-@[expose] public section
+module
+
+public import CertiLean.CompCert.V318.Clight
 
 /-!
 # The number of a positive identifier by its recursor
@@ -17,6 +17,8 @@ bit, without the `Positive.below` tables of the structural recursion that `toNat
 evaluated by the kernel that compare identifiers by their numbers use `number`. The compiler runs `Positive.rec` as
 `Positive.recCompiled`, its structural form (`rec_eq_recCompiled`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight.Positive
 

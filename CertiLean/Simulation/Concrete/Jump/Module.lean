@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Jump.Steps
+module
+
+public import CertiLean.Simulation.Concrete.Jump.Steps
 
 /-!
 # Module callees whose bodies may declare join points
@@ -22,6 +24,8 @@ that have the framed simulation under every call relation whose calls refine
 
 Compiler IR → C refinement, for every program and module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

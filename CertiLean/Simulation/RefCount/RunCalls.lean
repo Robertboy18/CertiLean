@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Impure.Semantics
-import CertiLean.Runtime.Model
-import CertiLean.Runtime.RefCount.LastReference
-import CertiLean.Simulation.Concrete.Data.RefCount
+
+module
+
+public import CertiLean.Impure.Semantics
+public import CertiLean.Runtime.Model
+public import CertiLean.Runtime.RefCount.LastReference
+public import CertiLean.Simulation.Concrete.Data.RefCount
 
 /-!
 # Calls inside a counted run
@@ -30,6 +33,8 @@ caller's owned locals to stay ready across the call, and proves that they do.
 * `EvalArgs.filterMap_read`: the values of variable arguments are the values the state reads for
   them, so the arguments of a call are `argumentIds.filterMap state.read`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ArrayGroundValues
+
+module
+
+public import CertiLean.EndToEnd.Closing.ArrayGroundValues
 
 /-!
 # The kernel's check of string and constructor statics
@@ -36,6 +39,8 @@ the two cases do not overlap.
 
 Every program, every table of statics and every list of strings.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

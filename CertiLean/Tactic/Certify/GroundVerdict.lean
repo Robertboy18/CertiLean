@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Ground
-import CertiLean.Tactic.Certify.HeaderRoute
+
+module
+
+public import CertiLean.Tactic.Certify.Ground
+public import CertiLean.Tactic.Certify.HeaderRoute
 
 /-!
 # The ground route as the verdict of a simple ground declaration
@@ -31,6 +34,8 @@ recording that has them all (`groundBatchRecording`): the kernel evaluates the p
 recording once for all of them, and `groundVerdict?` then certifies each declaration the batch
 certified without kernel work, from its `x.certified.groundRefines`.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Call.Callee
-import CertiLean.EndToEnd.Closing.Route.Shared
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.Shared
+public import CertiLean.Simulation.Concrete.Call.Callee
 
 /-!
 # Shared resolvers in the body check
@@ -11,6 +14,8 @@ All members of one recording have the same resolved functions, join declarations
 and local variables. Use one resolver when evaluating the body check under each
 member's current declaration.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Input
 
@@ -21,7 +26,7 @@ variable {program : CheckedProgram} {runtime : Runtime.Interface}
 
 /-- Replace the resolver of a checked callee by an equal one. Keep every
 computational field accessible without evaluating the equality proof. -/
-private noncomputable def resolveAs (callee : JoinedCallee program runtime)
+@[no_expose] noncomputable def resolveAs (callee : JoinedCallee program runtime)
     (context : Direct.Context) (same : callee.directContext = context) :
     JoinedCallee program runtime :=
   { callee with

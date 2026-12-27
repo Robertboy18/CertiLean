@@ -1,8 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Byte.ArrayGrow
-import CertiLean.Simulation.Concrete.Layers.RefCountFunctional
+
+module
+
+public import CertiLean.Contract.Byte.ArrayGrow
+public import CertiLean.Simulation.Concrete.Layers.RefCountFunctional
+
+import all CertiLean.Contract.ReplayByteBuffer
 
 /-!
 # Results of byte array writes
@@ -11,6 +16,8 @@ The argument words and the input memory determine the edit. The branch,
 allocation, reference decrement and stores then determine the result pointer
 and the entire output memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.ByteWrite
 

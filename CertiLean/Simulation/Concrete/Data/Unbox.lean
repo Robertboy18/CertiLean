@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ProjLet
-import CertiLean.Simulation.Let.BoxLowering
-import CertiLean.Simulation.Rows.Word
+module
+
+public import CertiLean.Simulation.Concrete.Data.ProjLet
+public import CertiLean.Simulation.Let.BoxLowering
+public import CertiLean.Simulation.Rows.Word
 
 /-!
 # Unboxing on the concrete model
@@ -43,6 +45,8 @@ result relation, the unbox counterpart of `projectionLetSimulation` in `Data.Pro
 `LocatedRecursiveWith.unboxLet` instantiates it for recursive generated-body
 simulations at every root frame and invariant (`LocatedRecursiveWith`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Scalar
 

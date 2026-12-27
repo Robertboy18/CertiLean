@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Contract.ReleasedTie
-import CertiLean.Contract.Concrete.Body.ScalarHeapPost
-import CertiLean.Simulation.Concrete.Heap.Counted.Set
-import CertiLean.Simulation.Concrete.Heap.NewObject
-import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
+
+module
+
+public import CertiLean.Contract.Concrete.Body.ScalarHeapPost
+public import CertiLean.EndToEnd.Contract.ReleasedTie
+public import CertiLean.Simulation.Concrete.Heap.Counted.Set
+public import CertiLean.Simulation.Concrete.Heap.NewObject
+public import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
 
 /-!
 # The laws of a tie at every node of a counted body
@@ -33,6 +36,8 @@ the stores into one ask, at `scalars = true`, that the step keeps the scalar are
 
 All results hold for every program, world, memory and tie.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Ctor.PendingScalar
+module
+
+public import CertiLean.Simulation.Concrete.Ctor.PendingScalar
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Concrete constructor allocation
@@ -12,6 +16,8 @@ import CertiLean.Simulation.Concrete.Ctor.PendingScalar
 `lean_alloc_ctor` and the assignment of its result to the generated destination, in
 an evolving world.
 -/
+
+@[expose] public section
 
 /-!
 ## Executing constructor allocation in an evolving world
@@ -293,7 +299,7 @@ theorem rebaseGeneratedLocalAfterFreshTemporary_binding
         loweringState temporaryType) :
     (rebaseGeneratedLocalAfterFreshTemporary generatedLocal fresh).binding =
       generatedLocal.binding :=
-  rfl
+  by rfl
 
 /--
 The exact allocation call, destination assignment, source-local write, and

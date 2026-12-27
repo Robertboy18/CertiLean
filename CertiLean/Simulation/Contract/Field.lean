@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Ctor
+module
+
+public import CertiLean.Simulation.Call.Ctor
 
 /-!
 # Arguments of the generated object-field setter
@@ -15,6 +17,8 @@ object (`FVarCallArguments`) or the result of the internal `lean_box(0)` helper
 (`ErasedCallArguments`). The constructor-field steps (`Simulation/Concrete/Ctor/Set.lean`,
 `Simulation/Concrete/Abi.lean`) consume it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ObjectSetRuntime
 

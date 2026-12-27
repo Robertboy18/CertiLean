@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Declaration
-import CertiLean.Simulation.Locals.Params
+module
+
+public import CertiLean.Simulation.Declaration
+public import CertiLean.Simulation.Locals.Params
+
+import all CertiLean.Simulation.Locals.Params
 
 /-!
 # Placement of current function parameters
@@ -19,6 +23,8 @@ This module derives both representations from the actual emitter and checked
 Clight lowering. No generated-local placement is supplied by a simulation
 caller.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

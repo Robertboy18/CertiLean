@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Text.Basic
+module
+
+public import CertiLean.EmitC.Text.Basic
+
+import all CertiLean.EmitC.Surface
 
 /-!
 # Emitted C text of impure let declarations
@@ -24,6 +28,8 @@ unboxing, `isShared` and erased values.
 text into the complete string for one let declaration, and `emitLet_text` proves
 that every successful `Direct.emitLet` renders exactly that string.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ConstructorCorrespondence
 

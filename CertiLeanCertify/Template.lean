@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean
+module
+
+public meta import Lean
+
+public import Lean
 
 /-!
 # Statements compared with a template
@@ -17,6 +21,8 @@ instance. A claim is read in the environment of its module, which has no definit
 
 This is code of the report: it states no theorem.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

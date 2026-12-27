@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Locals.Store
-import CertiLean.Simulation.Jump.Erased
+module
+
+public import CertiLean.Simulation.Jump.Erased
+public import CertiLean.Simulation.Locals.Store
 
 /-!
 # Lexical scope at recursive entries
@@ -24,6 +26,8 @@ It provides:
 These certificates let a jump enter the exact lowering state recovered from
 the generated join body instead of reusing the caller's lowering state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

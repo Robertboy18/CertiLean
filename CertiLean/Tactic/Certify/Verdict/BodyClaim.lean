@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Ground.Caller
-import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.Verdict.Refines
-import CertiLean.Tactic.Certify.Verdict.Steps
-import CertiLean.Tactic.Certify.Contract.Cells
-import CertiLean.Tactic.Certify.DropsInitialClaim
-import CertiLean.Tactic.Certify.Contract.Shaped
+module
+
+public import CertiLean.EndToEnd.Closing.Ground.Caller
+public import CertiLean.Tactic.Certify.Contract.Cells
+public import CertiLean.Tactic.Certify.Contract.Shaped
+public import CertiLean.Tactic.Certify.DropsInitialClaim
+public import CertiLean.Tactic.Certify.Verdict.Refines
+public import CertiLean.Tactic.Certify.Verdict.State
+public import CertiLean.Tactic.Certify.Verdict.Steps
 
 /-!
 # The claim of the callee and line routes
@@ -19,6 +21,8 @@ import CertiLean.Tactic.Certify.Contract.Shaped
 of the ground, once, array, table or contract route that certified the body, or `EndToEnd.CallRefines`. It is
 meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

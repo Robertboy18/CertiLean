@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Check
-import CertiLean.Simulation.Concrete.Call.ImportLet
+module
+
+public import CertiLean.Simulation.Concrete.Body.Check
+public import CertiLean.Simulation.Concrete.Call.ImportLet
 
 /-!
 # The check of a call of a function of another module
@@ -35,6 +37,8 @@ The statements hold for every program, external map, caller and declaration list
 example; `P` is the typing context of the call, for an import call the callee module's
 declarations.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

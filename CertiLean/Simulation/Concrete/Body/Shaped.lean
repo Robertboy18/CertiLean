@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Callee
-import CertiLean.Simulation.Concrete.Body.ObjTag
-import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
-import CertiLean.Simulation.Concrete.Heap.Shape
+module
+
+public import CertiLean.Simulation.Concrete.Body.Callee
+public import CertiLean.Simulation.Concrete.Body.ObjTag
+public import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
+public import CertiLean.Simulation.Concrete.Heap.Shape
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Bodies with object `cases`, on the states of the heap-shape invariant
@@ -72,6 +76,8 @@ replacement runtime header, over every runtime that includes the `lean_is_scalar
 runtime `IsScalarRuntimeLayer.extend base` of every base runtime, and the data runtime of the
 dispatcher (`EndToEnd.dispatcher`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

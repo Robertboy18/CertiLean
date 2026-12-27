@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.Trees
-import CertiLean.EndToEnd.Closing.ForwardLayout
-import CertiLeanCertify.ClosureRuns
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Trees
+public import CertiLean.EndToEnd.Closing.ForwardLayout
+public import CertiLeanCertify.ClosureRuns
 
 /-!
 # The claims from argument trees, as certify reports them
@@ -16,6 +18,8 @@ Beside a claim from reached memories, certify can add its corollary from argumen
 arguments and the memory that holds them, and gives the run from there. `treesForm?` reads the
 premises and the scope of such a claim from its statement, which has no head of `claimForm?`.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

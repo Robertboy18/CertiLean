@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Basic
-import CertiLean.Simulation.Block.IfLowering
-import CertiLean.Simulation.Block.Switch
+module
+
+public import CertiLean.Simulation.Block.Basic
+public import CertiLean.Simulation.Block.IfLowering
+public import CertiLean.Simulation.Block.Switch
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Basic-block simulation of case dispatch
@@ -30,6 +34,8 @@ suffix, so fallthrough is preserved), and `emittedSwitchCases`,
 `optimizedTwoConstructorCases` and `optimizedConstructorDefaultCases` give complete
 simulations derived from the real emitter and checked lowerer.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 
@@ -667,7 +673,7 @@ Complete simulation constructor for every case list that uses the
 general switch route. Both the enclosing Surface-C switch and its Clight
 lowering are derived from the actual emitter and checked lowerer.
 -/
-def BasicBlockSimulation.emittedSwitchCases
+@[no_expose] def BasicBlockSimulation.emittedSwitchCases
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :
@@ -803,7 +809,7 @@ optimization. The source is an actual LCNF `Cases.mk`, the Surface statement
 is produced by `Direct.emitCases`, and the target statement is produced by
 the checked `ToClight` lowerer.
 -/
-def BasicBlockSimulation.optimizedTwoConstructorCases
+@[no_expose] def BasicBlockSimulation.optimizedTwoConstructorCases
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :
@@ -993,7 +999,7 @@ def BasicBlockSimulation.optimizedTwoConstructorCases
 Complete simulation constructor for the constructor/default
 optimization.
 -/
-def BasicBlockSimulation.optimizedConstructorDefaultCases
+@[no_expose] def BasicBlockSimulation.optimizedConstructorDefaultCases
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :

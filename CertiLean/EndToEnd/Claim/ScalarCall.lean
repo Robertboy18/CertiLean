@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.CalleeEntry
-import CertiLean.Source.Claim.ClosedCall
+module
+
+public import CertiLean.EndToEnd.CalleeEntry
+public import CertiLean.Source.Claim.ClosedCall
 
 /-!
 # Lean source → C correctness for calls on scalar arguments
@@ -45,6 +47,8 @@ last for any source and Clight arguments that every world relates (as the immedi
 `EndToEnd.Claim.ImmediateCall` are); the scalar forms are their instances at
 `argumentsRelation_scalars`. Each theorem holds for every runtime interface.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.EnterJoin
-import CertiLean.Source.Ownership.TypedRun
+
+module
+
+public import CertiLean.Source.Ownership.EnterJoin
+public import CertiLean.Source.Ownership.TypedRun
 
 /-!
 # Typed calls of bodies with join points
@@ -22,6 +25,8 @@ and the run, as `bodies_fields` does for `OwningCall.closedTyped`, for every pro
   body run is a run under calls that meet `inv` from the states of `FieldsObjects`; at
   `inv := fun _ _ => FieldsObjects` every run is one (`Source.exec_mono`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

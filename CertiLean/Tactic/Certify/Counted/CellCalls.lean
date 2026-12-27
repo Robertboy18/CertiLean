@@ -2,8 +2,10 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 
-import CertiLean.EndToEnd.Closing.Route.OrderedBuilder
-import CertiLean.Simulation.RefCount.RunWithin
+module
+
+public import CertiLean.EndToEnd.Closing.Route.OrderedBuilder
+public import CertiLean.Simulation.RefCount.RunWithin
 
 /-! # Closure applications outside the executed path of an initializer
 
@@ -12,24 +14,23 @@ initializer is certified with the full closure semantics. Its caller
 may initialize a branch without justifying callbacks on other paths.
 -/
 
+@[expose] public section
+
 namespace CertiLean.EndToEnd.CellBuilder
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime CertiLean.EmitC
 open CertiLean.EmitC.Simulation
+open CertiLean.Runtime.Value (in_all)
 
 section
 open CertiLean.Runtime
 
-/-- The unrestricted value predicate includes tags, scalars and all addresses. -/
-private theorem anyValue (x : CertiLean.Runtime.Value) : x.In (fun _ => True) := by
-  cases x <;> exact True.intro
-
 /-- With all names and addresses available, no reachability assumption is needed. -/
 private theorem anyState (s : CertiLean.Runtime.State) : s.Within (fun _ => True) (fun _ => True) :=
-  ⟨fun _ _ => trivial, fun _ _ _ _ => ⟨fun v _ => anyValue v, fun _ _ _ _ => trivial⟩,
-    fun _ _ _ => anyValue _⟩
+  ⟨fun _ _ => trivial, fun _ _ _ _ => ⟨fun v _ => in_all v, fun _ _ _ _ => trivial⟩,
+    fun _ _ _ => in_all _⟩
 
 /-- An execution that used no callback is still an execution after adding
 closure operations, including inside the bodies of local callees. -/
@@ -44,14 +45,14 @@ private theorem replayWith {p : Primitives}
   exact {
     byteOrder := rfl
     smallTags := rfl
-    literal := fun step _ => ⟨step, anyState _, anyValue _⟩
-    call := fun step _ _ => ⟨step, anyState _, anyValue _⟩
-    partialApply := fun step _ _ _ => ⟨step, anyState _, anyValue _⟩
+    literal := fun step _ => ⟨step, anyState _, in_all _⟩
+    call := fun step _ _ => ⟨step, anyState _, in_all _⟩
+    partialApply := fun step _ _ _ => ⟨step, anyState _, in_all _⟩
     applyClosure := fun step => False.elim (none step)
-    reset := fun step _ _ => ⟨step, anyState _, anyValue _⟩
-    reuse := fun step _ _ _ => ⟨step, anyState _, anyValue _⟩
-    box := fun step _ _ => ⟨step, anyState _, anyValue _⟩
-    unbox := fun step _ _ => ⟨step, anyState _, anyValue _⟩
+    reset := fun step _ _ => ⟨step, anyState _, in_all _⟩
+    reuse := fun step _ _ _ => ⟨step, anyState _, in_all _⟩
+    box := fun step _ _ => ⟨step, anyState _, in_all _⟩
+    unbox := fun step _ _ => ⟨step, anyState _, in_all _⟩
     decrement := fun step _ => ⟨step, anyState _⟩
     delete := fun step _ => ⟨step, anyState _⟩ }
 
@@ -91,7 +92,7 @@ theorem withoutApplications {context : Direct.Context} {built : List Name}
     (JoinEnv.papsIn_empty _) (anyState _)
   apply full w heap args state start result last typed
   · exact (CertiLean.Runtime.bindParams_within (q := (p.withApplyClosure call).closeCallsAt globals P)
-      bind (anyState _) (fun v _ => anyValue v)).1
+      bind (anyState _) (fun v _ => in_all v)).1
   · exact converted.1
 
 /-- Ordinary initializer calls also run over the extended closure runtime.

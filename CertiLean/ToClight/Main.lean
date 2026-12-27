@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Init
+module
+
+public import CertiLean.ToClight.Init
 
 /-!
 # Process entry point emission
@@ -26,6 +28,8 @@ described by `windowsBoundary`, an explicit target-header obligation;
 `Certificate` and `certify` connect build, rendering, specification text and lowering in
 `HasCheckedEntryPoint`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Initialization
 

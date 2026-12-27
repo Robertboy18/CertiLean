@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Built.Objects
-import CertiLean.Tactic.Closing.ArrayArguments
-import CertiLean.Simulation.Concrete.HeapImage
+
+module
+
+public import CertiLean.Simulation.Concrete.HeapImage
+public import CertiLean.Tactic.Certify.Built.Objects
+public import CertiLean.Tactic.Closing.ArrayArguments
 
 /-! # Placing argument graphs in an arbitrary caller memory
 
@@ -13,6 +16,8 @@ The graph describes only the source objects, in allocation order. Edges
 point to earlier objects and may share children. Placement allocates the
 blocks and proves the representation of every reachable object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

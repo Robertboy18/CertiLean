@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Static.ByteArea
-import CertiLean.EndToEnd.Closing.FilledCells
-import CertiLean.EndToEnd.Closing.Static.Runs
+
+module
+
+public import CertiLean.EndToEnd.Closing.FilledCells
+public import CertiLean.EndToEnd.Closing.Static.ByteArea
+public import CertiLean.EndToEnd.Closing.Static.Runs
 
 /-!
 # Filled once cells beside the statics of the program
@@ -26,6 +29,8 @@ a plan (`EndToEnd.StaticPlan`), which holds closed terms of every kind of static
 All results hold for every program, plan of its statics, table of cells, module and body, for each
 form of the claim of the counted route (`AfterCells`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

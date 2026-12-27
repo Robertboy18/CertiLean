@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Replay.RefCount
-import CertiLean.EndToEnd.Replay.Completeness
-import CertiLean.Contract.Runtime.DispatcherExternals
+
+module
+
+public import CertiLean.Contract.Runtime.DispatcherExternals
+public import CertiLean.EndToEnd.Replay.Completeness
+public import CertiLean.EndToEnd.Replay.RefCount
+
+import all CertiLean.Contract.ReplayHeap
 
 /-!
 # Replay completeness for statically checked dispatcher calls
@@ -11,6 +16,8 @@ import CertiLean.Contract.Runtime.DispatcherExternals
 Reuse the call graph, callee and external-signature checks from certification.
 The checker needs no execution-specific runtime assumptions in this fragment.
 -/
+
+public section
 
 namespace CertiLean.EndToEnd.Replay
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.StoreStore
-import CertiLean.CompCert.V318.Concrete.Model
-import CertiLean.Runtime.Concrete.Indexed
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.StoreStore
+public import CertiLean.CompCert.V318.Concrete.Model
+public import CertiLean.Runtime.Concrete.Indexed
 
 /-!
 # Indexed contents for global byte initializers
@@ -15,6 +17,8 @@ A byte initializer normally adds one function update per byte. Reading the first
 a long literal then descends through all later writes. The compiled replay uses a single
 indexed range with the same permissions, contents and failure behavior.
 -/
+
+public section
 
 namespace CertiLean.CompCert.V318.Concrete.Global
 open CertiLean.CompCert.V318 Memory

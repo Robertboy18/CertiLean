@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Jump.Bodies
-import CertiLean.Simulation.Concrete.Body.ObjTag
+module
+
+public import CertiLean.Simulation.Concrete.Body.ObjTag
+public import CertiLean.Simulation.Concrete.Jump.Bodies
 
 /-!
 # Object `cases` with join environments and entry premises
@@ -29,6 +31,8 @@ of the bodies with join points (`Jump/Ready.lean`, `Jump/PremisedReady.lean`):
 
 Compiler IR → C refinement, for every program and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

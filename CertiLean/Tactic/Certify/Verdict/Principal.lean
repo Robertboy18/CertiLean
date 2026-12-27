@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.Static.Publication
-import CertiLean.Tactic.Certify.PublishedImages
-import CertiLean.Tactic.Certify.Shaped.Reached
-import CertiLean.Tactic.Certify.Warm.Reached
-import CertiLean.Tactic.Certify.Assumed
+module
+
+public import CertiLean.Tactic.Certify.Assumed
+public import CertiLean.Tactic.Certify.PublishedImages
+public import CertiLean.Tactic.Certify.Shaped.Reached
+public import CertiLean.Tactic.Certify.Static.Publication
+public import CertiLean.Tactic.Certify.Verdict.State
+public import CertiLean.Tactic.Certify.Warm.Reached
 
 /-!
 # The principal claim of the certification decision
@@ -18,6 +20,8 @@ import CertiLean.Tactic.Certify.Assumed
 from an initial memory and at the published images, audits the axioms of all of them and adds the claim under
 the stated assumption. It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.Others
+
+module
+
+public import CertiLean.Source.Claim.Others
 
 /-! # Foreign calls that only allocate their answer
 
@@ -27,6 +30,8 @@ the type occurs. A step has the answers of `gives : ForeignAnswers`, the contrac
 claim holds for every `gives`. For a given runtime take any relation whose answers it can give
 (`Contract.CanGive`). `Contract.ownAnswers` is the largest one.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

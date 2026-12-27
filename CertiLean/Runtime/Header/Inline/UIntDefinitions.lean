@@ -4,15 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.ListInduction
-import CertiLean.Runtime.Header.Inline.Definition
-import CertiLean.Runtime.Header.Inline.FloatCast
-import CertiLean.Runtime.Header.Inline.Log2
-import CertiLean.Runtime.Header.Inline.Signed
-import CertiLean.Runtime.Header.Inline.SignedArithmetic
-import CertiLean.Runtime.Header.Inline.SizeShift
-import CertiLean.Contract.Rows.Generate.FloatRows
-import CertiLean.Base.LoweringCases
+module
+
+public import CertiLean.Base.LoweringCases
+public import CertiLean.Contract.Rows.Generate.FloatRows
+public import CertiLean.EmitC.ListInduction
+public import CertiLean.Runtime.Header.Inline.Definition
+public import CertiLean.Runtime.Header.Inline.FloatCast
+public import CertiLean.Runtime.Header.Inline.Log2
+public import CertiLean.Runtime.Header.Inline.Signed
+public import CertiLean.Runtime.Header.Inline.SignedArithmetic
+public import CertiLean.Runtime.Header.Inline.SizeShift
 
 /-!
 # The table of the header functions on unboxed scalars
@@ -112,6 +114,8 @@ comparisons, the bitwise operations, the shifts and the conversions between the 
 `Int8`, …, `Int64` and `ISize`. Conversions on Lean objects and floating-point values have separate
 rows in `Contract.Rows.Inline.ToNat`, `OfNat` and `Floats`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.UIntHeaderClight
 

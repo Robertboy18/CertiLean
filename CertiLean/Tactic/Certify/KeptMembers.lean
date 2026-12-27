@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Module
+module
+
+public import CertiLean.Tactic.Certify.Module
 
 /-!
 # The members' inputs and readiness theorems, added once for several module routes
@@ -20,6 +22,8 @@ and the members' declarations it added before any other declaration are kept for
 This is meta code: it adds no theorem and changes no statement; the verdicts are those of the
 routes run one after another from the environment before them.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Module
 

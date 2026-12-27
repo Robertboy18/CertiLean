@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Bool
+module
+
+public import CertiLean.Runtime.Header.Inline.Bool
 
 /-!
 # The Clight of the comparisons of the signed integer types of `lean.h`
@@ -33,6 +35,8 @@ The comparisons of `ISize` (`lean.h` lines 3178-3197) are the same body at `ptrd
 `size_t`, which are `long` and `unsigned long` on the LP64 targets: `compare` at `long` and
 `UIntHeaderClight.Width.uint64`, the body of `lean_int64_dec_*`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SignedHeaderClight
 

@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Static.Runs
-import CertiLean.Tactic.Certify.Answers
-import CertiLean.Tactic.Certify.Module
-import CertiLean.Tactic.Certify.RunCheck
+
+module
+
+public import CertiLean.EndToEnd.Closing.Static.Runs
+public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Module
+public import CertiLean.Tactic.Certify.RunCheck
 
 /-!
 # The claim of the counted route from the statics of the program
@@ -23,6 +26,8 @@ names, arrays, closures, byte arrays and constructors with scalar fields.
 * `add`: the plan `f.certified.static_plan` and the claim, from the claim `f.certified.refines` at
   the values of the plan, by the theorem `staticRuns` of the form of that claim.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.StaticInitial
 

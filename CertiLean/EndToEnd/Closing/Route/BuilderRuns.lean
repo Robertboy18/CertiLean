@@ -1,9 +1,14 @@
-import CertiLean.EndToEnd.Closing.Route.BuilderStages
-import CertiLean.EndToEnd.Closing.Route.CellState
-import CertiLean.EndToEnd.Closing.Static.Filled
-import CertiLean.EndToEnd.Closing.FilledClosures
+module
+
+public import CertiLean.EndToEnd.Closing.FilledClosures
+public import CertiLean.EndToEnd.Closing.Route.BuilderStages
+public import CertiLean.EndToEnd.Closing.Route.CellSmall
+public import CertiLean.EndToEnd.Closing.Route.CellState
+public import CertiLean.EndToEnd.Closing.Static.Filled
 
 /-! # Calling a reader after closure-building once initializers -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 
@@ -150,8 +155,10 @@ the values read by the first one. The heap of the replay is a search tree. -/
 noncomputable def CellBuilder.check (plan : StaticPlan) (items : List Surface.ExternalItem)
     (names : List (Name × String)) (fuel : Nat) (units : List CellUnit)
     (arities : CellUnit → GlobalInfo) : Bool :=
-  (CellReplay.runWith (replay plan.positions.length fuel arities) fuel (names.map Prod.fst)
-    (plan.value items names) (CellReplay.Cached.ofState plan.replayState) units).isSome
+  (CellReplay.runWith
+    (cachedUsing (CellReplay.smallSteps CellReplay.primitiveAt) plan.positions.length fuel arities)
+    fuel (names.map Prod.fst)
+    (plan.replayValue items names) (CellReplay.Cached.ofState plan.replayState) units).isSome
 
 /-- Instantiate the code map with the program symbols. Replay supplies the source executions
 and the bounds for marking. The checked module certificates then give all the C calls. -/
@@ -198,7 +205,8 @@ theorem BuilderRuns.checked {need : RouteConfig} {base : MpzGhost → Runtime.In
     (named.codesAt (codePointers_codePointerMap input.program context other)) reads apart
   subst table
   obtain ⟨initialized, world, outside, _⟩ := first
-  rw [CellBuilder.check, StaticPlan.replayState_eq] at replay
+  rw [CellBuilder.check, CellReplay.smallSteps_eq, CellBuilder.cachedUsing_eq,
+    StaticPlan.replayValue_eq, StaticPlan.replayState_eq] at replay
   obtain ⟨⟨value, last⟩, ran⟩ := Option.isSome_iff_exists.mp replay
   obtain ⟨kept, runs⟩ := CellReplay.runWith_sound ran
   rw [← world.sourceNext_eq] at runs

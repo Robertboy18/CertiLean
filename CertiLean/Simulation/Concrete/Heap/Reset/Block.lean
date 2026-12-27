@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.OwnedBigRun
-import CertiLean.Simulation.Concrete.Heap.Counted.Join
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
-import CertiLean.Simulation.Concrete.Heap.DeleteReset
-import CertiLean.Simulation.Concrete.Heap.Reset.Cells
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.Join
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+public import CertiLean.Simulation.Concrete.Heap.DeleteReset
+public import CertiLean.Simulation.Concrete.Heap.Reset.Cells
+public import CertiLean.Simulation.Contract.OwnedBigRun
 
 /-!
 # The jump into the body of a `resetjp`
@@ -78,6 +80,9 @@ both arms of the `isShared` switch enter by a jump (`resetSwitchOf?`).
   incremented local names an open cell; `LocatedEntryRelation.countedResetSlowArmWith` is its case
   at no open cell.
 -/
+
+@[expose] public section
+
 namespace CertiLean.Source.Ownership
 
 open Lean Lean.Compiler.LCNF

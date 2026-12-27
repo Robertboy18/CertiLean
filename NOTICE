@@ -8,10 +8,10 @@ package" and "CompCert".
 
 Assembly package
 ----------------
-The Lean package in Asm/ is our own code, distributed under the Apache
-License, Version 2.0 (Asm/LICENSE), except for two files:
+The Lean package in packages/Asm/ is our own code, distributed under the Apache
+License, Version 2.0 (packages/Asm/LICENSE), except for two files:
 
-  Asm/CertiLeanAsm/ClightAsm.lean adapts the proof of
+  packages/Asm/CertiLeanAsm/ClightAsm.lean adapts the proof of
     transf_c_program_correct in CompCert4Lean's Driver/Compiler.lean, a
     translation of CompCert's driver/Compiler.v that CompCert4Lean distributes
     under the INRIA Non-Commercial License Agreement. This file is distributed
@@ -19,7 +19,7 @@ License, Version 2.0 (Asm/LICENSE), except for two files:
     educational, research or evaluation use only, and carries the SPDX header
     LicenseRef-INRIA-NC-CompCert.
 
-  Asm/CertiLeanAsm/Entry/Switch.lean adapts normalizeSwitch and compileSwitch
+  packages/Asm/CertiLeanAsm/Entry/Switch.lean adapts normalizeSwitch and compileSwitch
     of CompCert4Lean's Prototype/RuntimeHelpers.lean, which include the switch
     compilation of CompCert's common/Switchaux.ml and the heuristics of
     backend/Selectionaux.ml, and which CompCert4Lean's LICENSE keeps under
@@ -81,5 +81,5 @@ the Apache License, Version 2.0:
     reconstructs src/Lean/Compiler/LCNF/EmitC.lean and its name mangling;
   CertiLean/Runtime/Header and the Clight bodies under CertiLean/Simulation
     transcribe functions of src/include/lean/lean.h.
-  Asm/CertiLeanAsm/FrontEnd/Header.lean holds a verbatim excerpt of
+  packages/Asm/CertiLeanAsm/FrontEnd/Header.lean holds a verbatim excerpt of
     src/include/lean/lean.h (typedefs, two macros and 27 function definitions).

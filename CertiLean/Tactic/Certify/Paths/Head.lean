@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Paths.Cases
+module
+
+public import CertiLean.Tactic.Certify.Paths.Cases
 
 /-!
 # Bodies headed by a tree of `cases` blocks on object parameters
@@ -35,6 +37,8 @@ with one `ClosureCasesReadyOn.projection` per such projection and one
   applications of its leaves consume;
 * `pathsHeadText`: the text of its proof.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

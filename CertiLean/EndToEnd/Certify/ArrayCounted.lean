@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Certify.ArrayClosing
-import CertiLean.Contract.Counted.Closing
+module
+
+public import CertiLean.Contract.Counted.Closing
+public import CertiLean.EndToEnd.Certify.ArrayClosing
 
 /-!
 # The array route with count steps
@@ -40,6 +42,8 @@ of every heap object (`GatedCountedTie True`).
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 

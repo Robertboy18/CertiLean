@@ -1,7 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Contract.RouteLine
+
+module
+
+public import CertiLean.Simulation.Contract.RouteLine
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Contract lines that may allocate a scalar box
@@ -10,6 +15,8 @@ An ordinary line can box a tagged word. A caller with an invariant that
 survives a fresh scalar constructor can opt in to the other boxing helpers.
 The body validator checks each helper and its calling convention separately.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.ScalarLine
 

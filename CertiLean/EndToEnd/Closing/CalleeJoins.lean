@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted
-import CertiLean.EndToEnd.Closing.Joined.Callee
-import CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck
+module
+
+public import CertiLean.EndToEnd.Closing.Counted
+public import CertiLean.EndToEnd.Closing.Joined.Callee
+public import CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The counted route of bodies with join points
@@ -50,6 +54,8 @@ the generated function of a declaration.
   the Boolean check of such a body at `counted = true` over the arities `lineArity`, and the
   closing theorem at it.
 -/
+
+@[expose] public section
 
 /-! ## Self calls and partial applications of ready bodies -/
 

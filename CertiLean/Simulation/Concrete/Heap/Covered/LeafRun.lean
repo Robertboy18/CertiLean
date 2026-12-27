@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Leaf
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Leaf
 
 /-!
 # Soundness of the covered runs with big-number leaves
@@ -41,6 +43,8 @@ locals and continuation:
 The tie `MpzTied ghost.headed entry` of every framed ghost and every entry world meets each premise
 on `extra` (`MpzGhost.Framed.keeps` and the keeping laws of `MpzTied`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,10 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Elab.Tactic.ElabTerm
-import Lean.Meta.Tactic.Refl
-import CertiLean.CompCert.V318.Semantics.Steps
-import CertiLean.Base.Attributes
+module
+
+public meta import CertiLean.Base.Attributes
+public meta import Lean.Elab.Tactic.ElabTerm
+public meta import Lean.Meta.Tactic.Cases
+public meta import Lean.Meta.Tactic.Refl
+
+public import CertiLean.Base.Attributes
+public import CertiLean.CompCert.V318.Semantics.Steps
+public import Lean.Elab.Tactic.ElabTerm
+public import Lean.Meta.Tactic.Refl
 
 /-!
 # Administrative Clight execution
@@ -30,6 +37,8 @@ just set, the empty argument list, the call continuations and the function
 type of an external fundef; other modules tag further premise facts where
 they prove them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.ClightSteps
 
@@ -103,6 +112,8 @@ theorem sourceSeq_cons_of_ne_skip
 attribute [clight_step] EvalExpr.temp_set_self EvalExpr.constInt
   EvalExpr.constLong EvalExpr.constFloat EvalExpr.constSingle EvalExprList.nil
   Continuation.isCall_call Continuation.isCall_stop fundefType_external
+
+meta section
 
 /--
 A fact supplied to `clight_steps`, closed over its unassigned holes, or a
@@ -679,7 +690,7 @@ with fuel 1000 (one unit per transition, supplied execution or statement rewrite
 traces are not a metavariable, it proves the goal by `Steps.of_traces_eq` from a run with fresh
 traces and an equation of those traces with the goal's, which `closeTraces` tries to close when the
 run closed its goal. -/
-@[tactic clightSteps] def evalClightSteps : Tactic := fun stx => do
+@[tactic clightSteps, no_expose] def evalClightSteps : Tactic := fun stx => do
   match stx with
   | `(tactic| clight_steps $[[$terms,*]]?) =>
       let goal ← getMainGoal
@@ -725,5 +736,7 @@ run closed its goal. -/
             else pure [equalityGoal.mvarId!]
           setGoals (rest.toList ++ traceGoals ++ others)
   | _ => throwUnsupportedSyntax
+
+end
 
 end CertiLean.Tactic.ClightSteps

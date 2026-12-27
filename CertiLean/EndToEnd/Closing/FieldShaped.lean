@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Shaped
-import CertiLean.Simulation.Concrete.Body.FieldShaped
+module
+
+public import CertiLean.EndToEnd.Closing.Shaped
+public import CertiLean.Simulation.Concrete.Body.FieldShaped
 
 /-!
 # The closing theorem for object `cases` on fields of the parameters, from its validator
@@ -26,6 +28,8 @@ The claim is `FieldShapedCallRefines` (compiler IR → C refinement) of the inpu
 arguments with the parameter shapes of the shape context, whose fields meet the parameter claims
 of the claim context.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

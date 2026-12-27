@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Direct.Body
-import CertiLean.EmitC.Direct.Ground
+module
+
+public import CertiLean.EmitC.Direct.Body
+public import CertiLean.EmitC.Direct.Ground
 
 /-!
 # The transparent C emitter
@@ -29,6 +31,8 @@ restates individual emitter pieces (reset release, tail-call assignments and cop
 boxed-argument entry, definition parameters and unpacking) in the form the
 correspondence proofs match against.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Direct
 

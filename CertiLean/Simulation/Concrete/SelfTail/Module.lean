@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Callee
-import CertiLean.Simulation.Concrete.SelfTail.Framed
+module
+
+public import CertiLean.Simulation.Concrete.Body.Callee
+public import CertiLean.Simulation.Concrete.SelfTail.Framed
 
 /-!
 # A self tail recursive declaration of a module from its body certificate
@@ -17,6 +19,8 @@ body certified at `tails = true`, whose self tail calls jump back to `_start`
 (`CalleeBodyReadyWith.framedLocatedRecursive`) takes the framed restarts of the self tail calls,
 which `SelfTailCallee.moduleCallee` gives by induction on the closed calls of the module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

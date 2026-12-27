@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.ModuleEntries
-import CertiLean.Contract.Counted.OwnedRun
+module
+
+public import CertiLean.Contract.Counted.OwnedRun
+public import CertiLean.Contract.ModuleEntries
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The bodies of a module with checked drops at the owned-locals flow
@@ -41,6 +45,8 @@ body enters it at the entry premises of the contract.
 
 All hold for every program, signature, frame and argument list.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

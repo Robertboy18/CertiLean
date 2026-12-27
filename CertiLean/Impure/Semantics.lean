@@ -5,13 +5,13 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Init
-public import Lean.Meta.Tactic.Refl
-public import Lean.Compiler.LCNF.Basic
-import all Lean.Expr
-import all Lean.Compiler.LCNF.Basic
 
-@[expose] public section
+public import Init
+public import Lean.Compiler.LCNF.Basic
+public import Lean.Meta.Tactic.Refl
+
+import all Lean.Compiler.LCNF.Basic
+import all Lean.Expr
 
 /-!
 # Semantics of impure LCNF
@@ -34,6 +34,8 @@ constructor-tag update and deletion steps of `Exec`, and show that a successful 
 The local environment is keyed by `FVarId`, whose derived Boolean equality is shown
 lawful here, so `eq_of_beq` and `beq_self_eq_true` apply to it.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

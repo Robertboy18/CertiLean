@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Selection
-import CertiLean.Simulation.Let.PapLowering
+module
+
+public import CertiLean.Impure.Selection
+public import CertiLean.Simulation.Let.PapLowering
 
 /-!
 # Readiness of partial-application callables
@@ -26,6 +28,8 @@ through the code in the same way. `CodeReadinessTransition` collects the
 static source and generated-C readiness facts needed to move from one recursive code
 node to the next across sequential operations and selected cases.
 -/
+
+@[expose] public section
 
 /-!
 ## Function-local readiness for partial-application callables
@@ -283,7 +287,7 @@ private def checkAltsWithFuel
 Fuel-bounded proof-producing traversal. Exhaustion rejects without creating a
 certificate.
 -/
-def checkCodeWithFuel :
+@[no_expose] def checkCodeWithFuel :
     (fuel : Nat) →
     (directContext : Direct.Context) →
     (clightContext : ToClight.Context) →

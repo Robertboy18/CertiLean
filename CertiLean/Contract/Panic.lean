@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Array.Written
-import CertiLean.Simulation.Concrete.Layers.CountedIncrement
-import CertiLean.Simulation.Claim.Fresh
+
+module
+
+public import CertiLean.Contract.Array.Written
+public import CertiLean.Simulation.Claim.Fresh
+public import CertiLean.Simulation.Concrete.Layers.CountedIncrement
 
 /-!
 # The contract of `lean_panic_fn_borrowed`
@@ -33,6 +36,8 @@ continues after a panic and uses the runtime’s own error stream when printing 
   writes the message with `lean_io_eprintln`, which runs the closures of the stream of the thread,
   and those of a stream of the program can change its objects.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.Basic
+module
+
+public import CertiLean.Simulation.Rows.Basic
 
 /-!
 # The words of the concrete model at the unsigned widths of `lean.h`
@@ -40,6 +42,8 @@ statement has the literal `18446744073709551616`, and `USize.one_lt_two_pow_numB
 decides a comparison at a 64-bit literal. `UInt8.two_pow_8_eq` and `UInt16.two_pow_16_eq` state
 `2 ^ 8 = 256` and `2 ^ 16 = 65536` for `UIntType.toNat_add_one` (`Simulation.Rows.Log2`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 

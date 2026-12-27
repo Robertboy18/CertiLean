@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Call.Contract
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Call.Contract
 
 /-!
 # The ownership contract of a closure application, at every heap condition
@@ -30,6 +32,8 @@ an application on `OwnedLocalsCovered`, the counterparts of `CallContractWith` a
 
 Both hold for every heap condition, cost, application relation, frame and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

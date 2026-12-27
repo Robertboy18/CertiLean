@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Accumulator
-import CertiLean.EndToEnd.Closing.Closure.ForwardRoots
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Accumulator
+public import CertiLean.EndToEnd.Closing.Closure.ForwardRoots
 
 /-! # Recovering the arguments of a forwarding call from its execution -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

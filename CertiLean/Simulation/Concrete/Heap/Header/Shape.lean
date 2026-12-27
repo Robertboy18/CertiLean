@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Shape
-import CertiLean.Simulation.Concrete.Cases.ObjTagHeader
+
+module
+
+public import CertiLean.Simulation.Concrete.Cases.ObjTagHeader
+public import CertiLean.Simulation.Concrete.Heap.Shape
 
 /-!
 # Discriminants of any kind from the heap-shape invariant
@@ -25,6 +28,8 @@ Unlike `HeapInvariant.discriminantShape`, nothing is asked of the payload of the
 `fields` shape holds at the address of a string, a big number, an array or an object of every
 other kind. Both results hold for every shape witness, state, local and value.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

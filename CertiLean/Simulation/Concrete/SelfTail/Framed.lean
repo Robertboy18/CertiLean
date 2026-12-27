@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Entries
-import CertiLean.Simulation.Concrete.SelfTail.Closed
+module
+
+public import CertiLean.Simulation.Concrete.Call.Entries
+public import CertiLean.Simulation.Concrete.SelfTail.Closed
 
 /-!
 # The framed closed self tail recursion of a generated function
@@ -38,6 +40,8 @@ only one with its name:
   every call, given that the closed calls of the other names of the module refine; the
   refinement splits at the declaration's name (`CallsRefine.ofSplit`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

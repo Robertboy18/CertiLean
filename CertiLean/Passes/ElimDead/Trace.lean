@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Compiler.LCNF.ElimDead
-import CertiLean.Passes.Boxing.Simulation
+module
+
+public import CertiLean.Passes.Boxing.Simulation
+public import Lean.Compiler.LCNF.ElimDead
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Traces of dead-local elimination
@@ -27,6 +31,8 @@ retained instructions and cases, using execution inversions such as
 `DeadCodeTrace.Resources`, with resources for alternatives and arm selection, collect
 these refinements through smart constructors.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 
@@ -713,7 +719,7 @@ mutual
             cases h : next.finish.contains joinId <;>
               simp_all
           return ⟨next.finish, next.target,
-              .eraseJoin next.trace hdead⟩
+              .eraseJoin next.trace (by exact hdead)⟩
     | _fuel + 1, start, .jmp joinId arguments =>
         .ok
           ⟨deadCollectArgs (start.insert joinId) arguments,

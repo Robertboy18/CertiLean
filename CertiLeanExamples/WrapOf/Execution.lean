@@ -4,12 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.WrapOf.Callee
-import CertiLeanExamples.SingleParameter
-import CertiLean.EndToEnd.Closing.Object
-import CertiLean.Runtime.Concrete.CtorRead
-import CertiLean.Simulation.Concrete.Reads.Entry
-import CertiLean.Simulation.Concrete.Root.Section
+module
+
+import all CertiLeanExamples.SingleParameter
+import all CertiLeanExamples.WrapOf.Callee
+public import CertiLeanExamples.WrapOf.Callee
+public import CertiLeanExamples.SingleParameter
+public import CertiLean.EndToEnd.Closing.Object
+public import CertiLean.Runtime.Concrete.CtorRead
+public import CertiLean.Simulation.Concrete.Reads.Entry
+public import CertiLean.Simulation.Concrete.Root.Section
 
 /-!
 # The generated function of `wrapOf`
@@ -49,6 +53,8 @@ While `lake exe certify` proves `wrap` and `wrapOf` only by compiler IR → C re
 is the sole evidence for the readback of an object that a callee allocates, and for the readback
 of the boxed `UInt32` field of an allocated `Option.some` block.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.WrapOf
 

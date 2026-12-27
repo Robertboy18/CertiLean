@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Big.Word
-import CertiLean.Contract.Rows.Inline.Callees
-import CertiLean.Contract.Rows.Inline.Step
+module
+
+public meta import CertiLean.Contract.Rows.Inline.Calls
+
+public import CertiLean.Contract.Big.Word
+public import CertiLean.Contract.Rows.Inline.Callees
+public import CertiLean.Contract.Rows.Inline.Step
 
 /-!
 # The conversions of unsigned words to natural numbers
@@ -19,6 +23,8 @@ on the others, whose contracts are premises.
 Each body serves two externs, `UIntN.toNat` and the projection `UIntN.toBitVec`, whose value is the
 same number at run time.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.ToNat
 

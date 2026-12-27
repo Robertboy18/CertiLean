@@ -1,14 +1,19 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.CellText
-import CertiLean.EndToEnd.Closing.Route.CellHeap
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellHeap
+public import CertiLean.EndToEnd.Closing.Route.CellText
 
 /-! # UTF-8 positions in cached initializers
 
 Validate the stored bytes, bounds and positions before evaluating a read
 or a slice. Reads are pure and extraction allocates one fresh string.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 
@@ -101,7 +106,7 @@ private theorem sliceAt_sound {text out : String} {i j : Nat} (h : sliceAt text 
 
 /-- Replay the three-argument string operations on the exact bytes
 held by the object. A slice gets the model's fresh string object. -/
-def textAt (f : Name) (a : Address) (i : Nat) (arg : Value) (s : State) :
+@[no_expose] def textAt (f : Name) (a : Address) (i : Nat) (arg : Value) (s : State) :
     Option (State × Value) := do
   let (_, text, _) ← readText s a
   if f = ``String.extract ∨ f = ``String.Pos.Raw.extract ∨ f = ``String.Internal.extract then
@@ -185,7 +190,7 @@ private def compareAt (op : ArrayOp) (s : State) (a b : Address) (i j n : Nat) :
 
 /-- The three Lean comparison operations use the same byte range
 and differ only in the representation of the result. -/
-def compareSlices (f : Name) (s : State) (a b : Address) (i j n : Nat) :
+@[no_expose] def compareSlices (f : Name) (s : State) (a b : Address) (i j n : Nat) :
     Option (State × Value) := do
   let op ← [ArrayOp.memcmp, .memcmpLt, .memcmpCompare].find? (·.name == f)
   return (s, ← compareAt op s a b i j n)

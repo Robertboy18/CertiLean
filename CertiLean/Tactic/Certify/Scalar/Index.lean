@@ -1,8 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Scalar.Boxes
-import CertiLean.Contract.Rows.Nat.ArithModule
+
+module
+
+public import CertiLean.Contract.Rows.Nat.ArithModule
+public import CertiLean.Tactic.Certify.Scalar.Boxes
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # Arithmetic and comparisons in scalar array readers
@@ -11,6 +18,8 @@ One invariant tracks large numbers and the live array payloads. A comparison
 leaves those payloads alone. An arithmetic operation may allocate a number,
 which is disjoint from all scalar arrays already in the heap.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ScalarTable
 

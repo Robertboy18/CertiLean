@@ -4,10 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.FirstExport.Body
-import CertiLean.Simulation.Concrete.RootEntry
-import CertiLean.Simulation.Concrete.Data.ProjLetFact
-import CertiLean.Simulation.Concrete.Reads.Entry
+module
+
+import all CertiLeanExamples.FirstExport.Body
+public import CertiLeanExamples.FirstExport.Body
+public import CertiLean.Simulation.Concrete.RootEntry
+public import CertiLean.Simulation.Concrete.Data.ProjLetFact
+public import CertiLean.Simulation.Concrete.Reads.Entry
 
 /-!
 # The pair argument of `firstExport`
@@ -31,6 +34,8 @@ tag 0 whose object fields are the argument of `o` and `lean_box(n)`.
   fact `CountsAbove (fun _ => 0) ∧ PairObject p field 1`; `emittedProgram` gives the
   generated-main helpers of `checked` that the projection step calls.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FirstExport
 

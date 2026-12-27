@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.StepsTo
-import CertiLean.Contract.Certify.ArrayTie
+
+module
+
+public import CertiLean.Contract.Certify.ArrayTie
+public import CertiLean.Contract.StepsTo
 
 /-!
 # Writes into one object in place
@@ -27,6 +30,8 @@ The tie of a counted body has that law at every switch (`RouteTie.keepsReplaceme
 hold for every world, memory and tie, and for objects of every kind but constructors, whose fields
 the state relation reads.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

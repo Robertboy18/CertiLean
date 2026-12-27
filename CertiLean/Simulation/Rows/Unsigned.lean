@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.Word
+module
+
+public meta import CertiLean.Simulation.Rows.Row
+
+public import CertiLean.Simulation.Rows.Word
 
 /-!
 # The unsigned-integer functions of `lean.h`, once over the width
@@ -46,6 +50,8 @@ widths of `computes_shiftLeft` and `computes_shiftRight`, which run the body one
 The header rows of
 `Tactic.Header.UInt8`, …, `Tactic.Header.USize` are their instances.
 -/
+
+@[expose] public section
 
 /- `simp` closes `a ≤ a` with `Std.le_refl`, whose `Std.Refl` instance Lean finds through the type's
 `Std.LinearOrderPackage` (`Std.instReflLeOfIsPreorder`, at `Int` and the fixed-width integers), and so names

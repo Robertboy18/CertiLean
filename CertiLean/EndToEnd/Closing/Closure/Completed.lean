@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Runtime.Completed
-import CertiLean.Simulation.Concrete.Layers.ClosureSelf
-import CertiLean.EndToEnd.Closing.Closure.OneResult
-import CertiLean.CompCert.V318.Semantics.Unrebase
-import CertiLean.CompCert.V318.Semantics.DeterministicCalls
+
+module
+
+public import CertiLean.CompCert.V318.Semantics.DeterministicCalls
+public import CertiLean.CompCert.V318.Semantics.Unrebase
+public import CertiLean.EndToEnd.Closing.Closure.OneResult
+public import CertiLean.EndToEnd.Runtime.Completed
+public import CertiLean.Simulation.Concrete.Layers.ClosureSelf
 
 /-!
 # The claims in any runtime
@@ -34,6 +37,8 @@ Where a contract has several parts with an outcome for one call, such as the ans
 system, a runtime with one result per call has none in the parts that it does not give. The claim is
 then of use with the answers of this runtime (`Source.Model.Externs.gives`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

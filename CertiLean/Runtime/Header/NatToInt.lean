@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.NatCompare
+module
+
+public import CertiLean.Runtime.Header.NatCompare
 
 /-!
 # The executions of `lean_nat_to_int`
@@ -31,6 +33,8 @@ casts, the classification and function values of the callees, the external calls
 `v`, and the deallocation of the locals. The 32-bit branch of `LEAN_MAX_SMALL_INT` (`sizeof(void *) != 8`)
 is not executed.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatToIntClight
 

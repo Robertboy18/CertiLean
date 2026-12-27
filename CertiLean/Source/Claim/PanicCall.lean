@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.ReleaseOrder
-import CertiLean.Source.Claim.NameCall
+
+module
+
+public import CertiLean.Runtime.ReleaseOrder
+public import CertiLean.Source.Claim.NameCall
 
 /-!
 # Source steps of `panicCore`
@@ -22,6 +25,8 @@ runtime library with the default value, which it borrows, and the message, which
 
 The step says nothing about the message on the standard error stream.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

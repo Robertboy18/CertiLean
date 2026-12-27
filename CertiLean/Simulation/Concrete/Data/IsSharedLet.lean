@@ -4,10 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.IsExclusive
-import CertiLean.Simulation.Concrete.Data.ProjLetFact
-import CertiLean.Simulation.Concrete.Heap.Counted
-import CertiLean.Simulation.Let.IsSharedLowering
+module
+
+public import CertiLean.Simulation.Concrete.Data.IsExclusive
+public import CertiLean.Simulation.Concrete.Data.ProjLetFact
+public import CertiLean.Simulation.Concrete.Heap.Counted
+public import CertiLean.Simulation.Let.IsSharedLowering
+
+import all CertiLean.Simulation.Block.Locals
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The `isShared` let on the concrete model
@@ -28,6 +33,8 @@ entry of `let c : UInt8 := isShared x`, a memory with `CountsReady` and a source
 after the call. It holds for every program whose runtime header carries the exclusivity chain
 (`ExclusiveBoundaryCertificate`) and for every function and `let` of that shape.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

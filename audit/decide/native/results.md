@@ -29,6 +29,8 @@ Some goals of `(share := 0)` ran on an earlier version, `18a21178e9cc50c1`, whic
 | of these, 157 never used to develop the tactic | 136 / 136 | 96 / 136 | 124 / 136 | 124 / 136 | 33 / 136 |
 | Lean's own tests | 116 / 116 | 33 / 116 | 116 / 116 | 116 / 116 | 116 / 116 |
 
+![Eligible public goals proved and routes taken by the default tactic](goals.svg)
+
 Of the goals never used to develop the tactic, 104 lie in a file that also has a goal we used, and `certified_decide` proves 94 of these. It proves 30 of the 32 from other files.
 
 ## Replacement by project

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.Wrapper
-import CertiLean.Simulation.Concrete.Heap.ShapedCalls
+
+module
+
+public import CertiLean.EndToEnd.Closing.Join.Wrapper
+public import CertiLean.Simulation.Concrete.Heap.ShapedCalls
 
 /-!
 # A body with join points over a body with join points, under an entry premise
@@ -32,6 +35,8 @@ whose arguments have the parameter shapes of `g` and whose `y` has no shape is o
 Compiler IR → C refinement under the scope of the route of `g`, for every input, callee, shape context and
 body that the premises accept.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

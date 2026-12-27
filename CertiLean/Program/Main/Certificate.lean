@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Main.Statements
+module
+
+public import CertiLean.Program.Main.Statements
 
 /-!
 # The lowering certificate of generated `main`
@@ -24,6 +26,8 @@ function's parameters, body, calling convention, return type, parameter types an
 function type, and evaluate the wrapper's two literal-zero arguments against those
 parameter types.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMain
 

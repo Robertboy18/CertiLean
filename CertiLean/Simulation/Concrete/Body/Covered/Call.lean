@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.CallAt
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.CallAt
 
 /-!
 # The call check of a covered body at a call table, and covered modules of checked bodies
@@ -30,6 +32,8 @@ module gives the call check of a call table:
   check, is a `CoveredModule`, for all programs: one kernel check per body in place of a
   hand-built `CoveredRunReady` derivation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

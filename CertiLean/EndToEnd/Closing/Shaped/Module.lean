@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Module
-import CertiLean.EndToEnd.Closing.Shaped
+module
+
+public import CertiLean.EndToEnd.Closing.Module
+public import CertiLean.EndToEnd.Closing.Shaped
 
 /-!
 # The module route for a body with object `cases`, from the shaped validator
@@ -30,6 +32,8 @@ calls of `P`, from arguments with the parameter shapes of its shape context:
   header), with any call table over that function map, the Clight function of the input refines
   its body in the model of the closed calls of the members.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

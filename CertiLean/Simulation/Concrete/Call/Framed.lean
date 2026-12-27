@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.Switch
-import CertiLean.Simulation.Concrete.Data.Box
-import CertiLean.Simulation.Concrete.Data.Ctor
+module
+
+public import CertiLean.Simulation.Concrete.Cases.Switch
+public import CertiLean.Simulation.Concrete.Data.Box
+public import CertiLean.Simulation.Concrete.Data.Ctor
 
 /-!
 # Callee bodies that preserve the caller's blocks
@@ -52,6 +54,8 @@ The call step `LocatedRecursiveWith.callLet` (Call/Let.lean) runs the callee's `
 the caller's locals and the `reserved` blocks. `ClightCallRun.of_framedLocatedRecursive`
 (Call/Callee.lean) consumes the framed simulation of a callee body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

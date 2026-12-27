@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Release
 
-@[expose] public section
+public import CertiLean.Runtime.Release
 
 /-!
 # Ownership balance
@@ -16,6 +15,8 @@ The ownership invariant of the runtime model: counts of owned references, the
 `OwnershipBalanced` invariant and its preservation by release steps, and the
 transfer of ownership when reset releases constructor fields.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

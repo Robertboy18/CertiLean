@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Run.Reset
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
-import CertiLean.Source.Ownership.ReuseBody
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+public import CertiLean.Simulation.Concrete.Heap.Run.Reset
+public import CertiLean.Source.Ownership.ReuseBody
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The counted run of the stores of a reused cell
@@ -56,6 +60,8 @@ the new value into the cell of `t` and jumps with `jmp r t`: the code
 It holds for every program, every code that `storedFields` reads, every fact along it and every
 jump at its end.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

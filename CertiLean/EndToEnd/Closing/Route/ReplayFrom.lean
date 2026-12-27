@@ -1,7 +1,18 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.RunCells
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.RunCells
+
+/-!
+# Replaying filled cells
+
+A replay of ground static initializers supplies the cell runs required by a reader.
+-/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

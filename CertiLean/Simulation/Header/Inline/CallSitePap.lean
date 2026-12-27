@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Header.Inline.CallSiteOwned
+module
+
+public import CertiLean.Simulation.Header.Inline.CallSiteOwned
 
 /-!
 # The emitted partial application at a call site, for every arity and every fixed argument
@@ -46,6 +48,8 @@ and `n = k + 1` within `closureMaxArgs`. These are the per-statement steps of a 
 `CallsReturnOwned` route; the route builder that chains them for a generated function is not
 here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

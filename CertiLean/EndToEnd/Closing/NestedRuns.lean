@@ -3,13 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.ModuleAt
-import CertiLean.Contract.CodePointers
-import CertiLean.Contract.Counted.Run
-import CertiLean.Simulation.Header.Inline.CallSiteSteps
-import CertiLean.Simulation.Concrete.Body.Validate
-import CertiLean.Simulation.Concrete.Closure.CalleeRuns
-import CertiLean.Simulation.Concrete.Closure.NestedCalls
+
+module
+
+public import CertiLean.Contract.CodePointers
+public import CertiLean.Contract.Counted.Run
+public import CertiLean.EndToEnd.Closing.Closure.ModuleAt
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Simulation.Concrete.Closure.CalleeRuns
+public import CertiLean.Simulation.Concrete.Closure.NestedCalls
+public import CertiLean.Simulation.Header.Inline.CallSiteSteps
 
 /-!
 # The runs of the closures that a module builds, at every nesting depth
@@ -38,6 +41,8 @@ calls are at `depth`.
 The results hold for every program, module, family of runtimes with one trace and depth. Claim
 compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

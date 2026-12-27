@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Closure.ForwardRoots
-import CertiLean.EndToEnd.Closing.SpineLayout
-import CertiLean.EndToEnd.Closing.Closure.Accumulator
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Accumulator
+public import CertiLean.EndToEnd.Closing.Closure.ForwardRoots
+public import CertiLean.EndToEnd.Closing.SpineLayout
 
 /-! # Calling a wrapper with allocated arguments
 
@@ -11,6 +14,8 @@ Follow each spine back across the call to its source local. A scalar
 prefix can supply that local itself. No shape condition is imposed on
 fields outside the requested spines.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

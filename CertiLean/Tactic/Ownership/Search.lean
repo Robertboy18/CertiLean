@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Check
+module
+
+public import CertiLean.Source.Ownership.Check
 
 /-!
 # Computing an ownership witness
@@ -20,6 +22,8 @@ rejects it.
 The search is untrusted: `check` verifies its output. It keys states by `FVarId`; it does not
 compute dense numeric keys.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Ownership
 

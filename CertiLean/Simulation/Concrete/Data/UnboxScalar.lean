@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Scalar.Unbox
-import CertiLean.Simulation.Concrete.Data.ScalarProjCall
+module
+
+public import CertiLean.Contract.Scalar.Unbox
+public import CertiLean.Simulation.Concrete.Data.ScalarProjCall
 
 /-!
 # The bodies of the unboxes that read an object
@@ -22,6 +24,8 @@ these bodies do: on every block for which the contract admits the call, the gett
 runs, returns the number of the contract, and keeps every existing block. What is left to trust is
 the text of the four bodies.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

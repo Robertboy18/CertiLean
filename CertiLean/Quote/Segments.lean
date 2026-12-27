@@ -1,10 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-module
-public import CertiLean.Quote.LCNF
 
-@[expose] public section
+module
+
+public import CertiLean.Quote.LCNF
 
 /-!
 # Compiling long lists of closed quotations
@@ -19,6 +19,8 @@ The kernel sees only applications of constructors after unfolding
 `Thunk.get` and reducing the two lambdas. No append or traversal of the
 tails is needed.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Quote
 

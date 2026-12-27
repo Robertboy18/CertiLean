@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Claim.Fresh
-import CertiLean.Source.Claim.Image
+module
+
+public import CertiLean.Simulation.Claim.Fresh
+public import CertiLean.Source.Claim.Image
 
 /-!
 # The list layout as an object image
@@ -53,6 +55,8 @@ the depth `3` on.
 
 Proof scope: none by itself; an output representation and a result relation of total correctness.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

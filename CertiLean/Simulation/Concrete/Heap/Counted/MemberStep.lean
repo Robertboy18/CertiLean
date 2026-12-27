@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.RetainedSuffix
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.RetainedSuffix
 
 /-!
 # Framed counted steps with distinct source invariants
@@ -11,6 +14,8 @@ import CertiLean.Simulation.Concrete.Heap.RetainedSuffix
 A checked member application and a checked drop can each precede a separately
 certified continuation. The source invariants need not agree on either side.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

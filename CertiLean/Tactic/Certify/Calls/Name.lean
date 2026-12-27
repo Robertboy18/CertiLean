@@ -3,15 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.NameEq
-import CertiLean.Contract.StepsTo
-import CertiLean.Contract.String.Hash
-import CertiLean.Simulation.Concrete.Data.ReleaseFields
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
-import CertiLean.Source.Claim.NameCall
-import CertiLean.Contract.Certify.StringCall
-import CertiLean.Contract.Exact.String
-import CertiLean.Tactic.Certify.Table.Closing
+
+module
+
+public import CertiLean.Contract.Certify.StringCall
+public import CertiLean.Contract.Exact.String
+public import CertiLean.Contract.NameEq
+public import CertiLean.Contract.StepsTo
+public import CertiLean.Contract.String.Hash
+public import CertiLean.Simulation.Concrete.Data.ReleaseFields
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+public import CertiLean.Source.Claim.NameCall
+public import CertiLean.Tactic.Certify.Table.Closing
 
 /-!
 # The names of the source heap in memory, and the calls of the functions on them
@@ -33,6 +36,8 @@ import CertiLean.Tactic.Certify.Table.Closing
 All results hold for every related world, source state and memory, every name, every function for the
 hash words and every reading of the strings (`ObjectReading`).
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

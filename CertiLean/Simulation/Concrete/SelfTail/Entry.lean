@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.SelfTail.Closed
+module
+
+public import CertiLean.Simulation.Concrete.SelfTail.Closed
 
 /-!
 # The call of a self tail recursive generated function
@@ -20,6 +22,8 @@ module (`SelfTailFunction.closedRecursive`):
   parameter types, the call of the Clight function takes Clight1 steps to a state related to the
   result of the body from the frame of the bound parameters.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

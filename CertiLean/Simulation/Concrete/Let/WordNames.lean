@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Let.Edge
-import CertiLean.Simulation.Names
+module
+
+public import CertiLean.Simulation.Concrete.Let.Edge
+public import CertiLean.Simulation.Names
 
 /-! The word-literal wrapper is absent from generated function locals. -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.LiteralFunctionNames
 

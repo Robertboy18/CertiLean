@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Exact.Promises
-import CertiLean.Contract.Others
+module
+
+public import CertiLean.Contract.Exact.Promises
+public import CertiLean.Contract.Others
 
 /-!
 # Rules with one outcome: the changes of other threads
@@ -14,6 +16,8 @@ A change of another thread is a step on the memory (`Contract.Moves`), at the bl
 are given it leaves one memory (`Moves.functional`), unless it makes a new tree of objects: then the blocks that no
 address names, and the bytes that an object leaves open, can differ.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

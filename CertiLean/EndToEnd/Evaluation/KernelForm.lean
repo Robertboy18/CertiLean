@@ -4,9 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.Phases
-import CertiLean.ToClight.KernelForm
-import CertiLean.ToClight.Ready.OnePass
+module
+
+public import CertiLean.EndToEnd.Evaluation.Phases
+public import CertiLean.ToClight.KernelForm
+public import CertiLean.ToClight.Ready.OnePass
+
+import all CertiLean.EndToEnd.Evaluation.Reuse
+import all CertiLean.ToClight.KernelForm
 
 /-!
 # The evaluation, in the form that the kernel evaluates
@@ -26,6 +31,8 @@ The kernel checks the equation of a certificate, `evaluate cfg r = .ok e`, as `e
 forms: `FunctionSectionReadiness.checkOnce`, `evaluateFunctionsInKernel`, `initializationTextInKernel`, `buildInKernel`
 and `lowerWithDefinitionsInKernel`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

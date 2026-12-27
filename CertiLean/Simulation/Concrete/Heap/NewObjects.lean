@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Heap.NewObject
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.NewObject
 
 /-! # The new objects of one call
 
@@ -16,6 +19,8 @@ blocks all at once, and the objects then enter the heap at this world and at the
 
 All results hold for every world, state, memory and tie with the laws `KeepsJumpUp` and `KeepsInsert`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

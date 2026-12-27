@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Nat.BitwiseDefinitions
-import CertiLean.Contract.Rows.Nat.ArithBig
+module
+
+public import CertiLean.Contract.Rows.Nat.ArithBig
+public import CertiLean.Runtime.Header.Inline.Nat.BitwiseDefinitions
 
 /-!
 # `lean_nat_land` and `lean_nat_lor`: the small path and the calls under the contracts
@@ -36,6 +38,8 @@ memory there exists a final memory preserving its existing blocks such that, for
 some finite execution returns the stated value to `continuation.callContinuation` in that final
 memory. Nothing is said about the other executions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatBitwise
 

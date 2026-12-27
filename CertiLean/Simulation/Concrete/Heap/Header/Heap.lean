@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.Release
-import CertiLean.Simulation.Concrete.Data.Release
-import CertiLean.Simulation.Concrete.Heap.Tracked
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.Release
+public import CertiLean.Simulation.Concrete.Data.Release
+public import CertiLean.Simulation.Concrete.Heap.Tracked
 
 /-!
 # The header tag of every heap object
@@ -59,6 +62,8 @@ law of the line's predicate of the world, the source state and the memory) and t
 run of that callee when it is part of an entry premise (`ObjectTagCalleeRuns.of_others`); the
 routes of the checker still pass the constructor premise of the callee run.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

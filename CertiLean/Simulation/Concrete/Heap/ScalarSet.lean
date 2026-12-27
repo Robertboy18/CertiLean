@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.Framed
-import CertiLean.Simulation.Concrete.Data.ScalarSetInternal
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Framed
+public import CertiLean.Simulation.Concrete.Data.ScalarSetInternal
 
 /-!
 # Framed scalar and `size_t` field setters
@@ -40,6 +43,8 @@ module proves the constructor step and the setter chain in that form.
   composed, so a framed simulation of the code after the front setter chain
   (`ScalarSetChain.strip x code`) gives one of `let x := ctor info arguments; code`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

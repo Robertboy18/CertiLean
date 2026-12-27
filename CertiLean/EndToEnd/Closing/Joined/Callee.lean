@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Callee
-import CertiLean.EndToEnd.Closing.Joins
-import CertiLean.Simulation.Concrete.Jump.Module
+
+module
+
+public import CertiLean.EndToEnd.Closing.Callee
+public import CertiLean.EndToEnd.Closing.Joins
+public import CertiLean.Simulation.Concrete.Jump.Module
 
 /-!
 # The callee of a declaration whose body may declare join points
@@ -60,6 +63,8 @@ whose body may declare join points:
   `Closing.Input.JoinStepsReady.callRefines_unfiltered`: the same with the LP64 certificates,
   for an input that is not filtered and has no inline closure.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

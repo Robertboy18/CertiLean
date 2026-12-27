@@ -4,19 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ReplayArrayList
-import CertiLean.Contract.Array.Pop
-import CertiLean.Contract.Array.PushCopy
-import CertiLean.Contract.Array.Set
-import CertiLean.Contract.Array.Swap
-import CertiLean.Contract.Array.Replicate
-import CertiLean.Contract.Array.Size
-import CertiLean.Contract.Array.Get
+module
+
+public import CertiLean.Contract.Array.Get
+public import CertiLean.Contract.Array.Pop
+public import CertiLean.Contract.Array.PushCopy
+public import CertiLean.Contract.Array.Replicate
+public import CertiLean.Contract.Array.Set
+public import CertiLean.Contract.Array.Size
+public import CertiLean.Contract.Array.Swap
+public import CertiLean.EndToEnd.ReplayArrayList
 
 /-! # Checked array calls in closed Clight executions
 
 Use the same contracts as the array route. The checker reads the current header and
 bounds from memory on each call, including after a push. -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Replay
 
@@ -404,7 +408,7 @@ private def pushStep : Mutation := fun m b n c rc args => do
   return (.pointer m.nextBlock Offset.zero, ← arrayPushStores mem m.nextBlock n x)
 
 /-- The runtime operation used by replay for pushes. -/
-def pushArray : Operation := mutation pushStep
+@[no_expose] def pushArray : Operation := mutation pushStep
 
 /-- For every exclusive represented array, either branch of the replayed push
 implements list append. The element representation must survive the memory change. -/
@@ -492,7 +496,7 @@ private def setStep (raw : Bool) : Mutation := fun m b n _ rc args => do
 `lean_array_uget`; any other `ef` is passed to `byteArrayOperation`. Pop, swap and the two sets
 are checked only on arrays with reference count 1, and pop and the sets only when the dropped
 slot holds a scalar (or, for pop, the array is empty). -/
-def arrayOperation (ef : Clight.ExternalFunction) : Option Operation :=
+@[no_expose] def arrayOperation (ef : Clight.ExternalFunction) : Option Operation :=
   if ef = arrayEmptyEntry.external then some emptyArray
   else if ef = arrayToListExternal then some arrayToListAny
   else if ef = arrayConversionExternal "lean_array_mk" then some fromList

@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
 
 /-!
 # The LCNF result types of number calls
@@ -9,6 +12,8 @@ import CertiLean.Simulation.Concrete.Body.ArrayCheck
 The bounded conversions, hashes and platform flags return a word. Each other operation
 returns a tagged value or a pointer to a fresh MPZ object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.ScalarKind
 

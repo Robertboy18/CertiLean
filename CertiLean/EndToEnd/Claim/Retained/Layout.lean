@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ImageRetain
-import CertiLean.EndToEnd.Closing.Counted.Trees
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Trees
+public import CertiLean.Source.Claim.ImageRetain
 
 /-!
 # Object images as argument trees
@@ -21,6 +24,8 @@ at `n + 1` are buildable at `n`.
   `ArgumentTree.layoutAll` gives for their trees from any source state read back with
   `Image.read? depth` in the final state of the layout as `fields`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

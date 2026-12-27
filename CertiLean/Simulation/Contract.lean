@@ -4,10 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.Row
-import CertiLean.Simulation.Concrete.Layers.Union
-import CertiLean.Simulation.Concrete.State
-import CertiLean.Source.Model
+module
+
+public import CertiLean.Simulation.Concrete.Layers.Union
+public import CertiLean.Simulation.Concrete.State
+public import CertiLean.Simulation.Contract.Row
+public import CertiLean.Source.Model
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
 
 /-!
 # Contracts for C runtime functions
@@ -81,6 +86,8 @@ the rules are contracts, not transcriptions. Each states the comparison of the r
 numbers on normalized arguments: an MPZ object of a `Nat` holds a value of at least `2^63`, the
 bound `natOf` checks, as `Source.Readback.natOf?` does.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

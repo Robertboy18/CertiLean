@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Warm.Reach
-import CertiLean.Tactic.Certify.Once.InitObjectNested
+module
+
+public meta import CertiLean.EndToEnd.Closing.Warm.Reach
+
+public import CertiLean.EndToEnd.Closing.Warm.Reach
+public import CertiLean.Tactic.Certify.Once.InitObjectNested
 
 /-!
 # The initializer of an object once cell that reads ground statics, in certify
@@ -32,6 +36,8 @@ and reads of these statics (`EndToEnd.constructorsCheck` over their names), cert
 These hold for every closed term whose body the line route, the ground route's body validation and
 `constructorsCheck` take; the pinned test is an example.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Frame
-import CertiLean.Simulation.Concrete.Data.Runtime
-import CertiLean.Simulation.Concrete.Layers.Closure
-import CertiLean.Simulation.Concrete.Body.GroundPersistent
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Frame
+public import CertiLean.Simulation.Concrete.Body.GroundPersistent
+public import CertiLean.Simulation.Concrete.Data.Runtime
+public import CertiLean.Simulation.Concrete.Layers.Closure
 
 /-!
 # The read-only blocks across a Clight run
@@ -37,6 +39,8 @@ statics in the initial memory.
   block of a read-only global variable, and so of a `const` global definition of the translation
   unit of a certificate, has no writable byte (`Genv.init_mem` drops its permission to readable).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

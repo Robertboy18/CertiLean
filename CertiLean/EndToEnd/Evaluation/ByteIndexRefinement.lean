@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.ByteIndexSource
-import CertiLean.EndToEnd.FramedByteRefinement
+module
+
+public import CertiLean.EndToEnd.Evaluation.ByteIndexSource
+public import CertiLean.EndToEnd.FramedByteRefinement
 
 /-! # Refinement of the byte-index caller
 
@@ -14,6 +16,8 @@ of the recorded declaration, for every primitive interface satisfying `Source.Mo
 (the box, tag read and release laws on bytes). Its premises are the `Candidate.Checked` checks and
 the `SourceBody` shape of the declaration. It is not a refinement for arbitrary primitives.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ByteIndex
 

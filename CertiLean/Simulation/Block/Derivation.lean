@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Edge
+module
+
+public import CertiLean.Simulation.Block.Edge
 
 /-!
 # Recursive derivations of basic-block simulations
@@ -19,6 +21,8 @@ decision made by the emitter.
 
 `RecursiveBasicBlockSimulation` packages a simulation with its derivation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RecursiveSimulation
 

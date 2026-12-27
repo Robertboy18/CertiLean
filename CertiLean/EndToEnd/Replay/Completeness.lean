@@ -1,8 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.ReplayStack
-import CertiLean.Source.Decide
+
+module
+
+public import CertiLean.EndToEnd.ReplayStack
+public import CertiLean.Source.Decide
+
+import all CertiLean.Contract.Replay
+import all CertiLean.Contract.Replay.Step
 
 /-!
 # Exact coverage of closed Clight replay
@@ -12,6 +18,8 @@ external calls and builtins are supported. Internal steps follow from
 Clight semantics. A total correctness source proof supplies termination and identifies
 the answer. Each runtime call can require a different finite budget.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Replay
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

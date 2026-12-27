@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Once.Read
+module
+
+public import CertiLean.Simulation.Concrete.Body.Once.Read
 
 /-!
 # Once cells with their initializers: the source reads of cold and warm cells
@@ -34,6 +36,8 @@ object, that run allocates. This module answers both reads, at a fixed table of 
   leaves the state unchanged and returns the stored value: the `reads` premise of the once read
   step `LocatedRecursiveWith.onceReadLet_of_call` at `typed := (GeneratedValueType · type)`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

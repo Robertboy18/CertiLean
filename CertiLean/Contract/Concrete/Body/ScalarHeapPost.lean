@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Route
-import CertiLean.Simulation.Concrete.Body.Scalar.FreeRun
-import CertiLean.Simulation.Concrete.Body.Scalar.Member
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Scalar.FreeRun
+public import CertiLean.Simulation.Concrete.Body.Scalar.Member
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
+public import CertiLean.Simulation.Contract.Route
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The scalar heap relation after a step
@@ -47,6 +52,8 @@ the premise `kept` of `ScalarShapedReadyWith.memberLetCall`.
 claim `refines` of `BodyModule.checkMemberLet_sound` (Body/Scalar/Member.lean). All results hold
 for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

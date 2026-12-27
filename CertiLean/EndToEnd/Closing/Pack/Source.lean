@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Ownership.MarkTotal
-import CertiLean.EndToEnd.Closing.ForwardedInitializer
-import CertiLean.Source.Readback
+
+module
+
+public import CertiLean.EndToEnd.Closing.ForwardedInitializer
+public import CertiLean.Source.Ownership.MarkTotal
+public import CertiLean.Source.Readback
 
 /-! # Evaluating constructor-building initializers
 
@@ -24,6 +27,8 @@ that each successful evaluation is a source execution in `machine P stored` that
 `buildWith` are their cases for a heap address. `Sound`, `evaluate`, `run?` and their theorems are the
 case `scalars := false`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

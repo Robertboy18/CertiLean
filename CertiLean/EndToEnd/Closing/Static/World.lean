@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Base.ListPositions
-import CertiLean.EndToEnd.Closing.Closure.HeapPlaced
-import CertiLean.EndToEnd.Closing.Static.Held
-import CertiLean.Program.Ground.Source
+
+module
+
+public import CertiLean.Base.ListPositions
+public import CertiLean.EndToEnd.Closing.Closure.HeapPlaced
+public import CertiLean.EndToEnd.Closing.Static.Held
+public import CertiLean.Program.Ground.Source
 
 /-!
 # The initial memory of a program holds every static object
@@ -37,6 +40,8 @@ boxed words among them), arrays, closures and byte arrays, each with the statics
 All results hold for every program. The tie of the counted route at such a world is in
 `CertiLean.EndToEnd.Closing.Static.Tie`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

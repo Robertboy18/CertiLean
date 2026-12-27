@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Rebase
-import CertiLean.Impure.Scope
-import CertiLean.Simulation.Concrete.Call.Framed
-import CertiLean.Simulation.Concrete.Call.Module
-import CertiLean.Simulation.Concrete.Call.Present
-import CertiLean.Simulation.Concrete.RootEntry
-import CertiLean.Simulation.Entry.Ordinary
+module
+
+public import CertiLean.CompCert.V318.Semantics.Rebase
+public import CertiLean.Impure.Scope
+public import CertiLean.Simulation.Concrete.Call.Framed
+public import CertiLean.Simulation.Concrete.Call.Module
+public import CertiLean.Simulation.Concrete.Call.Present
+public import CertiLean.Simulation.Concrete.RootEntry
+public import CertiLean.Simulation.Entry.Ordinary
 
 /-!
 # The internal call of a generated function, from its body simulation
@@ -69,6 +71,8 @@ call relation contained in the closed calls of `P` whose calls refine), the bodi
 (`BodiesRefine`). The arguments of a call have the LCNF parameter types (`ParametersTyped`), so
 binding them keeps the entry state typed (`SourceStateTyped.of_bindParams`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Init.Placed
-import CertiLean.Simulation.Init.DirectInitialize
-import CertiLean.CompCert.V318.Semantics.Unrebase
+
+module
+
+public import CertiLean.CompCert.V318.Semantics.Unrebase
+public import CertiLean.EndToEnd.Closing.Init.Placed
+public import CertiLean.Simulation.Init.DirectInitialize
 
 /-!
 # A direct initialization of a static, run
@@ -31,6 +34,8 @@ statement with the sequence of initializer runs of `Init/Placed.lean`, for every
   the reserved blocks of the memory of the sequence, with no placement premise
   (`InitializedCallRefines`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

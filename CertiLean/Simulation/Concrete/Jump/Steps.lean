@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Warm
-import CertiLean.Simulation.Concrete.Jump.Nested
+module
+
+public import CertiLean.Simulation.Concrete.Call.Warm
+public import CertiLean.Simulation.Concrete.Jump.Nested
 
 /-!
 # Box and constructor `let`s in bodies with join points
@@ -27,6 +29,8 @@ frame (`ClightCallRun`), with the identity head.
 
 Compiler IR → C refinement, for every program and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

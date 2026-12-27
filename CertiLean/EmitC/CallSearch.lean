@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Surface
+module
+
+public import CertiLean.EmitC.Surface
 
 /-! # Short-circuit search for direct calls in typed C -/
+
+public section
 
 namespace CertiLean.EmitC.Surface
 

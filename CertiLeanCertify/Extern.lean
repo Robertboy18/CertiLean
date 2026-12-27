@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Certify
-import CertiLeanCertify.Context
+module
+
+public import CertiLean.Tactic.Certify.Certify
+public import CertiLeanCertify.Context
 
 /-!
 # The header and extern checks of `lake exe certify`
@@ -30,6 +32,8 @@ module and the functions of `lean.h` its C calls:
 
 These are programs of the binary, not theorems: nothing here is proved.
 -/
+
+public meta section
 
 open Lean Elab
 open CertiLean.EndToEnd

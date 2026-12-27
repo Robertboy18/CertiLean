@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.SelfTail.BufferedPass
-import CertiLean.Simulation.Concrete.SelfTail.Let
+module
+
+public import CertiLean.Simulation.Concrete.SelfTail.BufferedPass
+public import CertiLean.Simulation.Concrete.SelfTail.Let
+
+import all CertiLean.Simulation.Locals.Params
 
 /-!
 # Concrete buffered self tail calls: the frame after the assignments
@@ -28,6 +32,8 @@ program:
   changed pairs, and the variables of the function.
 -/
 
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean
@@ -40,7 +46,7 @@ open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.Simulation
 
 /-- A lowering step that keeps every local binding keeps a jump destination. -/
-def AllocationJumpDestination.rebaseLoweringStatePreserving
+@[no_expose] def AllocationJumpDestination.rebaseLoweringStatePreserving
     {directContext : Direct.Context}
     {function : Clight.Function}
     {initialLoweringState finalLoweringState : ToClight.State}

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.DeadLocals
-import CertiLean.Simulation.Ownership.ResetDelete
-import CertiLean.Source.Ownership.ResetReuse
+
+module
+
+public import CertiLean.Simulation.Ownership.ResetDelete
+public import CertiLean.Source.Ownership.DeadLocals
+public import CertiLean.Source.Ownership.ResetReuse
 
 /-!
 # The lift at the entry of a `resetjp` whose body deletes the token
@@ -38,6 +41,8 @@ owned lift from every counted state with `Tracks`, `Backed` and present children
   lift with owned results (`JumpsReady true`); `checkCodeWithFuel_resetJoin_delete` gives the
   check of `body` that it needs.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

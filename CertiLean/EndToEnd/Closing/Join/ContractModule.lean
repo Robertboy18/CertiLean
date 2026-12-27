@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.ContractMembers
-import CertiLean.EndToEnd.Closing.Scalar.Member
-import CertiLean.Simulation.Concrete.Heap.ShapeJoins
+
+module
+
+public import CertiLean.EndToEnd.Closing.Join.ContractMembers
+public import CertiLean.EndToEnd.Closing.Scalar.Member
+public import CertiLean.Simulation.Concrete.Heap.ShapeJoins
 
 /-!
 # The contract route of a module of inputs with join points, at the kernel's checks
@@ -33,6 +36,8 @@ Compiler IR → C refinement under the contract scope, for every input, module, 
 shape context, claim context, list of links, selection, call tables and body that the checks
 accept.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

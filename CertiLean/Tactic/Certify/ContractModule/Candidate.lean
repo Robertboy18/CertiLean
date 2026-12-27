@@ -4,14 +4,19 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Rows.IntBuilderReached
-import CertiLean.Tactic.Rows.Contract
-import CertiLean.EndToEnd.Rows.NatArithDropsReads
-import CertiLean.Tactic.Certify.Array.Header
-import CertiLean.Tactic.Certify.SelfTail
-import CertiLean.Tactic.Certify.ReleasedRoute
-import CertiLean.Tactic.Certify.Contract.OnceShaped
-import CertiLean.Contract.Rows.Nat.CallDropsModule
+module
+
+public meta import CertiLean.Contract.Concrete.Heap.IntBuilderSite
+public meta import CertiLean.EndToEnd.Rows.NatArithDropsReads
+
+public import CertiLean.Contract.Rows.Nat.CallDropsModule
+public import CertiLean.EndToEnd.Rows.IntBuilderReached
+public import CertiLean.EndToEnd.Rows.NatArithDropsReads
+public import CertiLean.Tactic.Certify.Array.Header
+public import CertiLean.Tactic.Certify.Contract.OnceShaped
+public import CertiLean.Tactic.Certify.ReleasedRoute
+public import CertiLean.Tactic.Certify.SelfTail
+public import CertiLean.Tactic.Rows.Contract
 
 /-!
 # The candidates of the contract module route
@@ -20,6 +25,8 @@ Which bodies the contract module route (`Tactic.Certify.ContractModule`) may tak
 count steps, the reads and the self calls of the members, and `candidate`. They run in the compiler and prove
 nothing; the kernel checks the certificates of the route.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ContractModule
 

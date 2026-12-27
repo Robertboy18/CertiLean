@@ -1,6 +1,6 @@
 {
   "witness_targets": [
-    "Asm/README.md",
+    "packages/Asm/README.md",
     "retains \\*\\*(\\d+) distinct Init and Std witness targets"
   ],
   "worked_examples": [

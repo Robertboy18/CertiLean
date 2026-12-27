@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Calls
-import CertiLean.Tactic.Certify.Instruction.Rows
+module
+
+public meta import CertiLean.Tactic.Certify.Instruction.Rows
+
+public import CertiLean.Tactic.Certify.Calls
+public import CertiLean.Tactic.Certify.Instruction.Rows
 
 /-!
 # The instruction nodes of the call route
@@ -27,6 +31,8 @@ An instruction node has no link (`Calls.headerLinks`): the line and callee route
 (`Calls.lineHeaders`) do not take it, since its call is an instruction of the body, not a call of a
 Lean function through `standardExtern`.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Calls
 

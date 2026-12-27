@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Route.Nodes
-import CertiLean.Simulation.Concrete.Heap.Decrement.Call
-import CertiLean.Simulation.Concrete.Jump.Data
+
+module
+
+public import CertiLean.Contract.Route.Nodes
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Call
+public import CertiLean.Simulation.Concrete.Jump.Data
 
 /-!
 # Unpacking scalar fields while a constructor is being filled
@@ -15,6 +18,8 @@ The object is absent from the full scalar relation until its setters finish. The
 of an unbox preserve every field already set. A successful unpack of a `UInt8`, `UInt16` or `UInt32`
 also proves that its operand is a tagged word, so dropping the box cannot release a heap object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

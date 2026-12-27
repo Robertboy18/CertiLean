@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Diagnostics
-import CertiLean.Tactic.Certify.JoinedModule
-import CertiLean.EndToEnd.Closing.Joined.Header
+
+module
+
+public import CertiLean.EndToEnd.Closing.Joined.Header
+public import CertiLean.Tactic.Certify.Diagnostics
+public import CertiLean.Tactic.Certify.JoinedModule
 
 /-!
 # The join route with projections at the inline-closure header
@@ -27,6 +30,8 @@ inline header, which only the profile `BodyProfile.header` of that header has.
   `let` check `joinStepCheck`, and the claim `ModuleCallRefinesAt` of
   `Closing.Input.CalleeEntryReady.joinDataRefine_header` with its docstring.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.JoinData
 

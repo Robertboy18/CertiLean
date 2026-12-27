@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.ObjectIndex
+module
+
+public import CertiLean.EndToEnd.Evaluation.ObjectIndex
 
 /-! # Object-index callers with leading ignored parameters
 
@@ -16,6 +18,8 @@ records the caller layout, the lookups and a body that returns `getObjTagNat` of
 parameter; `Prepared.PrefixClosure.refines` proves `ShapedModuleCallRefines` at the source-model
 primitives `Source.Model.prims` and the empty module, for every shape context.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ObjectIndex
 

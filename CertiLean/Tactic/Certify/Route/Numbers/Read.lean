@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Route.Numbers.Body
-import CertiLean.EndToEnd.Closing.Line
-import CertiLean.Contract.OnceModule
+
+module
+
+public import CertiLean.Contract.OnceModule
+public import CertiLean.EndToEnd.Closing.Line
+public import CertiLean.Tactic.Certify.Route.Numbers.Body
 
 /-! # Reading an earlier number and casting it
 
@@ -11,6 +14,8 @@ The first let of a conversion initializer reads a cell already filled by
 the preceding steps. Its type, value, slot and initialization state all
 come from the same once table used for the source replay.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit.Cast
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.EndToEnd.Closing.Joined.Calls
-import CertiLean.Simulation.Concrete.Jump.Reads
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground
+public import CertiLean.EndToEnd.Closing.Joined.Calls
+public import CertiLean.Simulation.Concrete.Jump.Reads
 
 /-!
 # Bodies with join points, calls and closed static reads
@@ -30,6 +33,8 @@ the premise `StaticValues.PlacedAt` of the caller world.
 Compiler IR → C refinement under the premise `StaticValues.PlacedAt` of the caller world, for every
 declaration, profile, call table and value of the statics.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

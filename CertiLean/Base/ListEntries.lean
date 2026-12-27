@@ -5,10 +5,10 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean.Elab.Tactic.BuiltinTactic
+
 public meta import Lean.Elab.Tactic.BuiltinTactic
 
-@[expose] public meta section
+public import Lean.Elab.Tactic.BuiltinTactic
 
 /-!
 # Selecting the entries of a list literal by position
@@ -33,6 +33,8 @@ string, and its equation with the formula is a separate theorem, proved by `rfl`
 (definitionally), with `l[i]? = some a` by `rfl`: the proof term reduces `l` up to its entry `i` and meets `a` there,
 so for a list built by `entries_except%` the membership proof decides no test of the entries either.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.ListEntries
 

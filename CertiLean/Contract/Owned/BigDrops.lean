@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Owned.BigCalls
+module
+
+public import CertiLean.Contract.Owned.BigCalls
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Owned locals beside big numbers at the premises of the drops route
@@ -35,6 +39,8 @@ the body:
 
 All hold for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

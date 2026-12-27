@@ -3,8 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Nat.AbsRoute
-import CertiLean.Contract.Rows.Int.ArithCounted
+
+module
+
+public import CertiLean.Contract.Rows.Int.ArithCounted
+public import CertiLean.Contract.Rows.Nat.AbsRoute
+
+import all CertiLean.EndToEnd.Config
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The counted route of a body that calls `Int.natAbs`
@@ -36,6 +44,8 @@ and every selection of the `Int` arithmetic of `lean.h` beside it:
   program of an input from the lookups of its lowered unit, and the body profile at
   `EndToEnd.natAbsRuntime`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatAbs
 

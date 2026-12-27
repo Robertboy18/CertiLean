@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.ExternLink
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+module
+
+public import CertiLean.Simulation.Concrete.Call.ExternLink
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
 
 /-!
 # Counted calls of the header-row externs and the narrow conversions
@@ -33,6 +35,8 @@ counted runs at every headroom:
 
 All results are operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Header
 

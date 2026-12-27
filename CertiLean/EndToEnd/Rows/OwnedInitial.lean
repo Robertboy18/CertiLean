@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Rows.DropsInitial
-import CertiLean.Contract.Counted.OwnedClaim
+
+module
+
+public import CertiLean.Contract.Counted.OwnedClaim
+public import CertiLean.EndToEnd.Rows.DropsInitial
 
 /-!
 # The owned-flow claim of a module from the initial memory
@@ -21,6 +24,8 @@ frame (`OwnedFlow.callPre_of_empty`); no parameter has an object type
 (`Closing.Input.ContractModuleCallRefinesOnPrims.ownedInitialRuns`). It holds for every program,
 module, function, declaration and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

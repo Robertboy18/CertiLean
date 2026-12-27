@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import Lean.Meta.Tactic.Simp
+
+module
+
+public import Lean.Meta.Tactic.Simp
 
 /-!
 # Products and quotients by a power of two
@@ -21,6 +24,8 @@ proof.
   `nat_div_two_pow` for `Nat`.
 * `shiftStep`: the step of `simp` that rewrites by them.
 -/
+
+public section
 
 namespace CertiLean.PowerOfTwo
 

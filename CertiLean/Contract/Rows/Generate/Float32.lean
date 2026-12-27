@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.Basic
-import CertiLean.Contract.Rows.Generate.Float
+module
+
+public meta import CertiLean.Contract.Rows.Generate.Float
+public meta import Lean
+
+public import CertiLean.Contract.Rows.Generate.Float
+public import CertiLean.Simulation.Rows.Basic
 
 /-!
 # The conversions to `float`, generated from the words
@@ -35,6 +40,8 @@ The module imports `Contract.Rows.Generate.Float` and `Simulation.Rows.Basic`, w
 `header_computes` the generated proofs run: the generated declarations name their other constants
 by their full names, which the modules that run the command import (`CertiLean.Contract.Rows.LeanFloat32`).
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Header.Generate
 
@@ -114,7 +121,7 @@ def Signed.float32Link (s : Signed) : MacroM Command := do
         ← `(by
           show ($ofInt _).toBits = ($ofInt ($(s.const "toInt") $a)).toBits
           rw [$lemma:ident]))
-    | _ => pure (bits, ← `(rfl))
+    | _ => pure (bits, ← `(by rfl))
   let text := if s.bits.bits < 32 then
       s!"`FloatFormat.ofWord .signed` of the sign extension of the bits of `a` is the bits of \
         `{s.type}.toFloat32 a`."

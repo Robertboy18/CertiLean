@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.Body
-import CertiLean.Simulation.Concrete.StraightLine.Check
+module
+
+public import CertiLean.Simulation.Concrete.Cases.Body
+public import CertiLean.Simulation.Concrete.StraightLine.Check
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Deciding the shape of bodies with ifs and switches on bytes
@@ -22,6 +26,8 @@ no two strings. `CasesLineReady.of_check` shows it
 sound: whether a block becomes a C `if` or a C `switch`
 (`caseAlternativesUseSwitch`) selects the constructor of the certificate.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

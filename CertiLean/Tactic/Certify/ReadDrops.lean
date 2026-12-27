@@ -1,9 +1,14 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
-import CertiLean.Contract.Counted.ReadModule
-import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
-import CertiLean.EndToEnd.Certify.ReadTie
+
+module
+
+public import CertiLean.Contract.Counted.ReadModule
+public import CertiLean.EndToEnd.Certify.ReadTie
+public import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
 
 /-! # Checked modules of external reads and owned releases -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

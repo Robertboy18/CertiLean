@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.Call
-import CertiLean.Simulation.Concrete.Body.Covered.Read
-import CertiLean.Simulation.Concrete.Body.PersistentRead
-import CertiLean.Simulation.Concrete.Heap.Covered.ReadImage
-import CertiLean.Simulation.Concrete.Heap.PersistentReadModule
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Call
+public import CertiLean.Simulation.Concrete.Body.Covered.Read
+public import CertiLean.Simulation.Concrete.Body.PersistentRead
+public import CertiLean.Simulation.Concrete.Heap.Covered.ReadImage
+public import CertiLean.Simulation.Concrete.Heap.PersistentReadModule
 
 /-!
 # Modules whose bodies pass a read check
@@ -31,6 +33,8 @@ reads of the tables of their call table, borrowed (`checkCoveredReads`) or owned
   `above` places the tables, has signatures that make it a `ReadModule persistent above`
   (`CountedSignature.exists_of_callees`, `BodyModule.coveredCallsChecked`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.String
-import CertiLean.Simulation.Concrete.Layers
+module
+
+public import CertiLean.Runtime.Concrete.String
+public import CertiLean.Simulation.Concrete.Layers
 
 /-!
 # `lean_mk_string_unchecked` on a generated literal
@@ -24,6 +26,8 @@ These are statements about the model in CompCert's memory model. Its allocation 
 the machine code of `lean_mk_string_unchecked` refines `stringAllocationMemory` is an open
 obligation (the module documentation of `CertiLean/Runtime/Concrete/String.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

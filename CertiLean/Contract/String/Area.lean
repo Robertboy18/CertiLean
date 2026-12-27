@@ -2,8 +2,11 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.PayloadPart
-import CertiLean.Simulation.Claim.Fresh
+
+module
+
+public import CertiLean.Contract.PayloadPart
+public import CertiLean.Simulation.Claim.Fresh
 
 /-! # Space available in counted string objects
 
@@ -11,6 +14,8 @@ A string read only uses a lower bound on the capacity. A write also needs to kno
 whether the existing block has room. Keep the actual capacity and write permissions
 through changes of reference count.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

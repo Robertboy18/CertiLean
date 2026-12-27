@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Jump.Progress
+module
+
+public import CertiLean.Simulation.Jump.Progress
 
 /-!
 # The buffered self-tail call
@@ -27,6 +29,8 @@ reads. `BufferedTailCopyExecution`, `BufferedTailCopyHeadResources` and
 last directly from a validated impure declaration. The module ends with projections of
 `RefinedJumpAssignmentExecution`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 
@@ -1448,7 +1452,7 @@ noncomputable def
 Forget the runtime relation while retaining the exact generated assignment
 list, checked lowering, and Clight execution.
 -/
-noncomputable def RefinedJumpAssignmentExecution.targetExecution
+@[no_expose] noncomputable def RefinedJumpAssignmentExecution.targetExecution
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}

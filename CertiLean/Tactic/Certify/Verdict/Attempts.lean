@@ -4,16 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.Verdict.Steps
-import CertiLean.Tactic.Certify.Table.Module
-import CertiLean.Tactic.Certify.NestedCells
-import CertiLean.Tactic.Certify.Shaped.Table
-import CertiLean.Tactic.Certify.Covered.ReadRoute
-import CertiLean.Tactic.Certify.Covered.JoinsWrapperRoute
-import CertiLean.Tactic.Certify.Counted.Members
-import CertiLean.Tactic.Certify.KeptMembers
-import CertiLean.Tactic.Certify.Retained
+module
+
+public import CertiLean.Tactic.Certify.Counted.Members
+public import CertiLean.Tactic.Certify.Covered.JoinsWrapperRoute
+public import CertiLean.Tactic.Certify.Covered.ReadRoute
+public import CertiLean.Tactic.Certify.KeptMembers
+public import CertiLean.Tactic.Certify.NestedCells
+public import CertiLean.Tactic.Certify.Retained
+public import CertiLean.Tactic.Certify.Shaped.Table
+public import CertiLean.Tactic.Certify.Table.Module
+public import CertiLean.Tactic.Certify.Verdict.State
+public import CertiLean.Tactic.Certify.Verdict.Steps
 
 /-!
 # The module, contract, counted, covered, shaped and array routes of the decision
@@ -22,6 +24,8 @@ import CertiLean.Tactic.Certify.Retained
 routes, and `Attempts.record?` takes the claim of the first that certifies it into the progress of the
 decision. It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

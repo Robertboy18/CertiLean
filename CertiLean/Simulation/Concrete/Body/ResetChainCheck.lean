@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.JoinsFacts
-import CertiLean.Simulation.Concrete.Body.HolderReadsCheck
-import CertiLean.Simulation.Concrete.Body.HolderScalarReadsCheck
-import CertiLean.Simulation.Concrete.Body.ResetCallsCheck
-import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
-import CertiLean.Simulation.Concrete.Cases.Check
-import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoins
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.JoinsFacts
+public import CertiLean.Simulation.Concrete.Body.HolderReadsCheck
+public import CertiLean.Simulation.Concrete.Body.HolderScalarReadsCheck
+public import CertiLean.Simulation.Concrete.Body.ResetCallsCheck
+public import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
+public import CertiLean.Simulation.Concrete.Cases.Check
+public import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoins
 
 /-!
 # The check of a chain of reset blocks nested at every depth
@@ -33,6 +35,8 @@ import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoins
   layouts `ResetFieldsShaped shapes` of the holders give and that each write of a local named by no
   holder and each count erasure keep, for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

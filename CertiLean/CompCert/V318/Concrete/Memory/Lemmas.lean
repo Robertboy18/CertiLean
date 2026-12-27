@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Basic
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Basic
 
 /-!
 # Lemmas about the concrete memory
@@ -16,6 +18,8 @@ allocation and under stores, assignments and frees of blocks that were not valid
 canonical typed scalars read back as stored, stores preserve every permission map, and the facts
 about `State.malloc` and `State.mallocFree`.
 -/
+
+@[expose] public section
 
 /-!
 ## Properties of the concrete CompCert 3.18 memory

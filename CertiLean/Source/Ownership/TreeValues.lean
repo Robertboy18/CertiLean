@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Apply
-import CertiLean.Source.Ownership.AssumeCalls
-import CertiLean.Source.Ownership.NoSwitch
-import CertiLean.Source.Ownership.TreeFacts
+module
+
+public import CertiLean.Source.Ownership.Apply
+public import CertiLean.Source.Ownership.AssumeCalls
+public import CertiLean.Source.Ownership.NoSwitch
+public import CertiLean.Source.Ownership.TreeFacts
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The tree lift with the value invariant
@@ -62,6 +66,8 @@ record of `x` is definite. The pending variables `vars` of a tree read objects (
 or tagged scalars whose record is not definite (a `tobj` variable may hold a boxed scalar), so
 every `inc` of one is checked and is the counted step `Increment.taggedChecked`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

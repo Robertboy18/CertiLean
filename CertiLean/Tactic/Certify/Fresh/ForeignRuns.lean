@@ -1,8 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Fresh.Foreign
-import CertiLean.Tactic.Certify.Route.Object
+
+module
+
+public import CertiLean.Tactic.Certify.Fresh.Foreign
+public import CertiLean.Tactic.Certify.Route.Object
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-! # Every foreign call has a run that meets all premises
 
@@ -12,6 +19,8 @@ state relation, of the tie of the counted route and of the C contract together. 
 is vacuous. The arguments are built one after the other, by the allocations of `Fresh.Foreign`. The
 answer is the sample of the declared result type.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Counted.JoinBodies
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.JoinBodies
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
 
 /-!
 # The covered fact at the entry of a join point
@@ -35,6 +37,8 @@ owned parameters of the join point and the owned locals it keeps, and the room o
 
 They hold for every program, frame, map of owned locals, map of rooms and lexical root.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

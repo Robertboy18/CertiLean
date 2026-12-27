@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Contract.Row
-import CertiLean.Simulation.Claim.Fresh
+module
+
+public import CertiLean.Simulation.Claim.Fresh
+public import CertiLean.Simulation.Contract
+public import CertiLean.Simulation.Contract.Row
 
 /-!
 # The contract of `lean_string_eq_cold`
@@ -33,6 +35,8 @@ lean_string_size(s2) && lean_string_eq_cold(s1, s2))`; `String.decEq` is `lean_s
   (`ContractLayer.IncludesOf`), the premise of the execution theorems of `lean_string_eq` in
   `Tactic.Header.StringEq`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

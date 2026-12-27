@@ -4,9 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Ctor.Pending
-import CertiLean.Simulation.Contract.Alloc
-import CertiLean.Simulation.Lexical.Origin
+module
+
+public import CertiLean.Simulation.Concrete.Ctor.Pending
+public import CertiLean.Simulation.Contract.Alloc
+public import CertiLean.Simulation.Lexical.Origin
+
+import all CertiLean.Simulation.Block.Locals
+import all CertiLean.Simulation.Locals.Captured
 
 /-!
 # Concrete reads of generated locals
@@ -29,6 +34,8 @@ lexical readiness supplies these reads. Finally, the world-free local, argument,
 and jump-boundary reads are shown to survive memory transitions that preserve the
 generated function's blocks and assignments outside its local frame.
 -/
+
+@[expose] public section
 
 /-!
 ### World-indexed reads of generated locals
@@ -76,7 +83,7 @@ abbrev AllocationCapturedLocalRead
 namespace AllocationCapturedLocalRead
 
 /-- Changing only temporary values preserves a generated-local read. -/
-def rebaseTargetTemps
+@[no_expose] def rebaseTargetTemps
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {directContext : Direct.Context}

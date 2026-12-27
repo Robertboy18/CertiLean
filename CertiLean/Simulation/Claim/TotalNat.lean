@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.Represent
-import CertiLean.Simulation.Concrete.InternalRun
+module
+
+public import CertiLean.Simulation.Concrete.InternalRun
+public import CertiLean.Source.Claim.Represent
 
 /-!
 # Total correctness at every runtime from the runs of the silent runtime, and tagged `Nat` results
@@ -37,6 +39,8 @@ compiler IR → C refinement and a readback equation give the run.
   scalar `.uint64 (taggedWord n)`, the `value` premise of `ReturnsAtCalls.of_totalValue` and
   `Returns.of_forall_totalValue` at a tagged result.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -3,24 +3,31 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Counted.Header
-import CertiLean.Tactic.Certify.Counted.Images
-import CertiLean.Tactic.Certify.Counted.Numbers
-import CertiLean.Tactic.Certify.Route.LayoutPaths
-import CertiLean.Tactic.Certify.Route.TagEntry
-import CertiLean.Tactic.Certify.Counted.TreeFields
-import CertiLean.Tactic.Certify.Route.ForwardTags
-import CertiLean.Tactic.Certify.Restart
-import CertiLean.EndToEnd.Closing.Wrapper
-import CertiLean.EndToEnd.Closing.ForwardArguments
-import CertiLean.EndToEnd.Closing.Closure.Execution
-import CertiLean.Tactic.Certify.Built.ArraySteps
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.EndToEnd.Closing.Shaped.Linked
-import CertiLean.EndToEnd.Body.Search
-import CertiLean.Base.Attempt
+
+module
+
+public meta import CertiLean.Tactic.Certify.Counted.Numbers
+
+public import CertiLean.Base.Attempt
+public import CertiLean.EndToEnd.Body.Search
+public import CertiLean.EndToEnd.Closing.Closure.Execution
+public import CertiLean.EndToEnd.Closing.ForwardArguments
+public import CertiLean.EndToEnd.Closing.Shaped.Linked
+public import CertiLean.EndToEnd.Closing.Wrapper
+public import CertiLean.Tactic.Certify.Built.ArraySteps
+public import CertiLean.Tactic.Certify.Counted.Header
+public import CertiLean.Tactic.Certify.Counted.Images
+public import CertiLean.Tactic.Certify.Counted.Numbers
+public import CertiLean.Tactic.Certify.Counted.TreeFields
+public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Certify.Restart
+public import CertiLean.Tactic.Certify.Route.ForwardTags
+public import CertiLean.Tactic.Certify.Route.LayoutPaths
+public import CertiLean.Tactic.Certify.Route.TagEntry
 
 /-! # Entry proofs from successful switches and allocated arguments -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 open Lean Meta Elab Lean.Compiler.LCNF

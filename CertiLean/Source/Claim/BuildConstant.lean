@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.CallTable
+module
+
+public import CertiLean.Source.Claim.CallTable
 
 /-!
 # Numeric constants in Lean's installed version header
@@ -12,6 +14,8 @@ import CertiLean.Source.Claim.CallTable
 The Clight wrappers and the counted call table share the declarations, macro
 values and result representations. Each query consumes one unit argument.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

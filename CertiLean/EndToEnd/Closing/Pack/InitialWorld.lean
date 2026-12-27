@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Pack.World
-import CertiLean.EndToEnd.Certify.ArrayPersistent.PushWorld
-import CertiLean.EndToEnd.Certify.ArrayPersistent.StaticEmpty
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.PushWorld
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.StaticEmpty
+public import CertiLean.EndToEnd.Closing.Pack.World
 
 /-! Construct the initial source heap from the program's static globals. -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

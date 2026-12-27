@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Clight
-import CertiLean.Base.Utf8
+module
+
+public import CertiLean.Base.Utf8
+public import CertiLean.CompCert.V318.Clight
 
 /-!
 # Typed surface C used by the emitter proof
@@ -16,6 +18,8 @@ structure before call extraction. It deliberately has no constructor for raw C
 text. Inline extern patterns must therefore be parsed into this syntax and
 accompanied by a rendering certificate at the emitter boundary.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Surface
 
@@ -233,7 +237,7 @@ mutual
 end
 
 /-- Decidable equality of `CType`, decided by a structural comparison of the two types. -/
-instance : DecidableEq CType := fun left right =>
+@[no_expose] instance : DecidableEq CType := fun left right =>
   match equality : CType.structuralEq left right with
   | true =>
       isTrue (CType.eq_of_structuralEq left right equality)
@@ -512,7 +516,7 @@ private def toDigit (value : Nat) : String :=
   String.singleton value.digitChar
 
 /-- The exact string-literal escaping algorithm in Lean 4.37.0 `LCNF.EmitC`. -/
-def quoteString (value : String) : String :=
+@[no_expose] def quoteString (value : String) : String :=
   let quoted := value.foldl
     (fun quoted character =>
       quoted ++
@@ -852,7 +856,7 @@ mutual
   line after the `{` and a newline; a `compact` conditional prints `if(c)` with no newline before either branch, a
   `code` conditional prints `if (c)` and `else` each followed by a newline; a `sequence` prints its statements without
   braces; a `label` prints `name:` and a newline before its body. -/
-  def Statement.render : Statement → String
+  @[no_expose] def Statement.render : Statement → String
     | .skip =>
         ";\n"
     | .expression value =>
@@ -900,7 +904,7 @@ mutual
           (Statement.renderCodeDeclarations_tail_size_le body)
 
   /-- The C text of a list of statements: the concatenation of their renderings. -/
-  def Statement.renderAll : List Statement → String
+  @[no_expose] def Statement.renderAll : List Statement → String
     | [] => ""
     | statement :: statements =>
         statement.render ++ renderAll statements
@@ -909,7 +913,7 @@ mutual
 
   /-- The C text of the arms of a `switch`: each arm prints `case n:` (or `default: ` for `none`) and a newline,
   followed by its rendered body statements. -/
-  def Statement.renderArms :
+  @[no_expose] def Statement.renderArms :
       List (Option Nat × List Statement) → String
     | [] =>
         ""

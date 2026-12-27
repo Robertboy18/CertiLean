@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.ToClight.Init
-import CertiLean.ToClight.Decl
-import CertiLean.CompCert.V318.Semantics.Call
-import CertiLean.Simulation.Block.Prefix
+
+module
+
+public import CertiLean.CompCert.V318.Semantics.Call
+public import CertiLean.Simulation.Block.Prefix
+public import CertiLean.ToClight.Decl
+public import CertiLean.ToClight.Init
 
 /-!
 # The lowering of a direct initialization
@@ -23,6 +26,8 @@ every caller continuation), then the store of its result into the global;
 `directInitializePrefix` is the statement prefix `[name = initializer();]` before every Clight
 suffix (`SemanticBridge.StatementPrefixExecution`), its lowering and its run together.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.InitializationClight
 

@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Once.InitRuns
-import CertiLean.EndToEnd.Closing.Once.ObjectNested
-import CertiLean.Tactic.Certify.Once.InitCalls
-import CertiLean.Tactic.Certify.Once.InitObject
+module
+
+public import CertiLean.EndToEnd.Closing.Once.InitRuns
+public import CertiLean.EndToEnd.Closing.Once.ObjectNested
+public import CertiLean.Tactic.Certify.Once.InitCalls
+public import CertiLean.Tactic.Certify.Once.InitObject
 
 /-!
 # Object once reads whose initializers read object once cells, in certify
@@ -34,6 +36,8 @@ of their IR types, with no other premise.
 These hold for every C definition that the call route and the body validation take; the pinned
 test is an example.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

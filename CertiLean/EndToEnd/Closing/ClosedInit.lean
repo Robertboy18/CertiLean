@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Once.ObjectCold
+module
+
+public import CertiLean.EndToEnd.Closing.Once.ObjectCold
+
+import all CertiLean.Runtime.Box
 
 /-!
 # The initializer of an object once cell from the claim of its closed term
@@ -43,6 +47,8 @@ The invariant of `constructorsCheck_reach` is stated over the objects below the 
 heap (`reachHeap`): the constructors a run allocates are there, and a later allocation, at the
 next address, replaces none of them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

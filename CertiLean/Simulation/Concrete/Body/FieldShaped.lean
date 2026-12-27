@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ShapedValidate
-import CertiLean.Simulation.Concrete.Heap.Call.BelowNext
+module
+
+public import CertiLean.Simulation.Concrete.Body.ShapedValidate
+public import CertiLean.Simulation.Concrete.Heap.Call.BelowNext
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Object `cases` on a field of a parameter
@@ -38,6 +42,8 @@ and reads field `i` of the object of `x`.
 
 All results are for every program, runtime, shape context, claim context and generated callee.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

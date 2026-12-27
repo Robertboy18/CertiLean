@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Claim.Retained.Layout
+
+module
+
+public import CertiLean.EndToEnd.Claim.Retained.Layout
 
 /-!
 # Reading a laid-out argument at the source entry
@@ -16,6 +19,8 @@ trees of `images` in the source state `state`, and `bindParams` binds `params` t
 fresh frame `Model.enter state` with the result `entry`, then `arg` holds in `entry` a value that
 reads back as `i` at `depth`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

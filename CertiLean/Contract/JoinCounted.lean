@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.Contract.Concrete.Jump.ShapedReads
+
+module
+
+public import CertiLean.Contract.Concrete.Jump.ShapedReads
+public import CertiLean.Contract.Counted.Shaped
 
 /-!
 # The laws of the join route at counted entry premises
@@ -24,6 +27,8 @@ import CertiLean.Contract.Concrete.Jump.ShapedReads
 So `JoinedCallee.shapedCallRunAt` runs a join body at `WithCounts headroom good`. Both results
 hold for every projection identifiers, entry premise with those laws and headroom.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

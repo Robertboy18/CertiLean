@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Locals
-import CertiLean.CompCert.V318.Semantics.Steps
-import CertiLean.CompCert.V318.Semantics.FindLabel
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Locals
+public import CertiLean.CompCert.V318.Semantics.FindLabel
+public import CertiLean.CompCert.V318.Semantics.Steps
 
 /-!
 # Clight functions that write only their own locals
@@ -24,6 +26,8 @@ only its parameters and variables: their blocks are allocated fresh at function 
 assignments and the final deallocation touch no block of the calling memory. The proof is an
 invariant (`LocalRun`) of the states such a run passes through.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight
 

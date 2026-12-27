@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.Encoding
-import CertiLean.Runtime.RefCount.Headroom
-import CertiLean.Runtime.RefCount.Share
-import CertiLean.Source.Claim.Answer
-import CertiLean.Source.Claim.RefCall
+
+module
+
+public import CertiLean.Runtime.RefCount.Encoding
+public import CertiLean.Runtime.RefCount.Headroom
+public import CertiLean.Runtime.RefCount.Share
+public import CertiLean.Source.Claim.Answer
+public import CertiLean.Source.Claim.RefCall
 
 /-!
 # What other threads change
@@ -47,6 +50,8 @@ promise when it fails (uv/tcp.cpp:112-132).
 objects, tasks and promises) and cells (`CellKind`), and no closure. A persistent reference, thunk or task does
 not change.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.Simulation.Concrete.Call.WarmLet
-import CertiLean.Simulation.Concrete.Call.EntriesKnot
+module
+
+public import CertiLean.Contract.Counted.Shaped
+public import CertiLean.Simulation.Concrete.Call.EntriesKnot
+public import CertiLean.Simulation.Concrete.Call.WarmLet
 
 /-!
 # The contract claim of a shaped body without self tail calls that reads statics and once cells
@@ -34,6 +36,8 @@ from the caller worlds whose statics are placed and whose once cells are warm:
 It holds for every program, every table of statics, every table of once cells and every stored
 value of the types of the cells.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

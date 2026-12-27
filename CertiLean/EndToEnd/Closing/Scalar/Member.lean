@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Scalar.Shaped
-import CertiLean.EndToEnd.EntryCheck.Callees
-import CertiLean.Contract.Concrete.Body.ScalarHeapPost
-import CertiLean.Simulation.Concrete.Body.Scalar.Member
-import CertiLean.Simulation.Concrete.Body.StoreFree
-import CertiLean.Simulation.Concrete.Heap.ShapeKeeping
+module
+
+public import CertiLean.Contract.Concrete.Body.ScalarHeapPost
+public import CertiLean.EndToEnd.Closing.Scalar.Shaped
+public import CertiLean.EndToEnd.EntryCheck.Callees
+public import CertiLean.Simulation.Concrete.Body.Scalar.Member
+public import CertiLean.Simulation.Concrete.Body.StoreFree
+public import CertiLean.Simulation.Concrete.Heap.ShapeKeeping
 
 /-!
 # The closing theorems of calls of members with scalar and `size_t` field reads
@@ -48,6 +50,8 @@ of that name (`moduleFunctions_member`).
 The results hold for every input, module of members, shape signature, shape context and claim
 context.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.FrameOwned
+module
+
+public import CertiLean.Runtime.Header.Inline.FrameOwned
 
 /-!
 # Bodies that call functions, from a set of states
@@ -47,6 +49,8 @@ temporaries) the statement runs from, each premise quantified over the states of
 * `computes_of_callsReturnFrom`: a body that `CallsReturnFrom` `w` with no pending statement from
   a predicate that holds of the state after each entry `Computes` `w`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

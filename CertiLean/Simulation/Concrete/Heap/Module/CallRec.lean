@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Module.Call
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Module.Call
 
 /-!
 # Counted callees that call: signatures, readiness with calls, transports
@@ -34,6 +37,8 @@ counted callees are (`Heap/CallRun.lean`). For a `CountedModule`, its `CountedCa
 (`CountedModule.heapBoundary_of_closedCall`, `Heap/ModuleBoundary.lean`) and the erasure of its
 closed calls (`CountedModule.eraseRC_of_closedCall`, `Heap/CountedErase.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

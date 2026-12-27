@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ObjTagRun
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ObjTagRun
 
 /-!
 # The closed calls of callees that release owned parameters before closure applications
@@ -46,6 +49,8 @@ relation and proves it for the closed calls of a module:
 All results hold for every program, runtime, module, primitives, function map and code map.
 Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.IsSharedClight1
-import CertiLean.Runtime.Header.Release
-import CertiLean.Contract.Rows.Inline.ObjectReads
+module
+
+public import CertiLean.Contract.Rows.Inline.ObjectReads
+public import CertiLean.Runtime.Header.IsSharedClight1
+public import CertiLean.Runtime.Header.Release
 
 /-!
 # The functions of `lean.h` on reference counts that inline bodies call
@@ -23,6 +25,8 @@ checks), and what they do to the memory of the caller:
   scalar object. The model has it as a function of the runtime library with a contract
   (`RefCountRuntimeLayer`), and so do the bodies that call it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

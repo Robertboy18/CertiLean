@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.Jumps
-import CertiLean.EndToEnd.Closing.Covered.JoinsMembers
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.JoinsMembers
+public import CertiLean.EndToEnd.Closing.Covered.Jumps
 
 /-!
 # The covered claim of a body that jumps to its join points and calls the members of its module
@@ -21,6 +23,8 @@ import CertiLean.EndToEnd.Closing.Covered.JoinsMembers
 * `Closing.Input.coveredJumpsMembersRefines`: the claim `CoveredScalarJoinsEntryRefines` at the
   premises `Closing.Input.MembersReady`, without a void parameter.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

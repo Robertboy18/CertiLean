@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Certify.ArrayClosing
-import CertiLean.Contract.Rows.Nat.Callees
+
+module
+
+public import CertiLean.Contract.Rows.Nat.Callees
+public import CertiLean.EndToEnd.Certify.ArrayClosing
 
 /-!
 # The claim of a body with calls of the exported `Nat` runtime functions
@@ -54,6 +57,8 @@ Every program, every module, every input and every ghost of the route that meet 
 the theorems are not about one example. A body certifies a call of the table with the constructor
 `BodyReadyWith.natCall`, which the body validator gives under `BodyProfile.natCall`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

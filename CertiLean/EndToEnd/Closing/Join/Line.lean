@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Line
-import CertiLean.EndToEnd.Closing.Joined.Callee
+module
+
+public import CertiLean.EndToEnd.Closing.Joined.Callee
+public import CertiLean.EndToEnd.Closing.Line
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The bodies of the line route with join points and object stores
@@ -50,6 +54,8 @@ For an input (`Closing.Input`):
   joined callee of the declaration, at every checked program with the input of the certified
   one and every runtime interface.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.ShapeJoins
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.ShapeJoins
 
 /-!
 # Calls of a checked body on shaped arguments
@@ -31,6 +34,8 @@ the callee. This module states it as a run under a smaller call relation:
   shaped arguments: if the primitive calls on shaped arguments refine and the bodies refine on
   shaped arguments, every closed call on shaped arguments refines.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

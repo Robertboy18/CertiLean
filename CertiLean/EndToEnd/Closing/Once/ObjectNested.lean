@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Once.ObjectReads
+module
+
+public import CertiLean.EndToEnd.Closing.Once.ObjectReads
 
 /-!
 # Object once reads whose initializers read once cells, from the initial memory
@@ -28,6 +30,8 @@ world:
 
 These hold for every program, table, body and depth.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

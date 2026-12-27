@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Ground.Constructor
+module
+
+public import CertiLean.Program.Ground.Constructor
 
 /-!
 # Closure statics in the initial memory of a certified program
@@ -27,6 +29,8 @@ the pointer to offset 0 of the block of `f` at offset 8, `m_arity` and `m_num_fi
 a 64-bit integer for a number and as the pointer to offset 0 of the block of the named static for
 an address (`Certificate.groundClosureObject_readback`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Program
 

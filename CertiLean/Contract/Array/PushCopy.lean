@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Copy
+module
+
+public import CertiLean.Contract.Array.Copy
 
 /-!
 # The copying branches of `lean_array_push`
@@ -65,6 +67,8 @@ unchanged. The contract leaves out an array shared between threads whose last re
   numbers (`MemRep.nat`).
 * `includesOf_arrayPushCopy`: a runtime extended by the entry includes the contract.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

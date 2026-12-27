@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.Represent
-import CertiLean.Simulation.Concrete.Layers.StringAllocation
+module
+
+public import CertiLean.Simulation.Concrete.Layers.StringAllocation
+public import CertiLean.Source.Claim.Represent
 
 /-!
 # Results that are fresh heap objects
@@ -59,6 +61,8 @@ machine code of `lean_mk_string_unchecked` refines the model is not proved, see
 the call. The `let` of a string literal (`StringLetEdge`) uses only that the call makes one block.
 Proof scope: none by itself; a result relation for total correctness routes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

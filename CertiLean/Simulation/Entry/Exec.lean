@@ -4,7 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Entry.Args
+module
+
+public import CertiLean.Simulation.Entry.Args
+
+import all CertiLean.Simulation.Block.Locals
+import all CertiLean.Simulation.Block.Store
 
 /-!
 # Execution of boxed function entry
@@ -27,6 +32,8 @@ incoming argument array; the entry relation, the entry and the single
 `CompCertV318BoxedEntryLaws`. The module ends with `lowerTagEquality`, the
 checked lowering of a tag expression compared with a constructor-index literal.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 

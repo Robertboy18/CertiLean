@@ -4,10 +4,20 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Clight1
-import CertiLean.Runtime.Header.Inline.ExclusiveDefinitions
-import CertiLean.Runtime.Header.Projection
-import CertiLean.Runtime.Lowering.LP64
+module
+
+public meta import CertiLean.Runtime.Header.Basic
+public meta import CertiLean.Runtime.Lowering.LP64
+
+public import CertiLean.Runtime.Header.Clight1
+public import CertiLean.Runtime.Header.Inline.ExclusiveDefinitions
+public import CertiLean.Runtime.Header.Projection
+public import CertiLean.Runtime.Lowering.LP64
+
+import all Init.Data.List.Basic
+import all Init.Data.String.Basic
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # Generated-main header helpers
@@ -17,6 +27,8 @@ The static-inline helpers called by generated `main` (`lean_unbox_uint32`,
 functions, the source-stage runtime header that contains them, and their Clight1
 executions together with the object-tag and projection primitives they call.
 -/
+
+@[expose] public section
 
 /-!
 ## Transparent generated-main helpers from the Lean runtime header
@@ -1858,7 +1870,7 @@ theorem externalSpecs_eq_filter
     externalSpecs context =
       (RuntimeHeaderClight.externalSpecs context).filter fun specification =>
         !isTransparentName specification.name :=
-  rfl
+  by rfl
 
 /-- A runtime declaration whose name is not transparent is a member of `externalSpecs`. -/
 theorem mem_externalSpecs

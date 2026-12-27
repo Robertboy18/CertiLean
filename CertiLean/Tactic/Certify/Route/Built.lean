@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.Closures
-import CertiLean.Tactic.Certify.Route.Object
+
+module
+
+public import CertiLean.Tactic.Certify.Route.Closures
+public import CertiLean.Tactic.Certify.Route.Object
 
 /-!
 # The counted route at every held heap
@@ -33,6 +36,8 @@ parts that the certified bodies read.
 All results hold for every program, code map and set of reserved blocks. No memory outside the class
 is covered: `HeapHeld` says which layouts and counts it leaves out.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

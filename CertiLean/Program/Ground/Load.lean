@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
-import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
-import CertiLean.Program.InitMem.Preserved
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
+public import CertiLean.Program.InitMem.Preserved
 
 /-!
 # Typed loads of global initializers in the initial memory
@@ -26,6 +28,8 @@ definitions holds the initializers of each of its global variables in the block 
 (`initialMemory_initializersCells`, `initialMemory_initializersReadback`). The initializers may be
 any list: the result holds for every global variable of every program whose initial memory exists.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Global
 

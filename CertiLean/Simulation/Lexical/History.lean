@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Lexical.Scope
+module
+
+public import CertiLean.Simulation.Lexical.Scope
 
 /-!
 # Lexical join history and its decorations
@@ -25,6 +27,8 @@ transports it along every continuation. `VariableHistory` attaches caller-chosen
 data to each variable step of a join history, with `map`, `mapWithLookup` and a `lookup`
 that returns the data for the captured prefix.
 -/
+
+@[expose] public section
 
 /-!
 ## Lexical history of join declarations

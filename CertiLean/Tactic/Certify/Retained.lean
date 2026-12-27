@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.RetainedRoute
-import CertiLean.EndToEnd.Certify.Total
-import CertiLean.Tactic.Certify.Answers
-import CertiLean.Tactic.Certify.Route.Total
+
+module
+
+public import CertiLean.EndToEnd.Certify.Total
+public import CertiLean.EndToEnd.Closing.RetainedRoute
+public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Route.Total
 
 /-!
 # The total of a body that returns a retained argument
@@ -36,6 +39,8 @@ It returns `none` when the body or the Lean function does not have this shape or
 `ns.refines_reached` is missing. It throws an error when the type of `ns.refines_reached` or of
 the applied `retainedUnary` does not have the expected form (`routeProof`).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

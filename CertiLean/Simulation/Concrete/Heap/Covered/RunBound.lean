@@ -4,15 +4,19 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.TreeSize
-import CertiLean.Simulation.Concrete.Body.Covered.Check
-import CertiLean.Simulation.Concrete.Heap.Covered.ObjTag
-import CertiLean.Simulation.Concrete.Heap.Covered.Joins
-import CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldSteps
-import CertiLean.Simulation.Concrete.Heap.Reset.NestedReady
-import CertiLean.Source.Ownership.CallsMeetAt
+module
+
+public import CertiLean.Runtime.TreeSize
+public import CertiLean.Simulation.Concrete.Body.Covered.Check
+public import CertiLean.Simulation.Concrete.Heap.Covered.Joins
+public import CertiLean.Simulation.Concrete.Heap.Covered.ObjTag
+public import CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldSteps
+public import CertiLean.Simulation.Concrete.Heap.Reset.NestedReady
+public import CertiLean.Source.Ownership.CallsMeetAt
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The closed calls at cost relations, from constant-cost bodies
@@ -63,6 +67,8 @@ per callee. This module joins the two:
 
 The statement holds for every program, signature, cost relation and heap kind.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

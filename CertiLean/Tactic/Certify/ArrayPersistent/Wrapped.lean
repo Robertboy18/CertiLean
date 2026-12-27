@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.ArrayPersistent.Replicated
+
+module
+
+public import CertiLean.Tactic.Certify.ArrayPersistent.Replicated
 
 /-! # Constructing a record with a scalar field and a previously published array -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Replicated
 

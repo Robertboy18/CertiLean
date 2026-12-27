@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Header
-import CertiLean.EndToEnd.Closing.Joined.Calls
-import CertiLean.EndToEnd.Closing.Scalar.Prefix
-import CertiLean.EndToEnd.Closing.Scalar.Shaped
-import CertiLean.EndToEnd.Body.Profile
+
+module
+
+public import CertiLean.EndToEnd.Body.Profile
+public import CertiLean.EndToEnd.Closing.Closure.Header
+public import CertiLean.EndToEnd.Closing.Joined.Calls
+public import CertiLean.EndToEnd.Closing.Scalar.Prefix
+public import CertiLean.EndToEnd.Closing.Scalar.Shaped
 
 /-!
 # Bodies with a prefix of join points and field reads at the inline-closure header
@@ -31,6 +34,8 @@ constructor objects of the source heap (`ScalarHeapReady`):
 
 Compiler IR → C refinement, for every such input, list of links, call table and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

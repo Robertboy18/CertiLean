@@ -1,11 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+
 module
+
 public import CertiLean.Runtime.Ownership
 public import CertiLean.Runtime.RefCount.Headroom
-
-@[expose] public section
 
 /-!
 # Moving an increment before a synchronous release
@@ -14,6 +14,8 @@ The incremented address can itself occur in the deletion worklist. Moving
 an increment earlier must not trigger saturation at that address, because
 a subsequent decrement cannot undo saturation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

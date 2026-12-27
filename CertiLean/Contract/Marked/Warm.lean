@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.DropsOnceModule
-import CertiLean.Contract.Marked.Module
-import CertiLean.Contract.Marked.Results
+
+module
+
+public import CertiLean.Contract.DropsOnceModule
+public import CertiLean.Contract.Marked.Module
+public import CertiLean.Contract.Marked.Results
 
 /-!
 # The members of a module with warm reads, at marked call positions
@@ -37,6 +40,8 @@ every program, state and run (not one example), at a marking `marks` of the call
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

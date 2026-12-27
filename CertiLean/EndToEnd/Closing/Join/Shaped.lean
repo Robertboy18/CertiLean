@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Joined.Callee
-import CertiLean.EndToEnd.Closing.Shaped
-import CertiLean.Simulation.Concrete.Jump.ShapedRun
+
+module
+
+public import CertiLean.EndToEnd.Closing.Joined.Callee
+public import CertiLean.EndToEnd.Closing.Shaped
+public import CertiLean.Simulation.Concrete.Jump.ShapedRun
 
 /-!
 # The closing theorem of a body with join points and object `cases`
@@ -35,6 +38,8 @@ the join route.
 
 For every declaration, shape context and body that the check accepts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

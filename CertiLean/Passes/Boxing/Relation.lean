@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Plan
+module
+
+public import CertiLean.Passes.Boxing.Plan
 
 /-!
 # The explicit-boxing simulation relation
@@ -26,6 +28,8 @@ writes, and give reflexivity for valid objects and well-formed states. For a
 constructor with no runtime field, `ExplicitArgsPlan.scalarConstructorLetSimulation` relates
 the source and target constructor-let steps, which yield the same boxed scalar.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

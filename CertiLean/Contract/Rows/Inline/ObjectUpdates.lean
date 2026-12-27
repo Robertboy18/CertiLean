@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.UpdateBodies
+module
+
+public import CertiLean.Contract.Rows.Inline.UpdateBodies
 
 /-!
 # What the functions that write into arrays do to the memory
@@ -16,6 +18,8 @@ calls, the offsets of the structure fields, the words that the object has in mem
 They say nothing of the kind of object. The branches of the bodies that copy an object with more
 than one owner are not reached.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.ObjectBody
 

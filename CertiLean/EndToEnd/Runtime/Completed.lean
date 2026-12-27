@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Runtime.IncludesOn
-import CertiLean.Simulation.Concrete.Layers.ClosureDepth
-import CertiLean.Contract.Chosen
+
+module
+
+public import CertiLean.Contract.Chosen
+public import CertiLean.EndToEnd.Runtime.IncludesOn
+public import CertiLean.Simulation.Concrete.Layers.ClosureDepth
+
+import all CertiLean.CompCert.V318.Semantics.Model
 
 /-!
 # From a runtime with all outcomes to any runtime
@@ -30,6 +35,8 @@ runtime `runtime` and sets `asked` of outcomes that are asked for.
 
 Proof scope: facts of the runtime model, no claim about a source function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

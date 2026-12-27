@@ -4,15 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.PositiveNumber
-import CertiLean.EmitC.NumberTrie
-import CertiLean.Runtime.Header.Inline.DecDefinitions
-import CertiLean.Runtime.Header.Inline.Int64SintDefinitions
-import CertiLean.Runtime.Header.OnceClight1
-import CertiLean.ToClight.Declaration
-import CertiLean.ToClight.FunctionBody
-import CertiLean.ToClight.SelectionBytes
-import CertiLean.Base.LoweringCases
+module
+
+public import CertiLean.Base.LoweringCases
+public import CertiLean.CompCert.V318.PositiveNumber
+public import CertiLean.EmitC.NumberTrie
+public import CertiLean.Runtime.Header.Inline.DecDefinitions
+public import CertiLean.Runtime.Header.Inline.Int64SintDefinitions
+public import CertiLean.Runtime.Header.OnceClight1
+public import CertiLean.ToClight.Declaration
+public import CertiLean.ToClight.FunctionBody
+public import CertiLean.ToClight.SelectionBytes
 
 /-!
 # Lowering of functions and translation units
@@ -38,6 +40,8 @@ comparison functions it adds for `natCompareBodies` (`definedFunctionNames`), an
 declaration that a later item repeats once (`redeclares`); `Program.assemble` rejects a program in which a call of such a function
 names no definition of the selected header.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

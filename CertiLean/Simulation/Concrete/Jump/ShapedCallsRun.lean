@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.Scalar.FreeRun
-import CertiLean.Simulation.Concrete.Jump.Calls
-import CertiLean.Simulation.Concrete.Jump.Data
-import CertiLean.Simulation.Concrete.Jump.ShapedRun
-import CertiLean.Source.Ownership.Enter
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Scalar.FreeRun
+public import CertiLean.Simulation.Concrete.Jump.Calls
+public import CertiLean.Simulation.Concrete.Jump.Data
+public import CertiLean.Simulation.Concrete.Jump.ShapedRun
+public import CertiLean.Source.Ownership.Enter
 
 /-!
 # The call of a callee with join points, object `cases`, call, projection and unbox `let`s
@@ -34,6 +37,8 @@ import CertiLean.Source.Ownership.Enter
 Compiler IR → C refinement, for every program, runtime with that layer, primitive set, call relation, `let`
 check, shape context and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

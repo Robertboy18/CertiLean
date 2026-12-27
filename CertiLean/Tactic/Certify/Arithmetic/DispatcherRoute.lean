@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Runtime.OnceDispatcher
-import CertiLean.Tactic.Certify.Call.Route
+
+module
+
+public import CertiLean.EndToEnd.Runtime.OnceDispatcher
+public import CertiLean.Tactic.Certify.Call.Route
 
 /-!
 # The dispatcher premises of the `Int` scaling route
@@ -24,6 +27,8 @@ It returns `none` when a lookup fails, and throws an error (in `Calls.calledBign
 reached function calls another external. The closed checks are the components of one auxiliary
 lemma (`Calls.sharedChecks`), which the kernel checks, by evaluation, when the lemma is added.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Scale
 open Lean Meta

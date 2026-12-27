@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Module
+
+module
+
+public import CertiLean.Contract.Module
 
 /-!
 # A contract callee as a call target of its callers
@@ -26,6 +29,8 @@ A caller whose source model answers the calls of `g` by `calleeCalls Q g code` (
 with this call relation joined) takes `g` as a call target by `CallsRefineAt.or`, as it takes the
 primitive calls.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

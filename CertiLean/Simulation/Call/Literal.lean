@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Nat
-import CertiLean.ToClight.Call.Literal
+module
+
+public import CertiLean.Simulation.Call.Nat
+public import CertiLean.ToClight.Call.Literal
 
 /-!
 # Executions of literal calls
@@ -15,6 +17,8 @@ the external payloads of `lean_cstr_to_nat` and `lean_mk_string_unchecked`, the
 addresses of generated string globals, and the source-stage `lean_unsigned_to_nat`
 call with its resolution.
 -/
+
+@[expose] public section
 
 /-!
 ## Complete-program resolution of source-stage literal helpers

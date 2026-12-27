@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Built.Graph
-import CertiLean.Tactic.Certify.Held.Reader
-import CertiLean.Tactic.Certify.Route.DecimalBuilder
+
+module
+
+public import CertiLean.Tactic.Certify.Built.Graph
+public import CertiLean.Tactic.Certify.Held.Reader
+public import CertiLean.Tactic.Certify.Route.DecimalBuilder
 
 /-! # Caller graphs rooted at the result of initialization -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -1,11 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+
 module
+
 public import CertiLean.Runtime.Closed
 public import CertiLean.Runtime.PartialApply
-
-@[expose] public section
 
 /-!
 # Lifting body rewrites to mutually recursive modules
@@ -14,6 +14,8 @@ Each body proof may assume an arbitrary interpretation of calls. The same
 interpretation is used on both sides, so it suffices to transport the body
 rule that defines the least closed call relation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source
 open Lean Lean.Compiler.LCNF

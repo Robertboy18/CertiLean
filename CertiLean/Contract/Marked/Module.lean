@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.FieldsModule
-import CertiLean.Contract.Marked.Drops
+
+module
+
+public import CertiLean.Contract.FieldsModule
+public import CertiLean.Contract.Marked.Drops
 
 /-!
 # The members of a module with checked drops at marked call positions
@@ -40,6 +43,8 @@ is closed at it (`closedMarks_sound` of `closedMarks_memberMarks`).
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

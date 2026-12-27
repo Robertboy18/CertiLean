@@ -4,11 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.ForgetCell
-import CertiLean.Source.Ownership.ResetEntry
-import CertiLean.Source.Ownership.ReuseCheck
-import CertiLean.Source.Ownership.Typed
-import CertiLean.Source.Ownership.TreeValues
+module
+
+public import CertiLean.Source.Ownership.ForgetCell
+public import CertiLean.Source.Ownership.ResetEntry
+public import CertiLean.Source.Ownership.ReuseCheck
+public import CertiLean.Source.Ownership.TreeValues
+public import CertiLean.Source.Ownership.Typed
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The reuse switch in the body of a `resetjp`
@@ -97,6 +101,8 @@ to that switch, for every program:
 * `Exec.resetSwitch_shared_lift`: the lift of `Exec.resetSwitch_shared_lift_of_steps` with the
   steps taken from a counted run of the code after the `resetjp`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership
 

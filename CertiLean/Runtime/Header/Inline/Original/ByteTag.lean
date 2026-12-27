@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Rebase
-import CertiLean.Runtime.Header.Inline.ByteTagCaller
-import CertiLean.Runtime.Header.Inline.Original.Dec
-import CertiLean.Runtime.Header.Inline.Original.ObjectTagNat
+module
+
+public import CertiLean.CompCert.V318.Semantics.Rebase
+public import CertiLean.Runtime.Header.Inline.ByteTagCaller
+public import CertiLean.Runtime.Header.Inline.Original.Dec
+public import CertiLean.Runtime.Header.Inline.Original.ObjectTagNat
 
 /-!
 # The byte caller over the original internal helpers
@@ -25,6 +27,8 @@ silent steps and keeps every existing block. It instantiates `ByteTagCaller.step
 (31 steps) and `Clight1Execution.RefCount.dec_odd_word_steps` (9 steps); all callees are internal,
 so no behavior of an external runtime call is assumed.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ByteTagCaller
 

@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.JoinEntry
-import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
-import CertiLean.Simulation.Concrete.Heap.CalleeJoins
-import CertiLean.Simulation.Contract.CoveredContract
+module
+
+public import CertiLean.Simulation.Concrete.Heap.CalleeJoins
+public import CertiLean.Simulation.Concrete.Heap.Covered.JoinEntry
+public import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
+public import CertiLean.Simulation.Contract.CoveredContract
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Counted bodies with join points at the covered fact
@@ -47,6 +51,8 @@ their counted steps hold before every Clight tail.
 
 It holds for every program, frame, map of owned locals, map of rooms, headroom and lexical root.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

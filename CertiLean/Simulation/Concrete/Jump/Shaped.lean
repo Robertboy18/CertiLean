@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Jump.Check
-import CertiLean.Simulation.Concrete.Jump.Framed
+module
+
+public import CertiLean.Simulation.Concrete.Jump.Check
+public import CertiLean.Simulation.Concrete.Jump.Framed
 
 /-!
 # Join points, `let`s and object `cases` on the states of the heap-shape invariant
@@ -35,6 +37,8 @@ primitive set:
   accepts, object `cases` on locals that `constructorShaped` accepts) is certified by
   `JoinBodyReady` at `HeapInvariant shapes`, for every call relation when `calls = false`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

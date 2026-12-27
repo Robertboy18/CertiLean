@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Direct.Basic
-import CertiLean.EmitC.Header.Constants
+module
+
+public import CertiLean.EmitC.Direct.Basic
+public import CertiLean.EmitC.Header.Constants
 
 /-!
 # The transparent C emitter: simple ground declarations
@@ -14,6 +16,8 @@ The part of `Direct` (`CertiLean.EmitC.Direct`) that prints a simple ground decl
 way Lean 4.37's `emitGroundDecl` does: the static object literals of its value, its auxiliary
 name prefixes and the pointer to the value (`emitGroundItems`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Direct
 

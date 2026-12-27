@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Stmt
+module
+
+public import CertiLean.ToClight.Stmt
 
 /-!
 # Lowering of declarations, assignments and calls
@@ -24,6 +26,8 @@ a declaration, following the call-into-temporary shape of CompCert's expression
 simplification. The module ends with append, cons, singleton and member inversion for
 `lowerStatements`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

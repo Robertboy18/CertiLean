@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Basic
+module
+
+public import CertiLean.Runtime.Header.Basic
 
 /-!
 # External runtime helpers
@@ -20,6 +22,8 @@ declarations, for most of them a proof that they are entries of
 header. The object-field section only names `lean_ctor_set` and restates the internal
 `lean_box`, which the scalar boxing section also uses.
 -/
+
+@[expose] public section
 
 /-!
 ## Closure application in the reconstructed Lean runtime header

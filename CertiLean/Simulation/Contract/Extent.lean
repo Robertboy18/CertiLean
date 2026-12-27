@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.BigSizeToInt
-import CertiLean.Simulation.Concrete.Layers.RefCount
+module
+
+public import CertiLean.Simulation.Concrete.Layers.RefCount
+public import CertiLean.Simulation.Contract.BigSizeToInt
 
 /-!
 # The families of contracts of the runtime functions that return one number
@@ -52,6 +54,8 @@ their satisfiability at every ghost at which their outcomes exist, among them th
   `Family.call_returns`: at a runtime that includes the contracts at a ghost that admits them,
   every call of a domain returns its number.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

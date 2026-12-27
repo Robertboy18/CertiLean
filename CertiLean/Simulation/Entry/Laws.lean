@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Bindings
-import CertiLean.ToClight.Literal
+module
+
+public import CertiLean.Simulation.Block.Bindings
+public import CertiLean.ToClight.Literal
 
 /-!
 # CompCert laws for boxed function entry
@@ -29,6 +31,8 @@ itself. The definitions from `consParameterStoreWithEmittedIndex` to
 `consGeneratedParameterStore` prepend one boxed-argument store, deriving the index
 evaluation, pointer addition, canonical cast and statement lowering from these facts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 

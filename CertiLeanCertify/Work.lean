@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.Context
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Certify.OwnAccount
+module
+
+public meta import CertiLean.Tactic.Certify.OwnAccount
+
+public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Certify.OwnAccount
+public import CertiLeanCertify.Context
 
 /-!
 # The work of certify for one function
@@ -21,6 +25,8 @@ and the sum of all (`Work.total`) is the time of the function that certify print
 This is for measurements. No decision reads it, and nothing here is proved. `Ledger.decide` also puts each
 rejection among the dropped steps of the function (`noteDropped`), since a later decision can certify it.
 -/
+
+public meta section
 
 open Lean
 

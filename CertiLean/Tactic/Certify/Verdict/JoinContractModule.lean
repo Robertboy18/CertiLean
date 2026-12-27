@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.ContractModule
-import CertiLean.Tactic.Certify.Join.Contract
-import CertiLean.Tactic.Certify.JoinedModule
-import CertiLean.Tactic.Certify.Verdict.JoinShaped
-import CertiLean.Tactic.Certify.Wrapper
+
+module
+
+public import CertiLean.EndToEnd.Closing.Join.ContractModule
+public import CertiLean.Tactic.Certify.Join.Contract
+public import CertiLean.Tactic.Certify.JoinedModule
+public import CertiLean.Tactic.Certify.Verdict.JoinShaped
+public import CertiLean.Tactic.Certify.Wrapper
 
 /-!
 # The contract route of a body of the join route that calls members of its module
@@ -44,6 +47,8 @@ join points, or none when it or a member has an object `cases` on a parameter (`
 
 It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.JoinContractModule
 

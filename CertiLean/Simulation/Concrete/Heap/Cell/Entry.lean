@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Call.Images
-import CertiLean.Simulation.Concrete.Heap.Covered.Image
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Call.Images
+public import CertiLean.Simulation.Concrete.Heap.Covered.Image
 
 /-!
 # The compact state of the fast arm is at `Entry`
@@ -39,6 +42,8 @@ values:
 * `CoveredCallRuns.runAround`: so is every closed call over the modeled externs, for every set
   of covered closed calls (`CoveredCallRuns`, as `CoveredModule.coveredCallRuns` gives).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

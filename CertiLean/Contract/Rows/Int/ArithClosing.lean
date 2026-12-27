@@ -3,8 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Int.ArithRoute
-import CertiLean.Contract.Rows.Nat.ArithClosing
+
+module
+
+public import CertiLean.Contract.Rows.Int.ArithRoute
+public import CertiLean.Contract.Rows.Nat.ArithClosing
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract route with the `Int` arithmetic of `lean.h`
@@ -58,6 +65,8 @@ keeps its runtime.
 The results hold for every declaration and every selection; the ghost's word reading is a
 satisfiability model of the contracts, not the runtime MPZ layout (`MpzGhost.withWord`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

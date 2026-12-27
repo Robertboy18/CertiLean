@@ -10,9 +10,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.CompCert.V318.Clight
 
-@[expose] public section
+public import CertiLean.CompCert.V318.Clight
 
 /-!
 # Concrete CompCert 3.18 values
@@ -23,6 +22,8 @@ IEEE binary32 and binary64 floats with their operations defined once over the cl
 `FloatFormat`, and the facts linking signed array indices and
 modular pointer offsets to their mathematical values.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete CompCert 3.18 fixed-width integers

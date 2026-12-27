@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Locals
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Locals
 
 /-!
 # The ownership contract of a call, at every heap condition
@@ -36,6 +38,8 @@ import CertiLean.Simulation.Concrete.Heap.Covered.Locals
 * `OwnedLocalsCovered.returned`: at `return x` of an owned local, `Entry` for its value and the
   frame (the other owned references are leaked, `Entry.sublist`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

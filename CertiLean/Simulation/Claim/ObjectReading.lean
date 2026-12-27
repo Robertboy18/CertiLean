@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Claim.Fresh
+
+module
+
+public import CertiLean.Simulation.Claim.Fresh
 
 /-!
 # What the ties of the array route ask of an array and a string object
@@ -21,6 +24,8 @@ The ties of the array route (`Tactic.Certify.ArrayCall.ArrayTie`,
 
 The laws of the ties hold in both readings and take the reading as an instance argument.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

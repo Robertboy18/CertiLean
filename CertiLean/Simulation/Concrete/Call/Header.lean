@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Module
-import CertiLean.Simulation.Concrete.Call.Rows
+module
+
+public import CertiLean.Simulation.Concrete.Call.Module
+public import CertiLean.Simulation.Concrete.Call.Rows
 
 /-!
 # Calls of the header-row externs
@@ -35,6 +37,8 @@ arguments (`Source.Model.rowCall?`). This file runs that step on Clight, from th
   lookup of a list of such links (the table bodies a lowered file defines, each over its own
   naming).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Header
 

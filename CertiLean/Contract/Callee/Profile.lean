@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Callee.Caller
-import CertiLean.Simulation.Concrete.Body.Validate
-import CertiLean.Simulation.Concrete.Heap.Counted.ExternalUnion
+
+module
+
+public import CertiLean.Contract.Callee.Caller
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Simulation.Concrete.Heap.Counted.ExternalUnion
 
 /-!
 # The profile of the callers of a table of contract callees
@@ -22,6 +25,8 @@ union includes the contract layer over `base`). So a caller certified at the con
 its program and rows certified at a runtime with more contracts, such as the Nat arithmetic
 contracts `NatArithRun.extend`, meet at one runtime.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import CertiLean.Runtime.Model
 public import Lean.Runtime
-
-@[expose] public section
 
 /-!
 # Literals in the runtime model
@@ -42,6 +41,8 @@ persistent, which gives `HeapObject.groundString`.
 its initializer and marks the result persistent, a later read returns the stored value; the
 result is persistent (`State.Persistent`, `ClosedConstantRead.persistent`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

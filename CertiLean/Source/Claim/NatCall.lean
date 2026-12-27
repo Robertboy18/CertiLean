@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Source.Forall2
+module
+
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Source.Forall2
+
+import all CertiLean.Source.Extern
 
 /-!
 # The source steps of the exported `Nat` runtime functions
@@ -62,6 +66,8 @@ source steps in a table outside `Source.primNames`, in the namespace of the mode
 Proof scope: none by itself. These are the source half of the external call of `op.symbol` under
 the contract `Contract.NatCall.family.entry op`, for every operation `op` of the table.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

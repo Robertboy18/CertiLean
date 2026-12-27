@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ContractModule.Table
-import CertiLean.Tactic.Certify.Contract.ModuleDocs
+module
+
+public import CertiLean.Tactic.Certify.Contract.ModuleDocs
+public import CertiLean.Tactic.Certify.ContractModule.Table
 
 /-!
 # The body certificates of the contract module route
@@ -14,6 +16,8 @@ import CertiLean.Tactic.Certify.Contract.ModuleDocs
 or, with members that have object `cases` on a parameter, by the counted shaped validator. It is meta code and
 states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ContractModule
 

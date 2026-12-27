@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ForeignTable
-import CertiLean.Source.Claim.CallTable
+
+module
+
+public import CertiLean.Source.Claim.CallTable
+public import CertiLean.Source.Claim.ForeignTable
 
 /-! # The table of foreign calls that only allocate their answer
 
@@ -67,6 +70,8 @@ A row does not say in which order the function allocates the objects of its answ
 its own use and frees again, such as the C++ string of a path. The contract of the C function leaves both open
 (`Contract.foreignEntry`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

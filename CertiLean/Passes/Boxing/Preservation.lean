@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Simulation
+module
+
+public import CertiLean.Passes.Boxing.Simulation
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Preservation and composition of explicit boxing
@@ -13,6 +17,8 @@ The pass preserves the static invariants of its input, the per-construct
 simulations compose over whole declarations, and the universal form of the pass
 theorem follows.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.Typed
-import CertiLean.Simulation.Concrete.Heap.TypeTable
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Typed
+public import CertiLean.Simulation.Concrete.Heap.TypeTable
 
 /-!
 # The table-typed claims of the shaped route
@@ -36,6 +38,8 @@ types, so that it is the typing is trusted. At a table with fewer layouts than t
 of a type the premise says more than the typing, and at the empty table `TypeTable.Covers` holds
 and `ParametersOfTypes` holds of no argument, so the claim is vacuous there.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Main.Certificate
-import CertiLean.Simulation.Block.IfLowering
-import CertiLean.Simulation.Block.VoidCall
+module
+
+public import CertiLean.Program.Main.Certificate
+public import CertiLean.Simulation.Block.IfLowering
+public import CertiLean.Simulation.Block.VoidCall
 
 /-!
 # Lowering of the generated-main body
@@ -28,6 +30,8 @@ lean_run_main(&run_main, argc, argv)` (`RunMainAssignmentLowering`).
 its task and `lean_run_main` statements; `resultCallStatement` is the lowered void runtime call on `res`
 of every branch, and `returnVariableStatement` the lowered `return ret` of the success branches.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMainSimulation
 

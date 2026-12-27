@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.GetOr0.Source
-import CertiLean.Tactic.Certify.Certificate
+module
+
+import all CertiLeanExamples.GetOr0.Source
+public import CertiLeanExamples.GetOr0.Source
+public import CertiLean.Tactic.Certify.Certificate
 
 /-!
 # End to end: `getOr0` on a borrowed `Option UInt32`
@@ -44,6 +47,8 @@ This module is not a hand simulation: it restates the certificate that
 `getOr0.certified.returns`, fragment `objectField`), which exists only in
 certify's environment, as a library constant, and adds the source run.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.GetOr0
 

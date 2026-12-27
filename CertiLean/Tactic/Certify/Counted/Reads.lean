@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ShapedValidate
-import CertiLean.EndToEnd.Body.Search
-import CertiLean.Quote.LCNF
+module
+
+public meta import CertiLean.Quote.LCNF
+
+public import CertiLean.EndToEnd.Body.Search
+public import CertiLean.Quote.LCNF
+public import CertiLean.Simulation.Concrete.Body.ShapedValidate
 
 /-!
 # The arms of a counted shaped body with field reads
@@ -20,6 +24,8 @@ reads. This module decides such a body (`countedReadsArm?`) and the arms of such
 (`countedReadsWitness`): `objectTag` at the `cases`, `value` at each read and projection and
 `body w` of the counted search below.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Shaped
 

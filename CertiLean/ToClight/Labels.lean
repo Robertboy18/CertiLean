@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Eval
-import CertiLean.ToClight.Expr
+module
+
+public import CertiLean.CompCert.V318.Semantics.Eval
+public import CertiLean.ToClight.Expr
 
 /-!
 # Generated-label readiness
@@ -17,6 +19,8 @@ exhaustive over Clight statements, and its main theorem converts structural
 absence into the continuation-independent `findLabel = none` fact used by the
 execution bridge.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Surface
 

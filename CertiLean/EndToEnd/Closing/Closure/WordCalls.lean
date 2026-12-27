@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.SharedReached
-import CertiLean.Simulation.Concrete.Closure.ObjTagFacts
-import CertiLean.Simulation.Concrete.Closure.SpineApply
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.SharedReached
+public import CertiLean.Simulation.Concrete.Closure.ObjTagFacts
+public import CertiLean.Simulation.Concrete.Closure.SpineApply
 
 /-!
 # Predicates and comparisons at bounded source heaps
@@ -18,6 +21,8 @@ The source relation does not provide the Clight callee or its code pointer.
 Releases keep the bound, so an application leaves the counts the room below
 `2 ^ 31` that the bound leaves (`BoundedWordCall.returnsRoom`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

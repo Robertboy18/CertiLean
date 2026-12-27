@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.MarkWalk
-import CertiLean.EndToEnd.Certify.ArrayPersistent
-import CertiLean.Tactic.Certify.Route.Tie
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent
+public import CertiLean.Simulation.Concrete.Body.MarkWalk
+public import CertiLean.Tactic.Certify.Route.Tie
 
 /-!
 # New counts, persistent values and reserved stores under the tie of a counted body
@@ -40,6 +43,8 @@ in the source walk, so no source run marks one. Only the objects that the walk v
 
 All results hold for every program, need, code map, world, memory and framed ghost.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

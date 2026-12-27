@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Static.ClosureWorld
-import CertiLean.EndToEnd.Closing.Counted.Read
-import CertiLean.EndToEnd.Closing.Warm.Initial
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Read
+public import CertiLean.EndToEnd.Closing.Static.ClosureWorld
+public import CertiLean.EndToEnd.Closing.Warm.Initial
 
 /-!
 # Counted calls that read ground closures at the initial memory
@@ -13,6 +16,8 @@ import CertiLean.EndToEnd.Closing.Warm.Initial
 The static table has no once cells. The run preserves reserved blocks and returns the count
 relation, in addition to the result and state relations.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

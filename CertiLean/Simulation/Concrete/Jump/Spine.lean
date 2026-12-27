@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Jump.Check
-import CertiLean.Simulation.Concrete.Jump.Edge
-import CertiLean.Simulation.Concrete.Jump.Returning
+module
+
+public import CertiLean.Simulation.Concrete.Jump.Check
+public import CertiLean.Simulation.Concrete.Jump.Edge
+public import CertiLean.Simulation.Concrete.Jump.Returning
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Emitted origins of function parameters and of the variables declared at the head of a body
@@ -31,6 +35,8 @@ The facts about the emitted C function of a declaration that the structural jump
 
 All results hold for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -53,5 +53,5 @@ lean_lib CertiLeanCertify where
 C code or the reason it is not certified, with the trusted base and its trust policy.
 -/
 lean_exe certify where
-  root := `CertiLeanCertify.Main
+  root := `Certify
   supportInterpreter := true

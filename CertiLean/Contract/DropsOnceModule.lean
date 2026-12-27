@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.DropsModule
-import CertiLean.Contract.TablesModule
+
+module
+
+public import CertiLean.Contract.Counted.DropsModule
+public import CertiLean.Contract.TablesModule
 
 /-!
 # The contract module route with checked drops and closed-term reads
@@ -35,6 +38,8 @@ where the statics are placed and the cells are warm. Every result holds for ever
   `MpzGhost.withWord` and the primitive calls of
   `CalleeEntryReady.countedModulePrimitivesRefineAt`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

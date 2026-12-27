@@ -5,15 +5,16 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Base.Utf8
-public import Lean.Elab.Command
-public import Lean.Compiler.NameMangling
-import all Lean.Compiler.NameMangling
+
 public meta import Lean.Elab.Command
 public meta import Lean.Meta.Eqns
-import all Init.Data.Repr
 
-@[expose] public section
+public import CertiLean.Base.Utf8
+public import Lean.Compiler.NameMangling
+public import Lean.Elab.Command
+
+import all Init.Data.Repr
+import all Lean.Compiler.NameMangling
 
 /-!
 # Kernel-evaluable name mangling
@@ -32,6 +33,8 @@ character list of each string component, which the kernel evaluates.
 unfolding equations public names, so a renamed or removed upstream definition
 fails this module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Mangle
 

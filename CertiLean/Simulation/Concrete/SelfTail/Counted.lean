@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.SelfTail.Shaped
-import CertiLean.Simulation.Concrete.Jump.Premised
-import CertiLean.Simulation.Concrete.Heap.Run
-import CertiLean.Simulation.Concrete.Body.Counted.Shaped
-import CertiLean.Simulation.Concrete.Jump.Frontier
+module
+
+public import CertiLean.Simulation.Concrete.Body.Counted.Shaped
+public import CertiLean.Simulation.Concrete.Heap.Run
+public import CertiLean.Simulation.Concrete.Jump.Frontier
+public import CertiLean.Simulation.Concrete.Jump.Premised
+public import CertiLean.Simulation.Concrete.SelfTail.Shaped
 
 /-!
 # Counted self tail calls on shaped arguments
@@ -54,6 +56,8 @@ restarts at `_start` on a self tail call with the premise of the caller's state:
   entry premise `CountsReady 0`; `SelfTailCallee.countedShapedCallRefines` at the empty call
   table.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

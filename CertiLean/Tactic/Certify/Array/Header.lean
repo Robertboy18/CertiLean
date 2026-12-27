@@ -3,11 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Certify.ArrayCounted
-import CertiLean.Tactic.Certify.ReadDrops
-import CertiLean.Simulation.Concrete.Body.RunValidate
-import CertiLean.Contract.Header
-import CertiLean.Tactic.Certify.Module
+
+module
+
+public meta import CertiLean.Simulation.Contract.CountedLine
+public meta import CertiLean.Simulation.Contract.RouteLine
+public meta import CertiLean.Tactic.Certify.ReadDrops
+
+public import CertiLean.Contract.Header
+public import CertiLean.EndToEnd.Certify.ArrayCounted
+public import CertiLean.Simulation.Concrete.Body.RunValidate
+public import CertiLean.Tactic.Certify.Module
+public import CertiLean.Tactic.Certify.ReadDrops
 
 /-!
 # The array route at the inline-closure header
@@ -50,6 +57,8 @@ header, not one example. The array route of the certify verdict at that header c
 `CalleeEntryReady.countedArrayCallRunAt` at every ghost, at a body certified under
 `BodyProfile.headerArray` at every ghost, with `ArrayCallees.Externals` by kernel reduction.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.EndToEnd
 

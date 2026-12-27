@@ -3,7 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.EntryCheck.Calls
+
+module
+
+public import CertiLean.EndToEnd.EntryCheck.Calls
+
+import all CertiLean.EndToEnd.EntryCheck.Calls
 
 /-!
 # Progress at bodies with calls: the call segments of a Clight run (every program)
@@ -45,6 +50,8 @@ The theorem itself, from these segments:
 The run, its check and its progress at call-free bodies are in `EntryCheck.Calls`; the names here
 are in its namespace.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.EntryCheck.Calls
 

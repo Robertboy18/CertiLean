@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Route.Unpacked
+
+module
+
+public import CertiLean.Contract.Route.Unpacked
 
 /-!
 # Checking the stores of a newly allocated constructor
@@ -12,6 +15,8 @@ The same scan handles consecutive stores and stores interleaved with small scala
 The second form requires the runtime facts in `FillSupport`. The scanner never crosses
 a general call or a decrement of a different operand.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness
 
@@ -59,7 +64,7 @@ private theorem unpack?_sound {x y : FVarId} {d : LetDecl .impure}
 
 /-- Stop as soon as every slot is readable. Only aligned, in-range writes to the
 fresh local set bits in the mask. An unpack, when enabled, leaves the mask untouched. -/
-def scanFill? (loads : Bool) (x : FVarId) (info : CtorInfo) (m : ScalarMask) (code : Code .impure) :
+@[no_expose] def scanFill? (loads : Bool) (x : FVarId) (info : CtorInfo) (m : ScalarMask) (code : Code .impure) :
     Option (Code .impure) :=
   if m.covers info.usize info.ssize then some code else
     match code with

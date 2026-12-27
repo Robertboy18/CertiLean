@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Verdict.Steps
-import CertiLean.EndToEnd.Certify.ArraySelfTail
-import CertiLean.Tactic.Certify.SelfTail
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArraySelfTail
+public import CertiLean.Tactic.Certify.SelfTail
+public import CertiLean.Tactic.Certify.Verdict.Steps
 
 /-!
 # The array module route of `certilean`
@@ -57,6 +60,8 @@ such call (`SelfTail.tailHoles`, `BodyModule.checkAt_sound_selfTails`), and the 
   on the callees from the certified body of each member.
 * `candidate`, `headerCandidate`, `moduleReads`, `memberStatics` and `certify` are the route.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 
@@ -535,6 +540,10 @@ theorem arrayStaticMembersCallRefines {input : Input} {members : List Input}
 end Closing
 
 end CertiLean.EndToEnd
+
+end
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ArrayModule
 

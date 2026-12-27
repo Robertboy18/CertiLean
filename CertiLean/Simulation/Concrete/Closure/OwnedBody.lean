@@ -3,12 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.BodyReady
-import CertiLean.Simulation.Concrete.Closure.BodyReadyTo
-import CertiLean.Simulation.Concrete.Closure.OwnedSteps
-import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
-import CertiLean.Simulation.Concrete.Closure.KeepBig
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.BodyReady
+public import CertiLean.Simulation.Concrete.Closure.BodyReadyTo
+public import CertiLean.Simulation.Concrete.Closure.KeepBig
+public import CertiLean.Simulation.Concrete.Closure.OwnedSteps
+public import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+
+import all CertiLean.Simulation.Concrete.Closure.BodyReady
 
 /-!
 # Owned locals in front of closure applications
@@ -86,6 +91,8 @@ The results hold for every program, runtime, primitives, continuation and code m
 `lean_dec_ref_cold` is the external contract `RefCountRuntimeLayer.ColdRelease`, not a verified
 C++ implementation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

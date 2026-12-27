@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.DeterministicCalls
+module
+
+public import CertiLean.CompCert.V318.Semantics.DeterministicCalls
 
 /-!
 # Determinism of the Clight steps of functions closed under internal and functional external calls
@@ -31,6 +33,8 @@ functional.
   `E` is also `ExternalsFunctional`, the step is deterministic, trace included
   (`ExternalCallsState.step_unique`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

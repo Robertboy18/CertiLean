@@ -3,10 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Call.Route
-import CertiLean.Tactic.Certify.Retained
-import CertiLean.Tactic.Certify.Route.Decisions
-import CertiLean.Tactic.Certify.Route.Total
+
+module
+
+public meta import CertiLean.Tactic.Certify.Route.Decisions
+public meta import CertiLean.Tactic.Certify.Route.Total
+
+public import CertiLean.Tactic.Certify.Call.Route
+public import CertiLean.Tactic.Certify.Retained
+public import CertiLean.Tactic.Certify.Route.Decisions
+public import CertiLean.Tactic.Certify.Route.Total
 
 /-!
 # `f.certified.total` in the counted route
@@ -25,6 +31,8 @@ import CertiLean.Tactic.Certify.Route.Total
 Types and proofs among the parameters, which the compiler erases, are quantified in the statement. `addReturned` states
 the value that the call returns.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

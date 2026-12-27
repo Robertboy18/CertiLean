@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim
+module
+
+public import CertiLean.Source.Claim
 
 /-!
 # Closure under internal calls from the function table
@@ -25,6 +27,8 @@ determinism of such a function's executions from a call, the end of a run that r
 rebased onto a call continuation, and total correctness are the instances with no external function of
 their general forms in `Source.ClaimExternal`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

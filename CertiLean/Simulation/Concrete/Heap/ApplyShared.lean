@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.ApplyContract
-import CertiLean.Source.ClosureApplication.Shared
-import CertiLean.Simulation.Contract.Increment
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
-import CertiLean.Source.Ownership.Final
-import CertiLean.Source.Ownership.ResetEntry
+module
+
+public import CertiLean.Simulation.Concrete.Heap.ApplyContract
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+public import CertiLean.Simulation.Contract.Increment
+public import CertiLean.Source.ClosureApplication.Shared
+public import CertiLean.Source.Ownership.Final
+public import CertiLean.Source.Ownership.ResetEntry
 
 /-!
 # The ownership contract of a shared closure application
@@ -36,6 +38,8 @@ ownership contract `ApplyContractWith` from the call contract `CallContractWith`
 
 All hold for every call relation, signature, heap condition, cost and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

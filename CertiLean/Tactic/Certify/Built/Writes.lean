@@ -4,8 +4,19 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Built.Statics
-import CertiLean.EndToEnd.Closing.Static.ByteArea
+module
+
+public import CertiLean.EndToEnd.Closing.Static.ByteArea
+public import CertiLean.Tactic.Certify.Built.Statics
+
+/-!
+# Byte storage for calls on graphs
+
+A held heap preserves storage for existing byte buffers and provides storage for
+the caller's buffers while keeping the program tables reserved.
+-/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Exact.String
-import CertiLean.Contract.String.Tests
-import CertiLean.Tactic.Certify.Calls.Name
+
+module
+
+public import CertiLean.Contract.Exact.String
+public import CertiLean.Contract.String.Tests
+public import CertiLean.Tactic.Certify.Calls.Name
 
 /-! # Borrowed string tests in the counted simulation -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

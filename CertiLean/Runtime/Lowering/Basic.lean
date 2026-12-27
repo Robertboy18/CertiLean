@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.TypeEq
-import CertiLean.CompCert.V318.PositiveNumber
-import CertiLean.Runtime.Lowering.Index
-import CertiLean.EmitC.Surface
-import CertiLean.Base.LoweringCases
+module
+
+public import CertiLean.Base.LoweringCases
+public import CertiLean.CompCert.V318.PositiveNumber
+public import CertiLean.CompCert.V318.TypeEq
+public import CertiLean.EmitC.Surface
+public import CertiLean.Runtime.Lowering.Index
 
 /-!
 # Core of the Surface-C to Clight lowering
@@ -31,6 +33,8 @@ identifier at every allocator index, and `certificate` specializes it to the nex
 temporary of one lowering state, so clients need neither classical choice nor an
 unrelated temporary name.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

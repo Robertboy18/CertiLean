@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Getter
-import CertiLean.Simulation.Concrete.Data.Setter
-import CertiLean.Simulation.Concrete.Data.ScalarLoad
+module
+
+public import CertiLean.Runtime.Header.Getter
+public import CertiLean.Simulation.Concrete.Data.ScalarLoad
+public import CertiLean.Simulation.Concrete.Data.Setter
 
 /-!
 # The reads of the scalar getters on CompCert 3.18
@@ -18,6 +20,8 @@ import CertiLean.Simulation.Concrete.Data.ScalarLoad
   the read `*((size_t *) ($t + i))` of `lean_ctor_get_usize` executes with the value
   of the dereference at byte `8 + 8 * i`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

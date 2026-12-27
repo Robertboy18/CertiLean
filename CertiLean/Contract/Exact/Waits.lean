@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Exact.Counts
-import CertiLean.Contract.WaitCall
+module
+
+public import CertiLean.Contract.Exact.Counts
+public import CertiLean.Contract.WaitCall
 
 /-!
 # The contracts of the calls that wait for a task have one outcome
@@ -15,6 +17,8 @@ from the moment when the value is there, for the calling thread alone (`WaitCall
 tasks stops at one value (`WaitCall.First.unique`), and the last reference to a task has one release
 (`WaitCall.LastTask.not_decrement`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.WaitCall
 

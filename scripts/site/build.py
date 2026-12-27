@@ -20,8 +20,11 @@ import shutil
 import subprocess
 import sys
 
+import api
+import reference
 import figures
 import graph
+import snapshot
 from layout import HERE, REPO, Site, esc
 from markdown import Renderer
 from model import (CATEGORIES, COLUMNS, COLUMN_TITLES, DEC19_LABELS, LONG, NEVER, NO_LEVEL3, SHORT, WHY, Census,
@@ -71,7 +74,7 @@ def letter(name):
 
 
 class Build:
-    def __init__(self, repo, tsv, census_commit, commit=None, fonts=None):
+    def __init__(self, repo, tsv, census_commit, commit=None, fonts=None, *, api_dir=None, interactive=False):
         self.repo, self.fonts = Path(repo).resolve(), fonts
         self.commit = git(self.repo, "rev-parse", "--verify", "--end-of-options", (commit or "HEAD") + "^{commit}")
         self.census_commit = git(self.repo, "rev-parse", f"{census_commit}^{{commit}}")
@@ -81,7 +84,10 @@ class Build:
         self.census = Census(read_rows(self.tsv))
         facts = dict(self.census.facts)
         facts.update(source_facts(self.repo, json.loads((HERE / "sources.json").read_text()), self.commit))
-        self.site = Site(self.commit, self.lean, facts)
+        self.reference = None
+        if api_dir:
+            self.reference = reference.Reference(api.read_export(api_dir, self.repo, self.commit))
+        self.site = Site(self.commit, self.lean, facts, interactive=interactive, api=bool(api_dir))
         self.classes = json.loads((HERE / "classes.json").read_text())
         self.names = {r.name: r for r in self.census.all}
         self.known = {}
@@ -115,6 +121,19 @@ class Build:
             return f"never.html#{esc(name)}"
         return f"{self.group_page(self.census.group_of[r.module])}#{esc(name)}"
 
+    def example(self, name):
+        """Show the exact copyable block from the README at the documentation revision."""
+        readme = document(self.repo, self.commit, "README.md")
+        blocks = re.findall(rf"^<!-- example {re.escape(name)} -->\n```\w+\n(.*?)\n```$", readme, re.M | re.S)
+        if len(blocks) != 1:
+            raise ValueError(f"expected one README example named {name}")
+        code = esc(blocks[0])
+        if name.endswith(".lean"):
+            code = re.sub(r"^(import|open|theorem|def|example|certilean|certilean_everywhere|#check|#print axioms)\b",
+                          r'<span class="kw">\1</span>', code, flags=re.M)
+            code = re.sub(r"\b(0x[A-F0-9]+|[0-9]+)\b", r'<span class="nu">\1</span>', code)
+        return f'<div class="code"><pre><code>{code}</code></pre></div>'
+
     def fill(self, text, blocks):
         def one(m):
             kind, arg = m[1], m[2]
@@ -128,6 +147,8 @@ class Build:
                 return self.tree(arg)
             if kind == "name":
                 return self.name_link(arg)
+            if kind == "example":
+                return self.example(arg)
             if kind == "block":
                 return blocks[arg]
             raise ValueError(f"unknown placeholder {m[0]}")
@@ -201,12 +222,19 @@ class Build:
     # Pages.
 
     def index(self):
-        blocks = {"stats": self.stats(), "census": self.census_link()}
-        for name in ("replacement", "timing"):
-            svg = document(self.repo, self.commit, f"audit/decide/native/{name}.svg")
-            blocks[name] = f'<figure class="fig"><div class="scroll">{svg}</div></figure>'
+        pending = ""
+        if self.census.facts["unreported"]:
+            pending = f" The denominator includes {self.site.num('unreported')} names still waiting for a module report."
+        blocks = {"stats": self.stats(), "census": self.census_link(), "pending": pending}
+        plots = {"coverage": snapshot.figure(self.census.facts.__getitem__, self.census.area_modules,
+                                             self.census_commit)}
+        for name in ("goals", "replacement", "timing", "paired"):
+            plots[name] = document(self.repo, self.commit, f"audit/decide/native/{name}.svg")
+        for name, svg in plots.items():
+            blocks[name] = (f'<figure class="fig plot" id="plot-{name}"><div class="scroll" '
+                            f'tabindex="0">{svg}</div></figure>')
         body = self.fill((HERE / "pages/index.html").read_text(), blocks)
-        self.add("index.html", "CertiLean", body)
+        self.add("index.html", "CertiLean", body, wide=True)
 
     def census_link(self):
         return f'<a href="{REPO}/commit/{self.census_commit}"><code>{self.census_commit[:7]}</code></a>'
@@ -240,11 +268,12 @@ class Build:
         parts = ['<h1 class="page-title">Init and Std coverage</h1>',
                  f'<p class="page-sub">Lean {esc(self.lean)} · {self.census_link()} · {esc(day(self.census_date))}</p>',
                  f"<p><strong>{n('green')} of {n('names')} eligible functions are green "
-                 f"({self.site.pct('green', 'names')}).</strong> Of the green and assumed results, "
-                 f"<a href='#level3'>{n('level3')} have Lean source → C proofs</a>. We count each function once, "
+                 f"({self.site.pct('green', 'names')}).</strong> Of these green results, "
+                 f"<a href='#level3'>{n('green_source')} have Lean source → C proofs</a>. We count each function once, "
                  f"even when the checker proves several theorems about it.</p>",
                  '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
-                 '<p><a href="names-A.html">Find a function</a> · <a href="#areas">Browse by area</a> · '
+                 '<p><a href="names-A.html">Find a function</a> · <a href="source.html">Browse source proofs</a> · '
+                 '<a href="#areas">Browse by area</a> · '
                  '<a href="#graph">See dependencies</a> · <a href="census.tsv">Download the census</a></p>',
                  '<h2 id="categories">Reading the results</h2>', self.categories_table(), self.green_conditions(),
                  f"<p>The census spans {n('modules')} modules. The reports omit {n('unmeasured')} eligible names. "
@@ -279,7 +308,33 @@ class Build:
                 f"<p>For {n('level3')} functions in the green and assumed categories, the checker also proves "
                 f'that the C computes the Lean definition (<a href="how.html#proof-scope">total correctness</a>). '
                 f'In those categories, <a href="never.html#level3">{n("nolevel3")} functions</a> lack a usable '
-                f"source equation. These include {kinds} definitions.</p>"]
+                f"source equation. These include {kinds} definitions.</p>",
+                '<p><a href="source.html">See every green function with a Lean source → C proof</a>.</p>']
+
+    def source_proofs(self):
+        """Index the green subset with total correctness, keeping the conditions one click away."""
+        by_area = defaultdict(list)
+        for row in self.census.rows:
+            if row.now == "green" and row.level3:
+                by_area[area(row.module)].append(row)
+        areas = sorted(by_area)
+        parts = ['<p class="crumb"><a href="progress.html">Coverage</a></p>',
+                 '<h1 class="page-title">Lean source → C proofs</h1>',
+                 f'<p class="page-sub">{self.site.num("green_source")} green functions in Init and Std · '
+                 f'{self.census_link()}</p>',
+                 '<p>For each name here, the modeled C call terminates and returns the Lean result for '
+                 'every represented input under the stated conditions. Choose a function to see its verdict. '
+                 'Check the <a href="how.html#verdicts">runtime and caller conditions</a> before using the proof.</p>',
+                 '<nav class="letters" aria-label="Areas">' +
+                 "".join(f'<a href="#area-{esc(a)}">{esc(a)}</a>' for a in areas) + "</nav>"]
+        for a in areas:
+            names = sorted(r.name for r in by_area[a])
+            links = "".join(f'<li class="green"><a href="{self.name_link(n)}"><code>{esc(n)}</code></a></li>'
+                            for n in names)
+            parts.append(f'<h2 id="area-{esc(a)}">{esc(a)} '
+                         f'<span class="cnt">{self.site.num(f"a:{a}:green_source")}</span></h2>'
+                         f'<ul class="fns">{links}</ul>')
+        self.add("source.html", "Lean source → C proofs", "\n".join(parts), wide=True)
 
     def changes_section(self):
         c, n = self.census, self.site.num
@@ -316,15 +371,28 @@ class Build:
                 f'<div class="scroll"><table class="t areas">{head}<tbody>{"".join(rows)}</tbody></table></div>']
 
     def graph_section(self, out):
-        svg, tsv, arrows, rest = graph.svg(self.census)
-        (out / "graph.tsv").write_text(tsv)
-        loose = ", ".join(f'<a href="{self.group_page(g)}">{esc(g)}</a>' for g in rest)
-        return ['<h2 id="graph">Which modules depend on each other?</h2>',
-                "<p>An arrow points from callers to callees. For each group we show up to two other groups "
-                "that its red and conditional functions call most often. Follow the arrows to find shared "
-                'dependencies. Select a group for details or <a href="graph.tsv">download the call counts</a>.</p>',
-                f'<figure class="fig wide"><div class="graphwrap">{svg}</div></figure>',
-                f"<p>Groups without a displayed connection include {loose}.</p>" if rest else ""]
+        drawing, tsv, arrows, rest = graph.svg(self.census)
+        (out / "graph.tsv").write_text(tsv, encoding="utf-8")
+        intro = (f"Explore all {self.site.num('groups')} module groups. Each arrow points from a caller "
+                 "to another group it calls. Counts include each destination module listed in the census "
+                 "once per function, regardless of how often the function calls it.")
+        if not arrows:
+            intro = "The census lists no calls between these groups."
+        elif rest:
+            intro += " Groups without a listed connection have dashed borders."
+        links = '<a href="#call-list">Text view</a> · <a href="graph.tsv" download>Download call counts</a>'
+        individual = self.census if self.site.interactive else None
+        tip = (" Choose Module to see a module’s callers and callees, including calls within its group."
+               if individual and drawing else "")
+        listing = graph.index(self.census, arrows)
+        full = ['<section class="full-map"><h1 class="page-title" id="graph">Calls between module groups</h1>',
+                f'<p class="page-sub"><a href="progress.html#graph">Coverage</a> · {self.census_link()} · {links}</p>',
+                f"<p>{intro}{tip}</p>", graph.panel(drawing, detail=individual), self.site.legend(), listing,
+                "</section>"]
+        self.add("graph.html", "Calls between module groups", "\n".join(full), wide=True)
+        return ['<h2 id="graph">Which groups call each other?</h2>',
+                f'<p>{intro}</p><p><a href="graph.html">Open the full graph</a> · {links}</p>',
+                graph.panel(drawing), self.site.legend(), listing]
 
     def classes_section(self):
         c, n = self.census, self.site.num
@@ -386,6 +454,7 @@ class Build:
     def entry(self, r):
         why = self.why(r)
         return (f'<li class="{r.now}" id="{esc(r.name)}"><code>{esc(r.name)}</code>'
+                + f' <span class="verdict">{esc(self.label(r.now))}</span>'
                 + (f' <span class="why">{why}</span>' if why else "") + "</li>")
 
     def groups(self):
@@ -504,18 +573,27 @@ class Build:
         self.compare()
         self.roadmap()
         self.progress(out)
+        self.source_proofs()
         self.groups()
         self.never()
         self.changes()
         self.index_of_names()
+        extra = {}
+        if self.reference:
+            extra["reference"] = self.reference.write(self.site, out)
+        if self.site.interactive:
+            letters = sorted({letter(r.name) for r in self.census.all})
+            self.add("search.html", "Search", reference.search_page(self.site.api, letters), wide=True)
+            extra["search"] = reference.write_json(out / "search.json", reference.search_data(self, self.reference))
         for name, html in self.pages.items():
             (out / name).write_text(html, encoding="utf-8")
-        shutil.copytree(HERE / "assets", out / "assets", dirs_exist_ok=True)
+        shutil.copytree(HERE / "assets", out / "assets", dirs_exist_ok=True,
+                        ignore=None if self.site.interactive else shutil.ignore_patterns("*.js"))
         self.copy_fonts(out / "assets" / "fonts")
         shutil.copyfile(self.tsv, out / "census.tsv")
         (out / ".nojekyll").write_text("")
         (out / "census.json").write_text(json.dumps(
-            {"census": self.census_commit, "date": self.census_date, "commit": self.commit, "lean": self.lean,
+            {**extra, "census": self.census_commit, "date": self.census_date, "commit": self.commit, "lean": self.lean,
              "sha256": hashlib.sha256((out / "census.tsv").read_bytes()).hexdigest()},
             indent=1) + "\n")
         return out
@@ -529,8 +607,11 @@ def main(argv=None):
     parser.add_argument("--repo", default=str(HERE.parent.parent), help="the repository (default: this checkout)")
     parser.add_argument("--commit", help="the commit the pages link to (default: the repository's HEAD)")
     parser.add_argument("--fonts", help="the branch of the published site to take the fonts from")
+    parser.add_argument("--api", help="compiled Lean export directory generated by api.py")
+    parser.add_argument("--interactive", action="store_true", help="enable keyboard search and graph controls")
     args = parser.parse_args(argv)
-    out = Build(args.repo, args.tsv, args.census_commit, args.commit, args.fonts).build(args.out)
+    out = Build(args.repo, args.tsv, args.census_commit, args.commit, args.fonts,
+                api_dir=args.api, interactive=args.interactive).build(args.out)
     print(f"wrote {len(list(out.glob('*.html')))} pages to {out}", file=sys.stderr)
 
 

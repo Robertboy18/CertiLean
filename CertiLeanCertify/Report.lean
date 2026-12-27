@@ -4,18 +4,20 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Assumption
-import CertiLean.Contract.Rows.Domain
-import CertiLeanCertify.Blockers
-import CertiLeanCertify.Claim
-import CertiLeanCertify.Claim.Worlds
-import CertiLeanCertify.ClosureRuns
-import CertiLeanCertify.Controlled
-import CertiLeanCertify.Extern
-import CertiLeanCertify.Residual
-import CertiLeanCertify.Statement
-import CertiLeanCertify.TrustPolicy
-import CertiLeanCertify.Work
+module
+
+public import CertiLean.Assumption
+public import CertiLean.Contract.Rows.Domain
+public import CertiLeanCertify.Blockers
+public import CertiLeanCertify.Claim
+public import CertiLeanCertify.Claim.Worlds
+public import CertiLeanCertify.ClosureRuns
+public import CertiLeanCertify.Controlled
+public import CertiLeanCertify.Extern
+public import CertiLeanCertify.Residual
+public import CertiLeanCertify.Statement
+public import CertiLeanCertify.TrustPolicy
+public import CertiLeanCertify.Work
 
 /-!
 # The rows of certify's report
@@ -35,6 +37,8 @@ that of its target (`Entry.replacedBy`, `replaceImplemented`) and the text of an
 (`externText`).
 These are definitions of the report only; no theorem is stated here.
 -/
+
+public meta section
 
 open Lean Elab
 open CertiLean.EndToEnd

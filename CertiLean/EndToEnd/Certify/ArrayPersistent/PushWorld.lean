@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.IntOfNat
-import CertiLean.EndToEnd.Certify.ArrayPersistent.PushMemory
-import CertiLean.EndToEnd.Certify.ArrayPersistent.Cold
+
+module
+
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.Cold
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.PushMemory
 
 /-! # Extending the allocation relation by a persistent copying push -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 

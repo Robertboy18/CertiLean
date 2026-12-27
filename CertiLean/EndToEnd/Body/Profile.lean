@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Closure.LetRecursive
-import CertiLean.Simulation.Dispatcher
-import CertiLean.EndToEnd.HeaderHelpers
-import CertiLean.EndToEnd.Call.Helpers
-import CertiLean.EndToEnd.Body.Search
+module
+
+public import CertiLean.EndToEnd.Body.Search
+public import CertiLean.EndToEnd.Call.Helpers
+public import CertiLean.EndToEnd.HeaderHelpers
+public import CertiLean.Simulation.Concrete.Closure.LetRecursive
+public import CertiLean.Simulation.Dispatcher
 
 /-!
 # The concrete profiles of the body validator
@@ -66,6 +68,8 @@ header rows, `Source.rowOf?`, the comparisons of the contract registry,
 Clight function the call names (`CallsRefine` for the call step of the primitives;
 `Header.callsRefine_prim` gives it for the header rows).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

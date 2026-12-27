@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.Simulation.Concrete.Body.Once.Stored
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground
+public import CertiLean.Simulation.Concrete.Body.Once.Stored
+
+import all CertiLean.EndToEnd.Config
 
 /-!
 # The claim of a body that reads once cells
@@ -41,6 +46,8 @@ cells it reads, anywhere in it:
   (`Calls.lineHeaders`) and the second otherwise, at the table of the once targets of its body
   (`Closing.Input.onceTarget`, EndToEnd/Closing/Once/Cold.lean).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -3,14 +3,19 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Route.CellLookup
-import CertiLean.EndToEnd.Closing.Route.CellReplay
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellLookup
+public import CertiLean.EndToEnd.Closing.Route.CellReplay
 
 /-! # Source initialization from an empty heap
 
 Check the order of the reads and publish each value before computing the next one.
 The resulting table witnesses all runs, including the reads of earlier entries.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 

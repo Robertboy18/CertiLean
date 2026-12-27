@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
 
 /-!
 # The order of the frees at a return
@@ -14,6 +16,8 @@ order does not matter: two frees that succeed one after the other succeed in the
 in the same memory (`State.free_comm`), so a list of ranges can be freed in every order
 (`State.freeList_perm`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

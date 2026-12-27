@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.ImmediateDefinitions
-import CertiLean.Runtime.Header.Inline.Original.ByteTag
+module
+
+public import CertiLean.Runtime.Header.Inline.ImmediateDefinitions
+public import CertiLean.Runtime.Header.Inline.Original.ByteTag
 
 /-!
 # Linking the byte caller to the original immediate-object header
@@ -25,6 +27,8 @@ This module connects `ByteTagCaller.original_steps` to a lowered function and an
   names and membership of every entry of `required`, the premises `OriginalBindings` of
   `original_steps` hold.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ByteTagCaller
 

@@ -4,9 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Elab.ComputedFields
-import CertiLeanCertify.Builtin
-import CertiLeanCertify.CompilerData
+module
+
+public meta import CertiLeanCertify.CompilerData
+public meta import Lean.Compiler.CSimpAttr
+public meta import Lean.Elab.ComputedFields
+
+public import CertiLeanCertify.Builtin
+public import CertiLeanCertify.CompilerData
+public import Lean.Elab.ComputedFields
 
 /-!
 # The controlled compilation
@@ -32,6 +38,8 @@ declaration gets the call it comes from (`Origin`), by which certify tells the c
 definition from a declaration that Lean's compiler generated under the name of a constant
 (`Provenance.rejection?`).
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

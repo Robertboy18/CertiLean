@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.Signed
-import CertiLean.Simulation.Rows.SignedBitwise
-import CertiLean.Simulation.Rows.SignedConversion
+module
+
+public import CertiLean.Simulation.Rows.Signed
+public import CertiLean.Simulation.Rows.SignedBitwise
+public import CertiLean.Simulation.Rows.SignedConversion
 
 /-!
 # `ISize` as the 64-bit word
@@ -39,6 +41,8 @@ The 12 bodies are entries of the lowering table `UIntHeaderClight.definitions`
 `Concrete.Runtime.Header.rowBodies` (`isize_word_row_bodies%`), all generated from `wordRows`.
 -/
 
+@[expose] public section
+
 namespace CertiLean.Tactic.Header.ISize
 
 /-- On 64-bit targets (`System.Platform.numBits = 64`), the `Int64` of the `ISize` of an `Int64`
@@ -55,6 +59,7 @@ theorem toInt64_toISize (numBits : System.Platform.numBits = 64) (x : Int64) :
 end CertiLean.Tactic.Header.ISize
 
 namespace CertiLean.Tactic.Header.Generate
+meta section
 
 open Lean Elab Command
 
@@ -159,6 +164,7 @@ elab "isize_word_header_theorems" : command => do
   for row in wordRows do
     elabCommand (← liftMacroM (wordTheorem row))
 
+end
 end CertiLean.Tactic.Header.Generate
 
 isize_word_header_theorems

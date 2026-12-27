@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Values
-import CertiLean.Simulation.Concrete.Heap.Boundary
-import CertiLean.Simulation.Concrete.SelfTail.Bind
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Boundary
+public import CertiLean.Simulation.Concrete.SelfTail.Bind
+public import CertiLean.Source.Ownership.Values
 
 /-!
 # The initial checker state
@@ -30,6 +32,8 @@ The facts about the source state of an image (`HeapImage.read_sourceFrom`,
 `HeapImage.sourceFrom_heapBelowNext`, `HeapImage.sourceFrom_isSome`,
 `HeapImage.sourceFrom_heapOwnedCountExcept`, `HeapImage.source_references`) hold for every image.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Route.Keeps
-import CertiLean.Source.Claim.ArrayRep
+
+module
+
+public import CertiLean.Contract.Route.Keeps
+public import CertiLean.Source.Claim.ArrayRep
 
 /-!
 # The parts of a tie that read the payload of each object at its block
@@ -22,6 +25,8 @@ say it.
 
 All results hold for every program, world, memory and `held`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

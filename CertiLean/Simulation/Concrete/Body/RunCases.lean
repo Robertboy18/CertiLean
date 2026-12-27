@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.Cases
-import CertiLean.Simulation.Concrete.Body.RunValidate
-import CertiLean.Simulation.Concrete.Heap.Run.ObjTag
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Cases
+public import CertiLean.Simulation.Concrete.Body.RunValidate
+public import CertiLean.Simulation.Concrete.Heap.Run.ObjTag
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The check of a run body that begins with object `cases`
@@ -22,6 +26,8 @@ import CertiLean.Simulation.Concrete.Heap.Run.ObjTag
 
 Every program, callee, witness, headroom and owned and borrowed locals.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

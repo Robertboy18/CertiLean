@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
 
 /-!
 # Joining adjacent byte ranges
@@ -20,6 +22,8 @@ The converse of the sub-range reads of `Memory.ByteRange`, for every block, offs
 * `State.loadBytes_storeBytes_of_le`: a byte store leaves a range read that ends before it
   unchanged.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

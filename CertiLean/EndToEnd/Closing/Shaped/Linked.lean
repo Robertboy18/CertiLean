@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Shaped
+module
+
+public import CertiLean.EndToEnd.Closing.Shaped
 
 /-!
 # The closing theorem for a body with object `cases` and calls of header-table functions
@@ -29,6 +31,8 @@ it at the generated callee of an input of the callee route or of the line route
 
 The claim is `ShapedCallRefines` (compiler IR → C refinement), as for the empty call table.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

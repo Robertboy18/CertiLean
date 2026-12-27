@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Expr
+module
+
+public import CertiLean.ToClight.Expr
 
 /-!
 # Inversion of a lowered Surface conditional
@@ -17,6 +19,8 @@ statement. `IfLowering.ofLowering` inverts every successful lowering of
 whose then branch is not `skip`, and `IfLowering.statement_ne_skip` says that the lowered statement is never `skip`.
 `lowerStatement_skip_eq` says that `skip` lowers to `skip` and keeps the state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC
 

@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Contracts
-import CertiLean.Contract.Closure.ContractLet
-import CertiLean.Tactic.Certify.Closure.Steps
-import CertiLean.Tactic.Certify.Nat.ArithCalls
-import CertiLean.EndToEnd.Rows.NatArithClosureClaim
+
+module
+
+public import CertiLean.Contract.Closure.ContractLet
+public import CertiLean.EndToEnd.Closing.Closure.Contracts
+public import CertiLean.EndToEnd.Rows.NatArithClosureClaim
+public import CertiLean.Tactic.Certify.Closure.Steps
+public import CertiLean.Tactic.Certify.Nat.ArithCalls
 
 /-!
 # The contract prefix of a closure body
@@ -43,6 +46,8 @@ of the prefix in front of the proof of the rest, for every such body:
   (`ClosureStep.natArithApply`), the claim `headerEntryClosureContractsRefinesOver` at the
   contract map with `Nat.sub` (`natContractClaim`).
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

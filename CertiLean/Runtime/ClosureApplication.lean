@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Release
 
-@[expose] public section
+public import CertiLean.Runtime.Release
 
 /-!
 # The exclusive saturating closure application
@@ -34,6 +33,8 @@ of one level calls the closed call relation of the level below.
 (`Source/ClosureApplication/Shared.lean`) joins it with the shared case. No `Primitives` of the
 library installs it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

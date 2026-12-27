@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Call
-import CertiLean.Source.Ownership.JumpBacked
-import CertiLean.Source.Ownership.ReuseArms
+module
+
+public import CertiLean.Source.Ownership.Call
+public import CertiLean.Source.Ownership.JumpBacked
+public import CertiLean.Source.Ownership.ReuseArms
 
 /-!
 # The entry state of a `resetjp` after the slow arm of its `isShared` switch
@@ -96,6 +98,8 @@ The binding of `t` takes the entry record of `t` from `paramImplies` with no rec
 argument `◾`, that of `f` from the record of `c` (a scalar known to be `1`), and the variables of
 the domain of `j` keep their values, since their names are not those of `t f c`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

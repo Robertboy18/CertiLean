@@ -4,9 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ScalarRecursive
-import CertiLean.Simulation.Concrete.Layers.Includes
-import CertiLean.Simulation.Concrete.Let.Box
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarRecursive
+public import CertiLean.Simulation.Concrete.Layers.Includes
+public import CertiLean.Simulation.Concrete.Let.Box
+
+import all CertiLean.Simulation.Block.Locals
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Scalar boxing in recursive generated-body simulations
@@ -38,6 +43,8 @@ after the step; `boxLetRecursive` and the framed `boxLetFramedRecursive`
 instantiate it.  `boxLetRecursive` transports it to `runtime`,
 using `ScalarBoxingRuntimeLayer.extend runtime = runtime` (`extend_eq_of_includes`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

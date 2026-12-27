@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Impure.Ready
 
-@[expose] public section
+public import CertiLean.Impure.Ready
 
 /-!
 # Compiler readiness of small bodies
@@ -35,6 +34,8 @@ Three tactics for the readiness goals of the examples' bodies:
 The tactics are not hygienic (`set_option hygiene false`): the names the `cases` binds and the
 `rfl` patterns of `rcases` must reach the goals.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic
 

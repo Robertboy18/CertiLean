@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.Callee
-import CertiLean.Simulation.Concrete.Jump.Framed
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Simulation.Concrete.Jump.Framed
 
 /-!
 # The call of a generated function whose body declares join points
@@ -24,6 +27,8 @@ lowered join points (`LocatedRoot.body_of_locatedJoins`) and its internal execut
 (`BodyCertificate.internalExecution`), and leaves the callee's frame
 (`AllocationStateRelation.leave`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

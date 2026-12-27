@@ -1,10 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Pack.InitialWorld
-import CertiLean.EndToEnd.Closing.Pack.StaticImage
+
+module
+
+public import CertiLean.EndToEnd.Closing.Pack.InitialWorld
+public import CertiLean.EndToEnd.Closing.Pack.StaticImage
 
 /-! Keep the immutable empty array available to every call and state what a published cell leaves. -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Shaped
-import CertiLean.Simulation.Concrete.Body.Validate
-import CertiLean.Simulation.Concrete.Body.SelfTailCheck
+module
+
+public import CertiLean.Simulation.Concrete.Body.SelfTailCheck
+public import CertiLean.Simulation.Concrete.Body.Shaped
+public import CertiLean.Simulation.Concrete.Body.Validate
 
 /-!
 # The validator of bodies with object `cases`
@@ -39,6 +41,8 @@ calls of the body under `body` nodes (`BodyProfile.checkSelfTails`), and its sou
 * `ShapedWitness.rc next`: the body is a persistent `inc`, or a persistent `dec` with the
   decrement contract of the profile, and its continuation passes the check against `next`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

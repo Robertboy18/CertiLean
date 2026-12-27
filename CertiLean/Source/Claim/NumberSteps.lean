@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.NumberCall
-import CertiLean.Runtime.RefCount.RunKeeps
+
+module
+
+public import CertiLean.Runtime.RefCount.RunKeeps
+public import CertiLean.Source.Claim.NumberCall
 
 /-!
 # Existence and values of number steps
@@ -10,6 +13,8 @@ import CertiLean.Runtime.RefCount.RunKeeps
 The operations take a step on every represented input in their domain.
 The negative successor consumes a reference. No other operation drops an input.
 -/
+
+@[expose] public section
 
 open CertiLean.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim
+module
+
+public import CertiLean.Source.Claim
 
 /-!
 # Soundness of `certified_decide`
@@ -42,6 +44,8 @@ Clight value of the returned Boolean).
 Only partial correctness and the coverage and termination parts of total correctness are used: the
 observed run fixes one outcome, and `Outputs.distinguishes` makes that outcome decide `r a`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

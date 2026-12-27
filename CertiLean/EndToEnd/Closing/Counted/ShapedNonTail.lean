@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.ShapedLinked
-import CertiLean.EndToEnd.Closing.Module
-import CertiLean.Simulation.Concrete.SelfTail.CountedNonTail
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.ShapedLinked
+public import CertiLean.EndToEnd.Closing.Module
+public import CertiLean.Simulation.Concrete.SelfTail.CountedNonTail
 
 /-!
 # The closing theorem for a counted self tail body with non-tail self calls
@@ -24,6 +26,8 @@ table of the module of the declaration alone does (`Closing.moduleLinkedFunction
 
 It holds for every program; the claim is `CountedShapedCallRefines` (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract
-import CertiLean.Source.Claim.ArrayRep
+
+module
+
+public import CertiLean.Simulation.Contract
+public import CertiLean.Source.Claim.ArrayRep
 
 /-!
 # The contracts of `lean_array_fget_borrowed`, `lean_array_uget_borrowed`,
@@ -47,6 +50,8 @@ memory unchanged and returns the word of the slot of the index.
   argument is the default value, which a call in bounds does not read; a call out of bounds is
   outside the contract.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Det
-import CertiLean.Source.Program
+module
+
+public import CertiLean.Source.Det
+public import CertiLean.Source.Program
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The constructors of call results, as `cases`
@@ -35,6 +39,8 @@ reads any other (`refineAlt`). The annotation keeps every run, for every runtime
   `resultTags_outside`: primitive calls of functions outside `P` meet `ResultTags` at
   `resultCtors P`.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

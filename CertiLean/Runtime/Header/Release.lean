@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Basic
-import CertiLean.Runtime.Header.Projection
+module
+
+public import CertiLean.Runtime.Header.Basic
+public import CertiLean.Runtime.Header.Projection
 
 /-!
 # Constructor-field release
@@ -15,6 +17,8 @@ boundary and an assembled program input contain them (including the adapted exte
 `lean_is_scalar`), and the execution resources of the release body (the indexed field
 operations first, then the body of `lean_ctor_release`).
 -/
+
+@[expose] public section
 
 /-!
 ## Pinned Clight shape of constructor-field release

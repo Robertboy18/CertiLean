@@ -4,9 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Config
-import CertiLean.Impure.Layout
-import CertiLean.ToClight.Call.Ctor
+module
+
+public import CertiLean.EndToEnd.Config
+public import CertiLean.EndToEnd.Recording
+public import CertiLean.Impure.Layout
+public import CertiLean.ToClight.Call.Ctor
 
 /-!
 # Helpers of the recorded call examples
@@ -21,6 +24,8 @@ The recorded modules `WrapOf` and `CallChain` share these facts:
 * `boxSomeCode boxLet`: the body `let _x.2 := box x.1; let _x.3 := Option.some _x.2; return _x.3`
   of `wrap` and of `leaf`, at the internalized `let` of the box of each.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

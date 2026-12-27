@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Entry.Ordinary
-import CertiLeanExamples.SingleParameter
-import CertiLean.Simulation.Concrete.RootEntry
+module
+
+public import CertiLean.Simulation.Entry.Ordinary
+public import CertiLeanExamples.SingleParameter
+public import CertiLean.Simulation.Concrete.RootEntry
 
 /-!
 # The root and the call of a generated function with one parameter
@@ -26,6 +28,8 @@ The statement and two steps that the closed theorems of the one-parameter exampl
   takes Clight steps to a state related to the source result, when every function entry of the
   call has a body certificate; the function entry exists (`Laws.functionEntry_nonempty`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

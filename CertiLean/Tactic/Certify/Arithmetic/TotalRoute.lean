@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Arithmetic.WarmTotal
-import CertiLean.Tactic.Certify.Arithmetic.DispatcherRoute
-import CertiLean.Tactic.Certify.Arithmetic.ScaleRoute
-import CertiLean.Tactic.Certify.Once
+
+module
+
+public import CertiLean.Tactic.Certify.Arithmetic.DispatcherRoute
+public import CertiLean.Tactic.Certify.Arithmetic.ScaleRoute
+public import CertiLean.Tactic.Certify.Arithmetic.WarmTotal
+public import CertiLean.Tactic.Certify.Once
 
 /-!
 # The dispatcher theorem of the `Int` scaling route
@@ -20,6 +23,8 @@ and applies `Scale.total`. The kernel checks the body of the function against th
 the site records only identifiers. `Tactic.Certify.ContractCells` adds the result as
 `f.certified.total_warm`.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Scale
 open Lean Meta

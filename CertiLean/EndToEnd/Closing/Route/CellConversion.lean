@@ -1,8 +1,12 @@
-import CertiLean.EndToEnd.Closing.Route.CellText
-import CertiLean.EndToEnd.Closing.Route.CellCount
-import CertiLean.EndToEnd.Closing.Route.CellScalar
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellCount
+public import CertiLean.EndToEnd.Closing.Route.CellScalar
+public import CertiLean.EndToEnd.Closing.Route.CellText
 
 /-! # Replaying unary string and number conversions during initialization -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 

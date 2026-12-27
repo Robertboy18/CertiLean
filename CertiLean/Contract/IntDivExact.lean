@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.IntArith
+module
+
+public import CertiLean.Contract.IntArith
+
+import all CertiLean.Contract.IntArith
 
 /-!
 # The contract of `lean_int_big_div_exact`
@@ -36,6 +40,8 @@ to `lean_big_int64_to_int`, the member `int64ToInt` of `Contract.IntArith.family
 * `ContractLayer.IncludesOf.append`: a runtime that includes the contracts of two lists includes
   those of their concatenation (the converse is `IncludesOf.mono`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact
 

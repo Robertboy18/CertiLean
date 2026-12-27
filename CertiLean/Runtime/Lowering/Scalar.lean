@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Lowering.Basic
+module
+
+public import CertiLean.Runtime.Lowering.Basic
 
 /-!
 # Clight scalar types
@@ -18,6 +20,8 @@ and lowering namespaces that name them (for example `RuntimeHeaderClight`,
 `export`, so `RuntimeHeaderClight.uint16Type` and `ProjectionHeaderClight.uint16Type` denote the
 same constant.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ScalarClight
 

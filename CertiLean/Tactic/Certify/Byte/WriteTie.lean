@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Byte.ArrayCall
-import CertiLean.Contract.Byte.ArrayGrow
-import CertiLean.Contract.ObjectTie
-import CertiLean.Runtime.RefCount.Leaf
+
+module
+
+public import CertiLean.Contract.Byte.ArrayGrow
+public import CertiLean.Contract.ObjectTie
+public import CertiLean.Runtime.RefCount.Leaf
+public import CertiLean.Tactic.Certify.Byte.ArrayCall
 
 /-!
 # The memory invariant for byte array writes
@@ -13,6 +16,8 @@ The read invariant describes the initialized prefix of every byte array.
 For unmarked buffers the count and capacity also agree, and a nonpersistent
 buffer has the permissions required for modification and release.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ByteWrite
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Warm.Tables
-import CertiLean.EndToEnd.Contract.TablesInitial
+
+module
+
+public import CertiLean.EndToEnd.Closing.Warm.Tables
+public import CertiLean.EndToEnd.Contract.TablesInitial
 
 /-!
 # The warm module route with ground statics, at the initial memory
@@ -37,6 +40,8 @@ of the program's initializers, nor gives a source run or arguments for a call.
 Every program, every runtime interface, every module, every table of ground statics and every
 body: the theorems are not about one example.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

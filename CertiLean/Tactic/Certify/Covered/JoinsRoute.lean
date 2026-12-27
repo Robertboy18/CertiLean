@@ -3,14 +3,21 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Call.Route
-import CertiLean.Tactic.Certify.Covered.Route
-import CertiLean.Tactic.Certify.Verdict.JoinShaped
-import CertiLean.EndToEnd.Closing.Covered.JoinsEntry
-import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry
-import CertiLean.EndToEnd.Closing.Covered.JoinsMembers
-import CertiLean.EndToEnd.Closing.Covered.JumpsMembers
-import CertiLean.Tactic.Certify.Covered.JumpsRoute
+
+module
+
+public meta import CertiLean.Simulation.Concrete.Body.Covered.JoinsCheckDefs
+public meta import CertiLean.Simulation.Concrete.Body.Covered.ScalarCasesCheck
+public meta import CertiLean.Tactic.Certify.Covered.JumpsRoute
+
+public import CertiLean.EndToEnd.Closing.Covered.JoinsEntry
+public import CertiLean.EndToEnd.Closing.Covered.JoinsMembers
+public import CertiLean.EndToEnd.Closing.Covered.JumpsMembers
+public import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry
+public import CertiLean.Tactic.Certify.Call.Route
+public import CertiLean.Tactic.Certify.Covered.JumpsRoute
+public import CertiLean.Tactic.Certify.Covered.Route
+public import CertiLean.Tactic.Certify.Verdict.JoinShaped
 
 /-!
 # The covered route with reset blocks
@@ -95,6 +102,8 @@ earlier search accepts keeps its claim.
 
 It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CoveredJoinsRoute
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.PathCalls
-import CertiLean.Contract.Concrete.Closure.RestartCall
+
+module
+
+public import CertiLean.Contract.Concrete.Closure.RestartCall
+public import CertiLean.EndToEnd.Closing.Closure.PathCalls
 
 /-!
 # The module claim of a self tail callee certified by the closure cases
@@ -17,6 +20,8 @@ import CertiLean.Contract.Concrete.Closure.RestartCall
 
 Compiler IR → C refinement, for every program, runtime and code map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

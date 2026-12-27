@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Module
+module
+
+public import CertiLean.Simulation.Concrete.Call.Module
 
 /-! # Source side of the object-index body
 
@@ -16,6 +18,8 @@ primitives with partial application over the empty global info. `ObjectIndexBody
 two-parameter declaration whose body is this call on its second parameter; its lemmas give the
 entry frame after binding, the closed executions and the state after leaving the call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

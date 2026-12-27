@@ -4,10 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.LeanFloat
-import CertiLean.Contract.Rows.Generate.Float32
-import CertiLean.Contract.Rows.Generate.FloatHeader
-import CertiLean.Runtime.Header.Inline.Float32
+module
+
+public meta import CertiLean.Contract.Rows.Claim
+
+public import CertiLean.Contract.Rows.Generate.Float32
+public import CertiLean.Contract.Rows.Generate.FloatHeader
+public import CertiLean.Contract.Rows.LeanFloat
+public import CertiLean.Runtime.Header.Inline.Float32
+
+import all Init.Data.SInt.Float
+import all Init.Data.SInt.Float32
 
 /-!
 # The `float` functions of `lean.h` at Lean's `Float32`
@@ -80,6 +87,8 @@ body on the value of the word `a` (of the bits of `a`) returns the `float` of th
 `lean_float_to_float32` and `lean_float32_to_float` have no link to Lean: `Float.toFloat32` and
 `Float32.toFloat` are `opaque` in Lean 4.37.
 -/
+
+@[expose] public section
 
 open Float.Model Float.Model.UnpackedFloat
 

@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Original.ObjectTag
-import CertiLean.Simulation.Cases.ObjTag
-import CertiLean.Simulation.Concrete.Inline
-import CertiLean.Simulation.Concrete.Layers.Union
+module
+
+public import CertiLean.Runtime.Header.Inline.Original.ObjectTag
+public import CertiLean.Simulation.Cases.ObjTag
+public import CertiLean.Simulation.Concrete.Inline
+public import CertiLean.Simulation.Concrete.Layers.Union
 
 /-!
 # Operational runtime layer for the adapted `lean_is_scalar`
@@ -33,6 +35,8 @@ frames of `lean_obj_tag` from stock CompCert 3.18 semantics, for any program
 containing the header slice (`ObjectTagSlice`). The only assumption is the
 `lean_is_scalar` transition `Call` of the adapted header.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer
 

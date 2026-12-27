@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.ReuseBody
+module
+
+public import CertiLean.Source.Ownership.ReuseBody
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The reuse switch that the ownership checker accepts
@@ -50,6 +54,8 @@ them from the counted run and `Exec.reuseSwitch_related_of_logical` from
 `Exec.reuseSwitch_fast_cell_of_eval`, with no counted run: there every counted run of the body of
 `r` from the state after the stores is a counted run of the switch.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership
 

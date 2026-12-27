@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Claim.ImageCount
-import CertiLean.Source.Claim.ArrayRep
+module
+
+public import CertiLean.Simulation.Claim.ImageCount
+public import CertiLean.Source.Claim.ArrayRep
 
 /-!
 # The list of an array (`lean_array_to_list`)
@@ -50,6 +52,8 @@ of `Array.foldr` increments) has no call. The owned-call step over the layer is
 runs over the layer yet. Proof scope: none by
 itself; a callee model for total correctness routes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

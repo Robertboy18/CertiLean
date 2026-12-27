@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldSteps
-import CertiLean.Simulation.Concrete.Heap.Reset.Arms
-import CertiLean.Simulation.Concrete.Heap.Reset.EntryRun
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Reset.Arms
+public import CertiLean.Simulation.Concrete.Heap.Reset.EntryRun
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldSteps
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The source run of a covered reset block with calls or held steps before its reuse switch
@@ -48,6 +52,8 @@ contract at the signatures (`CallContract`) and its form beside a reuse cell
   `resetHeldBodyRun`), or a run of the body of `delete` from the covered fact of the owned locals
   (`ResetReuseEntryHeldCells.deleteToken`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

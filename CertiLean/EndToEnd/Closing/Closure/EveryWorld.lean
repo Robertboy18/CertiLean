@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Everywhere
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Everywhere
 
 /-!
 # Every closed world
@@ -47,6 +50,8 @@ store.
 All results are for every program and every closed world with these functions (compiler IR → C
 refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

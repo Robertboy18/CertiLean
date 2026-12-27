@@ -3,9 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.NatReached
+
+module
+
+public import CertiLean.Tactic.Certify.Route.NatReached
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-! # Nat arithmetic with conversions and self jumps -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 open Lean Lean.Compiler.LCNF

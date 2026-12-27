@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Shaped.Module
-import CertiLean.Source.Claim.Represent
+module
+
+public import CertiLean.EndToEnd.Closing.Shaped.Module
+public import CertiLean.Source.Claim.Represent
 
 /-!
 # The typed claim of the shaped route: arguments that are values of their types
@@ -42,6 +44,8 @@ gives a tagged value only as the tag of a layout without fields, and `TypeContex
 that tag. Proof scope: (1) at a type context that gives every parameter with a shape the layouts
 of all the constructors of its inductive type, which is the typing of the arguments.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

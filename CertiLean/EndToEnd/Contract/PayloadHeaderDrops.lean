@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Drops
-import CertiLean.Simulation.Concrete.Heap.PayloadHeaderKeeps
-import CertiLean.EndToEnd.Closing.ArrayGroundValues
+
+module
+
+public import CertiLean.Contract.Counted.Drops
+public import CertiLean.EndToEnd.Closing.ArrayGroundValues
+public import CertiLean.Simulation.Concrete.Heap.PayloadHeaderKeeps
 
 /-!
 # The headers of the special kinds on the counted route with checked drops
@@ -27,6 +30,8 @@ a body, the last reference of a non-persistent `dec` releases such an object (`D
 
 Both hold for every selection, program, world and memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

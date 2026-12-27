@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Int.BuilderCall
-import CertiLean.Simulation.Concrete.Heap.Covered.Image
-import CertiLean.Simulation.Concrete.Body.ImageEntryReady
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ImageEntryReady
+public import CertiLean.Simulation.Concrete.Heap.Covered.Image
+public import CertiLean.Simulation.Concrete.Heap.Int.BuilderCall
 
 /-! # Initial state for callers of arithmetic constructor builders -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder
 

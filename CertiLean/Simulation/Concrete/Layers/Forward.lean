@@ -4,9 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.ModuleBodies
-import CertiLean.Simulation.Concrete.Call.Module
-import CertiLean.Source.Exported
+module
+
+public import CertiLean.Passes.ModuleBodies
+public import CertiLean.Simulation.Concrete.Call.Module
+public import CertiLean.Source.Exported
+
+import all CertiLean.Source.Exported
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Source runs with calls of exported Lean functions
@@ -36,6 +41,8 @@ Clight side needs no layer of its own: the
 unit defines the C function that the call names, so `lowerTranslationUnit` gives it one internal
 function and no external one.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

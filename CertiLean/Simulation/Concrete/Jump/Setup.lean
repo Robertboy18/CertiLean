@@ -4,10 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Entry.Params
-import CertiLean.Simulation.Jump.Resolved
-import CertiLean.Simulation.Lexical.Entry
-import CertiLean.Runtime.Lowering.LP64
+module
+
+public import CertiLean.Runtime.Lowering.LP64
+public import CertiLean.Simulation.Entry.Params
+public import CertiLean.Simulation.Jump.Resolved
+public import CertiLean.Simulation.Lexical.Entry
+
+import all CertiLean.Program.Assemble
+import all CertiLean.Simulation.Block.Locals
+import all CertiLean.Simulation.Locals.Params
 
 /-!
 # Concrete jump setup
@@ -15,6 +21,8 @@ import CertiLean.Runtime.Lowering.LP64
 The compiler-only half of a concrete jump: the generated destination of every join
 parameter and the structural setup certificate.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete destinations for world-indexed jumps
@@ -136,7 +144,7 @@ theorem byValue
     (parameterExpression_type destination.parameterEmission)
 
 /-- Re-index a destination after lowering preserves its local list. -/
-def rebaseLoweringState
+@[no_expose] def rebaseLoweringState
     {directContext : Direct.Context}
     {function : Clight.Function}
     {initialLoweringState finalLoweringState : ToClight.State}
@@ -169,7 +177,7 @@ theorem rebaseLoweringState_binding
     (destination.rebaseLoweringState
         localsEqual).generatedLocal.binding =
       destination.generatedLocal.binding :=
-  rfl
+  by rfl
 
 end AllocationJumpDestination
 

@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Passes.CoalesceRC
-import CertiLean.Passes.JoinCongruence
-import CertiLean.Runtime.Ownership
+
+module
+
+public import CertiLean.Passes.CoalesceRC
+public import CertiLean.Passes.JoinCongruence
+public import CertiLean.Runtime.Ownership
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Coalescing runs of reference-count increments
@@ -13,6 +18,8 @@ The following validator compares a proposed output with that normal form.
 Only increments with equal flags merge. Moving past another increment is
 sound even when the two locals alias or the counter saturates.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.NumberCall
-import CertiLean.Source.Claim.NameCall
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Source.Ownership.Reuse
+
+module
+
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Source.Claim.NameCall
+public import CertiLean.Source.Claim.NumberCall
+public import CertiLean.Source.Ownership.Reuse
 
 /-! # The answers of foreign calls
 
@@ -26,6 +29,8 @@ answer as a tree and says what the call does to the source state.
 The tree says nothing about which answer the system gives. Two calls with the same arguments in the
 same state may have different answers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

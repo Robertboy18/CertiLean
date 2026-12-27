@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Built.ScalarArrays
+
+module
+
+public import CertiLean.Tactic.Certify.Built.ScalarArrays
 
 /-!
 # The storage of scalar arrays during heap construction
@@ -16,6 +19,8 @@ Such facts are carried through every graph (`HeapGraph.realize`):
 * `scalarBlocks_fact`: the storage itself, at every width of an element;
 * `byteSpace_fact`, `byteOwner_fact`: what the writes of bytes ask for (`ByteStorage`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

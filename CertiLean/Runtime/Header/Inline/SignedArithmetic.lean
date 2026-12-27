@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.SignedBitwise
+module
+
+public import CertiLean.Runtime.Header.Inline.SignedBitwise
 
 /-!
 # The Clight of `abs`, `div` and `mod` of the signed integer types of `lean.h`
@@ -44,6 +46,8 @@ returned before the division:
 compiler (the C name `UIntHeaderClight.temporaryName`), the locals are temporaries of the same
 names declared through `lift`, and `INT64_MIN` is `-9223372036854775807LL - 1` (`longMinimum`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SignedHeaderClight
 

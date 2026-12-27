@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Compiler.LCNF.ToImpureType
-import CertiLean.Impure.Ready
+module
+
+public import CertiLean.Impure.Ready
+public import Lean.Compiler.LCNF.ToImpureType
 
 /-!
 # Constructor layouts and an executable layout checker
@@ -25,6 +27,8 @@ layout is accepted.
 `noneInfo` and `someInfo` are the constructor information of `Option.none` and `Option.some`,
 which the recorded examples and the simulation of an `Option` argument share.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 
@@ -140,7 +144,7 @@ private def checkObjectFieldType (type : Expr) :
   | _ => .error .invalidObjectType
 
 /-- Decide `CtorFieldReady` for one field. -/
-def checkCtorField (info : CtorInfo) :
+@[no_expose] def checkCtorField (info : CtorInfo) :
     (field : CtorFieldInfo) →
       Except LayoutCheckError (PLift (CtorFieldReady info field))
   | .erased => .ok ⟨trivial⟩
@@ -168,7 +172,7 @@ def checkCtorField (info : CtorInfo) :
       return ⟨hwidth, hbound⟩
 
 /-- Decide `CtorFieldReady` for every field of a list. -/
-def checkCtorFields (info : CtorInfo) :
+@[no_expose] def checkCtorFields (info : CtorInfo) :
     (fields : List CtorFieldInfo) →
       Except LayoutCheckError
         (PLift (Every (CtorFieldReady info) fields))
@@ -184,7 +188,7 @@ private instance (left right : Nat × Nat) :
   infer_instance
 
 /-- Decide `CtorLayoutReady`, returning a proof or the first condition that fails. -/
-def checkCtorLayout (layout : CtorLayout) :
+@[no_expose] def checkCtorLayout (layout : CtorLayout) :
     Except LayoutCheckError (PLift (CtorLayoutReady layout)) := do
   let fields := layout.fieldInfo.toList
   let ⟨hfields⟩ ← checkCtorFields layout.ctorInfo fields

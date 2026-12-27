@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.HeapImage
+
+module
+
+public import CertiLean.Simulation.Concrete.HeapImage
 
 /-!
 # The field stores of a constructor complete a pending constructor
@@ -16,6 +19,8 @@ stores for the fields `index`, `index + 1`, … This module shows, for every con
   fields, the stores of target values related to the next source fields into writable slots give
   the pending constructor with `initialized + values.length` set fields.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

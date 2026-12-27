@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Layers.ScalarSet
+module
+
+public import CertiLean.Simulation.Concrete.Layers.ScalarSet
 
 /-!
 # Scalar and `size_t` stores into a represented constructor block
@@ -18,6 +20,8 @@ read such stores back as the assignments. A store that starts past the object fi
 represented constructor (`EmbeddedConstructorBlockRelation.storeBeyondObjectFields`:
 the reference count, the header word, the tag and every object field).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

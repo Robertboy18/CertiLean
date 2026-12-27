@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.WholeModule
-import CertiLean.Tactic.Certify.Imported
-import CertiLean.Tactic.Certify.Verdict.Evaluation
+module
+
+public import CertiLean.EndToEnd.WholeModule
+public import CertiLean.Tactic.Certify.Imported
+public import CertiLean.Tactic.Certify.Verdict.Evaluation
 
 /-!
 # The C file of a whole module
@@ -37,6 +39,8 @@ the build has to have the same text. It is the one that Lake wrote (`builtFile?`
 command names. Without a C file of the build only what its compiled files store is compared, and the
 command says what was not (`notCompared`). The toolchain comes without the C files of its modules.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.WholeModule
 

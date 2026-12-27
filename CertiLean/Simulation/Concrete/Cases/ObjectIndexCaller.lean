@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals
-import CertiLean.Simulation.Concrete.Cases.ObjTagNat
-import CertiLean.Simulation.Concrete.Heap.Call
-import CertiLean.Simulation.Concrete.Layers.Includes
-import CertiLean.CompCert.V318.Semantics.StepTactic
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals
+public import CertiLean.CompCert.V318.Semantics.StepTactic
+public import CertiLean.Simulation.Concrete.Cases.ObjTagNat
+public import CertiLean.Simulation.Concrete.Heap.Call
+public import CertiLean.Simulation.Concrete.Layers.Includes
 
 /-!
 # The LP64 caller of `lean_obj_tag_nat`
@@ -19,6 +21,8 @@ requires the entire lowered function to agree. The execution uses the header wit
 `lean_is_scalar` on both represented constructor pointers and tagged immediates. Its fresh local
 blocks need not survive, but every block that existed before entry is preserved.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ObjectIndexTarget
 
@@ -70,7 +74,7 @@ def Layout.Matches (layout : Layout) (fn : Clight.Function) : Prop :=
     ∀ param ∈ layout.ignored, ClightSemantics.ByValueType param.2
 
 /-- Recover distinct names and a by-value prefix; the call operand is checked separately. -/
-def layout? (fn : Clight.Function) : Option Layout := do
+@[no_expose] def layout? (fn : Clight.Function) : Option Layout := do
   let (argument, _) :: reversed ← pure fn.parameters.reverse | none
   let [(result, _)] := fn.variables | none
   let [(temporary, _)] := fn.temporaries | none

@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Passes.CoalesceRC.CheckedRelease
-import CertiLean.Simulation.Concrete.Call.HeapBelow
-import CertiLean.Passes.ModuleBodies
-import CertiLean.EndToEnd.Closing.Counted
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted
+public import CertiLean.Passes.CoalesceRC.CheckedRelease
+public import CertiLean.Passes.ModuleBodies
+public import CertiLean.Simulation.Concrete.Call.HeapBelow
 
 /-!
 # Transport Clight certificates through checked reference-count coalescing
@@ -13,6 +16,8 @@ The scalar and single-entry rules vary the entry body. The module rules also
 rewrite every recursive callee. All rules preserve the emitted function,
 runtime, memory conditions and continuations.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 open Lean Lean.Compiler.LCNF CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

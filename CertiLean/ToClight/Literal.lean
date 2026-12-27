@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Entry
-import CertiLean.ToClight.Strings
+module
+
+public import CertiLean.ToClight.Entry
+public import CertiLean.ToClight.Strings
 
 /-!
 # Lowering of literals
@@ -26,6 +28,8 @@ constructors (`IsScalarLiteral`, `lowerEmittedScalarLiteralValue`), and `Registr
 in `LiteralStringLowering` records the state transition by which
 `ToClight.registerString` reuses or registers a string global.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 

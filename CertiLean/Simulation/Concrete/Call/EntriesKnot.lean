@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.Entries
-import CertiLean.Simulation.Concrete.Call.WarmLet
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Entries
+public import CertiLean.Simulation.Concrete.Call.WarmLet
 
 /-!
 # The call knot from the arguments that the C functions take, at every run predicate
@@ -28,6 +31,8 @@ a module at that run, for every run predicate and every module:
   calls runs its function from all the arguments, when `run` lifts from the non-void entries and
   every function of a declaration has one C parameter per non-void parameter of it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

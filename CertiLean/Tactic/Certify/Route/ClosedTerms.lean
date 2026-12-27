@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.ProgramStates
-import CertiLean.Tactic.Certify.Counted.ClosedTerms
-import CertiLean.Tactic.Certify.Route.World
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.ProgramStates
+public import CertiLean.Tactic.Certify.Counted.ClosedTerms
+public import CertiLean.Tactic.Certify.Route.World
 
 /-!
 # The closed terms of a certificate as the program computes them
@@ -26,6 +29,8 @@ closed terms of the module come (`originOf`):
 
 It computes data only and states no theorem.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.RouteClosedTerms
 

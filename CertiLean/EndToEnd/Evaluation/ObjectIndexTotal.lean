@@ -2,11 +2,13 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 
-import CertiLean.EndToEnd.Claim.ImmediateCall
-import CertiLean.Source.Claim.ClosedCall
-import CertiLean.EndToEnd.Evaluation.ObjectIndex
-import CertiLean.Contract.Runtime.CalledExternalsKey
-import CertiLean.Simulation.Dispatcher
+module
+
+public import CertiLean.Contract.Runtime.CalledExternalsKey
+public import CertiLean.EndToEnd.Claim.ImmediateCall
+public import CertiLean.EndToEnd.Evaluation.ObjectIndex
+public import CertiLean.Simulation.Dispatcher
+public import CertiLean.Source.Claim.ClosedCall
 
 /-!
 # Total correctness of generated constructor indices
@@ -15,6 +17,8 @@ The discriminant is the observable part of an input. Both the immediate and
 the allocated representation are covered, with arbitrary payloads, other heap
 objects, ignored arguments, and call continuations. The result is a tagged Nat.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ObjectIndexTarget
 open CompCert.V318 Concrete Concrete.Runtime Concrete.Laws EndToEnd Source.Claim

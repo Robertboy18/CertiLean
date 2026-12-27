@@ -1,10 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Counted.Read
-import CertiLean.EndToEnd.Closing.Static.Runs
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Read
+public import CertiLean.EndToEnd.Closing.Static.Runs
 
 /-! # Counted reads from a checked static image after caller placements -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

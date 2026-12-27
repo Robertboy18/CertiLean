@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ContractModule.Bodies
+module
+
+public import CertiLean.Tactic.Certify.ContractModule.Bodies
 
 /-!
 # The claim of the contract module route and its tail form
@@ -12,6 +14,8 @@ import CertiLean.Tactic.Certify.ContractModule.Bodies
 `claimOf` names the claim and its theorem for a plan, and `tailClaim` states the claim of one definition whose
 only calls of itself are in tail position. It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ContractModule
 

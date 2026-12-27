@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean
+module
+
+public meta import Lean
+
+public import Lean
 
 /-!
 # The scalar return claims, as certify reports them
@@ -17,6 +21,8 @@ of such statements (`returns`, one per way through the `cases` blocks of the bod
 reads the premises and the scope of such a claim from its statement, which has no head of
 `claimForm?`; `runtimeText` names the runtime interface of a statement for both.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

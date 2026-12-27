@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean
+module
+
+public meta import Lean
+
+public import Lean
 
 /-!
 # Cheaper forms of definitions, for the kernel
@@ -25,6 +29,8 @@ by the kernel gives the statement about the definition by the equation.
 
 `@[csimp]` does for compiled code what `kernel_form` does for the kernel. The new definitions are noncomputable.
 -/
+
+public meta section
 
 namespace CertiLean.KernelForm
 

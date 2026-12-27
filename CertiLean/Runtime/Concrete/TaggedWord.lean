@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.CompCert.V318.Concrete.Value
 
-@[expose] public section
+public import CertiLean.CompCert.V318.Concrete.Value
 
 /-!
 # The LP64 tagged word of `lean_box`
@@ -26,6 +25,8 @@ module defines the 64-bit words of that computation:
 every 64-bit word `n`, and `widenedUInt32_eq_ofNat` and `widenedUInt32_toNat` that the extension
 keeps the natural value. Every word here is 64 bits wide, so the module covers the LP64 layout only.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

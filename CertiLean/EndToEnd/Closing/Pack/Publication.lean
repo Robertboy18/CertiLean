@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Pack.Helpers
-import CertiLean.EndToEnd.Closing.Pack.Transition
-import CertiLean.EndToEnd.Closing.Ground.String
-import CertiLean.EndToEnd.Closing.StoredReader
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground.String
+public import CertiLean.EndToEnd.Closing.Pack.Helpers
+public import CertiLean.EndToEnd.Closing.Pack.Transition
+public import CertiLean.EndToEnd.Closing.StoredReader
 
 /-! # One publication stage of a once initializer
 
@@ -21,6 +24,8 @@ whose reserved blocks are valid, in which the root is persistent and the cell is
 `Returns` is the last stage, ending with a getter that returns the root, and `Fresh` an
 intermediate stage with one fresh root; each has an `of_checked` theorem.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 open Lean Lean.Compiler.LCNF

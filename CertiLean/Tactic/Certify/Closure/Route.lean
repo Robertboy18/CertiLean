@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Call.Route
-import CertiLean.Contract.Rows.ClaimApplication
-import CertiLean.Simulation.Header.Inline.CallSiteFixed
-import CertiLean.Runtime.Header.Inline.CodePointer
+
+module
+
+public meta import CertiLean.Contract.Rows.ClaimApplication
+
+public import CertiLean.Contract.Rows.ClaimApplication
+public import CertiLean.Runtime.Header.Inline.CodePointer
+public import CertiLean.Simulation.Header.Inline.CallSiteFixed
+public import CertiLean.Tactic.Certify.Call.Route
 
 /-!
 # The closure route of `certify`
@@ -58,6 +63,8 @@ functions call (`closureBignums`). The route takes closures with one argument mi
 more than the fixed arguments), those that `lean_apply_1` runs; a release of the closure on a
 taken branch is rejected (the release runtime layer is an open question).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ClosureRoute
 

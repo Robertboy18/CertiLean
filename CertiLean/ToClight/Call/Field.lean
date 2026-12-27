@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Call.RefCount
+module
+
+public import CertiLean.ToClight.Call.RefCount
 
 /-!
 # Lowering of field setters
@@ -12,6 +14,8 @@ import CertiLean.ToClight.Call.RefCount
 The exact lowered calls of the scalar setters, `lean_ctor_set_tag` and
 `lean_ctor_set_usize`.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated constructor-tag calls

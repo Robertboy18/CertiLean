@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Certificate
+module
+
+public import CertiLean.Program.Certificate
+
+import all Lean.Setup
 
 /-!
 # Executable program certificates
@@ -25,6 +29,8 @@ through concrete global-environment laws. Generated `main` has two Clight parame
 it does not meet the function type required by standard CompCert `Clight.initial_state`,
 and the unadapted program has no standard initial state (`not_standardInitialState`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Program
 

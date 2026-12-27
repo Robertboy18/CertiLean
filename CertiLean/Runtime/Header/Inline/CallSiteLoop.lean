@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.CallSite
+module
+
+public import CertiLean.Runtime.Header.Inline.CallSite
 
 /-!
 # Bodies that loop back to their start
@@ -32,6 +34,8 @@ relation and reader.
 * `computes_of_callsReturn_loop`: then the call on `arguments a` `Computes` `returned a`, for every
   `a`, when the body returns from the label (`entry`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ReleaseFields
+module
+
+public import CertiLean.Simulation.Concrete.Data.ReleaseFields
 
 /-!
 # The cold path of a decrement
@@ -13,6 +15,8 @@ A free preserves the other blocks and their count invariants. The Clight calls t
 `lean_dec_ref` and `lean_dec` reach the cold release under the stated memory conditions.
 The release proof uses these calls to handle the final decrement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

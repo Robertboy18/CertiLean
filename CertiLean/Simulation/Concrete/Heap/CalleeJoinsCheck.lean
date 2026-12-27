@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.CalleeJoins
-import CertiLean.Simulation.Concrete.Jump.Calls
-import CertiLean.Simulation.Concrete.Jump.Check
+module
+
+public import CertiLean.Simulation.Concrete.Heap.CalleeJoins
+public import CertiLean.Simulation.Concrete.Jump.Calls
+public import CertiLean.Simulation.Concrete.Jump.Check
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The Boolean check of callee bodies with join points
@@ -33,6 +37,8 @@ and `let`s that `step` accepts, nonpersistent increments by at most `LEAN_RC_INC
 They hold for every program, primitive set, module, function map, emitter context, Clight
 function, `let` check and code.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

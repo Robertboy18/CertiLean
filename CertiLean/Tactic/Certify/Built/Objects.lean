@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.Arrays
-import CertiLean.Tactic.Certify.Route.Built
+
+module
+
+public import CertiLean.Tactic.Certify.Route.Arrays
+public import CertiLean.Tactic.Certify.Route.Built
 
 /-!
 # Objects of every kind and count in a held heap
@@ -30,6 +33,8 @@ The theorem for scalar arrays is in `Built/ScalarArrays.lean`. All results hold 
 code map, set of reserved blocks and held heap, at every choice of the parts: the new object is held
 in every part (`HeapHeld.beside`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

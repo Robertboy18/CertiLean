@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Body.Uniform
-import CertiLean.EndToEnd.Closing.Module
+
+module
+
+public import CertiLean.EndToEnd.Body.Uniform
+public import CertiLean.EndToEnd.Closing.Module
 
 /-!
 # The Boolean check that the members of a module are ready callees at every runtime interface
@@ -51,6 +54,8 @@ Scope: `BodyProfile.everyRuntime` holds the header facts of the LP64 Clight1 hea
 inline-closure header and the filtered headers (`Program.HeaderBoundary.withoutDefined`) have no
 profile of every runtime interface yet.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

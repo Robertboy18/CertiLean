@@ -2,11 +2,13 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 
-import CertiLean.Tactic.Certify.Route.Numbers.Cast
-import CertiLean.Contract.Rows.Inline.ToNat
-import CertiLean.Contract.Rows.Nat.ArithCounted
-import CertiLean.EndToEnd.Closing.Line
-import CertiLean.EndToEnd.Concrete.Let.LiteralRooted
+module
+
+public import CertiLean.Contract.Rows.Inline.ToNat
+public import CertiLean.Contract.Rows.Nat.ArithCounted
+public import CertiLean.EndToEnd.Closing.Line
+public import CertiLean.EndToEnd.Concrete.Let.LiteralRooted
+public import CertiLean.Tactic.Certify.Route.Numbers.Cast
 
 /-! # Allocation for a word literal above the tagged range
 
@@ -14,6 +16,8 @@ The inline helper already certifies `UInt64.toNat`. Here its result is
 installed in the very same heap as the preceding initializers, including
 the MPZ value, count and writability of the newly allocated block.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit.Literal
 

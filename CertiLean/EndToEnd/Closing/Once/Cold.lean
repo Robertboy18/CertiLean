@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Once
-import CertiLean.Simulation.Concrete.Body.Once.ColdReadLet
+
+module
+
+public import CertiLean.EndToEnd.Closing.Once
+public import CertiLean.Simulation.Concrete.Body.Once.ColdReadLet
 
 /-!
 # The runtime and the claim shape of a body that reads a once cell from a cold or a warm cell
@@ -67,6 +70,8 @@ cold cell.
   head under it and states `f.certified.refines_cold`, `OnceColdCallRefines` under the premise
   `OnceInitRefines` of each initializer.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

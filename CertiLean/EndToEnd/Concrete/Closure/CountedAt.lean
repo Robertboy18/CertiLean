@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Callee
-import CertiLean.Simulation.Concrete.Closure.BodyReadyTo
+
+module
+
+public import CertiLean.EndToEnd.Closing.Callee
+public import CertiLean.Simulation.Concrete.Closure.BodyReadyTo
 
 /-!
 # The counted calls of a module, to the closure blocks after the return
@@ -41,6 +44,8 @@ whose memory relates every closure object of its source heap to its block by `co
 All results hold for every program, runtime, module, function map and code map and are
 operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,7 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Reuse
+module
+
+public import CertiLean.Source.Ownership.Reuse
+
+import all Lean.Compiler.LCNF.Basic
+import all Lean.Expr
 
 /-!
 # Counted runs of the `isShared` switch
@@ -48,6 +53,8 @@ discharges the condition on the variables `y` of the checker state in the conclu
 `ResetSwitch.namesFresh_slow` gives the conditions of the slow arm in the checker state: no `z`
 is `x`, and `c` is not a variable of the state.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

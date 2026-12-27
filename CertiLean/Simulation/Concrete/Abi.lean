@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.InitMem.Preserved
-import CertiLean.Simulation.Concrete.Laws
-import CertiLean.Simulation.Contract.Field
+module
+
+public import CertiLean.Program.InitMem.Preserved
+public import CertiLean.Simulation.Concrete.Laws
+public import CertiLean.Simulation.Contract.Field
 
 /-!
 # ABI values on the concrete model
@@ -15,6 +17,8 @@ How the arguments generated code passes to runtime functions look on LP64:
 constructor arguments and scalar sizes, string sizes, the memory behind literal
 string arguments, and the external-call laws of reference constructors.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete external-call laws for reference constructors

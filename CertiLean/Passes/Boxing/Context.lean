@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Relation
+module
+
+public import CertiLean.Passes.Boxing.Relation
 
 /-!
 # Local contexts for the explicit-boxing simulation
@@ -26,6 +28,8 @@ these contexts (`ExplicitValueContext.SourceCaseTyped`,
 `ExplicitCastPlan.CaseCompatible`) and proves that related values give the same case-tag
 observation.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

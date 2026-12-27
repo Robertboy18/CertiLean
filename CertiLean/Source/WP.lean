@@ -5,10 +5,10 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Closed
-import all Lean.Compiler.LCNF.Basic
 
-@[expose] public section
+public import CertiLean.Runtime.Closed
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Weakest preconditions for terminating runs
@@ -19,6 +19,8 @@ they are stated for every runtime model and every join environment (join points 
 the environments `Source.JoinSummary` quantifies over). A body proof of `Source.Step` uses them at
 `withCall rt R` for the call relation `R` it is given.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

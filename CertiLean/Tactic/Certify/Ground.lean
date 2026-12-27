@@ -4,16 +4,27 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Ground.Functions
-import CertiLean.EndToEnd.EntryCheck.Render
-import CertiLean.EndToEnd.Evaluation
-import CertiLean.Contract.FilteredInput
-import CertiLean.Program.Ground.Layout
-import CertiLean.Simulation.Ground.Refines
-import CertiLean.Program.Ground.Shapes
-import CertiLean.Tactic.Certify.Record
-import CertiLean.Base.Dropped
-import CertiLean.ToClight.Identifier
+module
+
+public meta import CertiLean.Base.Dropped
+public meta import CertiLean.EndToEnd.Closing.Ground.Functions
+public meta import CertiLean.EndToEnd.Evaluation
+public meta import CertiLean.Program.Ground.Name
+public meta import CertiLean.Program.Ground.Represents
+public meta import CertiLean.Program.Ground.Shapes
+public meta import CertiLean.Simulation.Ground.SourceCalls
+public meta import CertiLean.ToClight.Identifier
+
+public import CertiLean.Base.Dropped
+public import CertiLean.Contract.FilteredInput
+public import CertiLean.EndToEnd.Closing.Ground.Functions
+public import CertiLean.EndToEnd.EntryCheck.Render
+public import CertiLean.EndToEnd.Evaluation
+public import CertiLean.Program.Ground.Layout
+public import CertiLean.Program.Ground.Shapes
+public import CertiLean.Simulation.Ground.Refines
+public import CertiLean.Tactic.Certify.Record
+public import CertiLean.ToClight.Identifier
 
 /-!
 # The ground route
@@ -211,6 +222,8 @@ ground branch of `selectBody` to run after K and the checks of `certifyRecordedC
 the evaluation from the route to K and saves none; an evaluation is saved only when one
 recording holds several declarations, as in `certify_ground x y ...`.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

@@ -3,9 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.Application
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
-import CertiLean.Simulation.Concrete.Heap.Call.Let
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.Application
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+public import CertiLean.Simulation.Concrete.Heap.Call.Let
+
+import all CertiLean.Simulation.Block.Locals
+import all CertiLean.Simulation.Locals.Declared
 
 /-!
 # The counted closure-application let
@@ -65,6 +71,8 @@ of the result into the destination local, whose block is the image of no heap ad
 `LetCallOutcome.countsReady_of_callMemory` and `EmbeddedClosureHeapRelation.ofAgreesAt`. All
 results are operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

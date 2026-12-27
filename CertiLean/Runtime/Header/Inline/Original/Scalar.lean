@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Definition
-import CertiLean.Runtime.Header.Inline.UInt
+module
+
+public import CertiLean.Runtime.Header.Inline.Definition
+public import CertiLean.Runtime.Header.Inline.UInt
 
 /-!
 # The Clight1 body of `lean_is_scalar`
@@ -22,6 +24,8 @@ comparison with `1`, returned as `uint8_t`. `definition` packages this body as a
 `UIntHeaderClight.Definition` over the C names `o` and `lean_object`.
 `OriginalScalarClight.word_steps` (`Runtime.Header.Inline.Original.ScalarEval`) runs it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OriginalScalarClight
 

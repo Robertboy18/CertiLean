@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.External
-import CertiLean.Simulation.Concrete.Call.Let
+module
+
+public import CertiLean.Simulation.Concrete.Call.External
+public import CertiLean.Simulation.Concrete.Call.Let
 
 /-!
 # The generated statement of a call of a function of another module
@@ -40,6 +42,8 @@ These are statements for every program, caller, external map and declaration lis
 example. The declarations `P` are the typing context of the call: for an import call they are the
 callee module's declarations, which name `g`, not the caller's.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.If
-import CertiLean.Simulation.Concrete.Data.ScalarHeap
+module
+
+public import CertiLean.Simulation.Concrete.Cases.If
+public import CertiLean.Simulation.Concrete.Data.ScalarHeap
 
 /-!
 # Recursive simulations that keep the scalar heap relation
@@ -45,6 +47,8 @@ write constructor objects (Data/Ctor.lean, Data/Box.lean, Data/ScalarSet.lean)
 are proved once for both values; they keep the scalar heap relation only when
 `readback` is `true`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Call.Present
-import CertiLean.Contract.Rows.Inline.OfNat
+
+module
+
+public import CertiLean.Contract.Rows.Inline.OfNat
+public import CertiLean.Simulation.Concrete.Call.Present
 
 /-!
 # The conversions of a number with a proof of its bound
@@ -16,6 +19,8 @@ object, so only these need its helper for big numbers. The slice takes both form
 header, which the programs of the counted route have. The conversion runs at every tie
 that gives the MPZ tie and survives a step that keeps every existing block.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.OfNatLT
 

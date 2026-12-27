@@ -3,24 +3,27 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Byte.ArrayClosing
-import CertiLean.Tactic.Certify.Byte.WriteClosing
-import CertiLean.Tactic.Certify.Closing.Float
-import CertiLean.Tactic.Certify.IP.Closing
-import CertiLean.Tactic.Certify.Calls.Name
-import CertiLean.Tactic.Certify.Calls.Owner
-import CertiLean.Tactic.Certify.Closing.Number
-import CertiLean.Tactic.Certify.Calls.Panic
-import CertiLean.Tactic.Certify.Array.MarkCalls
-import CertiLean.Tactic.Certify.Calls.Promise
-import CertiLean.Tactic.Certify.Calls.Ref
-import CertiLean.Tactic.Certify.String.WriteCalls
-import CertiLean.Tactic.Certify.Fresh.BytesRoute
-import CertiLean.Tactic.Certify.String.Tests
-import CertiLean.Tactic.Certify.Scalar.ExportClosing
-import CertiLean.Tactic.Certify.Contract.Module
-import CertiLean.Tactic.Certify.DispatcherNodes
-import CertiLean.Tactic.Certify.Closing.Exact
+
+module
+
+public import CertiLean.Tactic.Certify.Array.MarkCalls
+public import CertiLean.Tactic.Certify.Byte.ArrayClosing
+public import CertiLean.Tactic.Certify.Byte.WriteClosing
+public import CertiLean.Tactic.Certify.Calls.Name
+public import CertiLean.Tactic.Certify.Calls.Owner
+public import CertiLean.Tactic.Certify.Calls.Panic
+public import CertiLean.Tactic.Certify.Calls.Promise
+public import CertiLean.Tactic.Certify.Calls.Ref
+public import CertiLean.Tactic.Certify.Closing.Exact
+public import CertiLean.Tactic.Certify.Closing.Float
+public import CertiLean.Tactic.Certify.Closing.Number
+public import CertiLean.Tactic.Certify.Contract.Module
+public import CertiLean.Tactic.Certify.DispatcherNodes
+public import CertiLean.Tactic.Certify.Fresh.BytesRoute
+public import CertiLean.Tactic.Certify.IP.Closing
+public import CertiLean.Tactic.Certify.Scalar.ExportClosing
+public import CertiLean.Tactic.Certify.String.Tests
+public import CertiLean.Tactic.Certify.String.WriteCalls
 
 /-!
 # Selecting and checking calls of a single table
@@ -29,6 +32,8 @@ A body whose unresolved calls all belong to one table is checked under that tabl
 The same row supplies the program checks, runtime and closing theorem. The kernel checks
 the resulting proof against the generated program, including every definition lookup.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

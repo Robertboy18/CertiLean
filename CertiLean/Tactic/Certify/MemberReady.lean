@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.PapLine
-import CertiLean.Tactic.Certify.Module
+
+module
+
+public import CertiLean.EndToEnd.Closing.PapLine
+public import CertiLean.Tactic.Certify.Module
 
 /-!
 # The readiness theorem of a member of a module
@@ -16,6 +19,8 @@ for, the line route after partial applications (`Closing.Input.PapLineCalleeRead
 a corollary of a soundness theorem for all inputs at the kernel's reduction of a Boolean check of
 the input.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Module
 

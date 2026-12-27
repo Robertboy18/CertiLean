@@ -3,13 +3,19 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Join.ShapedCalls
-import CertiLean.Tactic.Certify.Contract.Nodes
-import CertiLean.Tactic.Certify.Contract.Shaped
-import CertiLean.Tactic.Certify.Nat.ToIntCalls
-import CertiLean.Tactic.Certify.Calls.OfBitVec
-import CertiLean.Tactic.Certify.Nat.ArithCalls
-import CertiLean.EndToEnd.Rows.NatArithJoin
+
+module
+
+public meta import CertiLean.Tactic.Certify.Calls.OfBitVec
+public meta import CertiLean.Tactic.Certify.Nat.ToIntCalls
+
+public import CertiLean.EndToEnd.Rows.NatArithJoin
+public import CertiLean.Tactic.Certify.Calls.OfBitVec
+public import CertiLean.Tactic.Certify.Contract.Nodes
+public import CertiLean.Tactic.Certify.Contract.Shaped
+public import CertiLean.Tactic.Certify.Join.ShapedCalls
+public import CertiLean.Tactic.Certify.Nat.ArithCalls
+public import CertiLean.Tactic.Certify.Nat.ToIntCalls
 
 /-!
 # The contract route of bodies with join points, object `cases` and calls in the tactic
@@ -41,6 +47,8 @@ the comparisons of the contract registry (`Calls.contractNodes`) and of the Nat 
 
 It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.JoinShaped
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Steps
-import CertiLean.CompCert.V318.Semantics.FindLabel
+module
+
+public import CertiLean.CompCert.V318.Semantics.FindLabel
+public import CertiLean.CompCert.V318.Semantics.Steps
 
 /-!
 # Determinism of the Clight steps that call no external function
@@ -26,6 +28,9 @@ import CertiLean.CompCert.V318.Semantics.FindLabel
   and `selectSwitch_callFree`), and no such state calls an external function
   (`CallFreeState.not_callsExternal`), so its step is deterministic (`CallFreeState.step_unique`).
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.ClightSemantics
 
 variable {model : Model} {locals : LocalEnvironment model} {temps : TempEnvironment model}

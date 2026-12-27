@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Reuse
-import CertiLean.Simulation.Concrete.Heap.Reset.ArmsWith
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Reuse
+public import CertiLean.Simulation.Concrete.Heap.Reset.ArmsWith
 
 /-!
 # The covered run of a whole `resetjp` block
@@ -56,6 +58,8 @@ between the stores of the fast reuse arm and the arguments of the slow reuse all
 left to the caller but the entry fact, the literal premises when a `let` binds a literal, and the
 simulation of the body of `reusejp`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

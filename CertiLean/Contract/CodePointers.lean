@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.Callee
-import CertiLean.Simulation.Let.PapLowering
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Simulation.Let.PapLowering
 
 /-!
 # The code pointers of a program
@@ -18,6 +21,8 @@ every code map that gives the functions of the program their own pointers.
 * `codePointerMap`, `codePointers_codePointerMap`: such a map exists for every program and function
   table, with any values at the other names, so the premise of these claims can always be met.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

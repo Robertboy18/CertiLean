@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim
+module
+
+public import CertiLean.Source.Claim
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Reference-counting erasure
@@ -48,6 +52,8 @@ step on Clight (`CountedModule.heapBoundary_of_closedCall`) and are closed calls
 module with the same result (`CountedModule.eraseRC_of_closedCall`), and counted call-free code
 has a `ghostRC` run with the same result (`CountErasable.ghost`); all three are compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF CertiLean.Runtime
 

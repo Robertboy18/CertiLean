@@ -3,14 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Counted.Calls
-import CertiLean.Simulation.Concrete.Heap.Counted.OnceRead
-import CertiLean.Simulation.Concrete.Heap.Counted.Set
-import CertiLean.Simulation.Concrete.Heap.Counted.Pap
-import CertiLean.Simulation.Concrete.Heap.Unbox
-import CertiLean.Simulation.Concrete.Data.IsSharedLet
-import CertiLean.Simulation.Concrete.Heap.ObjectSet
-import CertiLean.Simulation.Concrete.Call.Entries
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Entries
+public import CertiLean.Simulation.Concrete.Data.IsSharedLet
+public import CertiLean.Simulation.Concrete.Heap.Counted.Calls
+public import CertiLean.Simulation.Concrete.Heap.Counted.OnceRead
+public import CertiLean.Simulation.Concrete.Heap.Counted.Pap
+public import CertiLean.Simulation.Concrete.Heap.Counted.Set
+public import CertiLean.Simulation.Concrete.Heap.ObjectSet
+public import CertiLean.Simulation.Concrete.Heap.Unbox
 
 /-!
 # Counted let and setter steps of the certified body constructors
@@ -49,6 +52,8 @@ at every result relation:
 The setter steps and the chains hold under lexical entries anchored at every root `root`. All
 results are operational refinement statements (compiler IR → C refinement), for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

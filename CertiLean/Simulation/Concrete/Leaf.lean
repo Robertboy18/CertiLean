@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Let.Edge
-import CertiLean.Simulation.Leaf
+module
+
+public import CertiLean.Simulation.Concrete.Let.Edge
+public import CertiLean.Simulation.Leaf
+
+import all CertiLean.Program.Assemble
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Concrete terminal edges
@@ -14,6 +19,8 @@ The world-indexed `return` and `unreachable` terminals and the root-indexed resu
 relation. The `unreachable` terminal reaches the Clight call of the noreturn
 `lean_internal_panic_unreachable` (`AllocationEntryRelation.unreachableSimulation`).
 -/
+
+@[expose] public section
 
 /-!
 ## Root-indexed results of world-indexed execution

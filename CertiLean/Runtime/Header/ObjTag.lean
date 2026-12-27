@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.ObjectTagDefinitions
-import CertiLean.Runtime.Header.Value
+module
+
+public import CertiLean.Runtime.Header.Inline.ObjectTagDefinitions
+public import CertiLean.Runtime.Header.Value
 
 /-!
 # The Clight of `lean_obj_tag`
@@ -24,6 +26,8 @@ fixes the model operations of the scalar branch on the 64-bit tagged representat
 helper bodies, and their `toUnaryReturn` is the one value return
 `Clight1.InternalExecution.UnaryReturnExecution` at a single memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.LeanObjectTagClight
 

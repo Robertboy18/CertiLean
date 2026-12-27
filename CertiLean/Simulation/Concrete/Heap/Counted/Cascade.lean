@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Counted.DecCascade
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.DecCascade
 
 /-!
 # Counted runs on owned locals
@@ -42,6 +45,8 @@ Routes whose decrements are the counted releases of `Heap/Counted/DecCascade.lea
 The checked form of the route is `Body/RunValidate.lean`. The result is an operational refinement
 statement (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

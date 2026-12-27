@@ -1,8 +1,13 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
-import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
-import CertiLean.Contract.Certify.StringCall
+
+module
+
+public import CertiLean.Contract.Certify.StringCall
+public import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
 
 /-! # Preserving string contents across reference counting and release -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.StringCall
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

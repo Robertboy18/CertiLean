@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Decrement.Call
-import CertiLean.Source.Ownership.Holds
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Call
+public import CertiLean.Source.Ownership.Holds
 
 /-!
 # Owned locals covered by their counts, across a call, an increment and a decrement
@@ -67,6 +69,8 @@ The call step and the counted body recursion on these facts are in `Heap/Covered
 Not proved here: the release of objects other than constructors and of thread-shared counts,
 which `State.CascadeHeap` excludes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

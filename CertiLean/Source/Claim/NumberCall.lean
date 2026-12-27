@@ -2,10 +2,13 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Program.Ground.NameHash
-import CertiLean.Source.Claim.BuildConstant
-import CertiLean.Source.Claim.ExactCall
-import CertiLean.Runtime.RefCount.Leaf
+
+module
+
+public import CertiLean.Program.Ground.NameHash
+public import CertiLean.Runtime.RefCount.Leaf
+public import CertiLean.Source.Claim.BuildConstant
+public import CertiLean.Source.Claim.ExactCall
 
 /-!
 # Source steps for externs on one number or two hashes
@@ -20,6 +23,8 @@ return `ToClight.mixHash64` and `ToClight.mixHash32`, the functions that the C b
 compute (`Contract.MixHash`). That the compiled `mixHash` is this C function is an
 assumption of the claims that use this table. The calls of `Source.Model.prims` have no such step.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

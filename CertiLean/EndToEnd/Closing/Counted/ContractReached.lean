@@ -3,13 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Reached
-import CertiLean.EndToEnd.Closing.Counted.Reached
-import CertiLean.Simulation.Contract.BigSizeToInt
-import CertiLean.Contract.Counted.DropsModule
-import CertiLean.Contract.FieldsModule
-import CertiLean.Contract.SourceBig
-import CertiLean.EndToEnd.Certify.ReleasedModule
+
+module
+
+public import CertiLean.Contract.Counted.DropsModule
+public import CertiLean.Contract.FieldsModule
+public import CertiLean.Contract.SourceBig
+public import CertiLean.EndToEnd.Certify.ReleasedModule
+public import CertiLean.EndToEnd.Closing.Closure.Reached
+public import CertiLean.EndToEnd.Closing.Counted.Reached
+public import CertiLean.Simulation.Contract.BigSizeToInt
 
 /-!
 # The counted contract claims at reached memories
@@ -55,6 +58,8 @@ corollary `CountedReachedRuns.of_tied` for the conditions `WithCounts 0 tie`):
 A reached source heap holds no MPZ object, so there the arguments that `countedBigArguments` asks
 to be big numbers (`State.BigAt`) are scalars or addresses below the frontier that hold no object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

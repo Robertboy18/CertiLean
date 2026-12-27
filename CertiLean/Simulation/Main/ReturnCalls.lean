@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Main.Ops
+module
+
+public import CertiLean.Simulation.Main.Ops
 
 /-!
 # Generated-main return calls
@@ -12,6 +14,8 @@ import CertiLean.Simulation.Main.Ops
 Resources for the calls on generated `main`'s return paths: the error return,
 the exit-code return, the zero return and unboxing of the `uint32` result.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated-main error-return resources

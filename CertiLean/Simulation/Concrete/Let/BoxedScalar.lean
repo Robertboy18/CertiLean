@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Let.Edge
-import CertiLean.Simulation.Let.BoxedScalar
+module
+
+public import CertiLean.Simulation.Concrete.Let.Edge
+public import CertiLean.Simulation.Let.BoxedScalar
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Concrete boxed-scalar lets
@@ -19,6 +23,8 @@ advance of the recursive entry relations through it (`afterBoxedScalarLet`) and 
 complete-program edge (`ErasedLetProgramEnvironment.boxedScalarLetEdge`). The target value is the
 tagged word `taggedWord index` and the source value is the boxed scalar `.tagged index`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

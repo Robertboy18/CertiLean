@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Header
-import CertiLean.EndToEnd.Body.Profile
-import CertiLean.Simulation.Concrete.Layers.ClosureApplication
-import CertiLean.Simulation.Concrete.Layers.ClosureDepth
-import CertiLean.Source.ClosureApplication.Shared
+
+module
+
+public import CertiLean.EndToEnd.Body.Profile
+public import CertiLean.EndToEnd.Closing.Closure.Header
+public import CertiLean.Simulation.Concrete.Layers.ClosureApplication
+public import CertiLean.Simulation.Concrete.Layers.ClosureDepth
+public import CertiLean.Source.ClosureApplication.Shared
 
 /-!
 # The profile of the body validator for bodies that apply closures
@@ -43,6 +46,8 @@ primitives:
   (`EndToEnd.inlinePartialApplicationHeader`); `BodyProfile.closurePapHeader` is its instance in
   that runtime, and `BodyProfile.closurePapHeaderDepth` the one with any number of nested layers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

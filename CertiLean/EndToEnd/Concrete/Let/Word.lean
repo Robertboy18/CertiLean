@@ -4,11 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.WordProgramStore
-import CertiLean.EndToEnd.Evaluation.WordRelation
-import CertiLean.Simulation.Concrete.Let.ObjectLiteral
+module
+
+public import CertiLean.EndToEnd.Evaluation.WordRelation
+public import CertiLean.Simulation.Concrete.Let.ObjectLiteral
+public import CertiLean.Simulation.Concrete.WordProgramStore
 
 /-! Exact LP64 word-literal execution and its located continuation. -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

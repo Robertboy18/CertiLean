@@ -10,9 +10,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.CompCert.V318.Concrete.Layout
 
-@[expose] public section
+public import CertiLean.CompCert.V318.Concrete.Layout
 
 /-!
 # Concrete CompCert 3.18 operators
@@ -24,6 +23,8 @@ binary conversions and arithmetic, pointer arithmetic, shifts and comparisons,
 unary operations, the assembled scalar semantics, and the closure properties the
 generated-C simulation needs.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete CompCert 3.18 operator classification

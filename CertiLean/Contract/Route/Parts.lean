@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Route.Keeps
-import CertiLean.Contract.Closure.Compare
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.Simulation.Concrete.Heap.Header.Steps
+
+module
+
+public import CertiLean.Contract.Closure.Compare
+public import CertiLean.Contract.Counted.Shaped
+public import CertiLean.Contract.Route.Keeps
+public import CertiLean.Simulation.Concrete.Heap.Header.Steps
 
 /-!
 # The parts of the tie of a counted body have the laws of the route
@@ -33,6 +36,8 @@ constructors and the closures, `HeldContainer` for one.
 
 All results hold for every program, world, memory, ghost with the frame law and code map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

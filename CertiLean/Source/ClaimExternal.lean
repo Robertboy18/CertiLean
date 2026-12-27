@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.Memory
+module
+
+public import CertiLean.Source.Claim.Memory
 
 /-!
 # Lean source → C correctness across internal calls and functional external calls
@@ -41,6 +43,8 @@ for a set of internal functions closed under calls (`ClightSemantics.CallsClosed
   `namesClosedCheck`, which the kernel evaluates, with the Boolean type equality `typeBeq`
   (`eq_of_typeBeq`, defined with the lowering state in `Runtime/Lowering/Basic.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.ByteSlice
-import CertiLean.Runtime.ByteHash
-import CertiLean.Source.Claim.ScalarArray
+module
+
+public import CertiLean.Runtime.ByteHash
+public import CertiLean.Source.Claim.ByteSlice
+public import CertiLean.Source.Claim.ScalarArray
+
+import all CertiLean.Source.Extern
 
 /-!
 # The reads of a byte array as a table of calls
@@ -52,6 +56,8 @@ returns the size as one (`lean_sarray_size`, which reads the size of a float arr
 * `ByteArrayOp.all`, `ByteArrayOp.mem_all`: the list of the operations, which holds each.
 * `ByteArrayOp.table`: the `CallTable` of the operations.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

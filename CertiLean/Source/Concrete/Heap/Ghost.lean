@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.EraseRC
+
+module
+
+public import CertiLean.Source.EraseRC
 
 /-!
 # Counted source runs as ghost runs
@@ -46,6 +49,8 @@ instructions that ends in a return:
 Compiler IR → C refinement: each result is an inclusion of source runs or closed calls, the counted one in
 the ghost or erased one, with the same returned value.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

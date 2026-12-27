@@ -4,10 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.ReplayHeap
-import CertiLean.Tactic.Certify.Declaration
-import CertiLean.Tactic.Decide.Link
-import CertiLean.Tactic.Decide.Source
+module
+
+public meta import CertiLean.Tactic.Decide.Link
+public meta import Lean.Compiler.Options
+
+public import CertiLean.Contract.ReplayHeap
+public import CertiLean.Tactic.Certify.Declaration
+public import CertiLean.Tactic.Decide.Link
+public import CertiLean.Tactic.Decide.Source
 
 /-!
 # The decision function of a goal and a checked run of its C code
@@ -26,6 +31,8 @@ the run fails (stuck, out of rounds, no Boolean result, rejected by the kernel).
 `false` refutes `p`. `certified_decide` takes this route after the root route, and before it with
 `(share := 0)`.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Decide
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.OnceCell
-import CertiLean.Runtime.Lowering.Ground
-import CertiLean.Runtime.Lowering.LP64Names
+module
+
+public import CertiLean.Runtime.Header.OnceCell
+public import CertiLean.Runtime.Lowering.Ground
+public import CertiLean.Runtime.Lowering.LP64Names
 
 /-!
 # Concrete LP64 Clight lowering context
@@ -20,6 +22,8 @@ the ground strings (`ToClight.groundInitializer?`) and the other ground static
 objects and pointers to them (`ToClight.objectInitializer?`); unsupported named
 types and other explicit initializer forms are rejected by checked lowering.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.LP64ClightContext
 

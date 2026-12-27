@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.Verdict.Steps
-import CertiLean.Tactic.Certify.Call.Route
-import CertiLean.EndToEnd.Certify.Total
-import CertiLean.Tactic.Certify.Total.Option
-import CertiLean.Tactic.Certify.Total.Values
+module
+
+public import CertiLean.EndToEnd.Certify.Total
+public import CertiLean.Tactic.Certify.Call.Route
+public import CertiLean.Tactic.Certify.Total.Option
+public import CertiLean.Tactic.Certify.Total.Values
+public import CertiLean.Tactic.Certify.Verdict.State
+public import CertiLean.Tactic.Certify.Verdict.Steps
 
 /-!
 # The totals of the certification decision
@@ -18,6 +20,8 @@ import CertiLean.Tactic.Certify.Total.Values
 route), and the claims `returns`, `returnsValue` and `returnsAtCalls` that follow from it. It is meta code and
 states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

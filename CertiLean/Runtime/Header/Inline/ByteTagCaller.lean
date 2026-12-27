@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals
-import CertiLean.Runtime.Concrete.TaggedWord
-import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
-import CertiLean.Runtime.Header.Inline.UnaryCall
-import CertiLean.CompCert.V318.Semantics.StepTactic
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals
+public import CertiLean.CompCert.V318.Semantics.StepTactic
+public import CertiLean.Runtime.Concrete.TaggedWord
+public import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
+public import CertiLean.Runtime.Header.Inline.UnaryCall
 
 /-!
 # A byte caller of `lean_box`, a tag function and `lean_dec`
@@ -29,6 +31,8 @@ from `savedValue` to `resultValue`, and from `savedValue` to an undefined result
 `ByteTagCaller.original_steps`, in `Original/ByteTag.lean`, instantiates the callees with
 `lean_box`, `lean_obj_tag_nat` and `lean_dec`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ByteTagCaller
 

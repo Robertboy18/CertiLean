@@ -1,6 +1,10 @@
-import CertiLean.EndToEnd.Closing.Route.CellBuilder
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellBuilder
 
 /-! # Running a checked sequence of closure builders at a common code map -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellBuilder
 

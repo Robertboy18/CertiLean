@@ -1,4 +1,6 @@
+import CertiLean.EndToEnd.Closing.Route.CellBuilder
 import CertiLean.EndToEnd.Closing.Route.CellFrames
+import CertiLean.EndToEnd.Closing.Route.CellSmall
 import CertiLean.EndToEnd.Closing.Route.RunCells
 import CertiLean.Tactic.Axioms
 
@@ -6,11 +8,14 @@ import CertiLean.Tactic.Axioms
 
 namespace CertiLeanTest.Certify.CellHeap
 
+open CertiLean.EndToEnd.CellBuilder (keeps)
 open CertiLean.EndToEnd.CellReplay CertiLean.Runtime CertiLean.Source
 
-/-- info: #assert_axioms: checked 21, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 25, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#assert_axioms Tree.find_set Tree.find_setAll Cached.view_adopt Cached.view_write Cached.force_eq Local.prim
+#assert_axioms Tree.allBelow_iff CertiLean.EndToEnd.CellBuilder.keeps_eq
+  CertiLean.EndToEnd.CellBuilder.cachedUsing_eq smallSteps_eq
+  Tree.find_set Tree.find_setAll Cached.view_adopt Cached.view_write Cached.force_eq Local.prim
   table_local unaryCall_local appendText_local pushText_local copyPush_local copyByte_local externalCall_local
   primitive_local evalLet?_local release_sound pathIn_sound invokeAt_sound run_sound hashText_sound mixCall_sound
 
@@ -33,6 +38,47 @@ example : later.view.heap 0 = some text := rfl
 example : (eraseAt later 0).view.heap 0 = none := rfl
 example : (eraseAt later 0).view.heap 1 = some (.initialString "b") := rfl
 example : later.next = 2 := rfl
+
+/-- A published base object, before and after a changed location shadows it. -/
+private def published : Cached :=
+  .ofState (start.replaceObject 0 (text.withReferences .uncounted))
+
+-- Check both subtrees, including an object exactly at the bound.
+example : (((Tree.leaf.set true 0).set true 5).set false 6).allBelow id 6 = true := rfl
+example : (((Tree.leaf.set true 0).set true 5).set false 6).allBelow id 7 = false := rfl
+example : (((Tree.leaf.set true 0).set false 5).set true 6).allBelow id 6 = false := rfl
+
+-- The original addresses must still be present and uncounted.
+example : keeps published 1 = true := rfl
+example : keeps (eraseAt published 0) 1 = false := rfl
+example : keeps (eraseAt published 1) 1 = true := rfl
+example : keeps (replaceAt published 0 text) 1 = false := rfl
+
+-- A counted base entry can be made persistent by an update.
+example : keeps later 1 = false := rfl
+example : keeps (replaceAt later 0 (text.withReferences .uncounted)) 1 = true := rfl
+
+/-- Observe a primitive step with an empty cell table, or a table that shadows the name. -/
+private def scalarStep (f : Lean.Name) (vs : List Value) (cell : Option Value := none) :
+    Option Value :=
+  (smallSteps primitiveAt true (fun _ => cell) f vs State.empty).map Prod.snd
+
+-- Tagged arithmetic saturates subtraction and falls back to a heap allocation on overflow.
+example : scalarStep ``Nat.add [.tagged 8, .tagged 9] = some (.tagged 17) := rfl
+example : scalarStep ``Nat.sub [.tagged 2, .tagged 4] = some (.tagged 0) := rfl
+example : scalarStep ``Nat.add [.tagged (Model.bound - 1), .tagged 1] = some (.heap 0) := rfl
+
+-- A shadowed name is still a nullary read. An invalid input cannot reach a small result.
+example : scalarStep ``Nat.add [.tagged 8, .tagged 9] (some (.tagged 1)) = none := rfl
+example : scalarStep ``Nat.add [] (some (.tagged 1)) = some (.tagged 1) := rfl
+example : scalarStep ``USize.ofNat [.tagged Model.bound] = none := rfl
+
+-- Comparisons return a byte. Check both outcomes and the two scalar widths.
+example : scalarStep ``Nat.decLt [.tagged 4, .tagged 4] = some (.scalar (.uint8 0)) := rfl
+example : scalarStep ``UInt8.decLe [.scalar (.uint8 8), .scalar (.uint8 8)] =
+    some (.scalar (.uint8 1)) := rfl
+example : scalarStep ``UInt32.decEq [.scalar (.uint32 3), .scalar (.uint32 4)] =
+    some (.scalar (.uint8 0)) := rfl
 
 -- The last write of a local wins, and a new frame has no local.
 example (s : Cached) (x : Lean.FVarId) (v w : Value) :

@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Callee
+module
+
+public import CertiLean.EndToEnd.Closing.Callee
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The bodies of the line route
@@ -56,6 +60,8 @@ The line route of the certifier uses them for an input (`Closing.Input`):
   `LineCalleeReady.callRefines_linked` the same when the call table of the validator holds
   functions of `lean.h` with rows of the header table (`Header.HeaderLink`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

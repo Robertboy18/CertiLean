@@ -1,7 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Passes.CoalesceRC.Motion
+
+module
+
+public import CertiLean.Passes.CoalesceRC.Motion
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Checking coalescing across releases
@@ -11,6 +16,8 @@ budget follows projections, increments, releases and branch selection.
 An unsupported operation ends the scan on that path. Equality with the
 actual compiler output rejects any optimization the scan missed.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CoalesceRC
 open Lean Lean.Compiler.LCNF CertiLean.Runtime
@@ -153,7 +160,7 @@ private def underIncrement (x : FVarId) (n : Nat) (c p : Bool)
 /-- Traverse projections and RC instructions. Branches share the maximum
 budget. Join declarations keep the unconditional transformation only. -/
 
-def plan : Nat → (input : Code .impure) → Rewrite input
+@[no_expose] def plan : Nat → (input : Code .impure) → Rewrite input
   | 0, input => unchanged input
   | fuel + 1, .inc x n c p k _ => underIncrement x n c p (plan fuel k)
   | fuel + 1, .let d k =>

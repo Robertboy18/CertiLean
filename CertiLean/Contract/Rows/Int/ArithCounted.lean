@@ -3,10 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Int.ArithClosing
-import CertiLean.Contract.Rows.Int.Remainder
-import CertiLean.Contract.Rows.Nat.ArithCounted
-import CertiLean.Contract.Rows.Int.OfNatCounted
+
+module
+
+public import CertiLean.Contract.Rows.Int.ArithClosing
+public import CertiLean.Contract.Rows.Int.OfNatCounted
+public import CertiLean.Contract.Rows.Int.Remainder
+public import CertiLean.Contract.Rows.Nat.ArithCounted
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The call runs of the `Int` arithmetic of `lean.h` under the counts of the heap
@@ -40,6 +47,8 @@ instances at `MpzGhost.withWord entry entryHeap` (`MpzGhost.withWord_route`):
 It holds for every program, every operation, every selection of kinds and every function with
 these runs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntArithRun
 

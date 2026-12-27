@@ -1,12 +1,19 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Assumption
-import CertiLean.Source.Claim.CallFamily
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Contract.Rows.Domain
-import CertiLean.Contract.Rows.Inline.Step
-import CertiLean.Simulation.Concrete.Closure.Locks
+
+module
+
+public meta import CertiLean.Assumption
+public meta import CertiLean.Contract.Rows.Domain
+public meta import CertiLean.Simulation.Concrete.Closure.Locks
+
+public import CertiLean.Assumption
+public import CertiLean.Contract.Rows.Domain
+public import CertiLean.Contract.Rows.Inline.Step
+public import CertiLean.Simulation.Concrete.Closure.Locks
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Source.Claim.CallFamily
 
 /-!
 # Claims for calls through a runtime table
@@ -20,6 +27,8 @@ names (`claimTables`), for the operations that the code calls, so a new table or
 no entry here. `rowDomains` reads them off the claim of an inline body that states a step of its own. These
 functions are text: they prove nothing, and no verdict reads them.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

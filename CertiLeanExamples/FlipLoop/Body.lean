@@ -4,9 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.HeaderHelpers
-import CertiLeanExamples.FlipLoop.Placement
-import CertiLean.Simulation.Concrete.SelfTail.Framed
+module
+
+import all CertiLeanExamples.FlipLoop.Placement
+public import CertiLean.EndToEnd.HeaderHelpers
+public import CertiLeanExamples.FlipLoop.Placement
+public import CertiLean.Simulation.Concrete.SelfTail.Framed
 
 /-!
 # The located body of `flipLoop`
@@ -26,6 +29,8 @@ At the root frame `⟨reserved, rootMemory, declaration.type⟩`, `bodyRecursive
 (`FramedLocatedRecursive`), whose returned local `x` is ready at `flipLoop`'s result type
 (`x_returnReady`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FlipLoop
 

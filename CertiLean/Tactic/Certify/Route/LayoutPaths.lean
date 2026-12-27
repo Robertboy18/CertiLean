@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.StraightPaths
-import CertiLean.EndToEnd.Closing.Closure.ReachedPaths
-import CertiLean.Tactic.Certify.Route.EntryTags
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.ReachedPaths
+public import CertiLean.EndToEnd.Closing.Closure.StraightPaths
+public import CertiLean.Tactic.Certify.Route.EntryTags
 
 /-! # Calls on all fitting argument layouts, including arbitrary unvisited subtrees -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.DropsOnceModule
-import CertiLean.Contract.Rows.Nat.ArithDropsModule
-import CertiLean.Contract.Rows.Nat.ArithOnceModule
+
+module
+
+public import CertiLean.Contract.DropsOnceModule
+public import CertiLean.Contract.Rows.Nat.ArithDropsModule
+public import CertiLean.Contract.Rows.Nat.ArithOnceModule
 
 /-!
 # The contract module route with checked drops, the Nat arithmetic and both tables
@@ -29,6 +32,8 @@ arithmetic, with `lean_nat_to_int` when `Int.ofNat` is selected, at the ghost
   for every member of a module whose bodies are certified with both tables at `counted = true` and
   `drops` over that map. It holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

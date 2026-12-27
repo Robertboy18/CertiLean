@@ -1,10 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Pack.Transition
-import CertiLean.EndToEnd.Certify.ArrayPersistent.ReadOnly
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.ReadOnly
+public import CertiLean.EndToEnd.Closing.Pack.Transition
 
 /-! # Carrying a static array across a publication boundary -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

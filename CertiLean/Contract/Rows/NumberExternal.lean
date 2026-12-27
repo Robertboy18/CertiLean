@@ -1,12 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Exact.Scalar
-import CertiLean.Contract.MixHash
-import CertiLean.Contract.Platform
-import CertiLean.Simulation.Concrete.Call.Header
-import CertiLean.Contract.Rows.NumberRelease
-import CertiLean.Contract.Rows.Int.ArithRun
+
+module
+
+public import CertiLean.Contract.Exact.Scalar
+public import CertiLean.Contract.MixHash
+public import CertiLean.Contract.Platform
+public import CertiLean.Contract.Rows.Int.ArithRun
+public import CertiLean.Contract.Rows.NumberRelease
+public import CertiLean.Simulation.Concrete.Call.Header
 
 /-!
 # Simulation of the number contracts
@@ -18,6 +21,8 @@ Negative successor consumes its argument, so its invariant also has the laws
 `Consumed`. Mixing two hashes touches neither memory nor state, so its call
 refines at every predicate of the world, the state and the memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NumberExternal
 

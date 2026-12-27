@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Cases
-import CertiLean.Simulation.Init.Terminal
+module
+
+public import CertiLean.Simulation.Block.Cases
+public import CertiLean.Simulation.Init.Terminal
 
 /-!
 # Execution of the generated initializer remainder
@@ -18,6 +20,8 @@ steps hold under every function-entry relation, to the local declaration
 actions, which may call generated internal functions and so execute under the
 function-entry relation of the run.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 

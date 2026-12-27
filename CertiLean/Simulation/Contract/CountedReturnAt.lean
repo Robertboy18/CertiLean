@@ -3,16 +3,21 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Counted
-import CertiLean.Simulation.Contract.OwnedBigRun
-import CertiLean.Simulation.Concrete.Closure.ApplyNode
-import CertiLean.Simulation.Concrete.Closure.RefCountWith
-import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
-import CertiLean.Simulation.Concrete.Body.Scalar.Shaped
-import CertiLean.Simulation.Concrete.Heap.Call.Let
-import CertiLean.Simulation.Concrete.Data.IsSharedLet
-import CertiLean.Simulation.Concrete.Body.GroundRead
-import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.GroundRead
+public import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+public import CertiLean.Simulation.Concrete.Body.Scalar.Shaped
+public import CertiLean.Simulation.Concrete.Closure.ApplyNode
+public import CertiLean.Simulation.Concrete.Closure.RefCountWith
+public import CertiLean.Simulation.Concrete.Data.IsSharedLet
+public import CertiLean.Simulation.Concrete.Heap.Call.Let
+public import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
+public import CertiLean.Simulation.Contract.Counted
+public import CertiLean.Simulation.Contract.OwnedBigRun
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The counted route of a callee body at the counts and a further invariant
@@ -44,6 +49,8 @@ holds trivially.
 objects counted (`keepsCounted`) and the setter check accepts the body (`guarded`), so the facts
 hold at the entry from no contract and no guard.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

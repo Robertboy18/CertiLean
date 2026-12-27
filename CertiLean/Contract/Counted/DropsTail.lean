@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.DropsMembers
+
+module
+
+public import CertiLean.Contract.Counted.DropsMembers
 
 /-!
 # The counted claim of a self tail recursive body with checked drops
@@ -13,6 +16,8 @@ locals that the body drops or passes to a call of the declaration (`countedBigAr
 states below the heap frontier with big numbers at those locals: the instance at the module of one
 member of `SelfTailCallee.countedDropsMembersCallRefinesAt`. It holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

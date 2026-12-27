@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Call.Contract
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Call.Contract
 
 /-!
 # The ownership contract of a call whose cost depends on the arguments
@@ -23,6 +25,8 @@ import CertiLean.Simulation.Concrete.Heap.Call.Contract
 
 All statements hold for every heap condition, signature and call relation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

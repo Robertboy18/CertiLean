@@ -4,13 +4,24 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Route.Numbers.Runs
-import CertiLean.EndToEnd.Closing.Route.ReplayFrom
-import CertiLean.Tactic.Certify.Answers
-import CertiLean.Tactic.Certify.Built.Stored
-import CertiLean.Tactic.Certify.Built.Statics
-import CertiLean.Tactic.Certify.Built.WriterCells
-import CertiLean.Tactic.Certify.Static.Initial
+module
+
+public import CertiLean.EndToEnd.Closing.Route.ReplayFrom
+public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Built.Statics
+public import CertiLean.Tactic.Certify.Built.Stored
+public import CertiLean.Tactic.Certify.Built.WriterCells
+public import CertiLean.Tactic.Certify.Route.Numbers.Runs
+public import CertiLean.Tactic.Certify.Static.Initial
+
+/-!
+# Reader claims for a static layout
+
+Specialize a reader proof to its cell layout and lift the resulting claim
+to calls on graphs.
+-/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CountedRoute
 open Lean Meta Elab

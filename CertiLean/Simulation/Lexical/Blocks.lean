@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Inversion
-import CertiLean.Simulation.Lexical.Spine
+module
+
+public import CertiLean.EmitC.Inversion
+public import CertiLean.Simulation.Lexical.Spine
 
 /-!
 # The emitted blocks of a lexical spine
@@ -29,6 +31,8 @@ is declared on the spine of a nested block, not on the spine of the function bod
 
 All results hold for every function body, wherever its joins are declared.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

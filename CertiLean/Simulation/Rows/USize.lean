@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.SizeShift
+module
+
+public import CertiLean.Simulation.Rows.SizeShift
 
 /-!
 # The `size_t` functions of `lean.h` compute their Lean definitions
@@ -36,6 +38,8 @@ the widths and the operations by `unsigned_header_theorems USize` (`Tactic.Heade
 family of rows, for 64-bit targets only (their source rows have no result unless
 `System.Platform.numBits = 64`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.USize
 

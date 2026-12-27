@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.SignedBitwise
+module
+
+public import CertiLean.Simulation.Rows.SignedBitwise
 
 /-!
 # `abs`, `div` and `mod` of the signed integer types of `lean.h`
@@ -50,6 +52,8 @@ The 15 bodies are entries of the lowering table `UIntHeaderClight.definitions` a
 rows of `Source.Header.rowTable`, generated from the same tables (in `signedBitwiseRows`), so
 `lake exe certify` relates a call of `lean_int8_abs` … `lean_isize_mod` to its row.
 -/
+
+@[expose] public section
 
 /- `simp` closes `x == x` with `BEq.rfl`, whose `ReflBEq` instance for a decidable equality Lean finds through
 `EquivBEq.toReflBEq` and `Std.LawfulBEqOrd.equivBEq` first, and so names `Std.TransCmp`, `Std.LawfulOrderOrd` and
@@ -1218,6 +1222,7 @@ macro "header_signed_checked " a:term "," b:term : tactic =>
             (by assumption) (by assumption) $a $b))
 
 namespace CertiLean.Tactic.Header.Generate
+meta section
 
 open Lean Elab Command
 
@@ -1347,6 +1352,7 @@ elab "signed_arithmetic_header_theorems " type:ident : command => do
     if t == s then
       elabCommand (← liftMacroM (signedArithmeticTheorem s op))
 
+end
 end CertiLean.Tactic.Header.Generate
 
 namespace CertiLean.Tactic.Header.Int8

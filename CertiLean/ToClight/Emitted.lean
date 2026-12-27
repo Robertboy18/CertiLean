@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Inversion
-import CertiLean.ToClight.Decl
-import CertiLean.ToClight.Function
+module
+
+public import CertiLean.EmitC.Inversion
+public import CertiLean.ToClight.Decl
+public import CertiLean.ToClight.Function
 
 /-!
 # Lowering of the emitter's output
@@ -27,6 +29,8 @@ boxing and unboxing, `isShared`, literals, erased values and scalar and referenc
 constructors, with `ctorAllocation_call` for `lean_alloc_ctor`. Small lemmas about local
 returns, expressions and l-values close the module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 

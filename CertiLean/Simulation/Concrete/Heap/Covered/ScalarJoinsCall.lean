@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.JoinsCall
-import CertiLean.Simulation.Concrete.Heap.Covered.ReadImage
-import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoins
-import CertiLean.Simulation.Concrete.Heap.JoinedRunAt
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
+module
+
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
+public import CertiLean.Simulation.Concrete.Heap.Covered.JoinsCall
+public import CertiLean.Simulation.Concrete.Heap.Covered.ReadImage
+public import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoins
+public import CertiLean.Simulation.Concrete.Heap.JoinedRunAt
 
 /-!
 # Calls of callees whose bodies read scalar fields before a covered body with join points
@@ -42,6 +44,8 @@ arguments at the parameters that are not void.
 calls of the module, as in `CoveredModule.joinsCallReturn`); the theorems above are their case
 `resetCalls = false`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

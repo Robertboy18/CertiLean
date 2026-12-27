@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Validate
-import CertiLean.Source.Claim.RuntimeTable
+module
+
+public meta import CertiLean.Simulation.Concrete.Body.Validate
+public meta import CertiLean.Source.Claim.RuntimeTable
+
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Source.Claim.RuntimeTable
 
 /-!
 # `body_ready`: certified bodies by one kernel evaluation
@@ -44,11 +49,15 @@ evaluation, applies `BodyModule.check_sound_of_holes`, and leaves one goal
 and, under `set_option profiler true`, the kernel time of the check.
 -/
 
+@[expose] public section
+
 namespace CertiLean.Tactic.Body
 
 open Lean Meta Elab Tactic
 open Lean.Compiler.LCNF
 open CertiLean.CompCert.V318.Concrete.Runtime
+
+meta section
 
 /-- Tables that the body validator can check independently of the array profile. -/
 inductive ExternTable where
@@ -71,7 +80,7 @@ private def ExternTable.byName : NameMap ExternTable := Id.run do
   return index
 
 /-- The first validator profile offering a declaration. -/
-def ExternTable.ofName? (name : Name) : Option ExternTable :=
+@[no_expose] def ExternTable.ofName? (name : Name) : Option ExternTable :=
   byName.find? name
 
 /-- The write table contains every byte read. All other operations must
@@ -96,6 +105,8 @@ def ExternTable.ofHoles? (holes : List (Code .impure)) : Option ExternTable := d
     | _ => none
   cover? (← holes.mapM lookup)
 
+end
+
 /-- Every body satisfies a predicate at every member of the empty list. -/
 theorem forall_mem_nil_of {α : Type} (p : α → Prop) : ∀ x ∈ ([] : List α), p x :=
   fun _ member => nomatch member
@@ -108,6 +119,8 @@ theorem forall_mem_cons_of {α : Type} {p : α → Prop} {a : α} {l : List α} 
   cases member with
   | head => exact head
   | tail _ member => exact tail x member
+
+meta section
 
 /-- The kernel's weak-head normal form of `e` in the local context of the goal. -/
 def kernelWhnf (e : Expr) : MetaM Expr := do
@@ -564,5 +577,7 @@ elab "validate_rfl" : tactic => do
       | throwError "validate_rfl: the goal is not an equation{indentExpr type}"
     goal.assign (← kernelProveEq lhs rhs)
   replaceMainGoal []
+
+end
 
 end CertiLean.Tactic.Body

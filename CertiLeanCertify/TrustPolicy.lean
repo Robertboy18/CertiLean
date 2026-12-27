@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Axioms
+module
+
+public import CertiLean.Tactic.Axioms
 
 /-!
 # The trust policy of a `certify` run
@@ -25,6 +27,8 @@ report as the line `trust policy: ...` (`TrustPolicy.line`). `TrustPolicy.unadmi
 of it that `--strict` refuses: `--strict` exits with 0 only when every function the report lists
 is certified and every name of `extra` is admitted by an `--allow-axiom <name>` argument.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

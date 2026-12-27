@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Main
+module
+
+public import CertiLean.Runtime.Header.Main
 
 /-!
 # Box and literal boundaries of the replacement runtime header
@@ -30,6 +32,8 @@ literal boundaries (`SourceStageWitness.initializationBoundaryCertificate`, `.bo
 `.externalBoundaryCertificate`, `.literalCertificate`, the last for every list of external
 declarations that contains the three literal externals).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate
 

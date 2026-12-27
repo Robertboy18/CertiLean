@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Adequacy
-import CertiLean.Source.Guard
+module
+
+public import CertiLean.Source.Adequacy
+public import CertiLean.Source.Guard
 
 /-!
 # Root certificates
@@ -25,6 +27,8 @@ instance with every parameter pinned is `Source.Model.Certificate`. A free ABI w
 The step from one observed run to `p` needs determinism of the closed program; it is proved on
 the concrete model (`Source.Program.det`), and `Source.Model.Certificate.sound` is that step.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.DropsMembers
-import CertiLean.Contract.Counted.DropsModule
-import CertiLean.Contract.Deep.SetsTail
-import CertiLean.Contract.FieldsModule
+
+module
+
+public import CertiLean.Contract.Counted.DropsMembers
+public import CertiLean.Contract.Counted.DropsModule
+public import CertiLean.Contract.Deep.SetsTail
+public import CertiLean.Contract.FieldsModule
 
 /-!
 # The members of a module with self tail calls and checked drops, from big arguments
@@ -44,6 +47,8 @@ every program, every framed ghost and every `sets`. The second and the fourth re
 `Source.Model.prims` by `Closing.Input.callsRefineOn_withNatCalls` and
 `Closing.Input.withNatCalls_stuck`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

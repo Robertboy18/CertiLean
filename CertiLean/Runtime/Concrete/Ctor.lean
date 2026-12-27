@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.Alloc
-import CertiLean.Runtime.Concrete.Value
-import CertiLean.Runtime.RefCount.Encoding
+module
+
+public import CertiLean.Runtime.Concrete.Alloc
+public import CertiLean.Runtime.Concrete.Value
+public import CertiLean.Runtime.RefCount.Encoding
 
 /-!
 # Concrete constructor images
@@ -16,6 +18,8 @@ between abstract payloads and the bytes generated code reads (the tag, the objec
 fields, the reference count and the header word), and the partially initialized
 and completed constructors of an evolving block world.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete representation of constructor objects

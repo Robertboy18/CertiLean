@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Contract.Row
-import CertiLean.Source.Claim.ArrayRep
+module
+
+public import CertiLean.Simulation.Contract
+public import CertiLean.Simulation.Contract.Row
+public import CertiLean.Source.Claim.ArrayRep
 
 /-!
 # The contract of `lean_array_fswap`
@@ -34,6 +36,8 @@ of slot `i` into slot `j`, and returns the array itself, whatever its elements a
   its size that hold values of type `lean_object *`.
 * The contract row of `arraySwapEntry` for `Array.swap` (`@[contract_row]`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

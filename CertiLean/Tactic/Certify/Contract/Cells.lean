@@ -3,13 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Rows.IntBuilderFresh
-import CertiLean.EndToEnd.Closing.Counted.AfterStores
-import CertiLean.Tactic.Certify.Answers
-import CertiLean.Tactic.Certify.Arithmetic.TotalRoute
-import CertiLean.EndToEnd.Contract.TablesCellInitial
-import CertiLean.Tactic.Certify.DropsInitialClaim
-import CertiLean.Tactic.Certify.Warm.Module
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.AfterStores
+public import CertiLean.EndToEnd.Contract.TablesCellInitial
+public import CertiLean.EndToEnd.Rows.IntBuilderFresh
+public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Arithmetic.TotalRoute
+public import CertiLean.Tactic.Certify.DropsInitialClaim
+public import CertiLean.Tactic.Certify.Warm.Module
 
 /-!
 # The claim from the initial memory with the once cells stored, on the contract module route
@@ -43,6 +46,8 @@ those values, paired with the run of each initializer that returns its value
 (`CountedClosedCellRuns`, from `CountedStaticReachedRuns.cellInitialRuns` at
 `f.certified.refines_reached`): the premise left is that of the claim on its arguments.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ContractCells
 

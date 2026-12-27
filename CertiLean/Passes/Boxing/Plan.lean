@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Basic
+module
+
+public import CertiLean.Passes.Boxing.Basic
 
 /-!
 # Boxing plans
@@ -13,6 +15,8 @@ The static plan the explicit-boxing pass follows for one declaration: argument
 casts, control flow, let bindings, results and the wrapper declarations it
 generates.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

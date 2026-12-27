@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Program.InitMem
+
+module
+
+public import CertiLean.Program.InitMem
 
 /-!
 # Initial memory under the Clight1 runtime header
@@ -17,6 +20,8 @@ header of `Clight1.RuntimeHeader.build`, the header stage of `EndToEnd.Config.lp
 * `Program.Certificate.lp64Clight1_initialMemory_exists`: an LP64 complete-program certificate
   with that header has an initial memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Clight1.RuntimeHeader
 

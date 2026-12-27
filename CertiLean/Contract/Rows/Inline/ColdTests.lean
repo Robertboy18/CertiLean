@@ -4,12 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.ColdTests
-import CertiLean.Contract.Exact.Scalar
-import CertiLean.Contract.Exact.String
-import CertiLean.Contract.ShapedHeaders
-import CertiLean.Contract.Rows.Inline.Marks
-import CertiLean.Contract.Rows.Inline.OfNat
+module
+
+public meta import CertiLean.Contract.Rows.Inline.ScalarArrays
+public meta import CertiLean.Contract.Rows.Inline.ScalarGet
+
+public import CertiLean.Contract.ColdTests
+public import CertiLean.Contract.Exact.Scalar
+public import CertiLean.Contract.Exact.String
+public import CertiLean.Contract.Rows.Inline.Marks
+public import CertiLean.Contract.Rows.Inline.OfNat
+public import CertiLean.Contract.ShapedHeaders
 
 /-!
 # The claims of the tests that call the runtime library
@@ -27,6 +32,8 @@ contracts of these tests (`Contract.ColdTests`).
 * `Int.decNonneg`: the body compares a small integer with 0 and calls `lean_int_big_nonneg` on the
   others.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

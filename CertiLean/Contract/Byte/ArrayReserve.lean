@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.ReplayByteBuffer
-import CertiLean.Contract.Byte.ArrayCopySlice
-import CertiLean.Contract.Scalar.Reserve
+
+module
+
+public import CertiLean.Contract.Byte.ArrayCopySlice
+public import CertiLean.Contract.ReplayByteBuffer
+public import CertiLean.Contract.Scalar.Reserve
+
+import all CertiLean.Contract.ReplayByteBuffer
 
 /-!
 # Allocating a fresh scalar array
@@ -12,6 +17,8 @@ The existing byte-buffer allocator initializes a width-one array, copies exactly
 its live prefix and leaves all old blocks unchanged. The resulting metadata
 allows both further writes and eventual release.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.ByteWrite
 

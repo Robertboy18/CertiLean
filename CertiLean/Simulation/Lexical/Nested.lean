@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Lexical.Blocks
+module
+
+public import CertiLean.Simulation.Lexical.Blocks
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The emitted statements of the blocks of a body
@@ -31,6 +35,8 @@ join's label) and every `cases` alternative (as an `if` branch or a `switch` arm
 
 All results hold for every function body, wherever its joins are declared.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

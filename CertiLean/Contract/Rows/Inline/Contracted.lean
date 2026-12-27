@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Read
-import CertiLean.Simulation.Concrete.Call.Callee
-import CertiLean.Simulation.Concrete.Call.External
-import CertiLean.Contract.Rows.Inline.Sample
+module
+
+public import CertiLean.Contract.Rows.Inline.Sample
+public import CertiLean.Runtime.Header.Inline.Read
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Simulation.Concrete.Call.External
 
 /-!
 # Claims from a body that does what a contract says
@@ -34,6 +36,8 @@ claim of the body, with no new argument about the source step:
 The contracts of functions that allocate do not fit: a body numbers its blocks after its own
 variables.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

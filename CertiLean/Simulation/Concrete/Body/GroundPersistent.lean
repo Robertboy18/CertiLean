@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Ground.Represents
-import CertiLean.Simulation.Concrete.Body.GroundInitialHeap
+module
+
+public import CertiLean.Program.Ground.Represents
+public import CertiLean.Simulation.Concrete.Body.GroundInitialHeap
 
 /-!
 # Persistent constructor statics at the initial memory
@@ -36,6 +38,8 @@ the constructor header relation `ConstructorHeaderRelation` of an uncounted obje
   `⟨.uncounted, m_tag, m_other⟩`, with `m_other` object fields, no `size_t` fields and the
   remaining words as scalar bytes, in persistent storage.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Global
 

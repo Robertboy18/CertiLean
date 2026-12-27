@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Relation
+module
+
+public import CertiLean.Simulation.Relation
 
 /-!
 # Located lets
@@ -12,6 +14,8 @@ import CertiLean.Simulation.Relation
 The checked lowering of the prefix emitted for an ordinary let introduces no
 Clight label.
 -/
+
+@[expose] public section
 
 /-!
 ## Labels of let prefixes

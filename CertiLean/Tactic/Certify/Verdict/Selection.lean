@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Route.Names
-import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.Verdict.Ready
-import CertiLean.Tactic.Certify.Call.Route
-import CertiLean.Tactic.Certify.Closure.Route
-import CertiLean.Tactic.Certify.Counted.Joins
-import CertiLean.Tactic.Certify.Covered.JoinsRoute
+module
+
+public import CertiLean.EndToEnd.Closing.Route.Names
+public import CertiLean.Tactic.Certify.Call.Route
+public import CertiLean.Tactic.Certify.Closure.Route
+public import CertiLean.Tactic.Certify.Counted.Joins
+public import CertiLean.Tactic.Certify.Covered.JoinsRoute
+public import CertiLean.Tactic.Certify.Verdict.Ready
+public import CertiLean.Tactic.Certify.Verdict.State
 
 /-!
 # Step S of the certification decision
@@ -19,6 +21,8 @@ import CertiLean.Tactic.Certify.Covered.JoinsRoute
 `ready` adds the constants `input` and `ready` under `f.certified` for the selected route. Each may end the
 decision with the claim of a route of its own (the left value). It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

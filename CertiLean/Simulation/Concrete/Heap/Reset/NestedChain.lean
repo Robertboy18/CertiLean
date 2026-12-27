@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Reset.HolderHeldJoin
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Reset.HolderHeldJoin
 
 /-!
 # Reset blocks nested at every depth
@@ -36,6 +38,8 @@ innermost block outwards.
 So `held` and then `holder` once per enclosing level give every nesting depth by one proof. They
 hold for every program, runtime, context, frame, list of locals, list of indices and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

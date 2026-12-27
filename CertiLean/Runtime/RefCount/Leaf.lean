@@ -1,12 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+
 module
+
 public import CertiLean.Runtime.RefCount.Encoding
 public import CertiLean.Runtime.RefCount.KeptFields
 public import CertiLean.Runtime.RefCount.LastReference
-
-@[expose] public section
 
 /-!
 # Releasing one object without children
@@ -14,6 +14,8 @@ public import CertiLean.Runtime.RefCount.LastReference
 A scalar array or an MPZ has no child pointers. One decrement affects
 only that object, and a surviving count encodes the machine decrement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

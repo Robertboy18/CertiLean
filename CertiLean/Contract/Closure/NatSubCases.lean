@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Closure.NatSubLet
+
+module
+
+public import CertiLean.Contract.Closure.NatSubLet
 
 /-!
 # Checked `Nat.sub` lets in front of object `cases`
@@ -27,6 +30,8 @@ premises for `Nat.sub` from Boolean checks that the kernel evaluates:
 The statement holds for every program, every call table over `contracts` and every code certified
 by `ClosureBigCasesReadyOn`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

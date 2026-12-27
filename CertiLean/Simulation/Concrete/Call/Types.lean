@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.KeyTrie.Members
-import CertiLean.Simulation.Concrete.Call.Arguments
-import CertiLean.Simulation.Let.Proj
+module
+
+public import CertiLean.EmitC.KeyTrie.Members
+public import CertiLean.Simulation.Concrete.Call.Arguments
+public import CertiLean.Simulation.Let.Proj
+
+import all CertiLean.Source.Extern
 
 /-!
 # The argument and result types of a call of a module function
@@ -32,6 +36,8 @@ return a tagged `Int`, one fresh MPZ object or their first argument, and `Nat.di
 which no declaration of `P` names, from its specification (`Source.Model.Prim`,
 `CallResultType.of_checkExtern`); it rejects every other extern.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

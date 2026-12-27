@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Array.PushCopy
-import CertiLean.Contract.Certify.ArrayTie
+
+module
+
+public import CertiLean.Contract.Array.PushCopy
+public import CertiLean.Contract.Certify.ArrayTie
 
 /-!
 # The increments of a copying push on a persistent array
@@ -11,6 +14,8 @@ All old elements have already been marked. The increment of each copied pointer 
 leaves its zero count unchanged, so the copying push keeps *all* previously allocated blocks, even
 when the old counts are read-only.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 

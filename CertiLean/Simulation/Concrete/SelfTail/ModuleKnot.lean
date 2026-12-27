@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.SelfTail.Module
+module
+
+public import CertiLean.Simulation.Concrete.SelfTail.Module
 
 /-!
 # The call knot of a module with self tail recursive declarations
@@ -28,6 +30,8 @@ The calls refine both from all the arguments and from the arguments that the C f
   them are certified at `tails = true`, and `bodiesRefine_of_selfTail` gives the bodies of such a
   module in both forms (`BodiesRefineWith` at `BothRun`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

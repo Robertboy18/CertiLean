@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.ReuseArms
-import CertiLean.Source.Ownership.Values
+module
+
+public import CertiLean.Source.Ownership.ReuseArms
+public import CertiLean.Source.Ownership.Values
 
 /-!
 # The reuse switch in the body of a `resetjp`: reuse against allocation
@@ -46,6 +48,8 @@ at `logical.next`.
   slot records (`Holds.forgetSlots`, from `tokensOf_forgetSlots`;
   `Tracks.usizeSet_forgetSlots` for the `uset` store).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

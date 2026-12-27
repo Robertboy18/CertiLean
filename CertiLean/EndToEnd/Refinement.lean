@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ScalarRow
-import CertiLean.EndToEnd.Runtime.IncludesOn
-import CertiLean.Runtime.Header.Inline.Concrete
-import CertiLean.Simulation.Concrete.Leaf
+module
+
+public import CertiLean.EndToEnd.Runtime.IncludesOn
+public import CertiLean.EndToEnd.ScalarRow
+public import CertiLean.Runtime.Header.Inline.Concrete
+public import CertiLean.Simulation.Concrete.Leaf
 
 /-!
 # The refinement statement of a generated C function
@@ -43,6 +45,8 @@ interface, which the call route of certify applies (`f.certified.returns`).
 form of Lean source → C correctness (`Source.Claim.ReturnsAtCalls.of_totalCorrect`), and at a runtime that
 meets the helper contracts (`.of_generatedRuntime`); certify's `f.certified.returnsAtCalls`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

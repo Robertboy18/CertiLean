@@ -6,8 +6,6 @@ Authors: Robert Joseph George
 
 module
 
-@[expose] public section
-
 /-!
 # The runtime hash of a byte sequence
 
@@ -15,6 +13,8 @@ Lean 4.37.0 uses `hash_str` on byte arrays and on the UTF-8 bytes of strings.
 This is the little-endian model shared by the source steps, the runtime
 contracts and the static data for name literals.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

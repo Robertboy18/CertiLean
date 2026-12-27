@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Image
-import CertiLean.Simulation.Concrete.Heap.Covered.ReadModule
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Image
+public import CertiLean.Simulation.Concrete.Heap.Covered.ReadModule
 
 /-!
 # Covered read calls on the arguments of a heap image, from warm worlds
@@ -37,6 +39,8 @@ module whose bodies read ground statics and once cells (`CoveredReadModule above
 * `CoveredEntryRefinesWarmFrom.coveredEntryRefinesWarm`: the claim after a caller state gives
   `CoveredEntryRefinesWarm` (the empty caller state).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.ObjectIndexPrefix
-import CertiLean.EndToEnd.Evaluation.ObjectIndexTotal
-import CertiLean.Tactic.Certify.HeaderRoute
-import CertiLean.EndToEnd.Certify.CodeName
+module
+
+public import CertiLean.EndToEnd.Certify.CodeName
+public import CertiLean.EndToEnd.Evaluation.ObjectIndexPrefix
+public import CertiLean.EndToEnd.Evaluation.ObjectIndexTotal
+public import CertiLean.Tactic.Certify.HeaderRoute
 
 /-!
 # The object index route of `certify`
@@ -26,6 +28,8 @@ the argument has an object tag, the caller returns that tag, tagged, in the same
 constructors (`ObjectIndex.Prepared.total` with the closed call graph), and otherwise keeps
 `refines` with the reason for the missing total.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

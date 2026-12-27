@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Byte.WriteCalls
-import CertiLean.Tactic.Certify.Table.Closing
+
+module
+
+public import CertiLean.Tactic.Certify.Byte.WriteCalls
+public import CertiLean.Tactic.Certify.Table.Closing
 
 /-!
 # Refinement of callers of byte array writes
@@ -11,6 +14,8 @@ A body checked against the byte write table may interleave reads, pushes and sli
 The write can reuse an exclusive buffer, copy a shared buffer or grow the allocation.
 Slice indices and lengths are tagged. An aliased source must survive the write.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

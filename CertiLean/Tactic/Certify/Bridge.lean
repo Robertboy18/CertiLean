@@ -4,7 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Recording
+module
+
+public meta import CertiLean.EmitC.Upstream
+public meta import CertiLean.EndToEnd.Recording
+public meta import Lean
+
+public import CertiLean.EmitC.Upstream
+public import CertiLean.EndToEnd.Recording
 
 /-!
 # The bridge check
@@ -29,6 +36,8 @@ C emitter compute what `r` records:
 The check is run by the interpreter; no proof depends on it. It ties the
 kernel-checked statements about a recording to what Lean itself computes.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 
@@ -164,9 +173,14 @@ def bridgeCheck (r : Recording) : CoreM (Except String Unit) := do
   | none => pure (.ok ())
   | some difference => fail s!"the real emitter's output differs at {difference}"
 
-/-- The value the interpreter computes for the `Recording` constant `name`. -/
+/-- Evaluate a recording. Modules store it as an ordinary definition, so evaluate its name
+through a temporary metaprogram that checks its type. Plain files can run it directly. -/
 def evalRecording (name : Name) : CoreM Recording :=
-  unsafe evalConst Recording name
+  unsafe do
+    if (← getEnv).header.isModule then
+      (Meta.evalExpr Recording (mkConst ``Recording) (mkConst name)).run'
+    else
+      evalConst Recording name
 
 /-- Evaluate the `Recording` constant `name` and run `bridgeCheck` on it. -/
 def checkBridge (name : Name) : CoreM Unit := do

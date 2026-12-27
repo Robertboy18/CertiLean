@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Ground.Constructor
-import CertiLean.EndToEnd.Closing.Ground.String
-import CertiLean.EndToEnd.Claim.ObjectCall
+module
+
+public import CertiLean.EndToEnd.Claim.ObjectCall
+public import CertiLean.EndToEnd.Closing.Ground.Constructor
+public import CertiLean.EndToEnd.Closing.Ground.String
 
 /-!
 # Clight arguments of the ground routes
@@ -47,6 +49,8 @@ of `ScalarRow`, an integer type, `Float` or `Float32`, or an object):
 Open: heap arguments, whose Clight pointers a world relates only to addresses of its source
 state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Concrete.ClosureBlock
-import CertiLean.Simulation.Concrete.Main.DecRef
+
+module
+
+public import CertiLean.Runtime.Concrete.ClosureBlock
+public import CertiLean.Simulation.Concrete.Main.DecRef
 
 /-!
 # The release of a closure block
@@ -25,6 +28,8 @@ header, the 16-bit `m_num_fixed` at byte 18 and the fixed arguments `m_objs[i]` 
 
 All results hold for every closure block of every memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

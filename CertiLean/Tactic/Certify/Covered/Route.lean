@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.Wrapper
-import CertiLean.Contract.CostBounds
-import CertiLean.EndToEnd.Body.Search
-import CertiLean.Tactic.Certify.Counted
+module
+
+public meta import CertiLean.Contract.CostBounds
+
+public import CertiLean.Contract.CostBounds
+public import CertiLean.EndToEnd.Body.Search
+public import CertiLean.EndToEnd.Closing.Covered.Wrapper
+public import CertiLean.Tactic.Certify.Counted
 
 /-!
 # The covered claim of a recorded input or module, by a command and in certify
@@ -55,6 +59,8 @@ whether a body has a nonpersistent decrement with a known object count, and `tak
 whether a module that `takesCases` has one: the certify verdict then leaves it to this route
 before the shaped route, whose body validator takes persistent decrements only.
 -/
+
+public meta section
 
 open Lean Lean.Meta Lean.Elab Lean.Elab.Command Lean.Compiler.LCNF
 open CertiLean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
@@ -515,8 +521,9 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
 documentation). -/
 syntax (name := coveredRefines) "covered_refines% " ident num num : command
 
+/-- Check the requested covered refinement and publish the theorem on success. -/
 @[command_elab coveredRefines]
-private def elabCoveredRefines : CommandElab := fun stx => do
+def elabCoveredRefines : CommandElab := fun stx => do
   let f := stx[1]
   let fuel : TSyntax `num := ⟨stx[2]⟩
   let budget : TSyntax `num := ⟨stx[3]⟩

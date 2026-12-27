@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLeanExamples.CallChain.Mid
-import CertiLeanExamples.IncludesFor
-import CertiLean.EndToEnd.Runtime.FieldEntryOn
+
+module
+
+import all CertiLeanExamples.CallChain.Mid
+import all CertiLeanExamples.IncludesFor
+public import CertiLeanExamples.CallChain.Mid
+public import CertiLeanExamples.IncludesFor
+public import CertiLean.EndToEnd.Runtime.FieldEntryOn
 
 /-!
 # `top` at every runtime that meets the helper contracts at the external functions it calls
@@ -38,6 +43,8 @@ runtime interface, identifier set, byte, memory and continuation (and, in `topEn
 entry identifier and temporary). `EndToEnd.WrapOf.wrapOfEntry_runs`
 (CertiLeanExamples/WrapOf/IncludesFor.lean) is the same statement at `wrapOf`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CallChain
 

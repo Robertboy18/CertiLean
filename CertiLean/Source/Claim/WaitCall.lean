@@ -3,7 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Claim.PromiseCall
+
+module
+
+public import CertiLean.Source.Claim.PromiseCall
+
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The value of a task that the caller waits for
@@ -28,6 +34,8 @@ value loses the reference that the task had to it, so it keeps the count that it
 
 Every task here has a count, of one thread or shared: the claims say nothing about the block of a persistent task.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

@@ -1,8 +1,15 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
-import CertiLean.Simulation.Concrete.Body.Ready
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Ready
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+
+import all Lean.Compiler.LCNF.Basic
 
 /-! # Headroom for increments before pending releases -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Within
-import CertiLean.Source.Claim.TableHeap
+
+module
+
+public import CertiLean.Source.Claim.TableHeap
+public import CertiLean.Source.Ownership.Within
 
 /-!
 # The standard externs stay in what their arguments reach
@@ -21,6 +24,8 @@ and scalars, and builds no closure (`Stays`):
 
 All results hold for every state. Proof scope: none by itself.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

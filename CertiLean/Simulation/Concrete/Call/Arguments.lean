@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Framed
-import CertiLean.Simulation.Concrete.Call.Module
+module
+
+public import CertiLean.Simulation.Concrete.Call.Framed
+public import CertiLean.Simulation.Concrete.Call.Module
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # The arguments of a call and their setup
@@ -23,6 +27,8 @@ and evaluates the argument expressions afterwards to values related to the sourc
 `CallArgumentsSetup`. `lowerStatement_assign_call_of_argumentSetup` lowers the assignment of
 a call whose arguments have setup to that setup, the call and the store of its result.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Drops
-import CertiLean.Simulation.Concrete.Data.Box
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.Box
+public import CertiLean.Simulation.Contract.Drops
 
 /-!
 # Dropping a tagged scalar box
@@ -14,6 +17,8 @@ of these types satisfies the heap-result implication in `BigLet` for every drop 
 `BoxingRefinement` is explicit: the syntax of a box alone says nothing about arbitrary primitives.
 The allocating scalar boxes are excluded, and the generic `bigLetValue` checker is unchanged.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

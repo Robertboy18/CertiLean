@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.RunValidate
-import CertiLean.Simulation.Concrete.Call.HeapBelow
-import CertiLean.Simulation.Concrete.Heap.Run.Keeps
-import CertiLean.Simulation.Concrete.Heap.Run.Persistent
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.RunValidate
+public import CertiLean.Simulation.Concrete.Call.HeapBelow
+public import CertiLean.Simulation.Concrete.Heap.Run.Keeps
+public import CertiLean.Simulation.Concrete.Heap.Run.Persistent
 
 /-!
 # Body runs as call relations of the run check
@@ -30,6 +33,8 @@ and every such function:
   `RunCallTarget.bodyRuns_keeps` is its instance at a body with a strict `LocalsRunReady` on the
   parameters from `headroom` to `finalHeadroom`.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

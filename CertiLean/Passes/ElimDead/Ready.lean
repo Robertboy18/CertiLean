@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.ElimDead.Agree
+module
+
+public import CertiLean.Passes.ElimDead.Agree
 
 /-!
 # Checked certificates for dead-local elimination
@@ -25,6 +27,8 @@ of its source code, and the certificate has its own ambient-freshness predicate 
 captured-freshness checker. Every definition comes with companions for one case
 alternative and for alternative lists.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

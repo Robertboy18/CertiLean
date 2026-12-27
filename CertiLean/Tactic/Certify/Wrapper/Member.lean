@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.ShapedMembers
-import CertiLean.EndToEnd.Closing.Counted.WrapperChain
-import CertiLean.Tactic.Certify.Shaped
+module
+
+public meta import CertiLean.EndToEnd.Closing.Counted.WrapperChain
+
+public import CertiLean.EndToEnd.Closing.Counted.ShapedMembers
+public import CertiLean.EndToEnd.Closing.Counted.WrapperChain
+public import CertiLean.Tactic.Certify.Shaped
 
 /-!
 # The callee of the wrapper route over a member with self tail calls
@@ -21,6 +25,8 @@ calls (`Shaped.tailCandidate?`, counted). The claim of `g` at the module of `h` 
 (`CountedShapedCallRefines.moduleCallRefines_of_nonvoid`); `memberCandidate?` finds the member and
 the parameter.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Wrapper
 

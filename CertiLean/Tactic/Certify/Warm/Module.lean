@@ -3,14 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Warm.Tables
-import CertiLean.EndToEnd.Closing.Warm.Initial
-import CertiLean.EndToEnd.Closing.Warm.CellInitial
-import CertiLean.EndToEnd.Closing.Counted.CellInitial
-import CertiLean.Tactic.Certify.Answers
-import CertiLean.Tactic.Certify.Module
-import CertiLean.Tactic.Certify.Once
-import CertiLean.Tactic.Certify.Once.InitCalls
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.CellInitial
+public import CertiLean.EndToEnd.Closing.Warm.CellInitial
+public import CertiLean.EndToEnd.Closing.Warm.Initial
+public import CertiLean.EndToEnd.Closing.Warm.Tables
+public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Module
+public import CertiLean.Tactic.Certify.Once
+public import CertiLean.Tactic.Certify.Once.InitCalls
 
 /-!
 # The warm module route of `certilean`
@@ -48,6 +51,8 @@ with the run of each initializer that returns that value (`OnceInitRefines`;
 `Closing.WarmModuleClosedCellRuns`, from `Closing.WarmModuleCallRefinesAt.cellInitialRuns` at that
 claim, `closedCellsClaim`), with no premise about the caller world.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.WarmModule
 

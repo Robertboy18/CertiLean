@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Runtime.FieldEntry
-import CertiLean.Contract.Runtime.CalledExternals
-import CertiLean.Simulation.Runtime.ReturnsAt
+
+module
+
+public import CertiLean.Contract.Runtime.CalledExternals
+public import CertiLean.EndToEnd.Runtime.FieldEntry
+public import CertiLean.Simulation.Runtime.ReturnsAt
 
 /-!
 # The field entry at every runtime that meets the helper contracts at the called externals
@@ -29,6 +32,8 @@ interface, identifier set, function, argument list, field and word.
 `EndToEnd.CallChain.topEntry_runs` (CertiLeanExamples/CallChain/IncludesFor.lean) is the instance at
 `top`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

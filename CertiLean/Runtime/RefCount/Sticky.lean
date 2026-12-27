@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.RefCount.Headroom
 
-@[expose] public section
+public import CertiLean.Runtime.RefCount.Headroom
 
 /-!
 # The drop band of the `m_rc` word
@@ -38,6 +37,8 @@ that a source count has no room for (`RefCount.IncrementFits`) lands in them.
   premise. Without room the increment is `stuck` (`RefCount.increment_eq_stuck_of_not_incrementFits`)
   and the word is in the band.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

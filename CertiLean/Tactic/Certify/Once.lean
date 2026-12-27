@@ -4,16 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Once.Cold
-import CertiLean.EndToEnd.Closing.Once.Initial
-import CertiLean.EndToEnd.Closing.Once.Counted
-import CertiLean.EndToEnd.Closing.Once.ObjectCold
-import CertiLean.EndToEnd.Closing.Static.Once
-import CertiLean.Tactic.Certify.BoundedHeartbeats
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Certify.Place
-import CertiLean.Tactic.Certify.Statics
-import CertiLean.Tactic.Certify.Calls
+module
+
+public import CertiLean.EndToEnd.Closing.Once.Cold
+public import CertiLean.EndToEnd.Closing.Once.Counted
+public import CertiLean.EndToEnd.Closing.Once.Initial
+public import CertiLean.EndToEnd.Closing.Once.ObjectCold
+public import CertiLean.EndToEnd.Closing.Static.Once
+public import CertiLean.Tactic.Certify.BoundedHeartbeats
+public import CertiLean.Tactic.Certify.Calls
+public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Certify.Place
+public import CertiLean.Tactic.Certify.Statics
 
 /-!
 # The once read of the callee route
@@ -79,6 +81,8 @@ or without the chains of the closed terms it reads (`onceReadsWithin`; a recordi
 past the limit of `recordDeclaration`), and passes the names of the closed terms read to the G check
 of `uncheckedHoleRejection?`.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Once
 

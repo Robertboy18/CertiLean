@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.FieldShaped
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
-import CertiLean.EndToEnd.Closing.Typed
+module
+
+public import CertiLean.EndToEnd.Closing.Typed
+public import CertiLean.Simulation.Concrete.Body.FieldShaped
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
 
 /-!
 # The typed claims of the shaped route with parameter claims
@@ -27,6 +29,8 @@ Proof scope: (1) under `ParametersClaimed` of the entry (and, for `ScalarTypedCa
 caller memory of `ScalarCallReady`), at a type context that gives every parameter with a shape the
 layouts of all the constructors of its inductive type.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

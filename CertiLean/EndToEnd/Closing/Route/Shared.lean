@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.Names
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.Names
 
 /-!
 # One resolver for the local parameters of a recording
@@ -10,6 +13,8 @@ The current declaration changes between entries. Its parameter lookup
 depends only on the recording's table of local names and types. A shared
 reference therefore gives the original decision for every member.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Input
 

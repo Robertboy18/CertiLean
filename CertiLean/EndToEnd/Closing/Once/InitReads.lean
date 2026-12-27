@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Once.Cold
+
+module
+
+public import CertiLean.EndToEnd.Closing.Once.Cold
 
 /-!
 # Initializers that read once cells
@@ -15,6 +18,8 @@ depth` runs the initializers at the depth below, and `OnceInitReadsRefines` is t
 initializer that reads the once cells of a table `inner` from every world in which they are cold
 or warm.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

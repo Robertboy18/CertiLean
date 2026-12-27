@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Closing
-import CertiLean.EndToEnd.Closing.Warm.Tables
+
+module
+
+public import CertiLean.Contract.Closing
+public import CertiLean.EndToEnd.Closing.Warm.Tables
+
+import all CertiLean.EndToEnd.Config
 
 /-!
 # The `ofBitVec` conversions in the program of an input
@@ -17,6 +22,8 @@ of a conversion in the program of an input, from the slice of its `lean_uintN_of
 of that function in the lowered file. `Closing.withConversions` joins a function map with the
 conversions of selected kinds.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfBitVec
 

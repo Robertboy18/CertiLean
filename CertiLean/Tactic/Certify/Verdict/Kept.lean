@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.Verdict.Routes
-import CertiLean.Tactic.Certify.Verdict.JoinContractModule
-import CertiLean.Tactic.Certify.JoinedModule
-import CertiLean.Tactic.Certify.Warm.Module
-import CertiLean.Tactic.Certify.Tagged.Call
+module
+
+public import CertiLean.Tactic.Certify.JoinedModule
+public import CertiLean.Tactic.Certify.Tagged.Call
+public import CertiLean.Tactic.Certify.Verdict.JoinContractModule
+public import CertiLean.Tactic.Certify.Verdict.Routes
+public import CertiLean.Tactic.Certify.Verdict.State
+public import CertiLean.Tactic.Certify.Warm.Module
 
 /-!
 # The rejections that the decision keeps before K
@@ -18,6 +20,8 @@ import CertiLean.Tactic.Certify.Tagged.Call
 rejects a body that no later route may take, and otherwise keeps the reason that the body has when the
 routes after K decline it (`Kept`). It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

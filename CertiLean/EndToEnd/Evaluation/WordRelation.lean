@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.WordAllocation
-import CertiLean.Simulation.Concrete.State
+module
+
+public import CertiLean.EndToEnd.Evaluation.WordAllocation
+public import CertiLean.Simulation.Concrete.State
 
 /-! # Relating the allocated natural to the source
 
@@ -13,6 +15,8 @@ import CertiLean.Simulation.Concrete.State
 pairing a fresh source MPZ object with the last valid block of a later memory, when that memory
 preserves the existing blocks and the block lies at or above the old frontier.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation
 

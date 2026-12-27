@@ -9,10 +9,12 @@ LICENSES/LGPL-3.0-or-later.txt and NOTICE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Relocate
-import CertiLean.CompCert.V318.LinkOrder
-import CertiLean.CompCert.V318.TypeEq
-import CertiLean.Base.Utf8
+module
+
+public import CertiLean.Base.Utf8
+public import CertiLean.CompCert.V318.Concrete.Relocate
+public import CertiLean.CompCert.V318.LinkOrder
+public import CertiLean.CompCert.V318.TypeEq
 
 /-!
 # The link of two Clight programs
@@ -111,6 +113,8 @@ renumbered program finds the same functions and external calls (`StepRelocation.
 yet meets those premises for a run of `second` in the merge, and CompCert's link numbers the blocks
 of both programs otherwise.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight
 

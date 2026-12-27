@@ -1,10 +1,12 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
+
 module
+
 public import CertiLean.Runtime.RefCount.ReleaseReady
 
-@[expose] public section
-
 /-! # Owned roots and final release of the objects that drop nothing -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

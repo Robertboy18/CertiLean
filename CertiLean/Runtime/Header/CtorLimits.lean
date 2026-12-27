@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Impure.Ready
-public import CertiLean.EmitC.Header.Constants
 
-@[expose] public section
+public import CertiLean.EmitC.Header.Constants
+public import CertiLean.Impure.Ready
 
 /-!
 # Constructor limits of `lean_alloc_ctor`
@@ -29,6 +28,8 @@ relates the limits of `RuntimeLimits.lean64` to the generated record `constants`
   `constants.maxCtorTag`, `info.size` at most `maxNumObjs` and `8 * info.usize + info.ssize` at
   most `maxScalarsSize`, the three assertions of `lean_alloc_ctor` in inclusive form.
 -/
+
+@[expose] public section
 
 namespace CertiLean.LeanHeader
 

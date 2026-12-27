@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
-import CertiLean.Source.Ownership.Values
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+public import CertiLean.Source.Ownership.Values
 
 /-!
 # Persistent values as owned locals of the covered fact
@@ -29,6 +31,8 @@ borrowed position, and a `return` may return it.
 These hold for every state and every persistent value: in particular for the reads of statics
 whose values the module initializer marked persistent.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.Shaped
-import CertiLean.EndToEnd.Closing.Wrapper
-import CertiLean.Simulation.Concrete.Body.Counted.Validate
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Shaped
+public import CertiLean.EndToEnd.Closing.Wrapper
+public import CertiLean.Simulation.Concrete.Body.Counted.Validate
 
 /-!
 # The wrapper route over a body with object `cases` and increments
@@ -33,6 +35,8 @@ a `ReadyCallee` of the module `[g]` (`CalleeBodyReady`), whose counted simulatio
   name that `moduleFunctions members` maps when no member is named by a modeled extern, the
   premise `primitiveCalls` of the wrapper at the function map of a module of inputs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

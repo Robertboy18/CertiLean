@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Let.PapSetters
-import CertiLean.Simulation.Concrete.Closure.Resolution
-import CertiLean.Simulation.Concrete.Closure.Initialization
+module
+
+public import CertiLean.Simulation.Concrete.Closure.Initialization
+public import CertiLean.Simulation.Concrete.Closure.Resolution
+public import CertiLean.Simulation.Let.PapSetters
 
 /-!
 # Setter statements of a partial application in the concrete Clight model
@@ -53,6 +55,8 @@ closure layer:
 Not covered here: erased arguments `lean_box(0)` (whose call is a setup statement), and the
 closure relation of the block after the setter calls from the assigned memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Closure
 

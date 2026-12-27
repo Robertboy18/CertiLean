@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Check
-import CertiLean.Simulation.Claim.TotalNat
-import CertiLean.Source.ClaimCalls
+module
+
+public import CertiLean.Simulation.Claim.TotalNat
+public import CertiLean.Simulation.Concrete.Body.Check
+public import CertiLean.Source.ClaimCalls
 
 /-!
 # Total correctness from `Computes` across internal calls
@@ -36,6 +38,8 @@ so a function whose external branch its arguments never take (the large branch o
 `lean_usize_to_nat`, which calls `lean_big_usize_to_nat`) needs no closure under calls. `certify`
 uses it for the generated bodies that call internal functions (`Tactic.Certify.Calls.silentTotal`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 

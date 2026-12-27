@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.Claim.Form
+module
+
+public import CertiLeanCertify.Claim.Form
 
 /-!
 # The claims of one certified function
@@ -12,6 +14,8 @@ import CertiLeanCertify.Claim.Form
 The theorem that the report names for a function, and its premises, scope and reached memories, from
 `claimForm?`.
 -/
+
+public meta section
 
 open Lean Elab Meta
 open CertiLean.EndToEnd

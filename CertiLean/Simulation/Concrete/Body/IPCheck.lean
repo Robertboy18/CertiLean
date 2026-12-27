@@ -1,14 +1,19 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
-import CertiLean.Source.Claim.IPCall
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
+public import CertiLean.Source.Claim.IPCall
 
 /-!
 # The result type of address conversion
 
 Parse failure is an immediate object. Successful conversions return pointers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model.IPOp
 

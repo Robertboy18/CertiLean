@@ -17,7 +17,7 @@ open CertiLean.EmitC.ToClight
 #assert_axioms knownName_eq readTable_eq
 
 open CertiLean.EndToEnd
-#assert_axioms StaticPlan.replayState_eq
+#assert_axioms StaticPlan.replayState_eq StaticPlan.replayValue_eq
 
 -- The final address lies beyond a complete block of entries. A duplicate
 -- target selects its first position, an absent target the allocation frontier.
@@ -28,6 +28,25 @@ private def layout : StaticPlan where
 example : (layout.replayState.heap 17).map (·.payload) =
     some (.array 2 2 [.heap 16, .heap 18]) := by rfl
 example : layout.replayState.heap 18 = none := by rfl
+
+open CertiLean.EmitC
+
+/-- A pointer global in the representation of a ground static. -/
+private def pointer (name target : String) : Surface.ExternalItem :=
+  let obj := Surface.CType.named "lean_object"
+  .globalDefinition ⟨.internal, false, .pointer obj, name,
+    some (.expression (.addressOf (.global target obj) (.pointer obj)))⟩
+
+/-- One pointer leads to position 16, one outside the static plan. -/
+private def items : List Surface.ExternalItem :=
+  [pointer "first" "x", pointer "second" "y"] ++ List.replicate 14 (.pragma "unused") ++
+    [.globalDefinition ⟨.internal, true, .named "lean_object", "x", none⟩,
+      .globalDefinition ⟨.internal, true, .named "lean_object", "y", none⟩]
+
+-- Repeated names and positions keep the first entry. Missing names give zero.
+example : layout.replayValue items [(`A.c, "first"), (`A.c, "second")] `A.c = .heap 16 := rfl
+example : layout.replayValue items [(`A.c, "second")] `A.c = .heap 18 := rfl
+example : layout.replayValue items [(`A.c, "first")] `B.c = .heap 0 := rfl
 
 -- A full bucket of matching suffixes still distinguishes the enclosing names.
 example : knownName (List.replicate 8 `A.c) `B.c = false := by decide +kernel

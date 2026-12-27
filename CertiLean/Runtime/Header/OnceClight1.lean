@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Call
-import CertiLean.Runtime.Header.Once
+module
+
+public import CertiLean.CompCert.V318.Semantics.Call
+public import CertiLean.Runtime.Header.Once
 
 /-!
 # The warm path of the Clight1 once read
@@ -26,6 +28,8 @@ equal to `1`, the call returns the value loaded from `*loc`, cast to `valueType`
 after the release of the parameter blocks, and the cold path is not called. At
 `objectPointerType ids` this is the warm call of `lean_obj_once`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OnceHeaderClight
 

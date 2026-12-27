@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.ContractReads
-import CertiLean.Contract.Module
-import CertiLean.Simulation.Concrete.Body.MemberKnot
+
+module
+
+public import CertiLean.Contract.Module
+public import CertiLean.EndToEnd.Closing.Join.ContractReads
+public import CertiLean.Simulation.Concrete.Body.MemberKnot
 
 /-!
 # The contract route of bodies with join points that call members of their module
@@ -35,6 +38,8 @@ members of a module compose:
 Compiler IR → C refinement under the contract scope, for every input, module, shape context, list of links,
 selection, call table, member claims and body that the premises accept.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

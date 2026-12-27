@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Runtime.CalledExternals
+module
+
+public import CertiLean.Contract.Runtime.CalledExternals
 
 /-!
 # The external functions that a set of functions calls, by one kernel evaluation
@@ -33,6 +35,8 @@ of the general moves of a run from the generated runtime (`GeneratedRuntime.Step
 `leaf` and of `wrapOf` and `wrap`. All hold for every program, list of identifiers, list of external
 functions and set.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

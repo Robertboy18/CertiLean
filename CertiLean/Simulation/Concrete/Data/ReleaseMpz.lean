@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Concrete.Data.Release
+module
+
+public import CertiLean.Simulation.Concrete.Data.Release
+public import CertiLean.Simulation.Contract
 
 /-!
 # The headed ghost of big numbers
@@ -23,6 +25,8 @@ module restricts a ghost to the blocks with that header:
 
 All results hold for every memory, block, ghost and source heap.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

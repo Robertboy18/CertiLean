@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Header.Inline.CallSitePap
-import CertiLean.Simulation.Concrete.UnsignedToNat
+module
+
+public import CertiLean.Simulation.Concrete.UnsignedToNat
+public import CertiLean.Simulation.Header.Inline.CallSitePap
 
 /-!
 # Owned-call steps at a fixed reader and fixed temporaries
@@ -43,6 +45,8 @@ values for every memory, as the premises of `CallsReturn` (`Runtime.Header.Inlin
   block (`local_ne_of_le_nextBlock` for every block at or above the frontier of the entry memory,
   `local_ne_nextBlock_of_functionEntry` for the closure that a root allocates).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

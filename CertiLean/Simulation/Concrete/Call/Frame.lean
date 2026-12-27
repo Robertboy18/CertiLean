@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Reads
+module
+
+public import CertiLean.Simulation.Concrete.Reads
 
 /-!
 # The memory frame of an internal call
@@ -26,6 +28,8 @@ the allocation frontier grows and every `reserved` block keeps its contents and 
   captured local reads of a frame survive a later memory that preserves the frame's local
   blocks; the reads by `AllocationCapturedLocalRead.transportOfAgreesAt`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

@@ -6,7 +6,9 @@ import pathlib
 import tempfile
 import unittest
 from unittest import mock
+from xml.etree import ElementTree
 
+import plots
 import report
 import run
 
@@ -19,6 +21,33 @@ def proof(goal, route="decide", **fields):
     return dict({"id": goal, "method": "certified", "outcome": "proved", "route": route, "message": None,
                  "cpu": "a processor", "code": CODE, "axioms": ["propext"],
                  "thread_cpu_us": 20000, "cpu_ms": 10, "goal_cpu_seconds": 1.0, "peak_rss_mb": 2000}, **fields)
+
+
+class PlotTest(unittest.TestCase):
+    def test_counts_and_routes(self):
+        # A failed, excluded goal still prevents replacement of a use shared with a proved goal.
+        corpus = {"goals": [{"id": i, "project": "sample", "file": "x", "occ": int(i == "c")}
+                            for i in "abc"]}
+        listed = dict.fromkeys(run.GROUPS, [])
+        listed[run.GROUPS[0]] = list("abc")
+        listed["no_proof"] = {"b": "no equation"}
+        files = {m: {"results": [proof("a"), proof("b", outcome="failed"),
+                                 proof("c", "symbolic")]} for m in run.METHODS}
+        charts = plots.render(files, listed, corpus)
+        self.assertIn(">1 / 2<", charts["replacement.svg"])
+        self.assertIn(">2 / 2<", charts["goals.svg"])
+        self.assertIn("Direct check 1", charts["goals.svg"])
+        self.assertIn("Symbolic evaluation 1", charts["goals.svg"])
+        self.assertIn("same 2 solved goals", charts["timing.svg"])
+        for svg in charts.values():
+            root = ElementTree.fromstring(svg)
+            self.assertEqual(root.get("role"), "img")
+            for tag in ("title", "desc"):
+                self.assertTrue(root.findtext("{http://www.w3.org/2000/svg}" + tag))
+
+    def test_no_matched_times(self):
+        files = {m: {"results": []} for m in run.METHODS}
+        self.assertEqual(plots.render(files, LISTED, run.load(run.CORPUS, {})), {})
 
 
 class ReportTest(unittest.TestCase):
@@ -136,6 +165,9 @@ class ReportTest(unittest.TestCase):
                 (out / file).write_text(json.dumps({"results": rows, **({} if m in run.LEANS else {"code": {CODE: "2026-12-25"}})}))
             run.cmd_report(argparse.Namespace(out=out))
             self.assertIn("| Public goals | 1 / 2 | 1 / 2 | 1 / 2 | 1 / 2 | 1 / 2 |", (out / run.TABLE).read_text())
+            for name in ("goals.svg", "timing.svg", "replacement.svg"):
+                self.assertTrue((out / name).is_file())
+                self.assertIn(f"]({name})", (out / run.TABLE).read_text())
             (out / run.METHODS["fast"][0]).unlink()
             for call in (lambda: run.cmd_report(argparse.Namespace(out=out)), lambda: run.cmd_check(argparse.Namespace(out=out)),
                          lambda: run.cmd_lost(argparse.Namespace(methods=[str(out)], out=out))):

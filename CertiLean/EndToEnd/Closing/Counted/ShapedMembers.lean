@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.Shaped
-import CertiLean.EndToEnd.Closing.Counted.Wrapper
-import CertiLean.Simulation.Concrete.Heap.ShapedCalls
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Shaped
+public import CertiLean.EndToEnd.Closing.Counted.Wrapper
+public import CertiLean.Simulation.Concrete.Heap.ShapedCalls
 
 /-!
 # A counted body with object `cases` over a module whose bodies refine with the counts
@@ -40,6 +42,8 @@ that the counted simulation of the body (`CountedShapedReady.countedRecursive`) 
 It holds for every program, module, signature and body of this form; the declaration of the body
 need not be one of `P`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

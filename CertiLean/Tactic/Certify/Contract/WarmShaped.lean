@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Contract.HeaderWarmShapedGround
-import CertiLean.EndToEnd.Contract.HeaderWarmShapedTails
-import CertiLean.Tactic.Certify.Contract.Shaped
+module
+
+public import CertiLean.EndToEnd.Contract.HeaderWarmShapedGround
+public import CertiLean.EndToEnd.Contract.HeaderWarmShapedTails
+public import CertiLean.Tactic.Certify.Contract.Shaped
 
 /-!
 # Shaped bodies of the contract route that read once cells, in `certilean`
@@ -52,6 +54,8 @@ kernel passes its checks of the pointer globals, the objects and the object type
 Its only premise is the shape of the arguments: the statics are placed and the counts hold at the
 world of the initial memory, and the tie of the framed ghost holds at every entry world.
 -/
+
+public meta section
 
 open Lean Meta
 open Lean.Compiler.LCNF

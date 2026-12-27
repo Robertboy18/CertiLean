@@ -4,9 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.PositiveNumber
-import CertiLean.EmitC.NumberTrie
-import CertiLean.EndToEnd.Evaluation
+module
+
+public meta import CertiLean.EndToEnd.Config
+
+public import CertiLean.CompCert.V318.PositiveNumber
+public import CertiLean.EmitC.NumberTrie
+public import CertiLean.EndToEnd.Evaluation
+
+import all CertiLean.EndToEnd.Config
 
 /-!
 # The global-name checks of an evaluation as one test
@@ -41,6 +47,8 @@ header builders in the kernel again. Their indexes `lp64ReservedIndex` and
 `natNodupCheck` is also the test for distinct names of the readiness check
 of `Closing.Input`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

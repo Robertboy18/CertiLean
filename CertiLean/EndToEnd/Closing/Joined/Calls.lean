@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Joined.Callee
-import CertiLean.Simulation.Concrete.Jump.Data
+
+module
+
+public import CertiLean.EndToEnd.Closing.Joined.Callee
+public import CertiLean.Simulation.Concrete.Jump.Data
 
 /-!
 # Bodies with join points and calls
@@ -47,6 +50,8 @@ of a validator profile accepts (`JoinCallStep.check`), and the projection and un
 
 Compiler IR → C refinement, for every declaration, profile and call table.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

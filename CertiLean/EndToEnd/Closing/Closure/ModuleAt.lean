@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Module
-import CertiLean.EndToEnd.Concrete.Closure.CountedAt
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Module
+public import CertiLean.EndToEnd.Concrete.Closure.CountedAt
 
 /-!
 # The module claim of a body that applies closures, back to the closure blocks
@@ -38,6 +41,8 @@ relation at the return. Its form here gives it back:
 The results hold for every program, runtime, module, code map and closure applications. Claim
 compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

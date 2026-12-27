@@ -4,23 +4,25 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.Shaped
-import CertiLean.EndToEnd.Closing.Counted.ShapedLinked
-import CertiLean.EndToEnd.Closing.Counted.ShapedNonTail
-import CertiLean.EndToEnd.Closing.ClaimedTyped
-import CertiLean.EndToEnd.Closing.Counted.ScalarShaped
-import CertiLean.EndToEnd.Closing.Counted.ScalarShapedModule
-import CertiLean.EndToEnd.Closing.Counted.Typed
-import CertiLean.EndToEnd.Closing.FieldShaped
-import CertiLean.EndToEnd.Closing.Scalar.Shaped
-import CertiLean.EndToEnd.Closing.Shaped.Linked
-import CertiLean.EndToEnd.Closing.Typed
-import CertiLean.Tactic.Certify.Calls
-import CertiLean.Tactic.Certify.Counted
-import CertiLean.Tactic.Certify.Counted.Reads
-import CertiLean.Tactic.Certify.Module
-import CertiLean.Tactic.Certify.SelfTail
-import CertiLean.Tactic.Certify.Shaped.Candidate
+module
+
+public import CertiLean.EndToEnd.Closing.ClaimedTyped
+public import CertiLean.EndToEnd.Closing.Counted.ScalarShaped
+public import CertiLean.EndToEnd.Closing.Counted.ScalarShapedModule
+public import CertiLean.EndToEnd.Closing.Counted.Shaped
+public import CertiLean.EndToEnd.Closing.Counted.ShapedLinked
+public import CertiLean.EndToEnd.Closing.Counted.ShapedNonTail
+public import CertiLean.EndToEnd.Closing.Counted.Typed
+public import CertiLean.EndToEnd.Closing.FieldShaped
+public import CertiLean.EndToEnd.Closing.Scalar.Shaped
+public import CertiLean.EndToEnd.Closing.Shaped.Linked
+public import CertiLean.EndToEnd.Closing.Typed
+public import CertiLean.Tactic.Certify.Calls
+public import CertiLean.Tactic.Certify.Counted
+public import CertiLean.Tactic.Certify.Counted.Reads
+public import CertiLean.Tactic.Certify.Module
+public import CertiLean.Tactic.Certify.SelfTail
+public import CertiLean.Tactic.Certify.Shaped.Candidate
 
 /-!
 # The shaped route of `certilean`
@@ -258,6 +260,8 @@ The claim is by compiler IR → C refinement, with the premises `premises` at th
 `certify?` returns `none`, with the environment restored, when the kernel rejects the check on
 the witness without node checks and on the witness with node checks.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Shaped
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
-import CertiLean.CompCert.V318.Semantics.StepTactic
+module
+
+public import CertiLean.CompCert.V318.Semantics.StepTactic
+public import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
 
 /-!
 # The step sequence of `lean_obj_tag_nat`
@@ -19,6 +21,8 @@ conversion of the `unsigned` tag to the `size_t` argument of `lean_box`, the ret
 release of the locals. For every continuation, the run has eight silent steps around the traces of
 the two subcalls. `ObjectTagNatClight.immediate_steps` uses it for an immediate argument.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer
 

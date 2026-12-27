@@ -5,13 +5,13 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Base.Utf8Of
-public import Lean.Elab.Tactic.Location
+
 public meta import Lean.Elab.Tactic.ElabTerm
 public meta import Lean.Elab.Tactic.Location
-public import Lean.Compiler.LCNF.Basic
 
-@[expose] public section
+public import CertiLean.Base.Utf8Of
+public import Lean.Compiler.LCNF.Basic
+public import Lean.Elab.Tactic.Location
 
 /-!
 # The supported impure types and their names by UTF-8 bytes
@@ -35,6 +35,8 @@ theorems (and those of `Initialization.isScalarType`, `Initialization.isObjType`
 `supported_cases` splits the `ofExpr?` of a hypothesis or goal, for proofs over a helper selection's own `match`
 instead of its `_eq` theorem (`Direct.ofImpureType_result_cases`, `Direct.ofImpureType_of_isObjectType`, ...).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Correspondence
 

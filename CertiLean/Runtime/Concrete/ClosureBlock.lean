@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Closure
-import CertiLean.Runtime.Concrete.Closure
-import CertiLean.Runtime.Concrete.Ctor
-import CertiLean.Runtime.Concrete.Value
-import CertiLean.Runtime.RefCount.Encoding
+module
+
+public import CertiLean.Runtime.Closure
+public import CertiLean.Runtime.Concrete.Closure
+public import CertiLean.Runtime.Concrete.Ctor
+public import CertiLean.Runtime.Concrete.Value
+public import CertiLean.Runtime.RefCount.Encoding
 
 /-!
 # Closure blocks and their initialization
@@ -43,6 +45,8 @@ payloads only; this relation is the one for closure payloads next to them.
 * `Memory.State.AgreesAt.store`, `closureSetMemory_agreesAt`: agreement at the closure block
   survives the same stores into it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

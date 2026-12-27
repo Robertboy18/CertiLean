@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Array.Get
-import CertiLean.Simulation.Concrete.Data.GetRc
-import CertiLean.Simulation.Concrete.Data.Release
-import CertiLean.Simulation.Concrete.Heap.Counts
+
+module
+
+public import CertiLean.Contract.Array.Get
+public import CertiLean.Simulation.Concrete.Data.GetRc
+public import CertiLean.Simulation.Concrete.Data.Release
+public import CertiLean.Simulation.Concrete.Heap.Counts
 
 /-!
 # Effects that also run beside further blocks
@@ -25,6 +28,8 @@ copy, and they run in the memory with it.
   `DecRefRuntimeLayer.Release` (`KeptDrop.release`), and it also runs beside further blocks
   (`RunsBeside.keptDrop`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

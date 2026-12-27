@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Layers
+module
+
+public import CertiLean.Simulation.Concrete.Layers
 
 /-!
 # Operational runtime layer for constructor scalar setters
@@ -28,6 +30,8 @@ All three return `void`, have no trace, and change memory only through one
 CompCert `Memory.assign` at the stated location.  The layer extends any base
 interface by disjunction, as the constructor layer does.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer
 

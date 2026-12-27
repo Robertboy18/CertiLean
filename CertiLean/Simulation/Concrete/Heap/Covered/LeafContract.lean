@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.LeafRun
-import CertiLean.Simulation.Concrete.Heap.Covered.LeafLet
-import CertiLean.Simulation.Concrete.Closure.BigCases
+module
+
+public import CertiLean.Simulation.Concrete.Closure.BigCases
+public import CertiLean.Simulation.Concrete.Heap.Covered.LeafLet
+public import CertiLean.Simulation.Concrete.Heap.Covered.LeafRun
 
 /-!
 # Covered runs after extern calls with big-number results
@@ -44,6 +46,8 @@ owned locals and further entry premise `extra`:
   `LocatedEntryRelation.countedReturnRecursiveAt` keeps `extra`. A covered body is the case
   `CoveredLeafReady.covered`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

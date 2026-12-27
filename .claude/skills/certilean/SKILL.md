@@ -7,7 +7,7 @@ description: Use CertiLean to prove that the C code Lean's compiler emits for a 
 
 CertiLean answers one question per function: **does the C that Lean's compiler emits do what Lean's compiler says it
 does?** Compiler IR → C: the C, read as CompCert Clight, matches the function's impure LCNF. Lean source → C: it computes the Lean
-definition itself. The `Asm/` package carries certified programs down to x86-64 assembly through CompCert4Lean.
+definition itself. The `packages/Asm/` package carries certified programs down to x86-64 assembly through CompCert4Lean.
 Every theorem is checked by Lean's kernel. The library and plain `certified_decide` use only `propext`,
 `Classical.choice` and `Quot.sound`. A proof by the opt-in `certified_decide +native` of the `Asm` package has one more
 axiom, `<root>.native.observed`, about its own run.
@@ -22,8 +22,8 @@ lake test                        # the regression tests
 lake exe certify <Module>        # a verdict for every function of a module of this package
 ```
 
-The package (`Asm/`) also needs CompCert4Lean: [Asm/README.md](../../../Asm/README.md) and
-[Asm/PORTING.md](../../../Asm/PORTING.md).
+The package (`packages/Asm/`) also needs CompCert4Lean: [packages/Asm/README.md](../../../packages/Asm/README.md) and
+[packages/Asm/PORTING.md](../../../packages/Asm/PORTING.md).
 
 ## Certify a function
 
@@ -76,7 +76,7 @@ leaves a hole at a node), `V`, `K`, `I`, `A` and the others. Each blocker names 
    the certified output in the same change. Add a test of the general statement (an `example` restating it), and a
    negative test where the construct must still be refused.
 5. **Check, then hand over.** `lake build`, `lake test`, `lake env lean audit/Axioms.lean`, and the package build if
-   you touched `Asm/`. Report as [AGENTS.md](../../../AGENTS.md) says, with the counts your change moved: the
+   you touched `packages/Asm/`. Report as [AGENTS.md](../../../AGENTS.md) says, with the counts your change moved: the
    functions certified, the premises discharged, and the inventory line of `Coverage/Inventory.lean`.
 
 If you get stuck on a construct, leave the open goal, say what's missing in one paragraph, and open an issue. That's

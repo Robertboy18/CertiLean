@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Header.Heap
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+public import CertiLean.Simulation.Concrete.Heap.Header.Heap
 
 /-!
 # The scalar areas of the heap along count steps
@@ -28,6 +31,8 @@ With `ScalarHeapReady.keepsJump`, `.keepsLetAssign` and `.keepsPreserveTarget` t
 that the counted steps of a reset block ask of an entry premise beside the count premise. Every
 result holds for every program, every world and every heap object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

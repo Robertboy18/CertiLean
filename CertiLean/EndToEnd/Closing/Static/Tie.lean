@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Static.World
-import CertiLean.Contract.CodePointers
-import CertiLean.Tactic.Certify.Route.Reached
+
+module
+
+public import CertiLean.Contract.CodePointers
+public import CertiLean.EndToEnd.Closing.Static.World
+public import CertiLean.Tactic.Certify.Route.Reached
 
 /-!
 # The counted route starts at the world of the statics
@@ -31,6 +34,8 @@ and scalar bytes, arrays, closures and byte arrays.
 
 All results hold for every program and every plan of its statics.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

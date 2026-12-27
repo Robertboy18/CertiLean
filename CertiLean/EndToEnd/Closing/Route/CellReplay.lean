@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Route.CellArray
-import CertiLean.EndToEnd.Closing.Route.CellName
-import CertiLean.EndToEnd.Closing.Route.CellPosition
-import CertiLean.EndToEnd.Closing.Route.CellUnbox
-import CertiLean.EndToEnd.Closing.FilledCells
+
+module
+
+public import CertiLean.EndToEnd.Closing.FilledCells
+public import CertiLean.EndToEnd.Closing.Route.CellArray
+public import CertiLean.EndToEnd.Closing.Route.CellName
+public import CertiLean.EndToEnd.Closing.Route.CellPosition
+public import CertiLean.EndToEnd.Closing.Route.CellUnbox
 
 /-! # Concrete source replay for cached values
 
@@ -18,6 +21,8 @@ The evaluator runs on any representation of the source state (`Stored`). A primi
 addresses and fresh allocations (`Local`), except when an owned array operation explicitly retains
 or releases its elements on the represented heap.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 

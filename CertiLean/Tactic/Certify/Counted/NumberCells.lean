@@ -2,18 +2,26 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 
-import CertiLean.EndToEnd.Closing.Route.CellWord
-import CertiLean.Tactic.Certify.Route.Numbers.Runs
-import CertiLean.Tactic.Certify.ContractModule.Table
-import CertiLean.Tactic.Certify.Route.Claim
-import CertiLean.Tactic.Certify.Once
-import CertiLean.Tactic.Certify.RunCheck
+module
+
+public meta import CertiLean.Contract.Rows.Inline.OfNat
+public meta import CertiLean.Tactic.Certify.Route.Numbers.Replay
+public meta import CertiLean.Tactic.Certify.Route.Numbers.WordCall
+
+public import CertiLean.EndToEnd.Closing.Route.CellWord
+public import CertiLean.Tactic.Certify.ContractModule.Table
+public import CertiLean.Tactic.Certify.Once
+public import CertiLean.Tactic.Certify.Route.Claim
+public import CertiLean.Tactic.Certify.Route.Numbers.Runs
+public import CertiLean.Tactic.Certify.RunCheck
 
 /-! # Numeric initializer certificates
 
 Only the affected conversions get fresh call proofs. All other cells
 keep their checked proofs, in the same dependency order.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CountedRoute.Numbers
 

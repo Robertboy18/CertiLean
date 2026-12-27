@@ -1,7 +1,12 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
-import CertiLean.Contract.Counted.ReadRun
+
+module
+
+public import CertiLean.Contract.Counted.ReadRun
 
 /-! # Module refinement for read-only calls that consume owned arguments -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.EmitC CertiLean.EmitC.Simulation

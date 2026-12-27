@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Ground.Arguments
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground.Arguments
 
 /-!
 # The claim at the initial memory with the constructor literals of the statics, and the run
@@ -48,6 +51,8 @@ returns a static:
   `Closing.Input.CalleeEntryReady.groundConstructorInitialRefines` whose statics pass
   `constructorLiteralCheck`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

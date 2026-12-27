@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Nat.Compare
-import CertiLean.Runtime.Header.OfNat
+module
+
+public import CertiLean.Contract.Nat.Compare
+public import CertiLean.Runtime.Header.OfNat
 
 /-!
 # `lean_uintN_of_nat`, `lean_intN_of_nat` and `lean_intN_of_int` on the concrete model under the
@@ -70,6 +72,8 @@ These are compiler IR → C refinement results (operational refinement): some ru
 result. For the external `lean_unbox` the proof uses the registry contract. For the inline header
 it runs the Clight body and carries the caller's locals across that call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat
 

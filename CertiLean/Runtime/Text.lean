@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Base.Utf8
-import CertiLean.Runtime.StringSet
+
+module
+
+public import CertiLean.Base.Utf8
+public import CertiLean.Runtime.StringSet
 
 /-!
 # A string read back from its runtime bytes in one walk
@@ -20,6 +23,8 @@ its position in a list. `Text.ofBytes?` goes through the list once.
   (`Text.ofBytes?_stringRuntimeBytes`). Bytes below 128 are the bytes of the text as they are
   (`plainBytes`). Any other text is decoded, encoded again and compared.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 
@@ -113,7 +118,7 @@ private theorem utf8Encode_plainChar {bytes : List UInt8} (small : ∀ byte ∈ 
 
 /-- The string with the bytes `bytes`, all below 128. Its bytes are this very list. -/
 def plainString (bytes : List UInt8) (small : ∀ byte ∈ bytes, byte.toNat < 128) : String :=
-  ⟨⟨⟨bytes⟩⟩, .intro _ (utf8Encode_plainChar small)⟩
+  ⟨⟨⟨bytes⟩⟩, by exact .intro _ (utf8Encode_plainChar small)⟩
 
 /-- Each byte below 128 is a character. -/
 theorem length_plainString {bytes : List UInt8} (small : ∀ byte ∈ bytes, byte.toNat < 128) :

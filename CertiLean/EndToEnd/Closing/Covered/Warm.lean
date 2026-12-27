@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.Module
-import CertiLean.EndToEnd.Closing.Warm.Tables
-import CertiLean.EndToEnd.Body.CoveredReadProfile
+module
+
+public import CertiLean.EndToEnd.Body.CoveredReadProfile
+public import CertiLean.EndToEnd.Closing.Covered.Module
+public import CertiLean.EndToEnd.Closing.Warm.Tables
 
 /-!
 # The read routes from warm caller worlds
@@ -28,6 +30,8 @@ whose bodies begin with reads of the tables of the call table (`checkReads`):
   uncounted objects whose tables are warm, the values of the entries heap addresses included
   (static strings), for arguments placed by a heap image after it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

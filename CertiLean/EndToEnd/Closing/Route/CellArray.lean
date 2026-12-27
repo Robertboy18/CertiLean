@@ -1,13 +1,18 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.CellFrames
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellSlice
 
 /-! # Owned array slots in initializer runs
 
 An owned read retains its element. A store releases the replaced element,
 including its children, either in place or in a copy of a persistent array.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 
@@ -159,7 +164,7 @@ private theorem markSlot_sound {s : State} {a : Address} (h : markSlot s a = tru
 
 /-- Operations whose owned elements can change objects outside the
 immediate argument list operate on the full state representation. -/
-def arrayAt (f : Name) (vs : List Value) (s : σ) : Option (σ × Value) :=
+@[no_expose] def arrayAt (f : Name) (vs : List Value) (s : σ) : Option (σ × Value) :=
   match vs with
   | [_, .heap a, .tagged i, _] =>
     if f = ``Array.getInternal then takeSlot s a i else none
@@ -173,9 +178,11 @@ def arrayAt (f : Name) (vs : List Value) (s : σ) : Option (σ × Value) :=
     if f = ``Array.propagateMark ∧ markSlot (view s) a = true ∧ markSlot (view s) b = true then
       some (s, .heap b)
     else none
+  | [.heap src, .tagged i, .heap dst, .tagged j, .tagged n, .scalar (.uint8 flag)] =>
+    if f = ``ByteArray.copySlice then copySlice s src i dst j n flag else none
   | _ => none
 
-/-- Every successful owned read, store and mark propagation is an
+/-- Each successful owned read, store, mark propagation or slice copy is an
 ordinary counted array or array-mark call of the checked runtime table. -/
 theorem arrayAt_sound {gives : ForeignAnswers} {p : Primitives}
     {f : Name} {vs : List Value} {s t : σ} {v : Value}
@@ -217,6 +224,9 @@ theorem arrayAt_sound {gives : ForeignAnswers} {p : Primitives}
     cases h
     exact .inr ⟨.fixed .arrayMarks, ArrayMarkOp.propagate, rfl,
       α, β, a, b, rfl, markSlot_sound left, markSlot_sound right, rfl, rfl⟩
+  · split at h <;> try contradiction
+    subst f
+    exact copySlice_sound h
   · contradiction
 
 end CertiLean.EndToEnd.CellReplay

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Jump.Edge
-import CertiLean.Simulation.SelfTail.Edge
-import CertiLean.Simulation.Concrete.StraightLine
+module
+
+public import CertiLean.Simulation.Concrete.Jump.Edge
+public import CertiLean.Simulation.Concrete.StraightLine
+public import CertiLean.Simulation.SelfTail.Edge
 
 /-!
 # The located step of a self tail call
@@ -30,6 +32,8 @@ the result relation of the frame).
   which the jump arguments give one (`AllocationJumpArgumentsResult.toSelfTailAssigned`).
   `SelfTailFunction.recursiveUnder` discharges it by induction on the closed calls of the module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

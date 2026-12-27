@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Byte.ArrayRelease
-import CertiLean.Source.Claim.ByteWrite
+
+module
+
+public import CertiLean.Contract.Byte.ArrayRelease
+public import CertiLean.Source.Claim.ByteWrite
 
 /-!
 # Copy-on-write for byte arrays
@@ -12,6 +15,8 @@ The runtime reuses an exclusive buffer with enough room. Otherwise it copies int
 a fresh exclusive buffer, releases the old one and executes the in-place write.
 A source offset past the end bypasses all three memory operations.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.ByteWrite
 

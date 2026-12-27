@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Certify
+module
+
+public import CertiLean.Tactic.Certify.Certify
 
 /-!
 # The module's proof of a residual
@@ -20,6 +22,8 @@ theorem the residual closes (`f.certified.body_ready` on the validator route,
 checked against the generated certificates or copied, each checked by the kernel; the axioms of
 that theorem pass the audit of every generated theorem.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

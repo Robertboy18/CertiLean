@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.BuilderRuns
-import CertiLean.EndToEnd.Closing.Route.RunStatic
-import CertiLean.Simulation.Rows.SizeShift
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.BuilderRuns
+public import CertiLean.EndToEnd.Closing.Route.RunStatic
+public import CertiLean.Simulation.Rows.SizeShift
 
 /-! # Executable size words for initializer replay
 
@@ -11,6 +14,8 @@ Heap array indices use 64-bit words on LP64. The ordinary source rows
 check the target width against Lean's opaque platform primitive. Compute
 the same operations on words and prove their agreement for that target.
 -/
+
+public section
 
 namespace CertiLean.EndToEnd.CellReplay.SizeWord
 
@@ -66,7 +71,8 @@ private def operations : List Binary := [
 
 /-- Detect a possible platform-dependent operation before trying the extra check. -/
 def supports (f : Name) : Bool :=
-  f == ``UInt64.toUSize || operations.any (·.name == f)
+  f == ``UInt64.toUSize || f == ``USize.decLt || f == ``USize.decLe || f == ``USize.decEq ||
+    operations.any (·.name == f)
 
 /-- A word used as an index has the same bits on this target. -/
 private theorem toUSize (bits : System.Platform.numBits = 64) (x : UInt64) :
@@ -80,9 +86,24 @@ private theorem toUSize (bits : System.Platform.numBits = 64) (x : UInt64) :
 def call (f : Name) : List Value → Option Value
   | [.scalar (.uint64 x)] => if f = ``UInt64.toUSize then some (.scalar (.usize x)) else none
   | [.scalar (.usize x), .scalar (.usize y)] => do
+    if f = ``USize.decLt then return .scalar (.uint8 (decide (x < y)).toUInt8)
+    if f = ``USize.decLe then return .scalar (.uint8 (decide (x ≤ y)).toUInt8)
+    if f = ``USize.decEq then return .scalar (.uint8 (decide (x = y)).toUInt8)
     let op ← operations.find? (·.name == f)
     return .scalar (.usize (op.apply x y))
   | _ => none
+
+/-- On LP64 a size comparison is a comparison of the same two 64-bit words. -/
+private theorem comparison (bits : System.Platform.numBits = 64)
+    {f : Name} {x y : UInt64} {p q : Prop} [Decidable p] [Decidable q]
+    (same : p ↔ q)
+    (row : rowCall? f [.scalar (.usize x), .scalar (.usize y)] =
+      (if System.Platform.numBits = 64 then some (decide p).toUInt8 else none).map
+        (fun z => Value.scalar (.uint8 z))) :
+    rowCall? f [.scalar (.usize x), .scalar (.usize y)] =
+      some (.scalar (.uint8 (decide q).toUInt8)) := by
+  rw [row, ite_eq_left bits]
+  simp [same]
 
 /-- Every recognized result is the result of the actual source row on LP64. -/
 theorem call_sound (bits : System.Platform.numBits = 64) {f : Name} {vs : List Value}
@@ -92,7 +113,26 @@ theorem call_sound (bits : System.Platform.numBits = 64) {f : Name} {vs : List V
   · split at h <;> try contradiction
     subst f
     exact (toUSize bits _).trans h
-  · obtain ⟨op, found, result⟩ := Option.bind_eq_some_iff.mp h
+  · rename_i x y
+    split at h
+    · subst f
+      rw [← h]
+      exact comparison bits (p := x.toUSize < y.toUSize)
+        (by rw [← USize.toUInt64_lt, Header.UInt64.toUSize_toUInt64 bits,
+          Header.UInt64.toUSize_toUInt64 bits]) rfl
+    split at h
+    · subst f
+      rw [← h]
+      exact comparison bits (p := x.toUSize ≤ y.toUSize)
+        (by rw [← USize.toUInt64_le, Header.UInt64.toUSize_toUInt64 bits,
+          Header.UInt64.toUSize_toUInt64 bits]) rfl
+    split at h
+    · subst f
+      rw [← h]
+      exact comparison bits (p := x.toUSize = y.toUSize)
+        (by rw [← USize.toUInt64_inj, Header.UInt64.toUSize_toUInt64 bits,
+          Header.UInt64.toUSize_toUInt64 bits]) rfl
+    obtain ⟨op, found, result⟩ := Option.bind_eq_some_iff.mp h
     have read := List.find?_some found
     have same : op.name = f := beq_iff_eq.mp read
     subst f
@@ -145,8 +185,9 @@ publication checks, including the checks after each explicit deletion. -/
 noncomputable def builders (plan : StaticPlan) (items : List Surface.ExternalItem)
     (names : List (Name × String)) (fuel : Nat) (units : List CellUnit)
     (arities : CellUnit → GlobalInfo) : Bool :=
-  (runWith (CellBuilder.replayUsing step plan.positions.length fuel arities) fuel
-    (names.map Prod.fst) (plan.value items names) (Cached.ofState plan.replayState) units).isSome
+  (runWith (CellBuilder.cachedUsing (smallSteps step) plan.positions.length fuel arities) fuel
+    (names.map Prod.fst) (plan.replayValue items names)
+    (Cached.ofState plan.replayState) units).isSome
 
 /-- The target-specific primitive preserves the entire checked builder execution. -/
 theorem builders_sound (bits : System.Platform.numBits = 64) {plan : StaticPlan}

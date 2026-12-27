@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ApplyCheck
-import CertiLean.Simulation.Concrete.Body.RuntimeCheck
-import CertiLean.Simulation.Concrete.Body.ExactCheck
-import CertiLean.Simulation.Concrete.Body.PresentCall
-import CertiLean.Simulation.Concrete.Body.PresentedPrimitiveCheck
+module
+
+public import CertiLean.Simulation.Concrete.Body.ApplyCheck
+public import CertiLean.Simulation.Concrete.Body.ExactCheck
+public import CertiLean.Simulation.Concrete.Body.PresentCall
+public import CertiLean.Simulation.Concrete.Body.PresentedPrimitiveCheck
+public import CertiLean.Simulation.Concrete.Body.RuntimeCheck
 
 /-!
 # The body validator
@@ -82,6 +84,8 @@ declaration (`setTagHeader`, `BodyProfile.checkSetTag`).
 `BodyModule.validateAt_sound` concludes `CalleeBodyReadyWith … counted` from a witness without
 holes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -10,315 +10,323 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joel
 -/
 
-import CertiLean.Assumption
-import CertiLean.CompCert.V318.Concrete.LocalBody
-import CertiLean.EndToEnd.Closing.ApplicationDepth
-import CertiLean.EndToEnd.Closing.BuiltClosures
-import CertiLean.EndToEnd.Closing.Closure.World
-import CertiLean.EndToEnd.Closing.Closure.ContractsShared
-import CertiLean.EndToEnd.Closing.Closure.Counted
-import CertiLean.Contract.Closing.WarmEntries
-import CertiLean.EndToEnd.Closing.Closure.KeepsReady
-import CertiLean.EndToEnd.Closing.Closure.Reached
-import CertiLean.EndToEnd.Closing.Closure.SharedReached
-import CertiLean.EndToEnd.Closing.Closure.SharedRelease
-import CertiLean.EndToEnd.Closing.CoalesceRC
-import CertiLean.EndToEnd.Closing.Closure.StaticReached
-import CertiLean.EndToEnd.Closing.Closure.TailsCall
-import CertiLean.EndToEnd.Closing.Closure.TailsHeader
-import CertiLean.EndToEnd.Closing.Closure.TailsRoom
-import CertiLean.EndToEnd.Closing.Closure.WordCalls
-import CertiLean.EndToEnd.Closing.Covered.Warm
-import CertiLean.EndToEnd.Closing.ImportCall
-import CertiLean.EndToEnd.Closing.Init.World
-import CertiLean.EndToEnd.Closing.InitialLayoutReached
-import CertiLean.EndToEnd.Closing.Run.Cost
-import CertiLean.EndToEnd.Closing.Run.CostClosed
-import CertiLean.EndToEnd.Closing.Run.CostBound
-import CertiLean.EndToEnd.Closing.Warm.StaticReached
-import CertiLean.EndToEnd.Closing.CellStaticReached
-import CertiLean.EndToEnd.Closing.Static.Filled
-import CertiLean.EndToEnd.Closing.StaticsReached
-import CertiLean.EndToEnd.Closing.ReadReached
-import CertiLean.EndToEnd.Closing.Scalar.ShapedInitial
-import CertiLean.EndToEnd.Closing.Counted.ReachedInitial
-import CertiLean.EndToEnd.Closing.RetainedTotal
-import CertiLean.Simulation.Concrete.Heap.ReleaseShapes
-import CertiLean.Simulation.Init.DirectLocals
-import CertiLean.EndToEnd.Closing.Warm.Call
-import CertiLean.EndToEnd.Closing.Joined.Calls
-import CertiLean.Simulation.Concrete.Jump.Reads
-import CertiLean.EndToEnd.Closing.Joined.Statics
-import CertiLean.EndToEnd.Closing.Joined.Once
-import CertiLean.EndToEnd.Closing.Once.ObjectCases
-import CertiLean.EndToEnd.Closing.Once.ObjectCold
-import CertiLean.EndToEnd.Closing.ColdMark
-import CertiLean.EndToEnd.Closing.Warm.Reach
-import CertiLean.EndToEnd.Closing.Once.ObjectScalar
-import CertiLean.EndToEnd.Closing.Joined.Module
-import CertiLean.EndToEnd.Closing.Join.Members
-import CertiLean.EndToEnd.Closing.Scalar.PrefixKeep
-import CertiLean.EndToEnd.Closing.Counted.WrapperChain
-import CertiLean.EndToEnd.Closing.Counted.ModuleMembers
-import CertiLean.EndToEnd.Closing.Counted.StaticInitial
-import CertiLean.EndToEnd.EntryCheck.CallSteps
-import CertiLean.Passes.Boxing.Checker
-import CertiLean.Passes.Boxing.Pass
-import CertiLean.Passes.CoalesceRC
-import CertiLean.Passes.CoalesceRC.Release
-import CertiLean.Contract.Byte.WriteResult
-import CertiLean.Contract.NumberScalar
-import CertiLean.Contract.Array.PushCopy
-import CertiLean.Contract.Array.Held
-import CertiLean.Contract.Big.Results
-import CertiLean.Contract.Callee.Profile
-import CertiLean.Contract.Counted.Drops
-import CertiLean.Contract.Counted.DropsTail
-import CertiLean.Contract.Counted.DropsMembers
-import CertiLean.Contract.Counted.DropsModuleTails
-import CertiLean.Tactic.Certify.AppliedModule
-import CertiLean.Tactic.Certify.AssumedReached
-import CertiLean.Tactic.Certify.Fresh.ForeignRuns
-import CertiLean.Tactic.Certify.ReadDrops
-import CertiLean.Tactic.Certify.Route.EntryDigits
-import CertiLean.Simulation.Contract.CountedReturnAt
-import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.Contract.Counted.ShapedNonTail
-import CertiLean.Contract.Deep.SetsTail
-import CertiLean.Contract.HeaderCountedShaped
-import CertiLean.Contract.HeaderCountedShapedNonTail
-import CertiLean.Contract.HeaderShapedHeaders
-import CertiLean.EndToEnd.Contract.HeaderWarmShapedTails
-import CertiLean.Simulation.Contract.Increment
-import CertiLean.Contract.IntArith
-import CertiLean.Contract.NameEq
-import CertiLean.Contract.Of.BitVecDec
-import CertiLean.Contract.Of.BitVecRoute
-import CertiLean.Contract.Route.All
-import CertiLean.Contract.OnceModule
-import CertiLean.Contract.Owned.Costs
-import CertiLean.Contract.Owned.Prim
-import CertiLean.Contract.ShapedHeaders
-import CertiLean.EndToEnd.Contract.TablesInitial
-import CertiLean.Contract.TablesModule
-import CertiLean.Simulation.Header.ConstantsAgree
-import CertiLean.Simulation.Header.Inline.CallSiteOwned
-import CertiLean.Simulation.Header.Inline.CallSitePap
-import CertiLean.Simulation.Header.Inline.CallSiteRelease
-import CertiLean.Simulation.Header.Inline.CallSiteString
-import CertiLean.Runtime.Header.Inline.CodePointer
-import CertiLean.Runtime.Header.Inline.Original.Dec
-import CertiLean.Runtime.Header.Inline.Original.ObjectTag
-import CertiLean.Runtime.Header.Inline.Original.Box
-import CertiLean.Runtime.Header.Inline.Original.ObjectTagNat
-import CertiLean.Runtime.Header.Inline.LinkedByteTag
-import CertiLean.Runtime.Header.Inline.Original.ScalarEval
-import CertiLean.Runtime.RefCount.Held
-import CertiLean.Runtime.RefCount.OwnedRelease
-import CertiLean.Simulation.RefCount.RunFrame
-import CertiLean.Runtime.RefCount.ReleaseFootprint
-import CertiLean.Runtime.SetGuard
-import CertiLean.Simulation.Concrete.HeapImageSize
-import CertiLean.Simulation.Concrete.Body.ApplyCheck
-import CertiLean.Simulation.Concrete.Body.Counted.Member
-import CertiLean.Simulation.Concrete.Body.ObjectCasesHeaders
-import CertiLean.Simulation.Concrete.Body.Covered.ScalarJoinsCheck
-import CertiLean.Simulation.Concrete.Body.Covered.JumpsCheck
-import CertiLean.Simulation.Concrete.Body.Covered.JumpsReset
-import CertiLean.EndToEnd.Closing.Covered.Jumps
-import CertiLean.Simulation.Concrete.Body.Covered.ResetHolderCheck
-import CertiLean.Simulation.Concrete.Body.HeadStores
-import CertiLean.Simulation.Concrete.Body.Once.MarkClosure
-import CertiLean.Simulation.Concrete.Body.Scalar.FreeRun
-import CertiLean.Contract.Concrete.Body.ScalarHeapPost
-import CertiLean.Simulation.Concrete.Body.StoreFree
-import CertiLean.Simulation.Concrete.Call.Entries
-import CertiLean.Simulation.Concrete.Call.OrdinaryWarm
-import CertiLean.Simulation.Concrete.Cases.ObjTagHeader
-import CertiLean.Simulation.Concrete.Cases.ObjTagNat
-import CertiLean.Simulation.Concrete.Closure.ApplyNode
-import CertiLean.Simulation.Concrete.Closure.Counts
-import CertiLean.Simulation.Concrete.Closure.KindedEntry
-import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
-import CertiLean.Simulation.Concrete.Closure.OwnedBodyAt
-import CertiLean.Simulation.Concrete.Closure.SpineShaped
-import CertiLean.Simulation.Concrete.Closure.VariableLetStep
-import CertiLean.Simulation.Concrete.Data.UnboxScalar
-import CertiLean.Simulation.Concrete.Heap.CalleesModule
-import CertiLean.Simulation.Concrete.Heap.Counted.Erase
-import CertiLean.Simulation.Concrete.Heap.Counted.ExternalUnion
-import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
-import CertiLean.Simulation.Concrete.Heap.Counted.Outside
-import CertiLean.Simulation.Concrete.Heap.Counted.Release
-import CertiLean.Simulation.Concrete.Heap.Counted.ScalarProj
-import CertiLean.EndToEnd.Closing.Covered.CalleeJoins
-import CertiLean.Tactic.Certify.Covered.LeafRoute
-import CertiLean.Simulation.Concrete.Heap.Covered.Literal
-import CertiLean.Simulation.Concrete.Heap.Covered.Jumps
-import CertiLean.Simulation.Concrete.Heap.Covered.Prim
-import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoinsCall
-import CertiLean.Simulation.Concrete.Heap.Covered.RunBound
-import CertiLean.EndToEnd.Closing.Covered.ScalarJoins
-import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry
-import CertiLean.EndToEnd.Closing.Covered.JoinsWrapper
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldDec
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldSteps
-import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldJoin
-import CertiLean.Simulation.Concrete.Heap.Reset.Cells
-import CertiLean.Simulation.Concrete.Heap.Reset.CallsRun
-import CertiLean.Simulation.Concrete.Heap.Decrement.Call
-import CertiLean.Simulation.Concrete.Heap.Int.BuilderEntry
-import CertiLean.Simulation.Concrete.Heap.Int.BuilderTarget
-import CertiLean.Contract.Concrete.Heap.IntBuilderRun
-import CertiLean.Simulation.Concrete.Heap.RetainedApplication
-import CertiLean.Simulation.Concrete.Heap.ApplyExclusive
-import CertiLean.Simulation.Concrete.Heap.Decrement.Kind
-import CertiLean.Simulation.Concrete.Heap.Header.Alloc
-import CertiLean.Simulation.Concrete.Heap.Header.Keeps
-import CertiLean.Simulation.Concrete.Heap.PayloadHeaderKeeps
-import CertiLean.Simulation.Concrete.Heap.Header.Shape
-import CertiLean.Simulation.Concrete.Heap.Header.Steps
-import CertiLean.Simulation.Concrete.Heap.Link
-import CertiLean.Simulation.Concrete.Heap.ObjectSet
-import CertiLean.Simulation.Concrete.Heap.OwnedFlowCheck
-import CertiLean.Simulation.Concrete.Heap.Run.Reset
-import CertiLean.Simulation.Concrete.Heap.ReadRun
-import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
-import CertiLean.Simulation.Concrete.Heap.SetTag
-import CertiLean.Simulation.Concrete.Layers.CountedIncrement
-import CertiLean.Simulation.Concrete.Layers.Forward
-import CertiLean.EndToEnd.Concrete.Let.BigNatStep
-import CertiLean.EndToEnd.Concrete.Let.LiteralRooted
-import CertiLean.Simulation.Concrete.SelfTail.Counted
-import CertiLean.Simulation.Concrete.StraightLine.UInt8DecEq
-import CertiLean.Simulation.Let.ClosureApplication
-import CertiLean.Simulation.Let.Setters
-import CertiLean.Simulation.Let.Word
-import CertiLean.Source.Claim.ScalarPayload
-import CertiLean.Source.Claim.NumberSteps
-import CertiLean.Source.Claim.TableSteps
-import CertiLean.Source.Claim.StringWriteResult
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Simulation.Claim.ArrayToList
-import CertiLean.Source.Claim.ArrayToListStep
-import CertiLean.Source.Claim.ExactCall
-import CertiLean.EndToEnd.Claim.Retained.Bounds
-import CertiLean.Source.Closed.Transfer
-import CertiLean.Source.Ownership.CallsMeetAt
-import CertiLean.Contract.Ownership.CasesFitTyped
-import CertiLean.Source.Ownership.CellAlias
-import CertiLean.Simulation.Ownership.Covered
-import CertiLean.Contract.Ownership.DeepRun
-import CertiLean.Source.Ownership.EnterAssumed
-import CertiLean.Source.Ownership.FactsOff
-import CertiLean.Source.Ownership.HeapFields
-import CertiLean.Simulation.Ownership.ResetDeleteLift
-import CertiLean.Simulation.Ownership.ResetReuseTyped
-import CertiLean.Contract.Ownership.TypedContract
-import CertiLean.Contract.Ownership.TypedVerdict
-import CertiLean.Tactic.Body.Callee
-import CertiLean.Tactic.Body.ClosureProfile
-import CertiLean.Contract.Certify.ArrayCall
-import CertiLean.EndToEnd.Certify.ArrayCallLet
-import CertiLean.Tactic.Certify.ArrayPersistent.Atomic
-import CertiLean.Tactic.Certify.PushPublication
-import CertiLean.EndToEnd.Closing.Pack.StaticImage
-import CertiLean.Tactic.Certify.Array.SizeReady
-import CertiLean.Tactic.Certify.Byte.ArrayReads
-import CertiLean.Tactic.Certify.Nat.Closing
-import CertiLean.Tactic.Certify.Byte.ArrayClosing
-import CertiLean.Tactic.Certify.Closing.Exact
-import CertiLean.Tactic.Certify.Paths.Big
-import CertiLean.Tactic.Certify.ReadyReleases
-import CertiLean.Tactic.Certify.Route.Everywhere
-import CertiLean.Tactic.Certify.Tagged.Call
-import CertiLean.Tactic.Certify.String.Release
-import CertiLean.EndToEnd.Certify.StringWritable
-import CertiLean.Contract.Certify.ThunkTie
-import CertiLean.Contract.Certify.ThunkCall
-import CertiLean.Tactic.Certify.Built.ScalarArrays
-import CertiLean.Tactic.Certify.Held.Statics
-import CertiLean.Tactic.Coverage
-import CertiLean.Tactic.Certify.Linked
-import CertiLean.EndToEnd.Replay.Completeness
-import CertiLean.EndToEnd.Replay.Dispatcher
-import CertiLean.Tactic.Decide
-import CertiLean.Contract.Rows.ArrayFget
-import CertiLean.Contract.Rows.ArraySize
-import CertiLean.Contract.Rows.ClaimApplication
-import CertiLean.Contract.Rows.DivExactCalls
-import CertiLean.Contract.Rows.DivExactCheck
-import CertiLean.Contract.Rows.Domain
-import CertiLean.Contract.Rows.Int64Sint
-import CertiLean.Contract.Rows.Int.DivExact
-import CertiLean.Contract.Rows.Nat.AbsRoute
-import CertiLean.Contract.Rows.Nat.Remainder
-import CertiLean.Contract.Rows.Int.Remainder
-import CertiLean.Contract.Rows.Int.ArithCounted
-import CertiLean.Contract.Rows.Int.ArithSmall
-import CertiLean.Contract.Rows.Int.ArithOnceModule
-import CertiLean.Contract.Rows.Int.ArithMarkedTables
-import CertiLean.Contract.Rows.Nat.ArithOnceModule
-import CertiLean.Contract.Rows.Nat.AbsClosing
-import CertiLean.Contract.Rows.Nat.AbsDropsTables
-import CertiLean.Contract.Rows.Nat.AbsNatArithTables
-import CertiLean.Contract.Rows.Nat.ArithDropsTail
-import CertiLean.Contract.Rows.Nat.ArithFieldsTail
-import CertiLean.Contract.Rows.Nat.Bitwise
-import CertiLean.Contract.Rows.Nat.CallDropsModule
-import CertiLean.Contract.Rows.Nat.Callees
-import CertiLean.Contract.Rows.Nat.DivExact
-import CertiLean.Contract.Rows.Nat.External
-import CertiLean.Contract.Rows.Nat.Headers
-import CertiLean.Contract.Rows.Nat.IntArithTables
-import CertiLean.Contract.Rows.Nat.Xor
-import CertiLean.Contract.Rows.ObjectSize
-import CertiLean.EndToEnd.Rows.OwnedInitial
-import CertiLean.Tactic.Rows.OwnedNatCallModule
-import CertiLean.Contract.Rows.StringEq
-import CertiLean.Contract.Rows.StringSize
-import CertiLean.Contract.Rows.UIntOfNat
-import CertiLean.Tactic.Ownership.Search
-import CertiLean.Tactic.Readback.CertiLeanEq
-import CertiLean.Simulation.Concrete.Body.TaggedRunCases
-import CertiLean.Simulation.Concrete.Body.ImageEntryReady
-import CertiLean.EndToEnd.Closing.Closure.ProgramStates
-import CertiLean.EndToEnd.Closing.Closure.Wrapper
-import CertiLean.EndToEnd.Closing.Tagged.Inputs
-import CertiLean.Runtime.RefCount.Retain
-import CertiLean.Contract.Rows.Inline.NewObjects
-import CertiLean.EndToEnd.Clight
-import CertiLean.EndToEnd.Closing.CalleeParameters
-import CertiLean.EndToEnd.Closing.Closure.OneResult
-import CertiLean.Contract.MpzRead
-import CertiLean.EndToEnd.Closing.ChosenDecimal
-import CertiLean.EndToEnd.Closing.Closure.Completed
-import CertiLean.EndToEnd.Runtime.Bounded
-import CertiLean.EndToEnd.Closing.Whole
-import CertiLean.EndToEnd.Runtime.CallFree
-import CertiLean.EndToEnd.Runtime.FieldEntryOn
-import CertiLean.EndToEnd.Union
-import CertiLean.Runtime.Concrete.CtorRead
-import CertiLean.Runtime.RefCount.KeptRelease
-import CertiLean.Simulation.Backend
-import CertiLean.Simulation.Concrete.Data.Body
-import CertiLean.Simulation.Concrete.Main.Body
-import CertiLean.Simulation.Concrete.Main.RunMainLayer
-import CertiLean.Simulation.Concrete.Main.Terminal
-import CertiLean.Source.Final
-import CertiLean.Source.Record
-import CertiLean.Source.Sx
-import CertiLean.Tactic.Certify.Certificate
-import CertiLean.Tactic.Certify.RecordingOf
-import CertiLean.Tactic.Certify.WholeModule
-import CertiLean.Tactic.CodeReady
+module
+
+public import CertiLean.Assumption
+public import CertiLean.CompCert.V318.Concrete.LocalBody
+public import CertiLean.Contract.Array.Held
+public import CertiLean.Contract.Array.PushCopy
+public import CertiLean.Contract.Big.Results
+public import CertiLean.Contract.Byte.WriteResult
+public import CertiLean.Contract.Callee.Profile
+public import CertiLean.Contract.Certify.ArrayCall
+public import CertiLean.Contract.Certify.ThunkCall
+public import CertiLean.Contract.Certify.ThunkTie
+public import CertiLean.Contract.Closing.WarmEntries
+public import CertiLean.Contract.Concrete.Body.ScalarHeapPost
+public import CertiLean.Contract.Concrete.Heap.IntBuilderRun
+public import CertiLean.Contract.Counted.Drops
+public import CertiLean.Contract.Counted.DropsMembers
+public import CertiLean.Contract.Counted.DropsModuleTails
+public import CertiLean.Contract.Counted.DropsTail
+public import CertiLean.Contract.Counted.Shaped
+public import CertiLean.Contract.Counted.ShapedNonTail
+public import CertiLean.Contract.Deep.SetsTail
+public import CertiLean.Contract.HeaderCountedShaped
+public import CertiLean.Contract.HeaderCountedShapedNonTail
+public import CertiLean.Contract.HeaderShapedHeaders
+public import CertiLean.Contract.IntArith
+public import CertiLean.Contract.MpzRead
+public import CertiLean.Contract.NameEq
+public import CertiLean.Contract.NumberScalar
+public import CertiLean.Contract.Of.BitVecDec
+public import CertiLean.Contract.Of.BitVecRoute
+public import CertiLean.Contract.OnceModule
+public import CertiLean.Contract.Owned.Costs
+public import CertiLean.Contract.Owned.Prim
+public import CertiLean.Contract.Ownership.CasesFitTyped
+public import CertiLean.Contract.Ownership.DeepRun
+public import CertiLean.Contract.Ownership.TypedContract
+public import CertiLean.Contract.Ownership.TypedVerdict
+public import CertiLean.Contract.Route.All
+public import CertiLean.Contract.Rows.ArrayFget
+public import CertiLean.Contract.Rows.ArraySize
+public import CertiLean.Contract.Rows.ClaimApplication
+public import CertiLean.Contract.Rows.DivExactCalls
+public import CertiLean.Contract.Rows.DivExactCheck
+public import CertiLean.Contract.Rows.Domain
+public import CertiLean.Contract.Rows.Inline.NewObjects
+public import CertiLean.Contract.Rows.Int.ArithCounted
+public import CertiLean.Contract.Rows.Int.ArithMarkedTables
+public import CertiLean.Contract.Rows.Int.ArithOnceModule
+public import CertiLean.Contract.Rows.Int.ArithSmall
+public import CertiLean.Contract.Rows.Int.DivExact
+public import CertiLean.Contract.Rows.Int.Remainder
+public import CertiLean.Contract.Rows.Int64Sint
+public import CertiLean.Contract.Rows.Nat.AbsClosing
+public import CertiLean.Contract.Rows.Nat.AbsDropsTables
+public import CertiLean.Contract.Rows.Nat.AbsNatArithTables
+public import CertiLean.Contract.Rows.Nat.AbsRoute
+public import CertiLean.Contract.Rows.Nat.ArithDropsTail
+public import CertiLean.Contract.Rows.Nat.ArithFieldsTail
+public import CertiLean.Contract.Rows.Nat.ArithOnceModule
+public import CertiLean.Contract.Rows.Nat.Bitwise
+public import CertiLean.Contract.Rows.Nat.CallDropsModule
+public import CertiLean.Contract.Rows.Nat.Callees
+public import CertiLean.Contract.Rows.Nat.DivExact
+public import CertiLean.Contract.Rows.Nat.External
+public import CertiLean.Contract.Rows.Nat.Headers
+public import CertiLean.Contract.Rows.Nat.IntArithTables
+public import CertiLean.Contract.Rows.Nat.Remainder
+public import CertiLean.Contract.Rows.Nat.Xor
+public import CertiLean.Contract.Rows.ObjectSize
+public import CertiLean.Contract.Rows.StringEq
+public import CertiLean.Contract.Rows.StringSize
+public import CertiLean.Contract.Rows.UIntOfNat
+public import CertiLean.Contract.ShapedHeaders
+public import CertiLean.Contract.TablesModule
+public import CertiLean.EmitC.Upstream
+public import CertiLean.EndToEnd.Certify.ArrayCallLet
+public import CertiLean.EndToEnd.Certify.StringWritable
+public import CertiLean.EndToEnd.Claim.Retained.Bounds
+public import CertiLean.EndToEnd.Clight
+public import CertiLean.EndToEnd.Closing.ApplicationDepth
+public import CertiLean.EndToEnd.Closing.BuiltClosures
+public import CertiLean.EndToEnd.Closing.CalleeParameters
+public import CertiLean.EndToEnd.Closing.CellStaticReached
+public import CertiLean.EndToEnd.Closing.ChosenDecimal
+public import CertiLean.EndToEnd.Closing.Closure.Completed
+public import CertiLean.EndToEnd.Closing.Closure.ContractsShared
+public import CertiLean.EndToEnd.Closing.Closure.Counted
+public import CertiLean.EndToEnd.Closing.Closure.KeepsReady
+public import CertiLean.EndToEnd.Closing.Closure.OneResult
+public import CertiLean.EndToEnd.Closing.Closure.ProgramStates
+public import CertiLean.EndToEnd.Closing.Closure.Reached
+public import CertiLean.EndToEnd.Closing.Closure.SharedReached
+public import CertiLean.EndToEnd.Closing.Closure.SharedRelease
+public import CertiLean.EndToEnd.Closing.Closure.StaticReached
+public import CertiLean.EndToEnd.Closing.Closure.TailsCall
+public import CertiLean.EndToEnd.Closing.Closure.TailsHeader
+public import CertiLean.EndToEnd.Closing.Closure.TailsRoom
+public import CertiLean.EndToEnd.Closing.Closure.WordCalls
+public import CertiLean.EndToEnd.Closing.Closure.World
+public import CertiLean.EndToEnd.Closing.Closure.Wrapper
+public import CertiLean.EndToEnd.Closing.CoalesceRC
+public import CertiLean.EndToEnd.Closing.ColdMark
+public import CertiLean.EndToEnd.Closing.Counted.ModuleMembers
+public import CertiLean.EndToEnd.Closing.Counted.ReachedInitial
+public import CertiLean.EndToEnd.Closing.Counted.StaticInitial
+public import CertiLean.EndToEnd.Closing.Counted.WrapperChain
+public import CertiLean.EndToEnd.Closing.Covered.CalleeJoins
+public import CertiLean.EndToEnd.Closing.Covered.JoinsWrapper
+public import CertiLean.EndToEnd.Closing.Covered.Jumps
+public import CertiLean.EndToEnd.Closing.Covered.ScalarJoins
+public import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry
+public import CertiLean.EndToEnd.Closing.Covered.Warm
+public import CertiLean.EndToEnd.Closing.ImportCall
+public import CertiLean.EndToEnd.Closing.Init.World
+public import CertiLean.EndToEnd.Closing.InitialLayoutReached
+public import CertiLean.EndToEnd.Closing.Join.Members
+public import CertiLean.EndToEnd.Closing.Joined.Calls
+public import CertiLean.EndToEnd.Closing.Joined.Module
+public import CertiLean.EndToEnd.Closing.Joined.Once
+public import CertiLean.EndToEnd.Closing.Joined.Statics
+public import CertiLean.EndToEnd.Closing.Once.ObjectCases
+public import CertiLean.EndToEnd.Closing.Once.ObjectCold
+public import CertiLean.EndToEnd.Closing.Once.ObjectScalar
+public import CertiLean.EndToEnd.Closing.Pack.StaticImage
+public import CertiLean.EndToEnd.Closing.ReadReached
+public import CertiLean.EndToEnd.Closing.RetainedTotal
+public import CertiLean.EndToEnd.Closing.Run.Cost
+public import CertiLean.EndToEnd.Closing.Run.CostBound
+public import CertiLean.EndToEnd.Closing.Run.CostClosed
+public import CertiLean.EndToEnd.Closing.Scalar.PrefixKeep
+public import CertiLean.EndToEnd.Closing.Scalar.ShapedInitial
+public import CertiLean.EndToEnd.Closing.Static.Filled
+public import CertiLean.EndToEnd.Closing.StaticsReached
+public import CertiLean.EndToEnd.Closing.Tagged.Inputs
+public import CertiLean.EndToEnd.Closing.Warm.Call
+public import CertiLean.EndToEnd.Closing.Warm.Reach
+public import CertiLean.EndToEnd.Closing.Warm.StaticReached
+public import CertiLean.EndToEnd.Closing.Whole
+public import CertiLean.EndToEnd.Concrete.Let.BigNatStep
+public import CertiLean.EndToEnd.Concrete.Let.LiteralRooted
+public import CertiLean.EndToEnd.Contract.HeaderWarmShapedTails
+public import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
+public import CertiLean.EndToEnd.Contract.TablesInitial
+public import CertiLean.EndToEnd.EntryCheck.CallSteps
+public import CertiLean.EndToEnd.Replay.Completeness
+public import CertiLean.EndToEnd.Replay.Dispatcher
+public import CertiLean.EndToEnd.Rows.OwnedInitial
+public import CertiLean.EndToEnd.Runtime.Bounded
+public import CertiLean.EndToEnd.Runtime.CallFree
+public import CertiLean.EndToEnd.Runtime.FieldEntryOn
+public import CertiLean.EndToEnd.Union
+public import CertiLean.Passes.Boxing.Checker
+public import CertiLean.Passes.Boxing.Pass
+public import CertiLean.Passes.CoalesceRC
+public import CertiLean.Passes.CoalesceRC.Release
+public import CertiLean.Runtime.Concrete.CtorRead
+public import CertiLean.Runtime.Header.Inline.CodePointer
+public import CertiLean.Runtime.Header.Inline.LinkedByteTag
+public import CertiLean.Runtime.Header.Inline.Original.Box
+public import CertiLean.Runtime.Header.Inline.Original.Dec
+public import CertiLean.Runtime.Header.Inline.Original.ObjectTag
+public import CertiLean.Runtime.Header.Inline.Original.ObjectTagNat
+public import CertiLean.Runtime.Header.Inline.Original.ScalarEval
+public import CertiLean.Runtime.RefCount.Held
+public import CertiLean.Runtime.RefCount.KeptRelease
+public import CertiLean.Runtime.RefCount.OwnedRelease
+public import CertiLean.Runtime.RefCount.ReleaseFootprint
+public import CertiLean.Runtime.RefCount.Retain
+public import CertiLean.Runtime.SetGuard
+public import CertiLean.Simulation.Backend
+public import CertiLean.Simulation.Claim.ArrayToList
+public import CertiLean.Simulation.Concrete.Body.ApplyCheck
+public import CertiLean.Simulation.Concrete.Body.Counted.Member
+public import CertiLean.Simulation.Concrete.Body.Covered.JumpsCheck
+public import CertiLean.Simulation.Concrete.Body.Covered.JumpsReset
+public import CertiLean.Simulation.Concrete.Body.Covered.ResetHolderCheck
+public import CertiLean.Simulation.Concrete.Body.Covered.ScalarJoinsCheck
+public import CertiLean.Simulation.Concrete.Body.HeadStores
+public import CertiLean.Simulation.Concrete.Body.ImageEntryReady
+public import CertiLean.Simulation.Concrete.Body.ObjectCasesHeaders
+public import CertiLean.Simulation.Concrete.Body.Once.MarkClosure
+public import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
+public import CertiLean.Simulation.Concrete.Body.Scalar.FreeRun
+public import CertiLean.Simulation.Concrete.Body.StoreFree
+public import CertiLean.Simulation.Concrete.Body.TaggedRunCases
+public import CertiLean.Simulation.Concrete.Call.Entries
+public import CertiLean.Simulation.Concrete.Call.OrdinaryWarm
+public import CertiLean.Simulation.Concrete.Cases.ObjTagHeader
+public import CertiLean.Simulation.Concrete.Cases.ObjTagNat
+public import CertiLean.Simulation.Concrete.Closure.ApplyNode
+public import CertiLean.Simulation.Concrete.Closure.Counts
+public import CertiLean.Simulation.Concrete.Closure.KindedEntry
+public import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
+public import CertiLean.Simulation.Concrete.Closure.OwnedBodyAt
+public import CertiLean.Simulation.Concrete.Closure.SpineShaped
+public import CertiLean.Simulation.Concrete.Closure.VariableLetStep
+public import CertiLean.Simulation.Concrete.Data.Body
+public import CertiLean.Simulation.Concrete.Data.UnboxScalar
+public import CertiLean.Simulation.Concrete.Heap.ApplyExclusive
+public import CertiLean.Simulation.Concrete.Heap.CalleesModule
+public import CertiLean.Simulation.Concrete.Heap.Counted.Erase
+public import CertiLean.Simulation.Concrete.Heap.Counted.ExternalUnion
+public import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
+public import CertiLean.Simulation.Concrete.Heap.Counted.Outside
+public import CertiLean.Simulation.Concrete.Heap.Counted.Release
+public import CertiLean.Simulation.Concrete.Heap.Counted.ScalarProj
+public import CertiLean.Simulation.Concrete.Heap.Covered.Jumps
+public import CertiLean.Simulation.Concrete.Heap.Covered.Literal
+public import CertiLean.Simulation.Concrete.Heap.Covered.Prim
+public import CertiLean.Simulation.Concrete.Heap.Covered.RunBound
+public import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoinsCall
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Call
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Kind
+public import CertiLean.Simulation.Concrete.Heap.Header.Alloc
+public import CertiLean.Simulation.Concrete.Heap.Header.Keeps
+public import CertiLean.Simulation.Concrete.Heap.Header.Shape
+public import CertiLean.Simulation.Concrete.Heap.Header.Steps
+public import CertiLean.Simulation.Concrete.Heap.Int.BuilderEntry
+public import CertiLean.Simulation.Concrete.Heap.Int.BuilderTarget
+public import CertiLean.Simulation.Concrete.Heap.Link
+public import CertiLean.Simulation.Concrete.Heap.ObjectSet
+public import CertiLean.Simulation.Concrete.Heap.OwnedFlowCheck
+public import CertiLean.Simulation.Concrete.Heap.PayloadHeaderKeeps
+public import CertiLean.Simulation.Concrete.Heap.ReadRun
+public import CertiLean.Simulation.Concrete.Heap.ReleaseShapes
+public import CertiLean.Simulation.Concrete.Heap.Reset.CallsRun
+public import CertiLean.Simulation.Concrete.Heap.Reset.Cells
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldDec
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldJoin
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldSteps
+public import CertiLean.Simulation.Concrete.Heap.RetainedApplication
+public import CertiLean.Simulation.Concrete.Heap.Run.Reset
+public import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
+public import CertiLean.Simulation.Concrete.Heap.SetTag
+public import CertiLean.Simulation.Concrete.HeapImageSize
+public import CertiLean.Simulation.Concrete.Jump.Reads
+public import CertiLean.Simulation.Concrete.Layers.CountedIncrement
+public import CertiLean.Simulation.Concrete.Layers.Forward
+public import CertiLean.Simulation.Concrete.Main.Body
+public import CertiLean.Simulation.Concrete.Main.RunMainLayer
+public import CertiLean.Simulation.Concrete.Main.Terminal
+public import CertiLean.Simulation.Concrete.SelfTail.Counted
+public import CertiLean.Simulation.Concrete.StraightLine.UInt8DecEq
+public import CertiLean.Simulation.Contract.CountedReturnAt
+public import CertiLean.Simulation.Contract.Increment
+public import CertiLean.Simulation.Header.ConstantsAgree
+public import CertiLean.Simulation.Header.Inline.CallSiteOwned
+public import CertiLean.Simulation.Header.Inline.CallSitePap
+public import CertiLean.Simulation.Header.Inline.CallSiteRelease
+public import CertiLean.Simulation.Header.Inline.CallSiteString
+public import CertiLean.Simulation.Init.DirectLocals
+public import CertiLean.Simulation.Let.ClosureApplication
+public import CertiLean.Simulation.Let.Setters
+public import CertiLean.Simulation.Let.Word
+public import CertiLean.Simulation.Ownership.Covered
+public import CertiLean.Simulation.Ownership.ResetDeleteLift
+public import CertiLean.Simulation.Ownership.ResetReuseTyped
+public import CertiLean.Simulation.RefCount.RunFrame
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Source.Claim.ArrayToListStep
+public import CertiLean.Source.Claim.ExactCall
+public import CertiLean.Source.Claim.NumberSteps
+public import CertiLean.Source.Claim.ScalarPayload
+public import CertiLean.Source.Claim.StringWriteResult
+public import CertiLean.Source.Claim.TableSteps
+public import CertiLean.Source.Closed.Transfer
+public import CertiLean.Source.Final
+public import CertiLean.Source.Ownership.CallsMeetAt
+public import CertiLean.Source.Ownership.CellAlias
+public import CertiLean.Source.Ownership.EnterAssumed
+public import CertiLean.Source.Ownership.FactsOff
+public import CertiLean.Source.Ownership.HeapFields
+public import CertiLean.Source.Record
+public import CertiLean.Source.Sx
+public import CertiLean.Tactic.Body.Callee
+public import CertiLean.Tactic.Body.ClosureProfile
+public import CertiLean.Tactic.Certify.AppliedModule
+public import CertiLean.Tactic.Certify.Array.SizeReady
+public import CertiLean.Tactic.Certify.ArrayPersistent.Atomic
+public import CertiLean.Tactic.Certify.AssumedReached
+public import CertiLean.Tactic.Certify.Built.CallbackStatics
+public import CertiLean.Tactic.Certify.Built.ScalarArrays
+public import CertiLean.Tactic.Certify.Byte.ArrayClosing
+public import CertiLean.Tactic.Certify.Byte.ArrayReads
+public import CertiLean.Tactic.Certify.Certificate
+public import CertiLean.Tactic.Certify.Closing.Exact
+public import CertiLean.Tactic.Certify.Covered.LeafRoute
+public import CertiLean.Tactic.Certify.Fresh.ForeignRuns
+public import CertiLean.Tactic.Certify.Held.Statics
+public import CertiLean.Tactic.Certify.Linked
+public import CertiLean.Tactic.Certify.Nat.Closing
+public import CertiLean.Tactic.Certify.Paths.Big
+public import CertiLean.Tactic.Certify.PushPublication
+public import CertiLean.Tactic.Certify.ReadDrops
+public import CertiLean.Tactic.Certify.ReadyReleases
+public import CertiLean.Tactic.Certify.RecordingOf
+public import CertiLean.Tactic.Certify.Route.EntryDigits
+public import CertiLean.Tactic.Certify.Route.Everywhere
+public import CertiLean.Tactic.Certify.String.Release
+public import CertiLean.Tactic.Certify.Tagged.Call
+public import CertiLean.Tactic.Certify.WholeModule
+public import CertiLean.Tactic.CodeReady
+public import CertiLean.Tactic.Coverage
+public import CertiLean.Tactic.Decide
+public import CertiLean.Tactic.Ownership.Search
+public import CertiLean.Tactic.Readback.CertiLeanEq
+public import CertiLean.Tactic.Rows.OwnedNatCallModule
+public import CertiLean.Tactic.Run
+public import CertiLean.ToClight.Ready.OnePass
+
+import all CertiLean.Tactic.Certify.Reduction
 
 /-!
 # CertiLean
 
-The library root. It imports every module that no other module imports, so
-`import CertiLean` brings in the whole library; `lake build` checks every
-module under `CertiLean/` through the library globs either way.
+Import `CertiLean` to use the proof commands and theorems. In a `module` file, add
+`import all CertiLean` when the kernel needs the reductions for `certilean`. The module
+`CertiLean.Tactic.Certify.Reduction` lists the implementation details used for this step.
 -/

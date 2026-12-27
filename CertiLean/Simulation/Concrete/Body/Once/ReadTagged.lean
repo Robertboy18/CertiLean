@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Once.ReadLet
 
 /-!
 # The warm once read of a tagged static
@@ -19,6 +22,8 @@ under any continuation the statement `.sequence .skip` of the call steps to `.sk
 `temporary` set to `.long (taggedWord payload)`. Only the warm path of the once function runs:
 neither `lean_obj_once_cold` nor the initializer is called.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

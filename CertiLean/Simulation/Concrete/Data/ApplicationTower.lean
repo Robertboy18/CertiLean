@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.GeneratedClosures
-import CertiLean.Simulation.Main.RuntimeExtension
-import CertiLean.Simulation.Concrete.Layers.ClosureSelf
+module
+
+public import CertiLean.Simulation.Concrete.Data.GeneratedClosures
+public import CertiLean.Simulation.Concrete.Layers.ClosureSelf
+public import CertiLean.Simulation.Main.RuntimeExtension
 
 /-!
 # Nested applications of closures: the tower of application layers
@@ -30,6 +32,8 @@ itself. This module stacks the layer, so that applications nest:
 
 Proof scope: facts of the runtime model, no claim about a source function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer
 

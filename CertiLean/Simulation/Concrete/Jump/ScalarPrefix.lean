@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
-import CertiLean.Simulation.Concrete.Jump.Check
-import CertiLean.Simulation.Concrete.Jump.Premised
+module
+
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+public import CertiLean.Simulation.Concrete.Jump.Check
+public import CertiLean.Simulation.Concrete.Jump.Premised
 
 /-!
 # Spine prefixes of join declarations and scalar field reads
@@ -54,6 +56,8 @@ reads the fields on the spine, before its first branch: `jp` declarations and `l
 
 They hold for every program, body and prefix.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

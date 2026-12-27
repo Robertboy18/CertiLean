@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Lowering.Scalar
+module
+
+public import CertiLean.Runtime.Lowering.Scalar
 
 /-!
 # Pinned Lean once-cell Clight representation
@@ -16,6 +18,8 @@ an opaque object and passes its address to runtime operations, so the Clight
 boundary needs its ABI layout and static data while the atomic operations
 remain part of the explicit runtime interface.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OnceCellClight
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Counted
-import CertiLean.Contract.Closing
-import CertiLean.Contract.Big.Lets
+
+module
+
+public import CertiLean.Contract.Big.Lets
+public import CertiLean.Contract.Closing
+public import CertiLean.Simulation.Contract.Counted
 
 /-!
 # The call of a body with checked drops
@@ -62,6 +65,8 @@ big-number parameters with checked decrements `lean_dec(x)`:
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

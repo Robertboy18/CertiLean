@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ReleaseCascade
-import CertiLean.Simulation.Concrete.Heap.Run
+module
+
+public import CertiLean.Simulation.Concrete.Data.ReleaseCascade
+public import CertiLean.Simulation.Concrete.Heap.Run
 
 /-!
 # `lean_dec` and `lean_dec_ref` calls of the reference-count layer
@@ -69,6 +71,8 @@ at the states that are `DecrementReady x` (`DecrementReady.readyAt`, `DecrementR
 
 All results are operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

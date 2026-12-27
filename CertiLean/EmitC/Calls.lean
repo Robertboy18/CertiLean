@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Surface
+module
+
+public import CertiLean.EmitC.Surface
 
 /-!
 # The C functions a typed translation unit calls
@@ -18,6 +20,8 @@ functions it calls, these are the functions of `lean.h` that the C calls, such a
 `lean_alloc_ctor` and `lean_ctor_set` for a constructor, whether or not a Lean declaration with
 `@[extern]` stands for them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Surface
 

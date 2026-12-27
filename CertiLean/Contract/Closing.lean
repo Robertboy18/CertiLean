@@ -3,10 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Route
-import CertiLean.Contract.Of.BitVec
-import CertiLean.Contract.IntOfNat
-import CertiLean.EndToEnd.Closing.Once
+
+module
+
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.Contract.Of.BitVec
+public import CertiLean.EndToEnd.Closing.Once
+public import CertiLean.Simulation.Contract.Route
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The validator route of the closing theorem under the contracts
@@ -74,6 +81,8 @@ conversions of `lean.h`, and `Int.ofNat`, whose `lean_nat_to_int` may allocate a
 * `BodyProfile.contractWith`: the profile `BodyProfile.dispatcher` at the runtime with the contracts
   at a ghost, and `BodyProfile.contract` its instance at `MpzGhost.withWord`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

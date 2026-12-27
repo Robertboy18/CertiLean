@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Main.ReturnLowering
+module
+
+public import CertiLean.Simulation.Main.ReturnLowering
 
 /-!
 # Return paths of generated `main`
@@ -26,6 +28,8 @@ provides per-statement and branch traces, a `branchExecution` theorem and a `ste
 theorem for the whole conditional, which steps through `callBranchTraces` of the
 condition callee traces and the branch traces.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMainSimulation
 

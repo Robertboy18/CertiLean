@@ -3,8 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Nat.Abs
-import CertiLean.Contract.Rows.Nat.ArithCounted
+
+module
+
+public import CertiLean.Contract.Rows.Nat.Abs
+public import CertiLean.Contract.Rows.Nat.ArithCounted
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The source step of `Int.natAbs` on the call route
@@ -36,6 +43,8 @@ every invariant (all programs, not one example):
   `lean_nat_abs` at `WithCounts 0` of every such tie that gives `MpzTied`, at every count of the
   argument;
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatAbs
 

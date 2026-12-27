@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.Check
-import CertiLean.Simulation.Concrete.Body.Validate
-import CertiLean.Simulation.Concrete.Heap.Covered.Read
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Check
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Simulation.Concrete.Heap.Covered.Read
 
 /-!
 # The check of a covered body after reads of the tables of its module
@@ -23,6 +25,8 @@ import CertiLean.Simulation.Concrete.Heap.Covered.Read
   `finalHeadroom`. With `CoveredReadReady.countedReturnRecursive` this is the counted simulation
   of every such body of every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

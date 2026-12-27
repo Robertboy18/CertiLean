@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Rows.ClaimDispatcher
+
+module
+
+public import CertiLean.Contract.Rows.ClaimDispatcher
 
 /-! # The cold once initializer at the dispatcher
 
@@ -14,6 +17,8 @@ for an internal function named in the checked list of functions and calls with t
 continuation, from distinct definition names, `callsClosedCheck` and `calledExternalsCheck` over
 that list of externals. No premise concerns the memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 open CertiLean.CompCert.V318

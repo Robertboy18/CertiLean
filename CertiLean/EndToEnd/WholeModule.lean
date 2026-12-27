@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.LocalNames
-import CertiLean.EndToEnd.Union
+module
+
+public import CertiLean.EndToEnd.LocalNames
+public import CertiLean.EndToEnd.Union
+
+import all CertiLean.EndToEnd.Config
 
 /-!
 # The C file of a certificate in the C file of its module
@@ -26,6 +30,8 @@ contains the first one up to these names, and so does every program that contain
   arguments. It serves every C file with this function (`FunctionIn.hasEntry`). The conditions on names
   (`FunctionIn.check`) are evaluated once for all functions of a module (`FunctionsIn.check`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Input
 

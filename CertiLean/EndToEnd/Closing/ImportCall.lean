@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Import
-import CertiLean.Simulation.Concrete.Call.ImportCheck
+module
+
+public import CertiLean.EndToEnd.Closing.Import
+public import CertiLean.Simulation.Concrete.Call.ImportCheck
 
 /-!
 # The calls of a caller module into a certified callee module
@@ -45,6 +47,8 @@ contract of those calls.
 Proof scope: (1) for the calls, from the callee's certificate; these are statements for every
 callee, caller program and import map, not one example.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

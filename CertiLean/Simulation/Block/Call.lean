@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Let
-import CertiLean.Simulation.Block.Store
+module
+
+public import CertiLean.Simulation.Block.Let
+public import CertiLean.Simulation.Block.Store
 
 /-!
 # Basic-block simulations of runtime calls
@@ -22,6 +24,8 @@ the Clight state that calls that noreturn external function. `returnSimulation`
 handles the return instruction, preserving the cross-language value
 relation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 
@@ -435,7 +439,7 @@ def BasicBlockSimulation.referenceConstructor
       initialLoweringState functionEntry function continuation
       targetLocals targetTemps targetMemory
       sourceJoins sourceState (.let declaration next) sourceResult :=
-  BasicBlockSimulation.ordinaryLet
+  BasicBlockSimulation.ordinaryLet (prefixTraces := prefixTraces)
     (by
       cases next <;>
         simp [Direct.isTailCall, hdeclarationValue])

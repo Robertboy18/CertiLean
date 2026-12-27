@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Laws
-import CertiLean.Runtime.Header.Inline.Eval
-import CertiLean.Runtime.Header.Inline.UInt
+module
+
+public import CertiLean.CompCert.V318.Concrete.Laws
+public import CertiLean.Runtime.Header.Inline.Eval
+public import CertiLean.Runtime.Header.Inline.UInt
 
 /-!
 # The run of a one-parameter header function
@@ -20,6 +22,8 @@ memory. Then the call of the function on `argument` returns `result` in two sile
 CompCert 3.18 Clight1 semantics (function entry and return), for every continuation, and keeps
 every existing block.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

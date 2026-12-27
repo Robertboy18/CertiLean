@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ScalarRow
-import CertiLean.Simulation.Concrete.Leaf
+module
+
+public import CertiLean.EndToEnd.ScalarRow
+public import CertiLean.Simulation.Concrete.Leaf
 
 /-!
 # The refinement of a generated C function from one source state
@@ -20,6 +22,8 @@ model `clightModel program runtime` takes Clight steps to a state related to the
 by `ResultRelation`. `EndToEnd.Refines` quantifies in the same way over every primitive set of a
 contract and every list of arguments of the parameter types, from the entry state of the parameters.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

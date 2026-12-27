@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Array.Held
-import CertiLean.Simulation.Claim.ImageList
+
+module
+
+public import CertiLean.Contract.Array.Held
+public import CertiLean.Simulation.Claim.ImageList
 
 /-! # The block of a special object of fixed size
 
@@ -14,6 +17,8 @@ word. This module says what the block holds then: a count of one that can be wri
 takes the block, the header that a release reads when the block also has what the release of its kind
 reads (`RefCountRuntimeLayer.SizedBlock`), and the words, which can be written.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

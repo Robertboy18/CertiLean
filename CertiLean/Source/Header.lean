@@ -5,11 +5,10 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.CompCert.V318.Concrete.Value
-public import CertiLean.EmitC.NameBytes
-public import CertiLean.Contract.Rows.Generate.FloatRows
 
-@[expose] public section
+public import CertiLean.CompCert.V318.Concrete.Value
+public import CertiLean.Contract.Rows.Generate.FloatRows
+public import CertiLean.EmitC.NameBytes
 
 /-!
 # The header rows of the source model
@@ -49,6 +48,8 @@ bitwise operations, shifts, arithmetic and conversions of `ISize` evaluate to `n
 `CertiLeanTest.Header.Rows` checks the table against the attribute rows. The source step of a
 row is `Source.Model.Prim.row`, its Clight body `CompCert.V318.Concrete.Runtime.Header.rowBodies`.
 -/
+
+@[expose] public section
 
 open Lean
 

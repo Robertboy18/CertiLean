@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Main
-import CertiLean.Simulation.Call.RefCount
-import CertiLean.Simulation.Main.Frame
+module
+
+public import CertiLean.Simulation.Call.Main
+public import CertiLean.Simulation.Call.RefCount
+public import CertiLean.Simulation.Main.Frame
 
 /-!
 # Generated-main runtime operations
@@ -15,6 +17,8 @@ Resources for the runtime calls generated `main` makes besides `lean_run_main`:
 task-manager finalization, the ownership decrement of the result and the other
 runtime calls.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated-main runtime call resources
@@ -465,7 +469,7 @@ noncomputable def decRef
         OwnershipDecrement.selectedIdentifier_eq decrementHeader false none
   let target :=
     OwnershipDecrementExecution.resolvedDecrementTargetInAdapter
-      (temps := temps)
+      (locals := functionEntryResources.allocationResources.locals) (temps := temps)
       adapter decrementHeader (globalLaws.atMemory memory) classification
       false none <| by
         apply

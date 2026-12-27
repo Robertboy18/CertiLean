@@ -3,7 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Enter
+
+module
+
+public import CertiLean.Source.Ownership.Enter
+
+import all CertiLean.Runtime.Box
 
 /-!
 # Object fields of the heap
@@ -33,6 +38,8 @@ impure LCNF keeps it:
 * `evalLet_fieldsObjects`: a `let` whose stored arguments evaluate to objects keeps it, under
   primitives that keep it, when its call keeps it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

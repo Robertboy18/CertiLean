@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Module
-import CertiLean.EndToEnd.Closing.Shaped
-import CertiLean.EndToEnd.Closing.Shaped.Linked
-import CertiLean.Simulation.Contract.Call
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
+module
+
+public import CertiLean.EndToEnd.Closing.Module
+public import CertiLean.EndToEnd.Closing.Shaped
+public import CertiLean.EndToEnd.Closing.Shaped.Linked
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
+public import CertiLean.Simulation.Contract.Call
 
 /-!
 # The closing theorems for a body with scalar and `size_t` field reads
@@ -47,6 +49,8 @@ context,
 from every caller memory that relates the scalar and `size_t` areas of the constructor objects of
 the source heap (`ScalarHeapReady`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

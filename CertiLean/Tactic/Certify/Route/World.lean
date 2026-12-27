@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.World
-import CertiLean.Tactic.Certify.Answers
-import CertiLean.Tactic.Certify.Declaration
-import CertiLean.Base.Names
-import CertiLean.Tactic.Certify.Route.Callable
+
+module
+
+public import CertiLean.Base.Names
+public import CertiLean.EndToEnd.Closing.Closure.World
+public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Declaration
+public import CertiLean.Tactic.Certify.Route.Callable
 
 /-!
 # The world of a certified module
@@ -52,6 +55,8 @@ this route takes. `certilean_world f with_members [g, …]` takes the module of 
 boxed versions of `f` and of the functions `g, …` (`boxedVersions`). So the world of `f` can hold
 the closures of every function of the file whose module the route takes.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.RouteWorld
 

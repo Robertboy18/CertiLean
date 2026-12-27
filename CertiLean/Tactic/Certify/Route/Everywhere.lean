@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.EveryWorld
-import CertiLean.Tactic.Certify.Route.ClosedTerms
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.EveryWorld
+public import CertiLean.Tactic.Certify.Route.ClosedTerms
 
 /-!
 # The claim of a certified function over all worlds
@@ -66,6 +69,8 @@ counted route, as one that applies closures. So every function that this route t
 claim over all worlds, and be a function of a world when `lean_apply_n` may call its C function. The
 command is `certilean_everywhere f`.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.RouteEverywhere
 

@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.NestedCellInitial
-import CertiLean.EndToEnd.Closing.Once.NestedCells
-import CertiLean.Tactic.Certify.Contract.Module
-import CertiLean.Tactic.Certify.Once.InitNested
-import CertiLean.Tactic.Certify.Publication.Inputs
+
+module
+
+public import CertiLean.EndToEnd.Closing.NestedCellInitial
+public import CertiLean.EndToEnd.Closing.Once.NestedCells
+public import CertiLean.Tactic.Certify.Contract.Module
+public import CertiLean.Tactic.Certify.Once.InitNested
+public import CertiLean.Tactic.Certify.Publication.Inputs
 
 /-!
 # Once cells whose initializers read other once cells, on the contract module route
@@ -35,6 +38,8 @@ of every cell reads no cell. Here the initializers may read cells, which may rea
 The values are small `Int`s and scalars; the claim holds for every module that the routes take,
 and the pinned test is an example.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.NestedCells
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Call.Let
-import CertiLean.Simulation.Concrete.Heap.Module.CallRec
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Call.Let
+public import CertiLean.Simulation.Concrete.Heap.Module.CallRec
 
 /-!
 # Counted runs and calls as runs of the erasure
@@ -45,6 +48,8 @@ primitives` (`CountedModule`). Not proved here, and needed for kinds of proof (2
 counted body: the existence of the counted source run (the converse above), and a placement of the
 inputs that establishes the initial `HeapBoundary` of the caller.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

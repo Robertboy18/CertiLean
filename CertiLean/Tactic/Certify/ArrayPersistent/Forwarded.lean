@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.ArrayPersistent.Record
+
+module
+
+public import CertiLean.Tactic.Certify.ArrayPersistent.Record
 
 /-!
 # Published readers of records containing replicated arrays
@@ -10,6 +13,8 @@ The array initializer uses the contract of lean_mk_array. Its client and the for
 module use the ordinary dispatcher. They share the program and use the memory resulting
 from each preceding call and publication. There is no lock acquisition claim.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Replicated
 

@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Program
-import CertiLean.Impure.Semantics
+module
+
+public import CertiLean.Impure.Semantics
+public import CertiLean.Source.Program
+
+import all Lean.Compiler.LCNF.Basic
+
+@[expose] public section
 
 /- The `simp` calls below realize `Lean.Compiler.LCNF.Alt.alt.congr_simp` and `Alt.ctorAlt.congr_simp`;
 no proof term references them. `Impure.Semantics` realizes both too: importing it keeps one copy of each. -/

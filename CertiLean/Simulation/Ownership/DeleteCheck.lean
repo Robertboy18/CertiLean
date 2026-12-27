@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.DeleteReset
-import CertiLean.Source.Ownership.Values
+module
+
+public import CertiLean.Simulation.Concrete.Heap.DeleteReset
+public import CertiLean.Source.Ownership.Values
 
 /-!
 # The checker's rule for `del`
@@ -26,6 +28,8 @@ without tokens. This module lifts that rule to the counted runs of every program
   `next`, `Values` and `RelOutside dead` hold at the state after the counted deletion, and every
   counted run of `next` from it is a counted run of `del x; next`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

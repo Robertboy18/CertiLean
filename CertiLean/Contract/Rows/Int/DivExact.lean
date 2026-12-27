@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.IntDivExact
-import CertiLean.Runtime.Header.Inline.DivExactDefinitions
-import CertiLean.Contract.Rows.Int.ArithRoute
+module
+
+public import CertiLean.Contract.IntDivExact
+public import CertiLean.Contract.Rows.Int.ArithRoute
+public import CertiLean.Runtime.Header.Inline.DivExactDefinitions
 
 /-!
 # `lean_int_div_exact`: the call under the contract of `lean_int_big_div_exact`
@@ -47,6 +49,8 @@ at a `big` that names `lean_int_big_div_exact`, whose call is under the contract
 This covers all programs with these call targets (or this slice) and every pair with `b ∣ a`, not
 one example. On a pair with `¬ b ∣ a` nothing is stated.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntDivExact
 

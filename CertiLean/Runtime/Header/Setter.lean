@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Main
+module
+
+public import CertiLean.Runtime.Header.Main
 
 /-!
 # Constructor `size_t` and integer setters
@@ -37,6 +39,8 @@ the return into the caller and `SetterExecution.callee` packages it
 independently of the caller. `CertiLean.Simulation.Concrete.Data.Setter`
 constructs these executions in the concrete CompCert model.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ConstructorSetterClight
 

@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.SpineEntry
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.SpineEntry
 
 /-!
 # Spine arguments from tree shapes
@@ -22,6 +25,8 @@ constructor value. The shape checker carries parameter shapes through every chec
 
 All results hold for every state, shape context, list of spines and list of parameters.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

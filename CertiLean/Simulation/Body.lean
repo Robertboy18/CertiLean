@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Occurrence
+module
+
+public import CertiLean.Simulation.Occurrence
 
 /-!
 # Generated-body providers
@@ -13,6 +15,8 @@ The body obligation of the simulation, `UniversalBodyCorrespondence`, and the
 providers that discharge it construct by construct: the outer assembly of a complete
 generated body, cases, control flow, join-point introduction and jumps.
 -/
+
+@[expose] public section
 
 /-!
 ## Universal impure-LCNF to generated-Clight correspondence

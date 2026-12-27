@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Model
+module
+
+public import CertiLean.Source.Model
 
 /-!
 # The domains of the source steps of the linked externs
@@ -51,6 +53,8 @@ domain.
 
 The text is a report: it proves nothing, and no verdict reads it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 

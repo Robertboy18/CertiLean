@@ -1,10 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Pack.Publication
-import CertiLean.EndToEnd.Closing.Static.Publication
+
+module
+
+public import CertiLean.EndToEnd.Closing.Pack.Publication
+public import CertiLean.EndToEnd.Closing.Static.Publication
 
 /-! Preserve static pointers and reserved blocks across initializer calls. -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

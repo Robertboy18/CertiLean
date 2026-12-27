@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Let
-import CertiLean.Simulation.Block.Store
+module
+
+public import CertiLean.Simulation.Block.Let
+public import CertiLean.Simulation.Block.Store
 
 /-!
 # Edges of the recursive basic-block simulation
@@ -23,6 +25,8 @@ decrements, `lean_del_object`, `lean_ctor_set_tag`, `lean_ctor_set`,
 edge with its verified suffix. The `BasicBlockJump` namespace does the same for
 jumps.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RecursiveSimulation
 

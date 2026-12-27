@@ -4,11 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.ObjectsTie
-import CertiLean.Simulation.Concrete.Heap.SetTag
-import CertiLean.Source.Claim.ScalarPayload
-import CertiLean.Contract.Rows.Inline.ObjectUpdates
-import CertiLean.Contract.Rows.Inline.ScalarGet
+module
+
+public meta import CertiLean.Contract.Rows.Inline.UpdateBodies
+
+public import CertiLean.Contract.ObjectsTie
+public import CertiLean.Contract.Rows.Inline.ObjectUpdates
+public import CertiLean.Contract.Rows.Inline.ScalarGet
+public import CertiLean.Simulation.Concrete.Heap.SetTag
+public import CertiLean.Source.Claim.ScalarPayload
+
+import all Init.Data.FloatArray.Basic
 
 /-!
 # The claims of the functions that write into scalar arrays
@@ -30,6 +36,8 @@ owner. Each claim is proved once for both element types.
 The claims say nothing of a write in bounds into an array with more than one owner, which the C
 functions copy first.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

@@ -9,7 +9,9 @@ LICENSES/LGPL-3.0-or-later.txt and NOTICE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Eval
+module
+
+public import CertiLean.CompCert.V318.Semantics.Eval
 
 /-!
 # A C file in a program that it is linked into
@@ -44,6 +46,8 @@ Every program with distinct names links into itself (`LinksInto.refl`), and the 
 transitive (`LinksInto.trans`). The order of the definitions, and with it the block numbers of the
 global environment, may differ, and nothing is asked of the other definitions of the program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight
 

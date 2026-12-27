@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Closure.Setter
-import CertiLean.Simulation.Concrete.Data.Release
+module
+
+public import CertiLean.Simulation.Concrete.Closure.Setter
+public import CertiLean.Simulation.Concrete.Data.Release
 
 /-!
 # The let step of a partial application with variable arguments
@@ -34,6 +36,8 @@ arguments, and to the source state after `x := pap f ys`:
 `AllocationRemainingFVarReads.papSetterArguments` requires that no argument is erased: an erased fixed
 argument emits `lean_box(0)`, whose lowering is a setup call, and is not covered here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

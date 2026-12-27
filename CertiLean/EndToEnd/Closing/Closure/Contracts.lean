@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Owned
-import CertiLean.Contract.Closure.Compare
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.Contract.Header
-import CertiLean.Contract.Module
-import CertiLean.Simulation.Concrete.Heap.Counted.ExternalUnion
+
+module
+
+public import CertiLean.Contract.Closure.Compare
+public import CertiLean.Contract.Counted.Shaped
+public import CertiLean.Contract.Header
+public import CertiLean.Contract.Module
+public import CertiLean.EndToEnd.Closing.Closure.Owned
+public import CertiLean.Simulation.Concrete.Heap.Counted.ExternalUnion
 
 /-!
 # The module claim of a closure body with contract calls at the inline-closure header
@@ -42,6 +45,8 @@ is that of `ModuleEntryClosureSpinesRefinesAt` from the callers whose world is t
   `headerEntryClosureContractsRefines` is the case of the contract runtime and the contract
   functions above.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

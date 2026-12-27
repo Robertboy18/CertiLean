@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Laws
+module
+
+public import CertiLean.CompCert.V318.Concrete.Laws
 
 /-!
 # Calls of a unary function
@@ -22,6 +24,8 @@ every temporary environment, the call statement of `symbol` on that expression s
 optional destination temporary (`setOptionalTemp`), for every temporary environment and
 continuation, keeping every existing block.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete
 

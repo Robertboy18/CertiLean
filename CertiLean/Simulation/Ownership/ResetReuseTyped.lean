@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Ownership.ResetReuseFinal
-import CertiLean.Source.Ownership.HeapFields
-import CertiLean.Simulation.Ownership.ResetDeleteLift
+module
+
+public import CertiLean.Simulation.Ownership.ResetDeleteLift
+public import CertiLean.Simulation.Ownership.ResetReuseFinal
+public import CertiLean.Source.Ownership.HeapFields
 
 /-!
 # Typed states at the entry of a reuse join point
@@ -31,6 +33,8 @@ body of `r` that lifts (`LogicalBodyLifts`) from the entry states of `r`. That l
 lifts by `LogicalBodyLifts.reuseJoin_slow`: at every logical state where the flag `f` reads `1`,
 the slow arm of the reuse switch and its jump to `r` lift when the body of `r` lifts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

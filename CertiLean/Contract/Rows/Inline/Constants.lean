@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.Objects
-import CertiLean.Source.Claim.NumberCall
+module
+
+public import CertiLean.Contract.Rows.Inline.Objects
+public import CertiLean.Source.Claim.NumberCall
+
+import all Init.Meta.Defs
 
 /-!
 # The claims of the functions that return a constant
@@ -19,6 +23,8 @@ nothing about a Lean definition.
 `Runtime.hold` keeps its argument alive and returns the unit value. Its C function has the same
 form, and `hold_refines` is its claim.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

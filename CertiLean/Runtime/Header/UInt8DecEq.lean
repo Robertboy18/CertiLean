@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Lowering.Scalar
+module
+
+public import CertiLean.Runtime.Lowering.Scalar
 
 /-!
 # The Clight of `lean_uint8_dec_eq`
@@ -23,6 +25,8 @@ EmitC emits for the extern declaration takes the linkage of the visible `static`
 identifiers `first` and `second`: both `unsigned char` parameters live in memory, `==`
 compares them as `int`, and the `int` result is cast to the `unsigned char` return type.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.UInt8DecEqHeaderClight
 

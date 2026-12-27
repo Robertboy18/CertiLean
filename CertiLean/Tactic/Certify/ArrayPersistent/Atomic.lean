@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Certify.ArrayPersistent.Cold
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.Cold
 
 /-!
 # Strings in the walk of `lean_mark_persistent`
@@ -15,6 +18,8 @@ string has the header word `stringHeaderWord` at offset 4, whose tag is an `Atom
 one step, still represents `text` after the walk, and a second walk from it takes the zero-count
 branch without a store.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime

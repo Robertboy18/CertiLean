@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosedIntInit
-import CertiLean.EndToEnd.Closing.ColdMark
-import CertiLean.EndToEnd.Closing.Once.InitReadLet
-import CertiLean.EndToEnd.Closing.Once.ObjectCold
-import CertiLean.Simulation.Concrete.Body.Once.ColdRun
-import CertiLean.Simulation.Concrete.Cases.Tree
+
+module
+
+public import CertiLean.EndToEnd.Closing.ClosedIntInit
+public import CertiLean.EndToEnd.Closing.ColdMark
+public import CertiLean.EndToEnd.Closing.Once.InitReadLet
+public import CertiLean.EndToEnd.Closing.Once.ObjectCold
+public import CertiLean.Simulation.Concrete.Body.Once.ColdRun
+public import CertiLean.Simulation.Concrete.Cases.Tree
 
 /-!
 # Object initializers that read once cells
@@ -83,6 +86,8 @@ and initializer:
   initializer is a body of constructors and reads of its own cells whose object claim holds at
   depth `depth`: the claims of the initializers at one depth give the claim one depth up.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

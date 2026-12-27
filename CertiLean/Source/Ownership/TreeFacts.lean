@@ -4,11 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Call
-import CertiLean.Source.Ownership.JumpBacked
-import CertiLean.Runtime.Ownership.SelectAlt
-import CertiLean.Source.Ownership.Tree
-import CertiLean.Source.Ownership.Typed
+module
+
+public import CertiLean.Runtime.Ownership.SelectAlt
+public import CertiLean.Source.Ownership.Call
+public import CertiLean.Source.Ownership.JumpBacked
+public import CertiLean.Source.Ownership.Tree
+public import CertiLean.Source.Ownership.Typed
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Facts for the tree lift with the value invariant
@@ -35,6 +39,8 @@ a record to one with the same `definite`. `get?_refineAlt_of_ne`: `refineAlt` ke
 every variable other than the scrutinee; `get?_cons_of_name_ne`: so does a record pushed for a
 variable of another name; `get?_forgetSlots`: `forgetSlots` drops only the slot of each record.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

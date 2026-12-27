@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Nat.Closing
-import CertiLean.Contract.Rows.DivExactCheck
+
+module
+
+public import CertiLean.Contract.Rows.DivExactCheck
+public import CertiLean.Tactic.Certify.Nat.Closing
 
 /-!
 # The claim of a body with calls of the exact quotients
@@ -50,6 +53,8 @@ its lowered body (`Tactic.Header.DivExact.lp64Function`) and the dependencies of
 Every program, every module, every input, every entry world and every entry heap that meet the
 premises: the theorems are not about one example.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Int.ArithModule
-import CertiLean.Contract.OnceModule
+module
+
+public import CertiLean.Contract.OnceModule
+public import CertiLean.Contract.Rows.Int.ArithModule
 
 /-!
 # The contract module route with once reads and the `Int` arithmetic of `lean.h`
@@ -30,6 +32,8 @@ joins them, for every module, every selection of kinds and every table of once c
   (`ContractOnceModuleCallRefinesOver (IntArithRun.extend base)`);
   `intArithOnceModuleCallRefines_linked` is it at `dispatcher`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

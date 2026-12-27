@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Entry
-import CertiLean.Simulation.Concrete.Data.Unbox
+
+module
+
+public import CertiLean.EndToEnd.Entry
+public import CertiLean.Simulation.Concrete.Data.Unbox
 
 /-!
 # The `int (void)` entry that calls a function and returns an expression, and the field entry
@@ -39,6 +42,8 @@ inline, with no external call).
 `wrapOf`, field `0`, at every runtime interface with
 `GeneratedRuntime.IncludesOn WrapOf.CalledExternal`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.EntryPointClight
 

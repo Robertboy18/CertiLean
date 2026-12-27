@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.Wrapper
-import CertiLean.EndToEnd.Closing.Typed
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Wrapper
+public import CertiLean.EndToEnd.Closing.Typed
 
 /-!
 # The typed claims of the counted shaped route
@@ -26,6 +28,8 @@ Proof scope: (1) under `CountsReady` of the entry (the counted run starts from a
 with `CountsReady 0`) at a type context that gives every parameter with a shape the layouts of
 all the constructors of its inductive type.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

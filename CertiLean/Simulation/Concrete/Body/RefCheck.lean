@@ -1,10 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
-import CertiLean.Source.Claim.RefCall
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
+public import CertiLean.Source.Claim.RefCall
 
 /-! # Result types of reference operations -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model.RefOp
 

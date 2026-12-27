@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.Call
-import CertiLean.EndToEnd.Body.Profile
+module
+
+public import CertiLean.EndToEnd.Body.Profile
+public import CertiLean.Simulation.Concrete.Body.Covered.Call
 
 /-!
 # The covered facts of the header profile
@@ -20,6 +22,8 @@ functions and table of global arities:
   the checked program of the header and its data runtime (`CoveredModule.of_profile` at that
   profile).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

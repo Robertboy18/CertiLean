@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Closure.Release
-import CertiLean.Simulation.Concrete.Data.DropPass
-import CertiLean.Simulation.Concrete.Data.AtBlocks
+module
+
+public import CertiLean.Simulation.Concrete.Closure.Release
+public import CertiLean.Simulation.Concrete.Data.AtBlocks
+public import CertiLean.Simulation.Concrete.Data.DropPass
 
 /-!
 # The release cascade of `lean_del_core`
@@ -67,6 +69,8 @@ generated function where the source release ends and its objects are `ReleaseKin
 `RefCountRuntimeLayer.ColdRelease` of the reference-count runtime layer, a model of the loop of
 Lean 4.37 `object.cpp`; the C++ implementation itself is not verified.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

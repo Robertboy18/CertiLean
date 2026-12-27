@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Nat.Compare
-import CertiLean.Runtime.Concrete.ClosureBlock
-import CertiLean.Simulation.Concrete.Heap.Counts
-import CertiLean.Simulation.Contract.Increment
-import CertiLean.Contract.Counted.Closing
+
+module
+
+public import CertiLean.Contract.Counted.Closing
+public import CertiLean.Contract.Nat.Compare
+public import CertiLean.Runtime.Concrete.ClosureBlock
+public import CertiLean.Simulation.Concrete.Heap.Counts
+public import CertiLean.Simulation.Contract.Increment
 
 /-!
 # The comparisons under the invariant of the closure runs
@@ -32,6 +35,8 @@ comparisons among them, refine over the module's contract function map under the
 headroom 0, the closure heap relation and the premises `MpzTied ghost entry :: extra`
 (`CalleeEntryReady.countedPrimitivesRefineAt_of` at that invariant).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison
 

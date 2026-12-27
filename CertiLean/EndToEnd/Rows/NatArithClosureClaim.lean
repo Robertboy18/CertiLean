@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Contracts
-import CertiLean.Contract.Rows.Nat.ArithClosing
-import CertiLean.Contract.Rows.Nat.ArithClosure
+
+module
+
+public import CertiLean.Contract.Rows.Nat.ArithClosing
+public import CertiLean.Contract.Rows.Nat.ArithClosure
+public import CertiLean.EndToEnd.Closing.Closure.Contracts
 
 /-!
 # The module claim of a closure body with contract calls and `Nat.sub` at the inline-closure header
@@ -32,6 +35,8 @@ below those of the contract layer, and its contract map also sends `Nat.sub` to 
 Every statement holds for every input, every contract selection that slices the program and every
 program with the slice of `Nat.sub`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

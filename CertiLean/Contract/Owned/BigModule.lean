@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Owned.BigCheck
-import CertiLean.Contract.Counted.DropsModule
+module
+
+public import CertiLean.Contract.Counted.DropsModule
+public import CertiLean.Contract.Owned.BigCheck
 
 /-!
 # Runs of owned locals beside big numbers that call a module with checked drops
@@ -35,6 +37,8 @@ takes its calls of `P` from a refinement of the closed calls of `P` from their p
 
 All hold for every program and every source primitives.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

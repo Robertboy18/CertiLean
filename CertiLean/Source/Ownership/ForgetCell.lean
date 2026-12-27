@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.NoSwitch
+
+module
+
+public import CertiLean.Source.Ownership.NoSwitch
 
 /-!
 # The checker state without the facts about a reused cell
@@ -22,6 +25,8 @@ the facts that the stores of the fast arm can make false (`State.forgetCell`,
   or its variable (for the field and slot facts, the origin of the fact) is the origin of another
   token (`PendingOrigin`, `mayReadCell_of_kind`, `pending_of_mayReadCellAt`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

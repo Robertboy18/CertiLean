@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Data
+module
+
+public import CertiLean.Runtime.Header.Data
 
 /-!
 # Clight1 executions of the reference-count helpers
@@ -34,6 +36,8 @@ This module proves:
   nonzero, then the external `lean_dec_ref_cold(o)`). The cold path takes the
   external function and its transition as fields and fixes no contract for it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount
 

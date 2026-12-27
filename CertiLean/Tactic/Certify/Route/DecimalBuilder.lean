@@ -2,8 +2,11 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.OrderedBuilder
-import CertiLean.Tactic.Certify.Route.Decimal
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.OrderedBuilder
+public import CertiLean.Tactic.Certify.Route.Decimal
 
 /-! # Closures that initializers build after a decimal constant
 
@@ -11,6 +14,8 @@ The initializer of a decimal constant reads the bytes of a string global, so it 
 initial memory. It allocates one number and no closure (`DecimalStart` holds at every code map), so
 the later initializers can build closures at the code pointers of the program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Run
-import CertiLean.Contract.RunsBeside
-import CertiLean.Simulation.Concrete.Call.External
-import CertiLean.Simulation.Concrete.Heap.NewObject
-import CertiLean.Simulation.Concrete.HeapImage
-import CertiLean.Simulation.Concrete.Layers.CountedIncrement
+
+module
+
+public import CertiLean.Contract.Counted.Run
+public import CertiLean.Contract.RunsBeside
+public import CertiLean.Simulation.Concrete.Call.External
+public import CertiLean.Simulation.Concrete.Heap.NewObject
+public import CertiLean.Simulation.Concrete.HeapImage
+public import CertiLean.Simulation.Concrete.Layers.CountedIncrement
 
 /-!
 # The parts of a call of the runtime
@@ -43,6 +46,8 @@ and the memory with the law that it needs, and lets them be composed.
 
 All results hold for every program, runtime, world, source state, memory and tie.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

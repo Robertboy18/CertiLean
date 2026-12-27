@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Module
-import CertiLean.EndToEnd.Closing.Shaped
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Module
+public import CertiLean.EndToEnd.Closing.Shaped
 
 /-!
 # The module claim of a body that applies closures, at the inline-closure header
@@ -25,6 +28,8 @@ over the checked program `input.headerProgram inline` and the data runtime layer
 
 The results hold for every input of the line route evaluated with that header. Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

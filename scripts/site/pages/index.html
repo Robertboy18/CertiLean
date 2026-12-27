@@ -1,30 +1,55 @@
-<section class="hero">
+<section class="hero" aria-labelledby="title">
+<div class="lead">
 <p class="byline">Robert Joseph George · Caltech</p>
-<h1>CertiLean</h1>
+<h1 id="title">CertiLean</h1>
 <p class="sub">Verifying Lean’s compiler in Lean</p>
 <p id="kernels">Our goal is to certify any Lean program, from the source you wrote down to the machine code that runs.</p>
-<p><strong>CertiLean checks the C emitted by Lean’s own compiler, one function at a time.</strong> For supported functions we can prove that the compiled call returns the Lean result on every represented input. For selected calls the proof reaches <a href="assembly.html">x86-64 assembly</a>.</p>
-<div class="buttons"><a class="btn primary" href="start.html">Check a function</a><a class="btn" href="names-A.html">Find a result</a><a class="btn" href="#what-does-certified_decide-prove">Try certified_decide</a></div>
+<p>Today you can ask Lean to check the C its own compiler emits for a function. You get a theorem you can use in another proof, or a reason the check stopped.</p>
+<div class="buttons"><a class="btn primary" href="start.html">Use it in your project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/">View on GitHub</a></div>
+<p class="sample-links">More examples · <a href="start.html#retry">HTTP retries</a> · <a href="start.html#float">FloatLib</a></p>
+</div>
+<figure class="demo">
+<figcaption>CheckBytes.lean</figcaption>
+{{example:CheckBytes.lean}}
+<p><strong>Lean source → C</strong> For every byte, this UTF-8 test terminates and returns the same Boolean in our C model as in Lean.</p>
+<a href="start.html#use-proof">Use the proof for <code>0x80</code> →</a>
+</figure>
 </section>
 
-<section class="coverage" id="census" aria-label="Init and Std coverage">
-<div class="score"><strong>{{num:green}}</strong><span>of {{num:names}} green</span></div>
-<div><p>In <a href="progress.html">Init and Std</a>, green means Lean checked the reported claim under its runtime, memory and callback conditions. Some claims start at the compiler’s final intermediate code.</p>
-<p>Across green and assumed results, <strong>{{num:level3}}</strong> have a <a href="#proofs">Lean source → C proof</a>. The census measures revision {{block:census}}. Assembly results are separate.</p></div>
+<section class="applications" aria-labelledby="now">
+<h2 id="now">What can I do with CertiLean today?</h2>
+<div class="tasks">
+<article>
+<h3><a href="start.html#module">Check a module</a></h3>
+<p class="result">{{num:green}} <span>of {{num:names}}</span></p>
+<p>eligible functions in <a href="#census">Init and Std</a> are green. See what callers must guarantee and what blocks the rest.</p>
+</article>
+<article>
+<h3><a href="source.html">Find a source proof</a></h3>
+<p class="result">{{num:green_source}}</p>
+<p>green results connect C to the Lean definition. Other proofs can start <a href="#proofs">after optimization</a>.</p>
+</article>
+<article>
+<h3><a href="#what-does-certified_decide-prove">Replace <code>native_decide</code></a></h3>
+<p class="result">{{num:src:replaced}} <span>of {{num:src:uses}}</span></p>
+<p>sampled uses had every goal proved by Lean without trusting a native result. See the <a href="#plot-replacement">project breakdown</a>.</p>
+</article>
+</div>
+<p class="source-note">Init and Std at {{block:census}} · <a href="{{blob:audit/decide/native/results.md}}">Decision benchmark and revisions</a></p>
 </section>
-<details class="more"><summary>Breakdown by proof conditions</summary>
-{{block:stats}}
-<p><a href="how.html#verdicts">How to read the results</a> · <a href="progress.html#graph">See module dependencies</a></p>
-</details>
+
+<div class="reading">
 
 <h2 id="example">What does <code>x + 1</code> compile to?</h2>
 <p>Take the largest <code>UInt32</code>, <code>4294967295</code>. Adding one in Lean gives zero. The C that Lean emits calls a helper in <code>lean.h</code>. Does that call wrap around in exactly the same way?</p>
-<div class="tabs"><input type="radio" name="ex" id="ex-1" checked><input type="radio" name="ex" id="ex-2"><input type="radio" name="ex" id="ex-3"><input type="radio" name="ex" id="ex-4"><div class="labels"><label for="ex-1" class="l1">Lean</label><label for="ex-2" class="l2">LCNF</label><label for="ex-3" class="l3">C</label><label for="ex-4" class="l4">Theorem</label></div><div class="panels"><div class="panel p1"><div class="code"><pre><code><span class="kw">import</span> CertiLean
+<div class="tabs" role="group" aria-label="Stages of the addOne example"><input type="radio" name="ex" id="ex-1" checked><input type="radio" name="ex" id="ex-2"><input type="radio" name="ex" id="ex-3"><input type="radio" name="ex" id="ex-4"><div class="labels"><label for="ex-1" class="l1">Lean</label><label for="ex-2" class="l2">LCNF</label><label for="ex-3" class="l3">C</label><label for="ex-4" class="l4">Theorem</label></div><div class="panels"><div class="panel p1"><div class="code"><pre><code><span class="kw">import</span> CertiLean
 
 <span class="kw">def</span> addOne (x : UInt32) : UInt32 := x + <span class="nu">1</span>
 
-certilean addOne</code></pre></div>
-<p class="say"><code>certilean addOne</code> generates a theorem about the compiled function. See the <a href="{{blob:tests/CertiLeanTest/Certify/Calls.lean}}">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
+certilean addOne
+#check addOne.certified.total</code></pre></div>
+<p class="say"><code>certilean addOne
+#check addOne.certified.total</code> generates a theorem about the compiled function. See the <a href="{{blob:tests/CertiLeanTest/Certify/Calls.lean}}">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
   <span class="kw">let</span> _x.1 := <span class="nu">1</span>;
   <span class="kw">let</span> _x.2 := UInt32.add x _x.1;
   <span class="kw">return</span> _x.2</code></pre></div><p class="say">Impure LCNF is the last intermediate form before C. Here it makes the call to <code>UInt32.add</code> explicit.</p></div><div class="panel p3"><div class="code"><pre><code><span class="kw">LEAN_EXPORT</span> <span class="kw">uint32_t</span> l_addOne(<span class="kw">uint32_t</span> v_x_1_){
@@ -35,7 +60,9 @@ v___x_2_ = <span class="nu">1</span>;
 v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <span class="kw">return</span> v___x_3_;
 }
-}</code></pre></div><p class="say">The addition becomes a call to <code>lean_uint32_add</code>, a helper defined in <code>lean.h</code>. The proof has to account for what that helper does, including wraparound.</p></div><div class="panel p4"><div class="code"><pre><code><span class="kw">example</span> (runtime : CompCert.V318.Concrete.Runtime.Interface) :
+}</code></pre></div><p class="say">The addition becomes a call to <code>lean_uint32_add</code>, a helper defined in <code>lean.h</code>. The proof has to account for what that helper does, including wraparound.</p></div><div class="panel p4"><div class="code"><pre><code><span class="kw">open</span> CertiLean CertiLean.Source.Claim CertiLean.EndToEnd
+
+<span class="kw">example</span> (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect
       (clightSystem addOne.certified.program runtime addOne.certified.function)
       (clightCallInputs addOne.certified.program runtime <span class="kw">fun</span> a : UInt32 =&gt;
@@ -59,6 +86,18 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <p><strong>Lean source → assembly</strong> goes further for selected calls. For <a href="assembly.html"><code>identity 7</code></a>, the only behavior in the x86-64 model is to terminate with an empty trace and return <code>7</code>. Assembling and linking the binary are still outside that proof.</p>
 </figure>
 
+<section id="census" aria-labelledby="init-std">
+<h2 id="init-std">How far does it get on Init and Std?</h2>
+<p>Green means Lean checked the reported claim under its stated conditions. The dark segment shows the green claims that establish total correctness against the Lean definition. Each row counts functions once.</p>
+{{block:coverage}}
+<p>Of the {{num:names}} eligible names, {{pct:green/names}} are green.{{block:pending}} The <a href="never.html">{{num:never}} excluded names</a> have no declaration or no code of their own. The chart shows the largest areas by number of eligible names. The <a href="progress.html#areas">full table</a> lists each area.</p>
+<details class="more"><summary>See all verdicts and conditions at {{block:census}}</summary>
+{{block:stats}}
+<p><a href="how.html#verdicts">How to read the results</a> · <a href="progress.html#graph">See module dependencies</a> · <a href="census.tsv">Download the table</a></p>
+</details>
+<div class="buttons"><a class="btn primary" href="source.html">Browse source proofs</a><a class="btn" href="names-A.html">Find a function</a><a class="btn" href="progress.html">All results</a></div>
+</section>
+
 <section id="applications">
 <h2 id="what-does-certified_decide-prove">Can I replace <code>native_decide</code>?</h2>
 <p>Try changing the tactic name. With <code>native_decide</code>, Lean accepts the result of a compiled run as an axiom. With <code>certified_decide</code>, Lean’s kernel checks a proof of the proposition.</p>
@@ -66,24 +105,24 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 
 <span class="kw">example</span> : (4294967295 : UInt32) + 1 = 0 := <span class="kw">by</span>
   certified_decide</code></pre></div>
-<p>The kernel can evaluate this example directly. The tactic can also use symbolic evaluation or rewriting. If those fail, it tries to certify the compiled decision. Use <code>certified_decide +fast</code> to skip that last step.</p>
-<div class="coverage">
-<div class="score"><strong>{{num:src:proved}}</strong><span>of {{num:src:eligible}} goals proved</span></div>
-<div><p>We tried {{num:src:public}} public goals accepted by <code>native_decide</code>. The benchmark excludes false Lean statements and goals for which partial or opaque operations leave us without a known proof.</p>
-<p>At <strong>{{num:src:replaced}} of {{num:src:uses}} uses</strong> of <code>native_decide</code>, the default tactic proved every sampled goal at that location. This count includes locations with excluded goals.</p></div>
-</div>
-<div class="buttons"><a class="btn primary" href="{{blob:audit/decide/native/results.md}}#replacement-by-project">Results by project</a><a class="btn" href="{{blob:audit/decide/native/results.md}}">Runs and timings</a><a class="btn" href="{{blob:audit/comparator/README.md}}">Check with Comparator</a></div>
+<p>The kernel can evaluate this example directly. The tactic can also use symbolic evaluation or rewriting. If those fail, it tries to certify the compiled decision. Use <code>certified_decide +fast</code> to skip the C step.</p>
+<h3>How often did it find a proof?</h3>
+<p>In {{num:src:public}} public goals accepted by <code>native_decide</code>, we found both false statements and computations with partial or opaque operations for which we know of no proof. After <a href="{{blob:audit/decide/native/results.md}}#goals-that-do-not-count">setting those aside</a>, the default tactic proved <strong>{{num:src:proved}} of {{num:src:eligible}} eligible goals</strong>.</p>
+{{block:goals}}
+<p>The default and <code>+fast</code> runs measured revision <code>5e4f218745</code>. All the default proofs succeeded in Lean. In a separate run on earlier code, forcing the C route with <code>(share := 0)</code> proved {{num:src:compiled}} of the eligible goals.</p>
+<h3>What if a single use has several goals?</h3>
+<p>We count a use as replaced only when every sampled goal there passes. That happened at <strong>{{num:src:replaced}} of {{num:src:uses}} sampled uses</strong>. This time the denominator includes locations with excluded goals. These samples come from selected files in each project.</p>
 {{block:replacement}}
+<div class="buttons"><a class="btn primary" href="{{blob:audit/decide/native/results.md}}#replacement-by-project">Results by project</a><a class="btn" href="{{blob:audit/decide/native/results.md}}#every-goal">Every goal</a><a class="btn" href="{{blob:audit/comparator/README.md}}">Check with Comparator</a></div>
 <h3>How much does checking the proof cost?</h3>
 <p>On the same {{num:src:timed}} public goals solved by all three tactics, median CPU time was <strong>{{num:src:native_ms}} ms</strong> for <code>native_decide</code>, <strong>{{num:src:default_ms}} ms</strong> for <code>certified_decide</code> and <strong>{{num:src:fast_ms}} ms</strong> with <code>+fast</code>. These times include the tactic and kernel check. They exclude imports and <a href="{{blob:audit/decide/native/results.md}}#cost">failed attempts</a>.</p>
-<p class="source-note">The default and <code>+fast</code> runs measured revision <code>5e4f218745</code>. The default succeeded entirely through Lean proofs. In a separate run on earlier code, forcing the C route with <code>(share := 0)</code> proved {{num:src:compiled}} of the eligible goals.</p>
 {{block:timing}}
-<details><summary>How fast was the newer build?</summary>
+<h3>Elapsed time by proof route</h3>
+{{block:paired}}
 <p>In a <a href="{{blob:audit/decide/native/paired.md}}">separate timing run</a>, both certified modes proved {{num:src:paired_solved}} of {{num:src:paired_total}} public goals, including {{num:src:heldout_solved}} of {{num:src:heldout_total}} held-out goals. These goals use only standard library imports and come from files also used during development. Each proof stayed within Lean’s three standard axioms.</p>
 <p>Across the sample, median elapsed time was {{num:src:paired_native}} ms for <code>native_decide</code>, {{num:src:paired_default}} ms for <code>certified_decide</code> and {{num:src:paired_fast}} ms with <code>+fast</code>. The proofs used direct evaluation, symbolic evaluation or rewriting.</p>
-<p>Median elapsed time per held-out goal was {{num:src:heldout_native}} ms for <code>native_decide</code>, {{num:src:heldout_default}} ms for <code>certified_decide</code> and {{num:src:heldout_fast}} ms with <code>+fast</code>. These times include proof checking and exclude imports. The larger benchmark above measures CPU time on a different processor.</p>
+<p>Median elapsed time per held-out goal was {{num:src:heldout_native}} ms for <code>native_decide</code>, {{num:src:heldout_default}} ms for <code>certified_decide</code> and {{num:src:heldout_fast}} ms with <code>+fast</code>. These times include proof checking and exclude imports. The larger benchmark above measures CPU time on a different sample.</p>
 <p>Both certified modes stopped on the separate JSON controls. Parsing and pretty-printing reach partial definitions that the kernel cannot unfold. <a href="{{blob:audit/decide/native/results.md}}#every-goal">Look up a goal in the full benchmark</a>.</p>
-</details>
 </section>
 
 <h2>Where does this lead?</h2>
@@ -97,3 +136,4 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <li><strong>Today</strong><div><a href="compare.html">LeanExe</a> compiles a first-order subset of Lean to WebAssembly with correctness proofs. Our goal is to verify the compiler that ships with Lean. We’re starting with the C it emits and working back toward the source.</div></li>
 </ol>
 </details>
+</div>

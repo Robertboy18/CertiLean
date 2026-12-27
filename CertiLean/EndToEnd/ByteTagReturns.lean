@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Returns
-import CertiLean.ToClight.Header.Inline.LP64ByteTag
+module
+
+public import CertiLean.EndToEnd.Returns
+public import CertiLean.ToClight.Header.Inline.LP64ByteTag
 
 /-! # Return value of the 64-bit byte-tag caller
 
@@ -16,6 +18,8 @@ program with distinct definition names that contains every entry of
 with `(encode value).toNat = index value`, the call on the byte `encode value` returns the tagged
 word of `index value`, at every runtime interface, memory and continuation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

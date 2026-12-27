@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Release
-import CertiLean.Simulation.Cases.Relation
-import CertiLean.Simulation.Jump.Erased
+module
+
+public import CertiLean.Runtime.Release
+public import CertiLean.Simulation.Cases.Relation
+public import CertiLean.Simulation.Jump.Erased
 
 /-!
 # The runtime refinement
@@ -26,6 +28,8 @@ source `unreachable` to the Clight state that calls the external
 `lean_internal_panic_unreachable` with no arguments. That runtime function is declared
 noreturn, so the relation only claims that the call is reached.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

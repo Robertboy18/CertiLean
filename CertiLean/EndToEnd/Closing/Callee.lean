@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Object
-import CertiLean.Simulation.Concrete.Body.Callee
-import CertiLean.Simulation.Concrete.Call.ExternLink
+module
+
+public import CertiLean.EndToEnd.Closing.Object
+public import CertiLean.Simulation.Concrete.Body.Callee
+public import CertiLean.Simulation.Concrete.Call.ExternLink
 
 /-!
 # The validator route of the closing theorem
@@ -51,6 +53,8 @@ the call simulation (`bodiesRefine_of_moduleCallees`).
   (`EndToEnd.ModuleCallRefines` is `ModuleCallRefinesAt` there), and
   `Closing.Input.CalleeReady.callRefines_linked` is that for an input whose `calleeCheck` holds.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

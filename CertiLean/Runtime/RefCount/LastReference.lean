@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import CertiLean.Runtime.Literal
 public import CertiLean.Runtime.RefCount.ReleaseReady
-
-@[expose] public section
 
 /-!
 # The decrement of the last reference
@@ -64,6 +63,8 @@ takes such a `dec` keeps afterwards:
 These are statements of the runtime model, proved for all programs and heaps; the simulation of
 the emitted C call `lean_dec_ref` at the last reference is in `Heap/Counted/DecCascade.lean`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

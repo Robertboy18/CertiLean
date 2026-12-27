@@ -4,14 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.JoinsFacts
-import CertiLean.Simulation.Concrete.Body.HolderReadsCheck
-import CertiLean.Simulation.Concrete.Body.HolderScalarReadsCheck
-import CertiLean.Simulation.Concrete.Body.ResetChainCheck
-import CertiLean.Simulation.Concrete.Body.ResetCallsCheck
-import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
-import CertiLean.Simulation.Concrete.Cases.Check
-import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoins
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.JoinsFacts
+public import CertiLean.Simulation.Concrete.Body.HolderReadsCheck
+public import CertiLean.Simulation.Concrete.Body.HolderScalarReadsCheck
+public import CertiLean.Simulation.Concrete.Body.ResetCallsCheck
+public import CertiLean.Simulation.Concrete.Body.ResetChainCheck
+public import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
+public import CertiLean.Simulation.Concrete.Cases.Check
+public import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoins
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The functions of the check of a covered body whose object `cases` arms declare reset blocks
@@ -26,6 +30,8 @@ that the soundness proofs use (`resetLets_sound`, `allocatingCtorLet_sound`,
 `Body.CoveredJoinsCheck` describes the shape the check accepts and proves it sound for every
 program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

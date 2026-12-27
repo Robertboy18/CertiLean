@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Assemble
-import CertiLean.Runtime.Header.Inline.LinkedByteTag
-import CertiLean.Base.LoweringCases
+module
+
+public import CertiLean.Base.LoweringCases
+public import CertiLean.Program.Assemble
+public import CertiLean.Runtime.Header.Inline.LinkedByteTag
 
 /-!
 # Assembling the original immediate-object header
@@ -26,6 +28,8 @@ define at the same Clight type (`Program.HeaderBoundary.withoutDefined`). The wr
   then every entry of `ByteTagCaller.required context ids` (the box, the wrapper and the five
   additions) is a definition of the assembled program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OriginalImmediateHeader
 

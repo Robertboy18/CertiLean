@@ -2,15 +2,20 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Runtime.Literal
-import CertiLean.Contract.RunsBeside
-import CertiLean.Simulation.Claim.Fresh
+
+module
+
+public import CertiLean.Contract.RunsBeside
+public import CertiLean.Runtime.Literal
+public import CertiLean.Simulation.Claim.Fresh
 
 /-! # Reserving room for a string write
 
 Sizes include the terminating NUL. A capacity describes the data area alone.
 The old block is still live during the copy, even when the caller owns it exclusively.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

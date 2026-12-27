@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Relation
-import CertiLean.Simulation.SelfTail.Buffered
-import CertiLean.Simulation.SelfTail.Direct
+module
+
+public import CertiLean.Simulation.Relation
+public import CertiLean.Simulation.SelfTail.Buffered
+public import CertiLean.Simulation.SelfTail.Direct
 
 /-!
 # The self-tail-call edge
@@ -14,6 +16,8 @@ import CertiLean.Simulation.SelfTail.Direct
 Self tail calls emitted as parameter copies and a jump to the function start, in
 the direct and filtered forms.
 -/
+
+@[expose] public section
 
 /-!
 ## Direct self-tail execution

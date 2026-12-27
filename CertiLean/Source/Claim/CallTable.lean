@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Model
+module
+
+public import CertiLean.Source.Model
 
 /-!
 # Tables of standard externs outside the primitives
@@ -31,6 +33,8 @@ Some standard externs have no `Source.Model.Prim` step: their names are outside
 
 Proof scope: none by itself.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

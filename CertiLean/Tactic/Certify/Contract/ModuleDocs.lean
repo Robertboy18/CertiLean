@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Rows.Contract
+
+module
+
+public import CertiLean.Tactic.Rows.Contract
 
 /-!
 # The docstrings of the contract module route
@@ -13,6 +16,8 @@ to the theorems it adds: the body facts of the members (`bodyReadyDoc`, `tailBod
 `tailMemberBodyReadyDoc`), the claims (`refinesDoc`, `arrayRefinesDoc`) and the claim at the
 initial memory (`initialDoc`). They are strings only; nothing is proved here.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.ContractModule
 

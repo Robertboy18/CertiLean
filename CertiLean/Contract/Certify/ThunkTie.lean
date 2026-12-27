@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Certify.StringCall
-import CertiLean.Simulation.Concrete.Body.Ground
+
+module
+
+public import CertiLean.Contract.Certify.StringCall
+public import CertiLean.Simulation.Concrete.Body.Ground
 
 /-!
 # The thunk tie
@@ -26,6 +29,8 @@ block of its address, a word related to its value.
 * `ThunkTie.initialSourceOf`, `ThunkTie.initialSource`: the source states of static objects with
   no forced thunk satisfy the tie in every world and memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ThunkCall
 

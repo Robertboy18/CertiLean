@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.NameBytes
-import CertiLean.EmitC.Mangle
-import CertiLean.EmitC.Surface
-import CertiLean.Impure.Ready
-import CertiLean.Base.LoweringCases
-import Lean.Compiler.LCNF.SimpleGroundExpr
+module
+
+public import CertiLean.Base.LoweringCases
+public import CertiLean.EmitC.Mangle
+public import CertiLean.EmitC.NameBytes
+public import CertiLean.EmitC.Surface
+public import CertiLean.Impure.Ready
+public import Lean.Compiler.LCNF.SimpleGroundExpr
 
 /-!
 # The transparent C emitter: contexts, names, types, calls and literals
@@ -23,6 +25,8 @@ prototypes, literals and locals (`Context.local`, `Context.objectLocal`), argume
 offsets, constructor allocation, function references (`requireFunction`), argument filtering and
 the binder assignment. `Direct.Body` and `Direct.Ground` build on it.
 -/
+
+@[expose] public section
 
 /-!
 ### Direct construction of surface C from impure LCNF

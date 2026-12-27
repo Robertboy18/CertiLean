@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.NestedRuns
-import CertiLean.Simulation.Concrete.Layers.ClosureDepth
+
+module
+
+public import CertiLean.EndToEnd.Closing.NestedRuns
+public import CertiLean.Simulation.Concrete.Layers.ClosureDepth
 
 /-!
 # The calls of the closures that a module builds, from the certificates of its members
@@ -33,6 +36,8 @@ The derivation is by induction on the depth of the nesting of closure calls:
 
 The results hold for every program, base runtime with one trace, module and depth. Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Union
-import CertiLean.Simulation.Concrete.WordProgram
+module
+
+public import CertiLean.EndToEnd.Union
+public import CertiLean.Simulation.Concrete.WordProgram
+
+import all CertiLean.EndToEnd.Config
 
 /-!
 # A C file together with `lean_uint64_to_nat`
@@ -26,6 +30,8 @@ is about this program.
   has them (`Input.DefinesWords.within`), and it is a program in which the literals run
   (`Input.DefinesWords.boundary`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

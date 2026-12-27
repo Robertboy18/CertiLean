@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Calls
-import CertiLean.Contract.Rows.Nat.ArithClosing
+module
+
+public meta import CertiLean.Contract.Rows.Nat.ArithClosing
+public meta import CertiLean.Contract.Rows.Nat.ArithRun
+
+public import CertiLean.Contract.Rows.Nat.ArithClosing
+public import CertiLean.Tactic.Certify.Calls
 
 /-!
 # The Nat arithmetic calls of the contract route
@@ -24,6 +29,8 @@ takes a body whose holes call these operations: `natArithNode?` finds the lowere
 (`natArithNames`), and `natArithSelection` gives the list of the selected kinds with the proof
 that each has its slice.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Calls
 

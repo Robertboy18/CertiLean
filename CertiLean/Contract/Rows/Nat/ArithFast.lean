@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Nat.Arith
-import CertiLean.Contract.Rows.Nat.Add
-import CertiLean.Contract.Rows.Nat.Sub
+module
+
+public import CertiLean.Contract.Nat.Arith
+public import CertiLean.Contract.Rows.Nat.Add
+public import CertiLean.Contract.Rows.Nat.Sub
 
 /-!
 # The Clight bodies of `lean_nat_add` and `lean_nat_sub` on the fast path of `NatArith.Inline`
@@ -32,6 +34,8 @@ memory there exists a final memory preserving its existing blocks such that, for
 continuation, some finite execution returns the stated value to `continuation.callContinuation`
 in that final memory. Nothing is said about the other executions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatArithFast
 

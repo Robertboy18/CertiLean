@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
 
 /-!
 # Indexed block updates
@@ -12,6 +14,8 @@ import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
 A read near the start of a bulk write would traverse one function update per later
 cell. Preserve CompCert's permission query and use a single array for the written range.
 -/
+
+public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

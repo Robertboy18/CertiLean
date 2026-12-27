@@ -14,14 +14,14 @@ Lean definition
                                  with the text of Lean's own emitCForDecls
   -> Clight program              ToClight, with the parts of lean.h it needs (Runtime/Header)
   -> Clight execution            CompCert/V318 (Concrete.clightModel)
-  -> CompCert assembly           in Lean (Asm/), with CompCert's compile equation as a premise
+  -> CompCert assembly           in Lean (packages/Asm/), with CompCert's compile equation as a premise
 ```
 
 Both **compiler IR → C** and **Lean source → C** end at the Clight function in
 `Concrete.clightModel`. The first starts from `Exec`, our semantics of the stored impure LCNF body.
 The second compares the Clight result directly with the Lean definition.
 
-**Lean source → assembly** requires additional evidence. The [assembly package](../Asm/README.md) has two routes to the x86-64 assembly model.
+**Lean source → assembly** requires additional evidence. The [assembly package](../packages/Asm/README.md) has two routes to the x86-64 assembly model.
 `CertiLean.computes` needs a closed Clight `Returns` proof for every encoded input, available for compatible
 Lean source → C claims. `CertiLean.headline` uses the entry check's run of a `main` at fixed arguments
 (`EndToEnd.EntryCheck.check_sound`). Both use Clight agreement (H1, `ClightAgrees`) for closed runs of
@@ -241,7 +241,7 @@ or the runtime.
 The separate assembly bridge needs its own entry,
 compilation and runtime proofs.
 
-The optional `certified_decide +native` ([`CertiLeanAsm.Native`](../Asm/CertiLeanAsm/Native.lean), in the
+The optional `certified_decide +native` ([`CertiLeanAsm.Native`](../packages/Asm/CertiLeanAsm/Native.lean), in the
 assembly package) goes on from the decision function `g` of the run route and its Lean source → C claim.
 `computes_witness` compiles the C entry that calls `g` on the literals of `p` with CompCert4Lean's
 verified compiler: the kernel checks the compile equation `transf_clight_program … = .OK tp` and the
@@ -251,7 +251,7 @@ and links it, and runs the executable once. The printed program exits with statu
 `0` and `41` for `1`, since a run that fails often ends with `1`. At status `41` the axiom
 `<root>.native.observed : Native.Exits image tp 1` records the run: `tp` terminates with a result
 whose low byte is `1`. `image` is the SHA-256 of the executable, and the docstring of the axiom
-gives the SHA-256 of the text. [`Native.of_exits`](../Asm/CertiLeanAsm/Native.lean), proved for
+gives the SHA-256 of the text. [`Native.of_exits`](../packages/Asm/CertiLeanAsm/Native.lean), proved for
 every program and proposition, gives `p` from `computes` and the axiom. At status `40` the tactic
 reports that `p` is false, after the kernel has checked the theorem `<root>.native.refuted :
 Native.Exits image tp 0 → ¬p` for this `p` and the instance that decides it, and the audit has found
@@ -731,7 +731,7 @@ counted array that holds a counted string and at a forced thunk
   without premises. The library's theorems stop at our Clight model. The assembly package's theorems reach the
   assembly for programs without external calls and with an integer result, with the compile equation as a premise.
 - That `ToClight` always produces the same program as CompCert's front end on a whole C file. The
-  [front-end proofs](../Asm/CertiLeanAsm/FrontEnd) check compilation agreement for supported inputs.
+  [front-end proofs](../packages/Asm/CertiLeanAsm/FrontEnd) check compilation agreement for supported inputs.
   CompCert may use other bodies for inline `lean.h` functions or treat them as external.
   A call of a module function before its definition, as in a `mutual` block, is lowered
   with `cc_default`, while CompCert gives it `cc_unproto` and has no step for it.
@@ -825,7 +825,7 @@ Each item is assumed, not proved, by the results above.
   package, and the only axioms they use are `propext`, `Classical.choice` and `Quot.sound`
   (`Tactic.Axioms.defaultAllowed`, checked by `audit/Axioms.lean` for every constant under `CertiLean` in the library
   and in the tests it imports, and in the build of the package by `#assert_axioms` in
-  [`CertiLeanAsm.Axioms`](../Asm/CertiLeanAsm/Axioms.lean), for H1, the headline forms, the `computes` forms and
+  [`CertiLeanAsm.Axioms`](../packages/Asm/CertiLeanAsm/Axioms.lean), for H1, the headline forms, the `computes` forms and
   `computesEvery`). The one exception is a declaration proved by `certified_decide +native`, which also uses the axiom
   of its run (below). A few other tests declare axioms or skip the kernel's check on purpose, to test that certify
   catches them. These checks, and the one of a proof that `certified_decide` finished, take the axioms of an imported
@@ -853,7 +853,7 @@ Each item is assumed, not proved, by the results above.
   Lean port of CompCert 3.17. The library's own theorems still stop at our model.
 - **The lowering to Clight.** `ToClight` stands in for CompCert's front end, and every theorem of the library is about
   its output, so the claim that this program is what the C text means is trusted there. The assembly package also has
-  forms of `headline` and `computes` that start from the C text instead (`Asm/CertiLeanAsm/FrontEnd`): their compile
+  forms of `headline` and `computes` that start from the C text instead (`packages/Asm/CertiLeanAsm/FrontEnd`): their compile
   premise is CompCert's whole compiler from CompCert C, `transf_c_program`, on the program `p` that CertiLean's reader
   and elaboration give from the text, and at every instance the kernel checks that the reader reads the printed text
   back and that CompCert4Lean's `SimplExpr` makes from `p` a program that compiles as ours does. For those forms the
@@ -2019,7 +2019,7 @@ contracts.
   leave the memory of the process, certify's code included, as it is. The plain report states this on its second line
   (`threatModelLine`).
 - **After Clight, for the assembly package.** CompCert4Lean at commit 0aeaf3278af8 with the changes of
-  `Asm/PORTING.md`: its Clight semantics and its x86-64 assembly semantics, taken as what the programs mean.
+  `packages/Asm/PORTING.md`: its Clight semantics and its x86-64 assembly semantics, taken as what the programs mean.
   Lean's kernel checks its proofs, with the three axioms. The compile equation is a premise of the theorems, as in
   CompCert's own. The printing of the assembly, the assembler and the linker are not verified.
 - **One run, for `certified_decide +native`.** Each run with the answer `true` adds one axiom beyond the three, a
@@ -2028,7 +2028,7 @@ contracts.
   the executable with SHA-256 `image` exited with status `41`. The digest is a name for the file and has no part in what
   the axiom says. The printed code that follows `tp` turns a result `0` into the status `40` and `1` into `41`
   (`Native.statusMask`). It is trusted that the executable runs `tp` as the semantics does. Between `tp` and the bytes
-  that run sit the printer `Native.text` (`Asm/CertiLeanAsm/Native/Print.lean`, which expands `Pallocframe`,
+  that run sit the printer `Native.text` (`packages/Asm/CertiLeanAsm/Native/Print.lean`, which expands `Pallocframe`,
   `Pfreeframe`, `Pjmptbl` and `Pjcc2` as CompCert's `Asmexpand` does and prints a trap, `ud2`, for every instruction at
   which the semantics is stuck and for every external function), Lean's compiler for the printer and for the value of
   `tp` that it prints, GNU `as` and `ld -static`, the Linux loader and system call `exit`, and the processor. `as`, `ld`
@@ -2040,9 +2040,9 @@ contracts.
   start and the statuses `0` and `1` are no answer, so they add no axiom. Neither does a run that writes output, that
   takes longer than `certified.timeout` (600 s), or after which the executable has another SHA-256 than before.
 - **The optional packages.** The library and certify use none of these.
-  - [MetaAsm](../MetaAsm/README.md) goes on to the assembly of another Lean port of CompCert. Its theorem takes a proof
+  - [MetaAsm](../packages/MetaAsm/README.md) goes on to the assembly of another Lean port of CompCert. Its theorem takes a proof
     that a C program of that port behaves as the call of the certificate, and the package has no such proof for any
     function.
-  - [Float](../Float/README.md) relates the operations on floats to those of FloatLib. Its hardware part is about a
+  - [Float](../packages/Float/README.md) relates the operations on floats to those of FloatLib. Its hardware part is about a
     model of the scalar SSE instructions with the default settings: rounding to nearest even, masked exceptions, gradual
     underflow and no flushing of inputs. That a processor does what the model says is trusted there.

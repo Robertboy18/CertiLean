@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.DecrementRefinement
-import CertiLean.Runtime.RefCount.KeptFields
-import CertiLean.Simulation.Concrete.Data.GetRc
-import CertiLean.Simulation.Concrete.IsScalar
+module
+
+public import CertiLean.Runtime.DecrementRefinement
+public import CertiLean.Runtime.RefCount.KeptFields
+public import CertiLean.Simulation.Concrete.Data.GetRc
+public import CertiLean.Simulation.Concrete.IsScalar
 
 /-!
 # The non-final `dec x` step on the concrete model
@@ -63,6 +65,8 @@ same state and memory (`LocatedEntryRelation.afterPersistent`, for the persisten
 `RecursiveBasicBlockSimulation.persistentDecrement` extends every recursive simulation of `next`
 to it, given the source step.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount
 

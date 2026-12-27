@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Tracked
-import CertiLean.Simulation.Concrete.Layers.CountedIncrement
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Tracked
+public import CertiLean.Simulation.Concrete.Layers.CountedIncrement
 
 /-!
 # Reference-count increments in recursive generated-body simulations
@@ -65,6 +67,8 @@ is one of `next` at the same state and memory
 `RecursiveBasicBlockSimulation.persistentIncrement` extends every recursive
 simulation of `next` to it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

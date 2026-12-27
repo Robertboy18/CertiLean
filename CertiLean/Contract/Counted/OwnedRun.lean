@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Counted.OwnedReturn
-import CertiLean.Contract.Counted.Drops
+module
+
+public import CertiLean.Contract.Counted.Drops
+public import CertiLean.Contract.Counted.OwnedReturn
 
 /-!
 # The call of a body with checked drops at the owned-locals flow
@@ -29,6 +31,8 @@ run the release cascade, for any object, not only a big number.
 
 It holds for every program, frame, signature and argument list.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

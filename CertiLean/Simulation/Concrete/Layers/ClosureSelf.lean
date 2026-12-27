@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Layers.ClosureDepth
+
+module
+
+public import CertiLean.Simulation.Concrete.Layers.ClosureDepth
 
 /-!
 # A runtime that applies closures in itself
@@ -12,6 +15,8 @@ import CertiLean.Simulation.Concrete.Layers.ClosureDepth
 an application runs one layer below. When the callee runs in `base` itself, the layers add nothing
 (`closureRuntime_eq_self`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

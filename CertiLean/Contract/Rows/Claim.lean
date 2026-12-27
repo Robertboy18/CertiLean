@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim
-import CertiLean.Simulation.Rows.Row
+module
+
+public import CertiLean.Simulation.Rows.Row
+public import CertiLean.Source.Claim
 
 /-!
 # Total correctness for the header functions
@@ -35,6 +37,8 @@ is definitionally `f` applied to the components of its argument (`totalRowStatem
 is the `@[extern]` name of `f`, and that the theorem is not vacuous (`checkNotVacuous` at
 `TotalCorrect`: its hypotheses hold at distinct identifiers). `headerTotalTheorem?` looks one up.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 

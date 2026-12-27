@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Jump.Progress
+module
+
+public import CertiLean.Simulation.Jump.Progress
 
 /-!
 # The direct self-tail call
@@ -18,6 +20,8 @@ by the statement list retained by `filterMapM`; the self-tail edge resources of
 `tailCallPrefix_eq_assignments_of_no_overwrite` shows that on this branch the prefix is
 exactly the assignment list.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 

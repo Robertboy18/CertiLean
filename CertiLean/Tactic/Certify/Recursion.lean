@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Calls
-import CertiLean.Runtime.Header.Inline.CallSiteLoop
+module
+
+public import CertiLean.Runtime.Header.Inline.CallSiteLoop
+public import CertiLean.Tactic.Certify.Calls
 
 /-!
 # The call route of the functions that call themselves in tail position
@@ -35,6 +37,8 @@ whose premises are all among the truth values of the branch and their propositio
 (`branchFacts`, through `of_decide_eq_true` and `of_decide_eq_false`). A structural recursion is
 not covered.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Calls
 

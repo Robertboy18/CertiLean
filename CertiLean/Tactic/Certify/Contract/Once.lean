@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Once
-import CertiLean.Tactic.Rows.Contract
-import CertiLean.Contract.Rows.ArithDigits
+
+module
+
+public import CertiLean.Contract.Rows.ArithDigits
+public import CertiLean.Tactic.Certify.Once
+public import CertiLean.Tactic.Rows.Contract
 
 /-!
 # The contract route at once reads, in `certilean`
@@ -32,6 +35,8 @@ once target.
 persistent increments: when the contract route does not take such a body, it keeps the residual of
 the body validator (G), as a body that fails `ContractLine.check` does.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ContractOnce
 

@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.ErasedExtern
-import CertiLean.Simulation.Concrete.Call.Module
-import CertiLean.Simulation.Concrete.Call.TableCalls
-import CertiLean.Source.Claim.NatCall
+module
+
+public import CertiLean.Simulation.Concrete.Call.ErasedExtern
+public import CertiLean.Simulation.Concrete.Call.Module
+public import CertiLean.Simulation.Concrete.Call.TableCalls
+public import CertiLean.Source.Claim.NatCall
+
+import all CertiLean.Source.Extern
 
 /-!
 # The calls of the exported `Nat` runtime functions refine
@@ -39,6 +43,8 @@ standard extern, a `let` of an `ErasedExternCallLet`, whose definition in the pr
 Proof scope: none by itself. Its instance under the MPZ tie of the contracts of
 `Contract.NatCall.family` is `NatExternal.natCallsRefineAt`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

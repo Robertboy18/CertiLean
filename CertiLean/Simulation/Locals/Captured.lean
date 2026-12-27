@@ -4,10 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Basic
-import CertiLean.Simulation.Block.Locals
-import CertiLean.Simulation.Jump.Relation
-import CertiLean.Simulation.Locals.Reads
+module
+
+public import CertiLean.Runtime.Header.Basic
+public import CertiLean.Simulation.Block.Locals
+public import CertiLean.Simulation.Jump.Relation
+public import CertiLean.Simulation.Locals.Reads
+
+import Std.Data.String.ToNat
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Captured local reads and buffered self-tail temporaries
@@ -35,6 +41,8 @@ with the pinned `lean_object *` type and conversion of its object-typed reads.
 at its parameter types, with the call's argument predicate on the values; the runtime-call
 argument executions of the setter, tag, deletion and decrement calls are this structure.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 
@@ -1555,7 +1563,7 @@ def generatedLocalBindingCertificate
     read.sourceBindingLookup
 
 /-- Forget argument emission while retaining the exact generated-local read. -/
-def toGeneratedLocalRead
+@[no_expose] def toGeneratedLocalRead
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {directContext : Direct.Context}

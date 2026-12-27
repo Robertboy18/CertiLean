@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldJoin
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldNested
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldJoin
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldNested
 
 /-!
 # The covered reset block whose body resets one of its field locals
@@ -43,6 +45,8 @@ isShared x ...                          -- the outer reset switch
 
 It holds for every program, runtime, context, frame, list of locals, list of indices and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

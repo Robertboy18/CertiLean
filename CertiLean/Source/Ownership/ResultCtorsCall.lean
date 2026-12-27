@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Final
-import CertiLean.Source.Ownership.ResultCtorsModel
+module
+
+public import CertiLean.Source.Ownership.Final
+public import CertiLean.Source.Ownership.ResultCtorsModel
 
 /-!
 # The ownership contract of a program from that of its annotation
@@ -24,6 +26,8 @@ program, as every closed call of the program is a closed call of its annotation
   names whose primitive calls are of functions outside it, from the contract at the closed calls
   of its annotation, at every condition on the caller state.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.Runtime

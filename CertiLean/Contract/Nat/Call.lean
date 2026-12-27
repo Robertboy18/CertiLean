@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Nat.Arith
-import CertiLean.Source.Claim.NatCall
+module
+
+public import CertiLean.Contract.Nat.Arith
+public import CertiLean.Source.Claim.NatCall
 
 /-!
 # The exported `Nat` runtime functions under one contract family
@@ -37,6 +39,8 @@ function meets it.
 The row of the family (`contract_family_of` without `called_by`) names, for each member `op`, the
 extern Lean function `op.name` that its C function implements.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

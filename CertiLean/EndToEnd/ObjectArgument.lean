@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.RootEntry
-import CertiLean.EndToEnd.Target
+module
+
+public import CertiLean.EndToEnd.Recording
+public import CertiLean.EndToEnd.Target
+public import CertiLean.Simulation.Concrete.RootEntry
 
 /-!
 # The `Option UInt32` object argument of the end-to-end examples
@@ -17,6 +20,8 @@ module proves once for these examples that `tobj` is an object type that emits
 as `lean_object *`, that the source value has impure type `tobj`, and that the
 Clight value is canonical for `lean_object *`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Runtime.Literal
-import CertiLean.Source.Ownership.Invariant
+
+module
+
+public import CertiLean.Runtime.Literal
+public import CertiLean.Source.Ownership.Invariant
 
 /-! # Termination of the persistence walk
 
@@ -11,6 +14,9 @@ object. The first visit clears the reference count before pushing children.
 A later visit only pops the address. This gives a lexicographic measure on
 the remaining counted addresses and the worklist length.
 -/
+
+@[expose] public section
+
 namespace CertiLean.Runtime
 open CertiLean.Source.Ownership.Invariant
 

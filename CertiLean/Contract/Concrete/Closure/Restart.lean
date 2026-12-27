@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.Simulation.Concrete.Closure.ObjTag
-import CertiLean.Simulation.Concrete.Closure.Return
-import CertiLean.Simulation.Concrete.Jump.Shaped
-import CertiLean.Simulation.Concrete.SelfTail.Counted
+
+module
+
+public import CertiLean.Contract.Counted.Shaped
+public import CertiLean.Simulation.Concrete.Closure.ObjTag
+public import CertiLean.Simulation.Concrete.Closure.Return
+public import CertiLean.Simulation.Concrete.Jump.Shaped
+public import CertiLean.Simulation.Concrete.SelfTail.Counted
 
 /-!
 # The self tail calls of the closure cases
@@ -36,6 +39,8 @@ jump (`CountsReady 0`), which keep the counts in their range (`CountsFit.of_coun
 
 All results hold for every program, runtime, module, primitives, code map and certificate.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

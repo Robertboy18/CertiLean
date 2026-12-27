@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Owned.BigModule
-import CertiLean.Contract.CoveredHeader
+module
+
+public import CertiLean.Contract.CoveredHeader
+public import CertiLean.Contract.Owned.BigModule
 
 /-!
 # The call tests of runs of owned locals beside big numbers
@@ -36,6 +38,8 @@ soundness:
 
 All hold for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

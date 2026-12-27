@@ -4,12 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.Root
-import CertiLeanExamples.EmptyByte.Certificate
-import CertiLeanExamples.SingleParameterRoot
-import CertiLeanExamples.RefinesFrom
-import CertiLean.Simulation.Concrete.Reads.Entry
-import CertiLean.Simulation.Concrete.Root.Section
+module
+
+import all CertiLeanExamples.EmptyByte.Certificate
+import all CertiLeanExamples.RefinesFrom
+import all CertiLeanExamples.SingleParameterRoot
+public import CertiLean.Simulation.Concrete.Data.Root
+public import CertiLeanExamples.EmptyByte.Certificate
+public import CertiLeanExamples.SingleParameterRoot
+public import CertiLeanExamples.RefinesFrom
+public import CertiLean.Simulation.Concrete.Reads.Entry
+public import CertiLean.Simulation.Concrete.Root.Section
 
 /-!
 # End to end: a function out of `Empty`
@@ -44,6 +49,8 @@ Kept while `lake exe certify` proves `emptyByte` only by compiler IR → C refin
 evidence that an unreachable body reaches the call of
 `lean_internal_panic_unreachable`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.EmptyByte
 

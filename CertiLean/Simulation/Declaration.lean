@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Derivation
-import CertiLean.Simulation.Entry.Exec
-import CertiLean.Program.Certificate
+module
+
+public import CertiLean.Program.Certificate
+public import CertiLean.Simulation.Block.Derivation
+public import CertiLean.Simulation.Entry.Exec
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Whole-declaration simulation
@@ -14,6 +18,8 @@ import CertiLean.Program.Certificate
 A recursive simulation of an impure LCNF body connected to the `_start` body of the
 generated function, and then to its occurrence in the assembled program.
 -/
+
+@[expose] public section
 
 /-!
 ## Global resolution of an assembled function

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Runtime.Includes
+module
+
+public import CertiLean.Simulation.Runtime.Includes
 
 /-!
 # The fixed runtime of the closed theorems
@@ -32,6 +34,8 @@ The dispatcher is the generated runtime over the empty interface
 (`dispatcher_eq_generatedRuntime`), so its payload calls are functional
 (`externalsFunctional_dispatcher`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Interface
 

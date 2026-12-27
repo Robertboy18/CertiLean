@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ObjTagCallee
-import CertiLean.Simulation.Concrete.Call.Framed
+module
+
+public import CertiLean.Simulation.Concrete.Body.ObjTagCallee
+public import CertiLean.Simulation.Concrete.Call.Framed
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Framed object `cases` emitted as an `if` or a `switch`
@@ -73,6 +77,8 @@ followed by `clightTail` (`executionContinuation` at `clightTail = []`), and the
 (`Continuation.callContinuation_afterSourceSeq`). The emitted statement and `clightTail` are
 joined by `RecursiveBasicBlockSimulation.casesWithSingletonTail`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

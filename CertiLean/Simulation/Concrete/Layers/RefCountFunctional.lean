@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Layers.RefCount
-import CertiLean.CompCert.V318.Concrete.Memory.StoreLoad
-import CertiLean.CompCert.V318.Semantics.DeterministicExternal
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.StoreLoad
+public import CertiLean.CompCert.V318.Semantics.DeterministicExternal
+public import CertiLean.Simulation.Concrete.Layers.RefCount
 
 /-!
 # The reference-count calls are functional
@@ -55,6 +57,8 @@ by `GeneratedRuntime.externalsFunctional` (`Data/GeneratedRuntime.lean`).
 Proof scope: these are facts of the runtime model, not claims about a source function; the last
 is the `ExternalsFunctional` premise of total correctness (`totalCorrect_of_externalCallsClosed_values`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
 

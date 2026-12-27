@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
-import CertiLean.Contract.Rows.Nat.External
+
+module
+
+public import CertiLean.Contract.Rows.Nat.External
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
 
 /-!
 # The callees of the table of the exported `Nat` runtime functions
@@ -25,6 +28,8 @@ program's definitions that the kernel evaluates.
 Scope: every program and every operation of the table. Whether the declaration that the C file
 gives `op.symbol` is `callee op` is a fact of each program, which `Externals` states.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatExternal
 

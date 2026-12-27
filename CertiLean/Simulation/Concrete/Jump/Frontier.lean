@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Jump.Premised
-import CertiLean.Runtime.Concrete.ClosureBlock
+
+module
+
+public import CertiLean.Runtime.Concrete.ClosureBlock
+public import CertiLean.Simulation.Concrete.Jump.Premised
 
 /-!
 # Entry premises that survive a jump with a growing frontier
@@ -19,6 +22,8 @@ a jump keeps it monotone (`Memory.State.PreservesReservedBlocks.frontierMonotone
 `KeepsJump` premise is a `KeepsJumpUp` premise (`KeepsJump.up`), the conjunction of two is one
 (`KeepsJumpUp.and`), and the closure heap relation is one (`EmbeddedClosureHeapRelation.keepsJumpUp`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

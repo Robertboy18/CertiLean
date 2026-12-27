@@ -4,8 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Nat
-import CertiLean.Base.ListEntries
+module
+
+public import CertiLean.Base.ListEntries
+public import CertiLean.Runtime.Header.Nat
+
+import all Init.Data.List.Basic
+import all Init.Data.Repr
+import all Init.Data.String.Basic
+import all Init.Data.ToString.Basic
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The runtime header boundary
@@ -14,6 +23,8 @@ The reconstructed `lean.h` as part of the complete generated program: the intern
 `lean_box` helper, and the boundary that closes module initialization and the
 process entry point over the runtime names they use.
 -/
+
+@[expose] public section
 
 /-!
 ## Lean runtime boundary for complete generated Clight programs
@@ -111,7 +122,8 @@ theorem closureApplySmallSpecs_eq_map
     closureApplySmallSpecs context =
       (List.range closureMaxArgs).map fun offset =>
         closureApplySmallSpec context (offset + 1) :=
-  rfl
+  -- Reduce the generated names privately. Their string conversions are opaque to importers.
+  by rfl
 
 /-- External declaration of the array-taking closure application. -/
 def closureApplyManySpec

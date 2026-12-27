@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Fuel
-import CertiLean.Source.Program
+module
+
+public import CertiLean.Impure.Fuel
+public import CertiLean.Source.Program
 
 /-!
 # An ownership checker for the final impure LCNF
@@ -226,6 +228,8 @@ projection of the origin `x` itself.
   count.
 * No theorem relates acceptance to the runtime heap of `Runtime.Ownership`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership
 

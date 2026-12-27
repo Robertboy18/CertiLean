@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.Cases
-import CertiLean.Simulation.Concrete.Body.HolderReadsCheck
-import CertiLean.Simulation.Concrete.Body.ObjectsTagged
-import CertiLean.Simulation.Concrete.Body.ResetCallsCheck
-import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
-import CertiLean.Simulation.Concrete.Cases.Check
-import CertiLean.Simulation.Concrete.Heap.Covered.Joins
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Cases
+public import CertiLean.Simulation.Concrete.Body.HolderReadsCheck
+public import CertiLean.Simulation.Concrete.Body.ObjectsTagged
+public import CertiLean.Simulation.Concrete.Body.ResetCallsCheck
+public import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
+public import CertiLean.Simulation.Concrete.Cases.Check
+public import CertiLean.Simulation.Concrete.Heap.Covered.Joins
 
 /-!
 # The facts at the nodes of a covered body whose object `cases` arms declare reset blocks
@@ -54,6 +56,8 @@ import CertiLean.Simulation.Concrete.Heap.Covered.Joins
 Every theorem holds for every program, frame, layouts and state. The locals are compared by the
 UTF-8 bytes of their names (`Utf8.FVarId.bytesBEq`) from `name_ne_of_bne` on.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

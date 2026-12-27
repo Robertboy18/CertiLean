@@ -9,7 +9,9 @@ LICENSES/LGPL-3.0-or-later.txt and NOTICE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Eval
+module
+
+public import CertiLean.CompCert.V318.Semantics.Eval
 
 /-!
 # Clight function entry and the transition relation
@@ -30,6 +32,8 @@ temporaries after `SimplLocals`), and gives `Step`, the transition shape for
 assignments, temporaries, calls, builtins, sequences, conditionals, loops, returns,
 switches, labels, `goto`, function entry and return.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

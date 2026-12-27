@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.ResetArms
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.ResetArms
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Covered bodies whose object `cases` arms declare reset blocks
@@ -53,6 +57,8 @@ reset blocks whose constructor and literal `let`s are followed by call `let`s
 
 It holds for every program, frame, headroom, fact and lexical root.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

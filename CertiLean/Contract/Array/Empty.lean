@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Contract.Row
-import CertiLean.Source.Claim.ArrayRep
+module
+
+public import CertiLean.Simulation.Contract
+public import CertiLean.Simulation.Contract.Row
+public import CertiLean.Source.Claim.ArrayRep
 
 /-!
 # The contract of `lean_mk_empty_array_with_capacity`
@@ -31,6 +33,8 @@ a capacity whose object size overflows (the checked arithmetic panics) have no a
   the unboxed capacity, on every boxed capacity whose object size fits; `includesOf_arrayEmpty`
   says that the runtime extended by the entry includes the contract (`ContractLayer.IncludesOf`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

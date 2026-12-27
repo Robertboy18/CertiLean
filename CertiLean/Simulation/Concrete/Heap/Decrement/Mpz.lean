@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.Drops
-import CertiLean.Simulation.Concrete.Data.ReleaseMpz
-import CertiLean.Simulation.Concrete.Heap.Decrement.Call
+module
+
+public import CertiLean.Simulation.Concrete.Data.ReleaseMpz
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Call
+public import CertiLean.Simulation.Contract.Drops
 
 /-!
 # The counted `lean_dec` of a dropped big number
@@ -31,6 +33,8 @@ of the checked drops of big numbers:
 
 All hold for every ghost, world, state, target memory, list of locals and closure flag.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

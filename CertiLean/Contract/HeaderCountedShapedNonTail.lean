@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.ShapedNonTail
-import CertiLean.Contract.HeaderCountedShaped
-import CertiLean.Contract.Module
+
+module
+
+public import CertiLean.Contract.Counted.ShapedNonTail
+public import CertiLean.Contract.HeaderCountedShaped
+public import CertiLean.Contract.Module
 
 /-!
 # The contract route of counted self tail bodies with non-tail self calls, at the inline-closure header
@@ -30,6 +33,8 @@ and maps every other name as the contract route does (`Closing.Input.contractFun
 
 The claim holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Header.Heap
-import CertiLean.Simulation.Contract.RouteLine
-import CertiLean.Simulation.Concrete.Body.ObjTagCallee
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ObjTagCallee
+public import CertiLean.Simulation.Concrete.Heap.Header.Heap
+public import CertiLean.Simulation.Contract.RouteLine
 
 /-!
 # The header tags of the heap objects other than constructors along the contract line
@@ -46,6 +49,8 @@ the entry of a body is a premise of the contract line; `Heap/HeaderAlloc.lean` c
 heaps of constructors, closures and big numbers tied by a headed ghost and after the allocation
 of a string or a big number.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

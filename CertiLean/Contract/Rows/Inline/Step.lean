@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Run
-import CertiLean.Contract.Rows.Int.ArithCounted
-import CertiLean.Contract.Rows.Inline.Calls
-import CertiLean.Contract.Rows.Inline.Computed
+module
+
+public import CertiLean.Contract.Rows.Inline.Calls
+public import CertiLean.Contract.Rows.Inline.Computed
+public import CertiLean.Contract.Rows.Int.ArithCounted
+public import CertiLean.Runtime.Header.Inline.Run
 
 /-!
 # Source steps stated by the Lean function
@@ -30,6 +32,8 @@ setting of the code (`Setting`), the call on the C values of the arguments retur
 the result (`Returned`). No argument is returned, so the tie is the one of the big numbers
 (`MpzTied`), with nothing about reference counts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

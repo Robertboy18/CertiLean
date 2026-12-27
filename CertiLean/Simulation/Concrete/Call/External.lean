@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Module
+module
+
+public import CertiLean.Simulation.Concrete.Call.Module
 
 /-!
 # Calls of an external function of the runtime from a generated `let`
@@ -35,6 +37,8 @@ With `LetCallOutcome.nonempty_of_fundefRun_of_avoids` (in `Call/Module.lean`), a
 
 Proof scope: simulation lemmas of the concrete model, no claim about a source function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Big.Word
-import CertiLean.Contract.Byte.Array
-import CertiLean.Contract.String.Byte
+module
+
+public import CertiLean.Contract.Big.Word
+public import CertiLean.Contract.Byte.Array
+public import CertiLean.Contract.String.Byte
 
 /-!
 # The contracts of three tests of the runtime library
@@ -27,6 +29,8 @@ which is compiled C++ (`src/runtime/object.cpp`) and has no body in the header:
 None of the three changes the memory, and each borrows its arguments. Each contract has a model
 that meets it: `byteArrayEqCold_model`, `stringLt_model` and `bigNonneg_rule`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

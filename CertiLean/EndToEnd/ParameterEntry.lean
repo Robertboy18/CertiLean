@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Refinement
-import CertiLean.Source.Forall2
+module
+
+public import CertiLean.EndToEnd.Refinement
+public import CertiLean.Source.Forall2
 
 /-!
 # The entry of a generated function with scalar parameters
@@ -33,6 +35,8 @@ with the LP64 identifier map from a check over the lowering state.
 `EmitC.Direct.Context.local_certificate`, the shape and lookups of a successful
 local emission, is stated here, next to its only user.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Direct
 

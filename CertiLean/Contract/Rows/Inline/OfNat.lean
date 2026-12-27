@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Exact.Scalar
-import CertiLean.Runtime.Header.OfNatHeap
-import CertiLean.Contract.Rows.Inline.ToNat
+module
+
+public import CertiLean.Contract.Exact.Scalar
+public import CertiLean.Contract.Rows.Inline.ToNat
+public import CertiLean.Runtime.Header.OfNatHeap
 
 /-!
 # The conversions of numbers to words
@@ -26,6 +28,8 @@ The rows of `USize.ofNat`, `ISize.ofNat` and `ISize.ofInt` have the premise
 `System.Platform.numBits = 64` of the 64-bit targets, where the word of a number is its residue
 modulo `2 ^ 64`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.OfNat
 

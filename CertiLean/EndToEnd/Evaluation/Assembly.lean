@@ -4,12 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.EntryCheck.Render
-import CertiLean.Program.WordBoundary
-import CertiLean.Runtime.Header.Extension
+module
+
+public import CertiLean.EndToEnd.EntryCheck.Render
+public import CertiLean.Program.WordBoundary
+public import CertiLean.Runtime.Header.Extension
 
 /-! Link a lowered file against its configured header and retain the checked layout together
 with the equations needed for a complete-program certificate. -/
+
+public section
 
 namespace CertiLean.EndToEnd
 

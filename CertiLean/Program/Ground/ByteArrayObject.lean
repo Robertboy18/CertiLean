@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Ground.Constructor
+module
+
+public import CertiLean.Program.Ground.Constructor
 
 /-!
 # Byte array statics in the initial memory of a certified program
@@ -25,6 +27,8 @@ complete-program certificate, the block of a `lean_sarray_object` global that
 (`Certificate.groundByteArrayObject_readback`). The reader takes only bytes below 256
 (`GroundObject.ofInitializer?_byteArray_lt`), so each `Init_int8` reads back as its byte.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

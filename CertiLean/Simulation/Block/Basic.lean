@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Prefix
-import CertiLean.ToClight.Emitted
+module
+
+public import CertiLean.Simulation.Block.Prefix
+public import CertiLean.ToClight.Emitted
 
 /-!
 # Labels and basic-block simulations
@@ -26,6 +28,8 @@ basic-block simulation, with its body shape and final automatic variables.
 `GeneratedCodeBodySimulation.execution_of_prefix` runs the simulated body after every Clight
 prefix that reaches it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 

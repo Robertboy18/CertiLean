@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Decrement.Known
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Known
 
 /-!
 # `lean_del_object` calls of the reference-count layer
@@ -32,6 +34,8 @@ that includes the reference-count layer (`RefCountRuntimeLayer.Includes`), whose
 
 All results are operational refinement statements for every program (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

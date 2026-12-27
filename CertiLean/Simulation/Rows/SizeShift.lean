@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.SignedShift
+module
+
+public import CertiLean.Simulation.Rows.SignedShift
 
 /-!
 # The shifts of `size_t` and `ptrdiff_t` in `lean.h`
@@ -57,6 +59,8 @@ them are steps of a body:
 * whole-body runs, which chain the lemmas above: `UIntType.sizeShift_exec`,
   `ISize.sizeShiftRight_exec` and `ISize.sizeShiftLeft_exec`.
 -/
+
+@[expose] public section
 
 /- `simp` closes `a ≤ a` with `Std.le_refl`, whose `Std.Refl` instance Lean finds through the type's
 `Std.LinearOrderPackage` (`Std.instReflLeOfIsPreorder`, at `Int` and the fixed-width integers), and so names

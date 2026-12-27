@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Body.Profile
+
+module
+
+public import CertiLean.EndToEnd.Body.Profile
 
 /-!
 # The body validator reads the presence of the facts of its profile
@@ -26,6 +29,8 @@ primitives that agree on these (`BodyProfile.Agree`) and two callees that agree 
   value at every runtime interface and projection identifiers, so one evaluation at one runtime
   interface certifies the body at all of them (`BodyModule.validate_sound`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

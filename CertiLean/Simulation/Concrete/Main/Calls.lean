@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Main.Inline
-import CertiLean.Simulation.Main.Frame
+module
+
+public import CertiLean.Simulation.Concrete.Main.Inline
+public import CertiLean.Simulation.Main.Frame
 
 /-!
 # Concrete generated-main calls
@@ -13,6 +15,8 @@ import CertiLean.Simulation.Main.Frame
 The calls generated `main` makes to the internal header wrappers, the result
 condition, and the preservation of the result across them.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated-main calls to exact internal wrappers
@@ -180,7 +184,7 @@ def withAssignment
     assignResult := assignResult }
 
 /-- Caller resources for the exact internal `lean_io_result_is_ok`. -/
-noncomputable def resultIsOk
+@[no_expose] noncomputable def resultIsOk
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (certificate :
@@ -224,7 +228,7 @@ noncomputable def resultIsOk
       result locals temps)
 
 /-- Caller resources for the exact internal `lean_io_result_get_value`. -/
-noncomputable def resultGetValue
+@[no_expose] noncomputable def resultGetValue
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (certificate :
@@ -269,7 +273,7 @@ noncomputable def resultGetValue
       result locals temps)
 
 /-- Caller resources for the exact internal `lean_unbox_uint32`. -/
-noncomputable def unboxUInt32
+@[no_expose] noncomputable def unboxUInt32
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (certificate :

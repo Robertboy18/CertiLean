@@ -22,6 +22,7 @@ import build  # noqa: E402
 import check  # noqa: E402
 import figures  # noqa: E402
 import graph  # noqa: E402
+import snapshot  # noqa: E402
 from markdown import Renderer  # noqa: E402
 from model import FIELDS, WORLDS, Census, read_rows  # noqa: E402
 
@@ -116,7 +117,7 @@ def lines_over_boxes(svg):
              re.findall(rf'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="{graph.NODE_H}"', svg)]
     return [d for d in re.findall(r'<path d="(M[^"]+)" fill="none"', svg)
             if any(x + 1 < px < x + w - 1 and y + 1 < py < y + graph.NODE_H - 1
-                   for x, y, w in boxes for px, py in sample(d))]
+                   for px, py in sample(d) for x, y, w in boxes)]
 
 
 class Synthetic(unittest.TestCase):
@@ -267,6 +268,48 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(self.fact("progress.html", "memory"), "2")
         self.assertEqual(self.fact("progress-Init.Core.html", "g:Init.Core:names"), "6")
 
+    def test_source_index(self):
+        self.assertEqual(self.fact("source.html", "green_source"), "3")
+        page = self.pages["source.html"]
+        for name in ("Array.map", "_private.Init.Core.0.secret", "Std.HashMap.empty"):
+            self.assertIn(f'#{name}"', page)
+        for name in ("Array.push", "Nat.oldName", "id"):
+            self.assertNotIn(f'#{name}"', page)
+        assumed = ROWS + [row("Init.Core", "FromAssumption", "red", "assumed",
+                              assumptions=["NoOverflow"], level3="1")]
+        path = self.tmp / "source.tsv"
+        write_tsv(path, assumed)
+        c = Census(read_rows(path))
+        self.assertEqual((c.facts["green_source"], c.facts["level3"]), (3, 4))
+        self.assertEqual(c.facts["a:Init.Core:green_source"], 1)
+
+    def test_readme_examples(self):
+        for page in ("index.html", "start.html"):
+            text = re.sub(r"<[^>]*>", "", self.pages[page])
+            self.assertIn("certilean notContinuation", text)
+            self.assertIn("#check notContinuation.certified.total", text)
+        for snippet in ("lake update certiLean", "certified_run", "#assert_axioms checkSum64"):
+            self.assertIn(snippet, self.pages["start.html"])
+
+    def test_areas(self):
+        path = self.tmp / "areas.tsv"
+        write_tsv(path, ROWS + [row(f"Init.N{i}", f"Fn{i}", "green", "green", level3="1")
+                                for i in range(10)])
+        c = Census(read_rows(path))
+        rows = list(snapshot.area_counts(c.facts.__getitem__, c.area_modules))
+        self.assertEqual(rows[-1][0], "Other areas")
+        self.assertEqual(rows[0][1], tuple(map(sum, zip(*(counts for _, counts in rows[1:])))))
+        self.assertEqual(rows[0][1], (14, 13, 24))
+
+    def test_guide_section(self):
+        old = f"A{snapshot.START}old{snapshot.END}B"
+        updated = snapshot.replace_section(old, "new")
+        self.assertEqual(updated, f"A{snapshot.START}\n\nnew\n\n{snapshot.END}B")
+        self.assertEqual(snapshot.replace_section(updated, "new"), updated)
+        for broken in ("", old * 2, snapshot.END + snapshot.START):
+            with self.assertRaises(ValueError):
+                snapshot.replace_section(broken, "new")
+
     def test_regressions(self):
         page = self.pages["progress.html"]
         self.assertEqual(self.fact("progress.html", "regressions"), "2")
@@ -322,6 +365,108 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(lines_over_boxes(svg), [])
         self.assertNotIn("<text", re.sub(r"<a href=.*?</a>", "", svg), "every text of the graph is a group's")
 
+    def test_graph_all_calls_and_groups(self):
+        rows = ROWS + [
+            row("Init.Core", "More", "red", "red",
+                calls=["Init.Meta", "Init.Meta", "Init.Data.Array.Basic", "Init.Core", "Other.Unlisted"]),
+            row("Init.Core", "Extra", "green", "assumed", calls=["Init.Meta"]),
+            row("Init.Meta", "Meta", "green", "green", calls=["Init.Core"]),
+            row("Std.Async", "Async", "green", "green")]
+        table = self.tmp / "all-calls.tsv"
+        write_tsv(table, rows)
+        census = Census(read_rows(table))
+        svg, _, arrows, rest = graph.svg(census)
+        self.assertEqual([e for e in arrows if e[0] == "Init.Core"],
+                         [("Init.Core", "Init.Data.Array", 2), ("Init.Core", "Init.Meta", 2),
+                          ("Init.Core", "Std.Data.HashMap", 2)])
+        self.assertEqual(rest, ["Std.Async"])
+        self.assertIn(("Init.Meta", "Init.Core", 1), arrows)
+        self.assertNotIn(("Init.Meta", "Init.Core", 1), graph.edges(census, open_only=True))
+        self.assertIn(("Init.Core", "Init.Meta", 1), graph.edges(census, open_only=True))
+        self.assertEqual(svg.count("data-group="), len(census.groups))
+        self.assertIn('data-group="Std.Async"', svg)
+        self.assertEqual(svg.count("data-from="), len(arrows))
+        self.assertIn(f'<rect x="{graph.MARGIN:.1f}" y="{graph.MARGIN:.1f}"', svg)
+        self.assertEqual(lines_over_boxes(svg), [])
+
+    def test_graph_two_directions(self):
+        rows = [row("Init.Core", "Caller", "green", "green", calls=["Init.Meta"]),
+                row("Init.Meta", "Callee", "green", "green", calls=["Init.Core"])]
+        table = self.tmp / "cycle.tsv"
+        write_tsv(table, rows)
+        svg, _, arrows, rest = graph.svg(Census(read_rows(table)))
+        self.assertEqual(rest, [])
+        self.assertEqual(arrows, [("Init.Core", "Init.Meta", 1), ("Init.Meta", "Init.Core", 1)])
+        forward, back = [sample(d) for d in re.findall(r'<path d="(M[^"]+)" fill="none"', svg)]
+        self.assertLess(forward[0][1], forward[-1][1])
+        self.assertGreater(back[0][1], back[-1][1])
+        self.assertNotEqual(forward[0], back[-1])
+        self.assertNotEqual(forward[-1], back[0])
+
+    def test_graph_no_calls(self):
+        rows = [r.copy() for r in ROWS]
+        for r in rows:
+            r[FIELDS.index("calls")] = ""
+        table = self.tmp / "no-calls.tsv"
+        write_tsv(table, rows)
+        census = Census(read_rows(table))
+        svg, tsv, arrows, rest = graph.svg(census)
+        self.assertEqual(tsv, "group\twaits on\tcalls\n")
+        self.assertEqual(arrows, [])
+        self.assertEqual(rest, sorted(census.groups))
+        for g in rest:
+            self.assertIn(f'<a href="progress-{g}.html" data-group="{g}">', svg)
+        site = build_site(table, "HEAD", self.tmp / "no-calls")
+        self.assertEqual(check.Checker(site, table, REPO).run(), [])
+
+
+class Interactive(unittest.TestCase):
+    """Search is static data. Only the two pinned assets may execute."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="site-interactive-")
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.tsv = root / "census.tsv"
+        write_tsv(self.tsv, ROWS)
+        builder = Build(REPO, self.tsv, "HEAD", interactive=True)
+        builder.site.api = True
+        builder.reference = build.reference.Reference({
+            "CertiLean": {"docs": ["# A <script> tag"], "imports": ["CertiLean.Tactic.Axioms"],
+                          "entries": [["theorem", "CertiLean.«a < b»", "a < b", "See `b`.", 1, 2]],
+                          "path": "CertiLean.lean"},
+            "CertiLean.Tactic.Axioms": {"docs": [], "imports": [],
+                                        "entries": [["def", "b", "b : Nat", "", 1, 1]],
+                                        "path": "CertiLean/Tactic/Axioms.lean"}})
+        self.site = builder.build(root / "site")
+
+    def check(self):
+        return check.Checker(self.site, self.tsv, REPO).run()
+
+    def test_results(self):
+        self.assertEqual(self.check(), [])
+        index = json.loads((self.site / "search.json").read_text())
+        self.assertEqual(len(index["coverage"]), len(ROWS))
+        self.assertEqual(len(index["declarations"]), 2)
+        self.assertEqual(len(index["modules"]), 2)
+        html = (self.site / "api-CertiLean.html").read_text()
+        self.assertIn("&lt;script&gt;", html)
+        self.assertIn('href="api-CertiLean.Tactic.Axioms.html#d-b"', html)
+        self.assertIn("CertiLean.lean#L1-L2", html)
+
+    def test_tampering(self):
+        start = self.site / "start.html"
+        start.write_text(start.read_text().replace('id="retry"', 'id="missing"'))
+        self.assertIn("bad guide link for certified_run", "\n".join(self.check()))
+        for name in ("assets/search.js", "search.json", "api-CertiLean.html"):
+            with (self.site / name).open("a") as f:
+                f.write(" ")
+        graph = self.site / "graph.html"
+        graph.write_text(graph.read_text().replace("</script>", "unexpected()</script>", 1))
+        failures = "\n".join(self.check())
+        for why in ("JavaScript file", "index differs", "reference differs", "inline script"):
+            self.assertIn(why, failures)
+
 
 class Broken(unittest.TestCase):
     """check.py finds what is wrong with a site."""
@@ -361,6 +506,23 @@ class Broken(unittest.TestCase):
 
     def test_bar(self):
         self.assertFinds("progress.html", 'class="green" style="width:', 'class="green" style="width:1', "bar")
+
+    def test_figure(self):
+        self.assertFinds("index.html", ">All areas</text>", ">Some areas</text>", "coverage figure")
+        self.assertFinds("index.html", ">decide +kernel</text>", ">decide</text>", "goals figure")
+
+    def test_source_index(self):
+        self.assertFinds("source.html", '#Array.map"', '#Array.push"', "source index")
+
+    def test_graph(self):
+        self.assertFinds("graph.tsv", "Init.Core\tStd.Data.HashMap\t2", "Init.Core\tStd.Data.HashMap\t3",
+                         "directed call counts")
+        self.assertFinds("progress.html", 'data-calls="2"', 'data-calls="1"', "graph call count")
+        self.assertFinds("graph.html", 'data-open="2"', 'data-open="0"', "graph call count")
+        self.assertFinds("graph.html", 'data-group="Init.Core"', 'data-group="Unknown"', "graph groups")
+        self.assertFinds("progress.html", 'marker-end="url(#dep-arrow)"', "", "graph endpoints")
+        self.assertFinds("progress.html", 'id="dep-arrow-from"', 'id="no-arrow"', "graph arrowheads")
+        self.assertFinds("graph.html", "No outgoing calls listed", "", "text list of calls")
 
     def test_link(self):
         self.assertFinds("index.html", 'href="progress.html"', 'href="progres.html"', "progres.html")

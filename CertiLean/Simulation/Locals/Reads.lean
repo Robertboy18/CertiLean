@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Impure.Ready
 
-@[expose] public section
+public import CertiLean.Impure.Ready
 
 /-!
 # Prepared reads of LCNF arguments and of the variables of a scope
@@ -28,6 +27,8 @@ This module states that bookkeeping once, for every read family `read : FVarId â
   and `ScopedReads.argReads` gives the aligned reads of an evaluated argument list whose variables
   are in the scope.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

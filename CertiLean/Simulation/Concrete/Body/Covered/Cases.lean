@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.Check
-import CertiLean.Simulation.Concrete.Heap.Covered.Image
-import CertiLean.Simulation.Concrete.Heap.Covered.ObjTag
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Check
+public import CertiLean.Simulation.Concrete.Heap.Covered.Image
+public import CertiLean.Simulation.Concrete.Heap.Covered.ObjTag
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The check of a covered body that begins with object `cases`
@@ -32,6 +36,8 @@ import CertiLean.Simulation.Concrete.Heap.Covered.ObjTag
   is matched by the call of its generated function, the analogue of
   `CoveredModule.returning_of_imageArguments` (compiler IR → C refinement, all programs).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

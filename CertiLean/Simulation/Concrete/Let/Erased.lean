@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Inline
+module
+
+public import CertiLean.Simulation.Concrete.Inline
 
 /-!
 # Concrete erased values
@@ -13,6 +15,8 @@ The `lean_box(0)` call of an erased value and the assignment of its result to a 
 by erased jump arguments. Erased lets are the index-`0` case of the boxed-scalar lets
 (`Clight1BoxedScalarLetExecution`, `Concrete/Let/BoxedScalar.lean`).
 -/
+
+@[expose] public section
 
 /-!
 ## World-indexed erased-value call and assignment

@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Warm.CellInitial
-import CertiLean.EndToEnd.Closing.Counted.Initial
-import CertiLean.Program.Ground.Represents
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Initial
+public import CertiLean.EndToEnd.Closing.Warm.CellInitial
+public import CertiLean.Program.Ground.Represents
 
 /-!
 # Ground statics and disjoint once cells
@@ -12,6 +15,8 @@ As in `GroundInitialRefines`, the source treats the loaded address as an opaque 
 object. The target content, including nested fields, is read back independently from the
 emitted globals. The source execution will only return the pointer.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.OwnedClaim
-import CertiLean.Contract.CostBounds
+
+module
+
+public import CertiLean.Contract.CostBounds
+public import CertiLean.Contract.Counted.OwnedClaim
 
 /-!
 # The module checks of the owned-locals flow
@@ -25,6 +28,8 @@ import CertiLean.Contract.CostBounds
   `OwnedFlow.costsCheck` accepts; `OwnedFlow.moduleCostsCheck_sound` gives that table, for every
   module and fuel.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -150,7 +155,7 @@ private def nextCosts? (P : List (Decl .impure)) (fuel : Nat)
 /-- Search from zero headroom. Each round propagates a bound one call
 further. The search is bounded independently of the program's run time.
 An empty table assigns zero to every name. -/
-def inferCosts? (P : List (Decl .impure)) (fuel : Nat) : Option (List (Name × Nat)) :=
+@[no_expose] def inferCosts? (P : List (Decl .impure)) (fuel : Nat) : Option (List (Name × Nat)) :=
   CostBounds.solve? (fun t => costsCheck P (costsOfTable t) fuel) (nextCosts? P fuel) [] P.length
 
 /-- Every module whose bodies pass at zero headroom is accepted, including

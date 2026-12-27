@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.OnceModule
-import CertiLean.EndToEnd.Contract.HeaderWarmShaped
-import CertiLean.Contract.OnceShapedTails
-import CertiLean.Simulation.Concrete.Body.Scalar.FreeRun
-import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
+
+module
+
+public import CertiLean.Contract.OnceModule
+public import CertiLean.Contract.OnceShapedTails
+public import CertiLean.EndToEnd.Contract.HeaderWarmShaped
+public import CertiLean.Simulation.Concrete.Body.Scalar.FreeRun
+public import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
 
 /-!
 # The contract module route with once reads and shaped members
@@ -29,6 +32,8 @@ body from checks that the kernel decides: distinct names in the module and `lets
 `letCallsOnly` at the member's own name and the names of no member, at the function map without
 the member's name (`functionsWithout`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

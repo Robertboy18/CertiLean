@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Rows.ClaimDispatcher
-import CertiLean.Contract.Certify.Arithmetic.Range
-import CertiLean.Contract.Rows.Int.ArithRoute
+
+module
+
+public import CertiLean.Contract.Certify.Arithmetic.Range
+public import CertiLean.Contract.Rows.ClaimDispatcher
+public import CertiLean.Contract.Rows.Int.ArithRoute
 
 /-!
 # `Int` arithmetic on small operands
@@ -22,6 +25,8 @@ These theorems are about the header functions of the binary `Int` operations, li
   `SmallPair op`. It needs the call checks: the reachable functions are closed, and the externals
   they call are among the dispatcher externals and allowed bignum externals.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntArithRun
 

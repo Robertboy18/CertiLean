@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Clight
+module
+
+public import CertiLean.CompCert.V318.Clight
 
 /-!
 # Renaming the local names of a Clight function
@@ -26,6 +28,8 @@ the module.
 `Clight.Function.rename` (`Simulation/Main/RuntimeExtension.lean`) is the counterpart for the global
 names: it renames the functions and variables of the program in a body and keeps the local ones.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight
 
@@ -145,12 +149,12 @@ def ofPairs (pairs : List (Ident × Ident)) (permutes : isPermutation pairs = tr
     rfl
   { to := image pairs
     of := image (pairs.map Prod.swap)
-    of_to := image_image (fun _ _ member => List.mem_map.mpr ⟨_, member, rfl⟩) facts.1.1
+    of_to := by exact (image_image (fun _ _ member => List.mem_map.mpr ⟨_, member, rfl⟩) facts.1.1
       (seconds ▸ facts.1.2) fun name listed => by
         rw [seconds] at listed
         obtain ⟨pair, member, rfl⟩ := List.mem_map.mp listed
-        exact facts.2.2 pair member
-    to_of := image_image
+        exact facts.2.2 pair member)
+    to_of := by exact (image_image
       (fun _ _ listed => by
         obtain ⟨⟨_, _⟩, member, same⟩ := List.mem_map.mp listed
         cases same
@@ -158,7 +162,7 @@ def ofPairs (pairs : List (Ident × Ident)) (permutes : isPermutation pairs = tr
       (seconds ▸ facts.1.2) facts.1.1 fun name listed => by
         rw [seconds]
         obtain ⟨pair, member, rfl⟩ := List.mem_map.mp listed
-        exact facts.2.1 pair member }
+        exact facts.2.1 pair member) }
 
 /-- The renaming leaves a name alone that no pair has first. -/
 theorem ofPairs_of_not_mem {pairs : List (Ident × Ident)} (permutes : isPermutation pairs = true)

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Big.Fields
-import CertiLean.Runtime.PartialApply
+
+module
+
+public import CertiLean.Contract.Big.Fields
+public import CertiLean.Runtime.PartialApply
 
 /-!
 # Runs that keep the heap fields of constructor objects
@@ -27,6 +30,8 @@ the frontier of its first state (`FieldsKeptBelow`), on top of the big numbers t
   numbers in their heap fields; `State.FieldsBig.of_bindParams`: binding the parameters to such
   arguments gives `State.FieldsBig projected`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

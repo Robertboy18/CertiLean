@@ -4,10 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.EntryCheck.Render
-import CertiLean.EndToEnd.Evaluation
-import CertiLean.Tactic.Axioms
-import CertiLean.CompCert.V318.IdentifierNodup
+module
+
+public meta import Lean
+
+public import CertiLean.Base.Kernel.Evaluation
+public import CertiLean.CompCert.V318.IdentifierNodup
+public import CertiLean.EndToEnd.EntryCheck.Render
+public import CertiLean.EndToEnd.Evaluation
+public import CertiLean.Tactic.Axioms
 
 /-!
 # `certilean_certificate`: the certificate lemmas of an end-to-end example
@@ -208,6 +213,8 @@ the value the kernel checks step by step:
 to `globals` and `information`; `h`, `r` and `e` of `prelude_nodup` and `lowered_disjoint`
 default to `header`, `reservedNumbers` and `reservedNumbers_eq`.
 -/
+
+public meta section
 
 namespace CertiLean.EndToEnd
 

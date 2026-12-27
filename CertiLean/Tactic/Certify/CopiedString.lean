@@ -1,15 +1,20 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.CanonicalAnswer
-import CertiLean.Contract.IntOfNat
-import CertiLean.Tactic.Certify.Route.Arrays
+
+module
+
+public import CertiLean.Contract.CanonicalAnswer
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.Tactic.Certify.Route.Arrays
 
 /-! # A new string at the tie of the counted route
 
 The runtime makes a new string in a block of its own (`Contract.TextBlock`). The tie of the counted route accepts
 it as a new object. `ForeignCalls.laws` uses this for every call that returns a text.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

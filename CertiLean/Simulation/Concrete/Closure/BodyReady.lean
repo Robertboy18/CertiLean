@@ -3,14 +3,20 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.ErasedSetup
-import CertiLean.Simulation.Concrete.Closure.ApplicationLet
-import CertiLean.Simulation.Concrete.Closure.OwnedSteps
-import CertiLean.Simulation.Concrete.Closure.Projection
-import CertiLean.Simulation.Concrete.Closure.RefCountWith
-import CertiLean.Simulation.Concrete.Closure.Unbox
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
-import CertiLean.Simulation.Contract.RouteLine
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.ErasedSetup
+public import CertiLean.Simulation.Concrete.Closure.ApplicationLet
+public import CertiLean.Simulation.Concrete.Closure.OwnedSteps
+public import CertiLean.Simulation.Concrete.Closure.Projection
+public import CertiLean.Simulation.Concrete.Closure.RefCountWith
+public import CertiLean.Simulation.Concrete.Closure.Unbox
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+public import CertiLean.Simulation.Contract.RouteLine
+
+import all CertiLean.Runtime.Box
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Certified bodies that apply closures
@@ -121,6 +127,8 @@ the zero object for erased ones, `AllocationRemainingFVarReads.callArgumentsSetu
 `CountedLocatedRecursiveWith.closureCountedRecursive`. All results hold for every program, runtime
 and callee and are operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ClosureApplicationFunctionNames
 

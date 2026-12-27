@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Reuse
+module
+
+public import CertiLean.Passes.Boxing.Reuse
 
 /-!
 # Explicit boxing of `USize` and scalar field writes
@@ -26,6 +28,8 @@ is closed and below `next`, the target is well formed for `RuntimeLimits.lean64`
 local context and the heap correspondence are related. `Passes.Boxing.Preservation` applies
 both theorems through `ExplicitCastPlan.Simulation.afterWrite_nonempty` in the write cases.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

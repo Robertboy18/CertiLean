@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.JumpBacked
-import CertiLean.Source.Ownership.TreeValues
+
+module
+
+public import CertiLean.Source.Ownership.JumpBacked
+public import CertiLean.Source.Ownership.TreeValues
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Owned lifts through join points
@@ -18,6 +23,8 @@ fresh variables (`FieldSetsFresh []`), also its growth (`GrowsTo`). `Tracks.lift
 with the growth of the body also the growth of the jump. `Tracks.lift_joinPointOwned` is the case
 `jp decl (jmp decl.fvarId args)`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

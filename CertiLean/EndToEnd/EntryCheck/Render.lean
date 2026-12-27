@@ -3,7 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Evaluation
+
+module
+
+public import CertiLean.EndToEnd.Evaluation
+
+import all Init.Data.String.Defs
+import all Lean.Compiler.LCNF.Types
 
 /-!
 # The typed initialization sections render to the initialization text (every module)
@@ -33,6 +39,8 @@ value persistent exactly when its type is an object type (`isObj`), as Lean 4.37
 `emitMarkPersistent` (EmitC.lean:984) does; at a type that is neither a scalar nor an object type,
 such as `erased`, neither marks it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.EntryCheck.Render
 

@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.KernelForm
-import CertiLean.ToClight.Function
-import CertiLean.ToClight.Main
+module
+
+public meta import CertiLean.ToClight.SelectionBytes
+
+public import CertiLean.Base.KernelForm
+public import CertiLean.ToClight.Function
+public import CertiLean.ToClight.Main
 
 /-!
 # Cheaper forms of the lowering, for the kernel
@@ -29,6 +33,8 @@ one for its search for the main function:
 
 `EndToEnd.evaluateInKernel` uses them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

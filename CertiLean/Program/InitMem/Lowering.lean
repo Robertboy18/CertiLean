@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.InitMem.Readback
+module
+
+public import CertiLean.Program.InitMem.Readback
 
 /-!
 # Initial-memory readiness of the lowered sections
@@ -18,6 +20,8 @@ Clight-lowering context (`ClightContextInitializersReady`, `ClightContextInitial
 which the concrete LP64 context satisfies (`lp64ClightContext_initializersAligned`); the lowered
 string-literal globals are ready unconditionally (`lowerTranslationUnit_stringGlobals_initializersReady`).
 -/
+
+@[expose] public section
 
 /-!
 ## Initial-memory readiness of lowered definition sections

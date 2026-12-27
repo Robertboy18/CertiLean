@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.JumpsCall
-import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry
+public import CertiLean.Simulation.Concrete.Body.Covered.JumpsCall
 
 /-!
 # The covered claim of a checked body that jumps to its join points
@@ -34,6 +36,8 @@ and (without a void parameter, through `Closing.Input.coveredScalarJoinsEntryRef
 `CoveredScalarJoinsEntryRefines` of the one-declaration module of an input whose callee is emitted
 with the join points of its body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

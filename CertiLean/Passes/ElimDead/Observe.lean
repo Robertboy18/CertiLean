@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.ElimDead.Result
+module
+
+public import CertiLean.Passes.ElimDead.Result
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Observational semantics of dead-local traces
@@ -31,6 +35,8 @@ case analysis. The `simulate` fields of both environment-aware forms are instanc
 each retained or eliminated constructor once for both, and
 `DeadCodeTrace.ProtectedObservation.toEnvObservation` forgets the protected locals.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

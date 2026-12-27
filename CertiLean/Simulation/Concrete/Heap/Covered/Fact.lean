@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Call.Contract
-import CertiLean.Simulation.Concrete.Heap.Call.Let
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
-import CertiLean.Simulation.Concrete.Heap.Covered.Locals
-import CertiLean.Simulation.Concrete.Heap.Covered.Store
-import CertiLean.Simulation.Concrete.Heap.Decrement.Known
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Call.Contract
+public import CertiLean.Simulation.Concrete.Heap.Call.Let
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+public import CertiLean.Simulation.Concrete.Heap.Covered.Locals
+public import CertiLean.Simulation.Concrete.Heap.Covered.Store
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Known
 
 /-!
 # The covered fact of counted runs, the steps that keep it, and the covered call `let`
@@ -37,6 +39,8 @@ of the counted body recursion of `Heap/CoveredRun.lean`.
   payloads it is the call rule of the covered fact (`coveredCallLetRecursiveAbove`), and at
   `Payload.Leaf` the call `let` with big-number leaves (`LeafCovered`, `State.LeafCascade`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

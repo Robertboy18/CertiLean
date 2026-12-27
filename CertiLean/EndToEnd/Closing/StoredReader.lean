@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Published
-import CertiLean.Simulation.Concrete.Body.Once.Cold
+
+module
+
+public import CertiLean.EndToEnd.Closing.Published
+public import CertiLean.Simulation.Concrete.Body.Once.Cold
 
 /-! # Nullary getters of a once cell
 
@@ -13,6 +16,8 @@ cells and that value is persistent, and that leaving the call restores the calle
 `OnceRunsAt.getter` combines this with `OnceRunsAt` for a function without parameters: the getter
 returns the stored value for every Clight caller.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

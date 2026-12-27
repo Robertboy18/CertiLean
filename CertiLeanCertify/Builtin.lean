@@ -4,7 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Compiler.LCNF.Main
+module
+
+public meta import Lean.Compiler.LCNF.Main
+public meta import Lean.Compiler.LCNF.Passes
+public meta import Lean.Compiler.LCNF.Simp.ConstantFold
+public meta import Lean.CoreM
+
+public import Lean.Compiler.LCNF.Main
 
 /-!
 # Lean's compiler of certify's own binary
@@ -30,6 +37,8 @@ data, not code. certify gives it the module's final definitions and attributes w
 data of the module's imports alone (`CertiLeanCertify.compileControlled`,
 `CertiLeanCertify.withImportedCompilerData`).
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

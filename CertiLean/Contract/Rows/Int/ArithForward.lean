@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Int.ArithMarkedTables
+
+module
+
+public import CertiLean.Contract.Rows.Int.ArithMarkedTables
 
 /-!
 # Helpers that return a marked parameter in the `Int` arithmetic table route
@@ -25,6 +28,8 @@ the arguments big numbers.
   precondition is `countedBigArgumentsAt`, over the warm tables of `pointers` and `cells`. This is a
   refinement of the member's terminating runs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

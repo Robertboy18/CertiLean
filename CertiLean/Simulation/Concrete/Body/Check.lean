@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Ready
+module
+
+public import CertiLean.Simulation.Concrete.Body.Ready
 
 /-!
 # The Boolean checks of the body validator
@@ -20,6 +22,8 @@ does not evaluate, so the checks match on the syntax instead. Each check has a s
 * `CallArgumentTypes.check`, the arguments of a call against the Clight parameter types of the
   callee (`CallArgumentTypes.of_check`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

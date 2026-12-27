@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.JoinsPresentWrapper
-import CertiLean.EndToEnd.Closing.Covered.Jumps
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.JoinsPresentWrapper
+public import CertiLean.EndToEnd.Closing.Covered.Jumps
 
 /-!
 # The covered wrapper of a body that jumps to its join points
@@ -19,6 +21,8 @@ member and the wrapper. The wrapper part is the one of a joins member,
 no headroom, with the entry facts `JoinsFact.callEntry` and `FieldShapes.callEntry` of the
 argument facts `presentArgumentFacts`. Every theorem holds for all programs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

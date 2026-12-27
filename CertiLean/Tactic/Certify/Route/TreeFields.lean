@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.HeaderTags
+
+module
+
+public import CertiLean.Tactic.Certify.Route.HeaderTags
 
 /-! # Header comparisons with arbitrary constructor sizes -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.EntrySwitch
 open Lean Lean.Compiler.LCNF

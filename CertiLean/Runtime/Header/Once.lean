@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.OnceCell
-import CertiLean.CompCert.V318.Semantics.StepTactic
+module
+
+public import CertiLean.CompCert.V318.Semantics.StepTactic
+public import CertiLean.Runtime.Header.OnceCell
 
 /-!
 # The Clight of `lean_obj_once`
@@ -46,6 +48,8 @@ header build declares `lean_obj_once_cold` (`RuntimeHeaderClight.onceColdSpec`).
 reads a value equal to `1`: the call returns the value loaded from `*loc`, cast to `lean_object *`,
 in the memory of the call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OnceHeaderClight
 

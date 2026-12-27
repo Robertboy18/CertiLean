@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ObjTag
-import CertiLean.Simulation.Concrete.Heap.Counted
+module
+
+public import CertiLean.Simulation.Concrete.Body.ObjTag
+public import CertiLean.Simulation.Concrete.Heap.Counted
 
 /-!
 # Object `cases` in the counted simulations
@@ -34,6 +36,8 @@ proves `tagCallee` when every source state of `fact` holds a constructor value
 discriminant, and `ObjectTagCalleeRuns.of_headers` proves it for a heap object of any kind when
 the header tag relation holds at every entry (for instance as one of the premises `extra`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

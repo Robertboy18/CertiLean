@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Object
 
-@[expose] public section
+public import CertiLean.Runtime.Object
 
 /-!
 # Reference-count operations
@@ -36,6 +35,8 @@ increment leaves the locals unchanged, and `Increment.preserves_wellFormed` and
 `Runtime.Model` uses `Increment` as the increment of the runtime model, and
 `Passes.CoalesceRC` uses the splitting and commutation lemmas.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

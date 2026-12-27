@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.SelfTail.Buffered
+module
+
+public import CertiLean.Simulation.Concrete.SelfTail.Buffered
+
+import all CertiLean.Simulation.Concrete.SelfTail.Buffered
 
 /-!
 # Concrete buffered self tail calls: the declaration pass
@@ -20,6 +24,8 @@ module executes all these declarations, for every program:
   and every lexical read, and leave every temporary readable with its argument's value
   (`BufferedTemporaries`), ready for the copy pass (`bufferedCopies`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -142,7 +148,7 @@ structure AllocationBufferedDeclarations
 A declaration of another temporary keeps the read of a temporary: the declared temporary has
 another name, hence another identifier and another stack block.
 -/
-noncomputable def AllocationBufferedDeclaration.afterTemporary
+@[no_expose] noncomputable def AllocationBufferedDeclaration.afterTemporary
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}

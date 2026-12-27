@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.InitMem.Preserved
-import CertiLean.Simulation.Concrete.Let.Nat
-import CertiLean.Simulation.Region
+module
+
+public import CertiLean.Program.InitMem.Preserved
+public import CertiLean.Simulation.Concrete.Let.Nat
+public import CertiLean.Simulation.Region
 
 /-!
 # Concrete entry relations
@@ -15,6 +17,8 @@ The invariants retained at every recursive entry of the concrete proof, the worl
 relation combined with the compiler certificates, located entries, and entries
 framed by the complete-program local frame.
 -/
+
+@[expose] public section
 
 /-!
 ## Recursive world-indexed entries
@@ -990,7 +994,7 @@ unsigned helper preserves all existing blocks, and the final write touches only
 the generated destination local, so the complete-program global baseline
 remains available at the child.
 -/
-def afterNaturalLet
+@[no_expose] def afterNaturalLet
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}

@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.ByteIndexRefinement
-import CertiLean.Tactic.Certify.CheckedDecl
-import CertiLean.EndToEnd.Certify.CodeName
+module
+
+public meta import CertiLean.EndToEnd.Certify.CodeName
+
+public import CertiLean.EndToEnd.Certify.CodeName
+public import CertiLean.EndToEnd.Evaluation.ByteIndexRefinement
+public import CertiLean.Tactic.Certify.CheckedDecl
 
 /-!
 # The theorems of the byte-enumeration index route
@@ -28,6 +32,8 @@ closed fieldless enumeration passed as a byte (`byteEnumeration?`, `ctorIdxImple
   `spec value`) and `ns.returnsValue`: at every runtime, `ns.function` returns the tagged word of
   `spec value` on that byte (`Returns`, by `ByteIndex.Prepared.entryReturns`).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

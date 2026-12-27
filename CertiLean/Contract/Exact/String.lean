@@ -4,19 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.ColdTests
-import CertiLean.Contract.Exact.Counts
-import CertiLean.Contract.NameEq
-import CertiLean.Contract.String.ByteSize
-import CertiLean.Contract.String.Cold
-import CertiLean.Contract.String.DecEq
-import CertiLean.Contract.String.Eq
-import CertiLean.Contract.String.Extract
-import CertiLean.Contract.String.Get
-import CertiLean.Contract.String.Hash
-import CertiLean.Contract.String.Memcmp
-import CertiLean.Contract.String.Position
-import CertiLean.Contract.String.Tests
+module
+
+public import CertiLean.Contract.ColdTests
+public import CertiLean.Contract.Exact.Counts
+public import CertiLean.Contract.NameEq
+public import CertiLean.Contract.String.ByteSize
+public import CertiLean.Contract.String.Cold
+public import CertiLean.Contract.String.DecEq
+public import CertiLean.Contract.String.Eq
+public import CertiLean.Contract.String.Extract
+public import CertiLean.Contract.String.Get
+public import CertiLean.Contract.String.Hash
+public import CertiLean.Contract.String.Memcmp
+public import CertiLean.Contract.String.Position
+public import CertiLean.Contract.String.Tests
 
 /-!
 # The contracts that read strings have one outcome
@@ -24,6 +26,8 @@ import CertiLean.Contract.String.Tests
 The reads, measures and tests of strings, the copy of a part of a string, and the comparison of names. A
 representation of a string holds of one text in a memory (`MemRep.functional`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

@@ -1,5 +1,7 @@
-import CertiLean.Runtime.Text
-import CertiLean.Source.Claim.AllTables
+module
+
+public import CertiLean.Runtime.Text
+public import CertiLean.Source.Claim.AllTables
 
 /-! # Checked string writes in a cached initializer
 
@@ -7,6 +9,8 @@ Read the text back from the bytes stored in the heap, including the final NUL, a
 same capacity and reference-count decisions as the runtime write table. A text keeps its measures as numbers
 (`Text`), so a chain of appends measures no string twice.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 

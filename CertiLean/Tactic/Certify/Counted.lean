@@ -4,10 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.ClosurePlacement
-import CertiLean.EndToEnd.Closing.Counted.OwnedPlacement
-import CertiLean.Tactic.Certify.AppliedModule
-import CertiLean.Tactic.Certify.Counted.Docs
+module
+
+public meta import CertiLean.EndToEnd.Closing.TableDeclarations
+public meta import CertiLean.Tactic.Certify.SpinesClaim
+
+public import CertiLean.EndToEnd.Closing.Counted.ClosurePlacement
+public import CertiLean.EndToEnd.Closing.Counted.OwnedPlacement
+public import CertiLean.Tactic.Certify.AppliedModule
+public import CertiLean.Tactic.Certify.Counted.Docs
 
 /-!
 # The counted route of `certilean`
@@ -113,6 +118,8 @@ the pointed closure relation (`pointedBody`), `headerEntryClosureOwnedPapRefines
 spines or a closure application in front of the `cases` part,
 `headerEntryClosureSpinesPapRefinesTo` (`spinesPapHead`).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

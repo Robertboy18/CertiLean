@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Shaped
-import CertiLean.Simulation.Concrete.Body.Validate
-import CertiLean.Simulation.Concrete.Heap.AtLeast
-import CertiLean.Simulation.Concrete.Heap.Decrement.Call
-import CertiLean.Simulation.Concrete.Heap.Run
+module
+
+public import CertiLean.Simulation.Concrete.Body.Shaped
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Simulation.Concrete.Heap.AtLeast
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Call
+public import CertiLean.Simulation.Concrete.Heap.Run
 
 /-!
 # Certified bodies that begin with counted reference-count instructions
@@ -64,6 +66,8 @@ counted simulation with the counts at the return (`CountedReturnRecursive`),
 with no condition on the objects of the heap, and `lower_countedClightCallRun_heapBoundary` takes
 the caller's `HeapBoundary` through the call back to one.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

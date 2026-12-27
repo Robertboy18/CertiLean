@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.ReachedScalars
-import CertiLean.EndToEnd.Closing.Closure.ReachedSteps
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.ReachedScalars
+public import CertiLean.EndToEnd.Closing.Closure.ReachedSteps
 
 /-!
 # Closure claims at owned arguments built from the initial memory
@@ -60,6 +63,8 @@ of construction histories (no increment, no call of other emitted code, every ob
 count 1), not every memory an execution reaches, so a claim that takes `ClosureRootsRun` states its
 run under that restriction on the caller's memory and kept arguments.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

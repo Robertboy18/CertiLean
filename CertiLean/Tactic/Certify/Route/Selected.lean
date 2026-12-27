@@ -3,8 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.CstrToNat
-import CertiLean.Tactic.Certify.Route.IntArith
+
+module
+
+public import CertiLean.Contract.CstrToNat
+public import CertiLean.Tactic.Certify.Route.IntArith
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contracts that the function map of a module uses
@@ -26,6 +33,8 @@ claim asks the runtime for the contracts of each family that has a function in t
 
 All results hold for every program, module, selection, ghost of the route and tie with the laws.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer
 

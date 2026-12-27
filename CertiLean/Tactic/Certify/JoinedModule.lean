@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Calls
-import CertiLean.EndToEnd.Closing.Joined.Module
+
+module
+
+public import CertiLean.EndToEnd.Closing.Joined.Module
+public import CertiLean.Tactic.Certify.Calls
 
 /-!
 # The joined module route of `certilean`
@@ -38,6 +41,8 @@ member of the line route. Before the kernel steps, the selection leaves such a m
 when the body validator's search leaves holes only in the members with join points
 (`lineCandidate`).
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.JoinedModule
 

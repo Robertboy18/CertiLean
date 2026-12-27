@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Pack.Words
+
+module
+
+public import CertiLean.EndToEnd.Closing.Pack.Words
 
 /-! # A fuel-bounded call handler
 
@@ -13,6 +16,8 @@ name without a declaration in `P` is a modeled extern on tagged words (`wordCall
 their stored values: a callee starts with no scalar local whatever its caller holds. `invoke` and
 `invoke_sound` are the case `scalars := false`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 open Lean Lean.Compiler.LCNF

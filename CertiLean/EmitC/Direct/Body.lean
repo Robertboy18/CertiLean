@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Direct.Basic
+module
+
+public import CertiLean.EmitC.Direct.Basic
 
 /-!
 # The transparent C emitter: let bodies, tail calls and the body emitters
@@ -16,6 +18,8 @@ tag statements, the mutual body emitters (`declareVariables`, `emitCases`, `emit
 `emitJoinPoints`, `emitCode`) and the parameters of a definition (`parameterToSurface`,
 `declarationParameters`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Direct
 

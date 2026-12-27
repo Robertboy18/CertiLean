@@ -5,13 +5,13 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Base.Utf8
-public import Lean.Elab.SyntheticMVars
-public import Lean.Meta.Eval
+
 public meta import Lean.Elab.SyntheticMVars
 public meta import Lean.Meta.Eval
 
-@[expose] public section
+public import CertiLean.Base.Utf8
+public import Lean.Elab.SyntheticMVars
+public import Lean.Meta.Eval
 
 /-!
 # The UTF-8 bytes of a closed list of strings
@@ -23,6 +23,8 @@ strings, such as the symbols of `EmitC.UIntHeaderClight.definitions`, is so enco
 elaborated, and a selection from the table by bytes (`Utf8.selectByBytes`) encodes only the strings it compares with
 the table when it is evaluated.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Utf8
 

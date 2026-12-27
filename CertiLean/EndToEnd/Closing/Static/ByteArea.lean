@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Static.Tie
+
+module
+
+public import CertiLean.EndToEnd.Closing.Static.Tie
 
 /-! # Byte-array storage at a certified static world -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

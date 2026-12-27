@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.Heartbeats.Basic
+module
+
+public import CertiLean.Base.Heartbeats.Basic
 
 /-!
 # Heartbeat counts of the kernel's synchronous checks
@@ -45,6 +47,8 @@ This gives no fixed bound on what the work spends over the limit. A check can al
 realizations of constants (`realizeConst`) are outside the limit: Lean resets the heartbeat count
 after each and checks its declarations again in the kernel with no limit.
 -/
+
+public section
 
 namespace CertiLean.EndToEnd
 

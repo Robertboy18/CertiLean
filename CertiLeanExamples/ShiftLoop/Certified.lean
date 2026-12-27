@@ -4,9 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.ShiftLoop.Execution
-import CertiLean.EndToEnd.Runtime.CallFree
-import CertiLean.Tactic.Certify.Certify
+module
+
+import all CertiLeanExamples.ShiftLoop.Execution
+public import CertiLeanExamples.ShiftLoop.Execution
+public import CertiLean.EndToEnd.Runtime.CallFree
+public import CertiLean.Tactic.Certify.Certify
 
 /-!
 # `certilean shiftLoop` and the result of the call of `shiftLoop`
@@ -23,6 +26,8 @@ and the body of the function calls no function (by `decide`), so by
 over the checked program and the lowered function, is a corollary of
 `shiftLoop.certified.returnsAtCalls`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ShiftLoop
 

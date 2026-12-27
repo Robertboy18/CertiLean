@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Rows.Int64Run
-import CertiLean.Contract.Rows.Int.ArithRoute
-import CertiLean.Contract.Rows.Nat.External
-import CertiLean.Contract.Number
+
+module
+
+public import CertiLean.Contract.Number
+public import CertiLean.Contract.Rows.Int.ArithRoute
+public import CertiLean.Contract.Rows.Int64Run
+public import CertiLean.Contract.Rows.Nat.External
 
 /-!
 # The LP64 route of `Int8.toInt`, …, `Int64.toInt` and `ISize.toInt`
@@ -12,6 +15,8 @@ import CertiLean.Contract.Number
 The five signed conversions call `lean_int64_to_int`, whose only external helper is the existing
 large signed conversion. Only a word of 64 bits reaches it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NumberExternal
 

@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Once.InitRuns
-import CertiLean.EndToEnd.Closing.Once.ObjectScalar
-import CertiLean.Tactic.Certify.Arithmetic.WarmResult
-import CertiLean.Tactic.Certify.Once.InitCalls
-import CertiLean.Tactic.Certify.Once.InitObject
-import CertiLean.Tactic.Certify.Once.InitObjectNested
-import CertiLean.Tactic.Certify.Once.InitStatic
+module
+
+public import CertiLean.EndToEnd.Closing.Once.InitRuns
+public import CertiLean.EndToEnd.Closing.Once.ObjectScalar
+public import CertiLean.Tactic.Certify.Arithmetic.WarmResult
+public import CertiLean.Tactic.Certify.Once.InitCalls
+public import CertiLean.Tactic.Certify.Once.InitObject
+public import CertiLean.Tactic.Certify.Once.InitObjectNested
+public import CertiLean.Tactic.Certify.Once.InitStatic
 
 /-!
 # The once reads of an initializer, one depth up
@@ -49,6 +51,8 @@ These hold for every C definition that the call route and the body validation ta
 program and depth; the pinned test is an example.
 -/
 
+@[expose] public section
+
 namespace CertiLean.Runtime
 
 open Lean
@@ -72,6 +76,10 @@ theorem Primitives.withWarmCells_of_call {primitives : Primitives}
   exact call
 
 end CertiLean.Runtime
+
+end
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

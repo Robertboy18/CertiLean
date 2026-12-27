@@ -4,7 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Setup
+module
+
+import all Init.Data.String.Substring
+import all Init.Data.String.Slice.Pattern
+import all Init.Data.ToString.Name
+import all Lean.Data.Name
+import all Init.Prelude
+public import Lean.Setup
 
 /-!
 # `Name.toString` on plain names, in the kernel
@@ -23,6 +30,8 @@ this for every component, and the kernel evaluates it. `toString_eq` proves that
 `toString` then agrees with `Name.toStringWithSep "." false`, which joins the
 components with dots and which the kernel evaluates.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NameText
 

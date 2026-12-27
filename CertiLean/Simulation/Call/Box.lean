@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Call.Box
+module
+
+public import CertiLean.ToClight.Call.Box
 
 /-!
 # Executions of boxing calls
@@ -14,6 +16,8 @@ boxing helpers in the assembled program, and the Clight1 execution of the intern
 `lean_box` call with its three memories. The scalar boxing and unboxing helpers
 selected from the finite table are resolved as well.
 -/
+
+@[expose] public section
 
 /-!
 ## Execution of generated internal boxing calls

@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.ClosureApplication.Shared
-import CertiLean.Runtime.Concrete.ClosureApply
-import CertiLean.Simulation.Header.Inline.CallSiteSteps
-import CertiLean.Runtime.Header.Inline.Concrete
-import CertiLean.Simulation.Concrete.Call.Module
-import CertiLean.Simulation.Concrete.Closure.Counts
+
+module
+
+public import CertiLean.Runtime.Concrete.ClosureApply
+public import CertiLean.Runtime.Header.Inline.Concrete
+public import CertiLean.Simulation.Concrete.Call.Module
+public import CertiLean.Simulation.Concrete.Closure.Counts
+public import CertiLean.Simulation.Header.Inline.CallSiteSteps
+public import CertiLean.Source.ClosureApplication.Shared
 
 /-!
 # The closure block of a source closure application and the call of `lean_apply_n`
@@ -63,6 +66,8 @@ the whole C call of `lean_apply_n`:
 
 Every result holds for every program, every closure, every arity and every `n`. Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

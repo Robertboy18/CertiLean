@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Holds
+module
+
+public import CertiLean.Source.Ownership.Holds
 
 /-!
 # An accepted `dec` of a reference takes one of its tokens
@@ -24,6 +26,8 @@ known object count (not necessarily the one of the code), the checker
 accepts the rest of the body from a state for which `Holds` holds after the decrement, so the
 reference the `dec` drops is one of the tokens the checker state holds.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

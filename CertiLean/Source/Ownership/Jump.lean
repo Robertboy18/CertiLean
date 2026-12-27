@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.SelfTail.Bind
-import CertiLean.Source.Ownership.Final
+module
+
+public import CertiLean.Simulation.Concrete.SelfTail.Bind
+public import CertiLean.Source.Ownership.Final
 
 /-!
 # Checked jumps: the entry state of a join point and the lift of a jump
@@ -47,6 +49,8 @@ The premises beyond the checker's acceptance are static facts about the witness 
 parameter of entry kind `scalar` or `persistent` receives a persistent value: for such a parameter
 the checker also accepts an owned variable, or an argument that is not a variable of the site.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

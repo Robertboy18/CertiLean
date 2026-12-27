@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ApplicationLet
-import CertiLean.Contract.Concrete.Jump.ShapedReads
+
+module
+
+public import CertiLean.Contract.Concrete.Jump.ShapedReads
+public import CertiLean.Simulation.Concrete.Closure.ApplicationLet
 
 /-!
 # Calls of members with shaped parameters in bodies with join points
@@ -50,6 +53,8 @@ gives the step of such a call as a `let` of the class `other` of that theorem.
 Compiler IR → C refinement, for every program, runtime, primitive set, entry premise with the laws,
 invariant, module and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

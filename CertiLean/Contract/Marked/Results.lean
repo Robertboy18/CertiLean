@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Big.Results
-import CertiLean.Contract.Marked.Drops
+
+module
+
+public import CertiLean.Contract.Big.Results
+public import CertiLean.Contract.Marked.Drops
 
 /-!
 # The calls whose results are big numbers, at marked call positions
@@ -32,6 +35,8 @@ example) at a marking `marks` of the positions of the calls (`countedBigArgument
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

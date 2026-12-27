@@ -3,11 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.SelectedTag
-import CertiLean.Simulation.Concrete.Call.Module
-import CertiLean.Source.Model
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Module
+public import CertiLean.Simulation.Concrete.Heap.SelectedTag
+public import CertiLean.Source.Model
+
+import all Lean.Compiler.LCNF.Basic
 
 /-! # Transfer a local body to the source model with bounded case tags -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.TagSwitch
 

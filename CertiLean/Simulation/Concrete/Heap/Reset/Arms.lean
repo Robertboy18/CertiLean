@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.Check
-import CertiLean.Simulation.Concrete.Cases.IfJoins
-import CertiLean.Simulation.Concrete.Heap.Reset.DeleteToken
+module
+
+public import CertiLean.Simulation.Concrete.Cases.Check
+public import CertiLean.Simulation.Concrete.Cases.IfJoins
+public import CertiLean.Simulation.Concrete.Heap.Reset.DeleteToken
 
 /-!
 # The arms of a reset block body with two local join points
@@ -21,6 +23,8 @@ either with a jump to the first or with `del t` and a jump to the second.
 It holds for every program, context, frame, token, flag, pair of join points, arms, headroom,
 lexical root and Clight tail.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

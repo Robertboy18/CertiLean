@@ -3,7 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Run.CostClosed
+
+module
+
+public import CertiLean.EndToEnd.Closing.Run.CostClosed
+
+import all Init.Meta.Defs
+import all Init.Prelude
+import all Lean.Compiler.LCNF.Basic
+import all Lean.Expr
 
 /-!
 # A bound of run costs read off the code
@@ -42,6 +50,8 @@ A join point whose body jumps to itself after an increment has no bound `joinCos
 declaration whose body calls itself after an increment has no bound `callBound`; such codes and
 programs keep only the budgets of `Exec.costBudget` and `Exec.closedCost`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

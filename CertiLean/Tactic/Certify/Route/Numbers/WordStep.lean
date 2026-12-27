@@ -2,9 +2,13 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 
-import CertiLean.Tactic.Certify.Route.Numbers.WordStore
+module
+
+public import CertiLean.Tactic.Certify.Route.Numbers.WordStore
 
 /-! # A counted step for the allocating branch of a word literal -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit.Literal
 

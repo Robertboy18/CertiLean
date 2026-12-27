@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.Order
-import CertiLean.EndToEnd.Closing.Route.RunStatic
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.Order
+public import CertiLean.EndToEnd.Closing.Route.RunStatic
 
 /-!
 # Calls after a mixture of direct initializers and lazy constants
@@ -11,6 +14,8 @@ The table of source calls is in dependency order. The static plan supplies the s
 heap, including initially cold flags and storage for direct assignments. Replay proves
 the source runs from exactly that heap.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

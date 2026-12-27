@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted
-import CertiLean.EndToEnd.Closing.Warm.Tables
-import CertiLean.Simulation.Concrete.Heap.Counted.Read
+module
+
+public import CertiLean.EndToEnd.Closing.Counted
+public import CertiLean.EndToEnd.Closing.Warm.Tables
+public import CertiLean.Simulation.Concrete.Heap.Counted.Read
 
 /-!
 # Modules of counted bodies that read statics and once cells
@@ -34,6 +36,8 @@ premise and pair of tables:
 * `Closing.tablesCountedRefines_linked`: `warmModuleCountedRefines_linked` at the premise
   `Closing.TablesWarm` and the stored values `Closing.tablesStored` of the two tables.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

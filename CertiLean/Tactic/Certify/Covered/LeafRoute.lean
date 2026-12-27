@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.LeafModule
-import CertiLean.Tactic.Certify.Bridge
-import CertiLean.Tactic.Certify.Covered.Route
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Base.Kernel
+public import CertiLean.EndToEnd.Closing.Covered.LeafModule
+public import CertiLean.Tactic.Certify.Bridge
+public import CertiLean.Tactic.Certify.Covered.Route
 
 /-!
 # The claim of the leaf route of a recorded input, by a command
@@ -34,6 +36,8 @@ recording `f.certified.record` under `Config.lp64InlineClosure`:
 
 When the kernel rejects a step the command adds nothing and fails with one error.
 -/
+
+public meta section
 
 open Lean Meta Elab Command
 open Lean.Compiler.LCNF
@@ -132,8 +136,9 @@ def addTheorem (name : Name) (type value : Expr) (doc : String) : TermElabM Unit
 /-- `leaf_refines% f`: the theorem `f.certified.leaf_refines` (see the module documentation). -/
 syntax (name := leafRefines) "leaf_refines% " ident : command
 
+/-- Check the requested leaf refinement and publish the theorem on success. -/
 @[command_elab leafRefines]
-private def elabLeafRefines : CommandElab := fun stx => do
+def elabLeafRefines : CommandElab := fun stx => do
   let full ← liftCoreM (realizeGlobalConstNoOverloadWithInfo stx[1])
   let ns := full ++ `certified
   let name := ns ++ `leaf_refines

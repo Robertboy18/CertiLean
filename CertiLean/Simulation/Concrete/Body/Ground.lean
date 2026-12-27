@@ -4,11 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Link
-import CertiLean.Source.ClaimExternal
-import CertiLean.Program.Ground.Represents
-import CertiLean.Simulation.Concrete.Call.Frame
-import CertiLean.Simulation.Concrete.Body.Once.Read
+module
+
+public import CertiLean.CompCert.V318.Concrete.Link
+public import CertiLean.Program.Ground.Represents
+public import CertiLean.Simulation.Concrete.Body.Once.Read
+public import CertiLean.Simulation.Concrete.Call.Frame
+public import CertiLean.Source.ClaimExternal
+
+import all CertiLean.Source.Extern
 
 /-!
 # Ground statics: the pointer globals of closed terms
@@ -89,6 +93,8 @@ closed models over `Source.Model.prims`, and a claim over those models says noth
 run. The source answer for the read is `Primitives.withGroundStatics` (`GroundStaticRead`,
 `Runtime.Literal`), the model of the claims of the ground route.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

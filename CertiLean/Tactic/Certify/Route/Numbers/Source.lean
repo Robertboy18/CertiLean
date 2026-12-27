@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.RunCells
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.RunCells
 
 /-! # Signed words read from cached numbers
 
@@ -9,6 +12,8 @@ A closed term can read a persistent number and immediately convert it to a
 signed word. This source rule covers a tagged argument and an MPZ argument
 with the same result type. The returned word consists of the low bits.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit
 

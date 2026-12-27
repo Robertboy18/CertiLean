@@ -12,7 +12,7 @@ CertiLean proves, inside Lean's kernel, that the C code Lean 4.37's compiler emi
 compiler's impure LCNF for it, in a Lean transcription of CompCert 3.18's Clight (compiler IR → C), and for some functions that
 it computes the Lean definition (Lean source → C). `certilean f` records the impure LCNF, prints its C with an emitter
 the kernel can run, checks that the text is Lean's, lowers it to Clight and adds the theorems under `f.certified`, or
-fails with a phase and a reason. The separate [assembly package](Asm/README.md) proves results about CompCert4Lean's x86-64
+fails with a phase and a reason. The separate [assembly package](packages/Asm/README.md) proves results about CompCert4Lean's x86-64
 assembly model for supported closed runs. It requires an entry check, translation and a successful compilation
 equation. A library certificate alone does not verify a binary.
 
@@ -27,8 +27,8 @@ lake env lean audit/Axioms.lean             # the axiom audit after lake test
 lake exe certify --json --blockers <Module>  # verdicts, reasons and blocker classes for a module
 ```
 
-The package builds in `Asm/` with `lake build`, against a CompCert4Lean clone set up as
-[Asm/README.md](Asm/README.md) says. Building takes a while; run the smallest target that covers your
+The package builds in `packages/Asm/` with `lake build`, against a CompCert4Lean clone set up as
+[packages/Asm/README.md](packages/Asm/README.md) says. Building takes a while; run the smallest target that covers your
 change, then the full checks before you hand over.
 
 ## Rules

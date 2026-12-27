@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Concrete.Closure.OwnedPapPaths
-import CertiLean.Tactic.Certify.Closure.Steps
+module
+
+public import CertiLean.EndToEnd.Concrete.Closure.OwnedPapPaths
+public import CertiLean.Tactic.Certify.Closure.Steps
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Callees whose `cases` blocks on object parameters lie on every path
@@ -33,6 +37,8 @@ each block reached through releases of owned locals only, and builds the proof o
   block, and `ClosureCasesReadyWith.owned` of the proof of `ClosureOwnedBodyReady` of each other
   body (`ownedReady`).
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

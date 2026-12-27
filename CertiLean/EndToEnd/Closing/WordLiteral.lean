@@ -4,10 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.WordRun
-import CertiLean.Simulation.Concrete.WordProgramStore
-import CertiLean.EndToEnd.Closing
-import CertiLean.Simulation.Concrete.SelfTail.Entry
+module
+
+public import CertiLean.EndToEnd.Closing
+public import CertiLean.EndToEnd.Evaluation.WordRun
+public import CertiLean.Simulation.Concrete.SelfTail.Entry
+public import CertiLean.Simulation.Concrete.WordProgramStore
+
+/-!
+# Returning a tagged word literal
+
+The nonallocating branch that returns a tagged literal refines the recorded
+impure LCNF body under the word program boundary.
+-/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.WordLiteral
 

@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Scalar.Array
-import CertiLean.Runtime.ByteHash
+
+module
+
+public import CertiLean.Contract.Scalar.Array
+public import CertiLean.Runtime.ByteHash
+
+@[expose] public section
 
 open CertiLean.Source.Model (ScalarKind ScalarIndex)
 

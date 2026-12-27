@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Closure.RootsReached
-import CertiLean.EndToEnd.Closing.Shaped.Reached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.RootsReached
+public import CertiLean.EndToEnd.Closing.Shaped.Reached
 
 /-!
 # Constructing the arguments of the typed claims
@@ -12,6 +15,8 @@ argument trees as the closure entry claims. An argument without a layout can hav
 value, including an unboxed scalar. The construction needs no hypothesis about the
 contents of the starting heap.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

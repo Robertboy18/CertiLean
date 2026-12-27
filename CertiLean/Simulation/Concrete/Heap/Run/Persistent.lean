@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.RunKeeps
-import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
+
+module
+
+public import CertiLean.Runtime.RefCount.RunKeeps
+public import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Persistent values stay persistent along a run
@@ -18,6 +23,8 @@ every uncounted object uncounted, a constructor is allocated at the next address
 table only writes a local, and a call keeps persistent values by the `callPersistent` field of
 its node. `LocalsRunReady.persistent` is its instance at no tables.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

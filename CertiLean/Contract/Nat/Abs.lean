@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.IntOfNat
-import CertiLean.Contract.Nat.Arith
-import CertiLean.Runtime.Header.Inline.CallSite
-import CertiLean.Runtime.Header.NatAbs
-import CertiLean.Simulation.Concrete.Data.Release
+module
+
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.Contract.Nat.Arith
+public import CertiLean.Runtime.Header.Inline.CallSite
+public import CertiLean.Runtime.Header.NatAbs
+public import CertiLean.Simulation.Concrete.Data.Release
 
 /-!
 # `lean_int_to_nat` on the concrete model
@@ -44,6 +46,8 @@ where `runtime` includes the adapted `lean_is_scalar` (`IsScalarRuntimeLayer.Inc
   program with the slice and the external target. `bigTarget_slicesProgram`: `slicesProgram` has
   that target.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatAbs
 

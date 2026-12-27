@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Layers.Union
-import CertiLean.Simulation.Concrete.Main.Result
-import CertiLean.Simulation.Main.RuntimeExtension
+module
+
+public import CertiLean.Simulation.Concrete.Layers.Union
+public import CertiLean.Simulation.Concrete.Main.Result
+public import CertiLean.Simulation.Main.RuntimeExtension
 
 /-!
 # The `lean_run_main` runtime layer
@@ -26,6 +28,8 @@ the external functions of `base`: a callback that calls `lean_run_main` again ha
 `externalExecution` is the `lean_run_main` call that returns its result, with the callback's
 final memory (`postCallbackEq`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RunMainRuntimeLayer
 

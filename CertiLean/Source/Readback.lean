@@ -4,8 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Inversion
-import CertiLean.Source.Model
+module
+
+public import CertiLean.EmitC.Inversion
+public import CertiLean.Source.Model
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Readback: a denotation of impure LCNF and its adequacy
@@ -43,6 +50,8 @@ alone, independently of any specification.
 Proof scope: these are statements about the source semantics (`Source.closedCall`), the top half
 of the RC-free model of `Source.DropRC`; nothing here is about the emitted C.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

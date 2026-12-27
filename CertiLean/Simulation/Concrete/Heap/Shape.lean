@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.ObjTag
-import CertiLean.Simulation.Concrete.Call.Callee
-import CertiLean.Runtime.Ownership.SelectAlt
+module
+
+public import CertiLean.Runtime.Ownership.SelectAlt
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Simulation.Concrete.Cases.ObjTag
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The heap-shape invariant of reachable source states
@@ -89,6 +93,8 @@ that every run of a checked body keeps it.
   local claimed to be a constructor value satisfies `ObjectTagDiscriminant`, the premise of the
   framed object `cases` steps (`Body/ObjTag.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

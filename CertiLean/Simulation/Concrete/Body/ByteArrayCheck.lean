@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.TableCheck
-import CertiLean.Source.Claim.ByteArrayRead
+module
+
+public import CertiLean.Simulation.Concrete.Body.TableCheck
+public import CertiLean.Source.Claim.ByteArrayRead
 
 /-!
 # The check of a call of a read of a byte array
@@ -28,6 +30,8 @@ import CertiLean.Source.Claim.ByteArrayRead
   variable arguments at the present parameters, and every step of the read returns a value of
   the `let`'s type. General: every program, listing, callee and `let`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

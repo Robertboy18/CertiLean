@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.SignedArithmetic
+module
+
+public import CertiLean.Simulation.Rows.SignedArithmetic
 
 /-!
 # The shifts of the signed integer types of `lean.h`
@@ -53,6 +55,8 @@ The shifts of `ISize` and `USize`, whose bodies take `sizeof(ptrdiff_t) * 8` and
 `sizeof(size_t) * 8` (`Runtime.Header.Inline.SizeShift`), are rows of `Tactic.Header.SizeShift`
 and `Tactic.Header.USize`.
 -/
+
+@[expose] public section
 
 /- `simp` closes `a ≤ a` with `Std.le_refl`, whose `Std.Refl` instance Lean finds through the type's
 `Std.LinearOrderPackage` (`Std.instReflLeOfIsPreorder`, at `Int` and the fixed-width integers), and so names
@@ -825,6 +829,7 @@ macro (name := tacticHeader_signed_shift) "header_signed_shift" ppSpace colGt ex
     · exact $exec))
 
 namespace CertiLean.Tactic.Header.Generate
+meta section
 
 open Lean Elab Command
 
@@ -901,6 +906,7 @@ elab "signed_shift_header_theorems " type:ident : command => do
   for op in signedShiftOperations do
     elabCommand (← liftMacroM (signedShiftTheorem s op))
 
+end
 end CertiLean.Tactic.Header.Generate
 
 namespace CertiLean.Tactic.Header.Int8

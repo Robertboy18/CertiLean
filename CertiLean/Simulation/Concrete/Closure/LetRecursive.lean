@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Closure.LetStep
+module
+
+public import CertiLean.Simulation.Concrete.Closure.LetStep
 
 /-!
 # The recursive step of a partial-application let
@@ -27,6 +29,8 @@ primitive set allocates the closure of `f` at the arity of the emitted callee (`
 the typing of the source state and the root extension are carried to `next`
 (`LocatedEntryRelation.afterPapLet`, `PapLetRun.closureRelation`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

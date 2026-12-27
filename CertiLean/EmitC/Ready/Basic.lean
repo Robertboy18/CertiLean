@@ -4,11 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.ListInduction
-import CertiLean.EmitC.Types
-import CertiLean.Impure.Fuel
-import CertiLean.Impure.CaseSelections
-import CertiLean.Base.FieldInversions
+module
+
+public import CertiLean.Base.FieldInversions
+public import CertiLean.EmitC.ListInduction
+public import CertiLean.EmitC.Types
+public import CertiLean.Impure.CaseSelections
+public import CertiLean.Impure.Fuel
+
+import all Init.Meta.Defs
+import all Lean.Compiler.LCNF.Basic
+import all Lean.Compiler.LCNF.Types
+import all Lean.Expr
 
 /-!
 # Emission readiness
@@ -27,6 +34,8 @@ whose argument transformer cannot see the callee signature: `checkDeclaration` w
 soundness theorem and a `DeclarationCertificate`. Closing inversions carry
 `CodeSelfCallsReady` to continuations, join bodies and selected case alternatives.
 -/
+
+@[expose] public section
 
 /-!
 ### Static readiness for C emission
@@ -990,7 +999,7 @@ mutual
   Total proof-producing traversal of an actual impure case-alternative list.
   The result covers every member of the exact list stored by LCNF.
   -/
-  def certifyAlternatives
+  @[no_expose] def certifyAlternatives
       (currentFunction : Name)
       (currentParameters : List (Param .impure)) :
       (alternatives : List (Alt .impure)) →
@@ -1025,7 +1034,7 @@ mutual
       | omega
 
   /-- Total proof-producing traversal of one actual impure alternative. -/
-  def certifyAlternative
+  @[no_expose] def certifyAlternative
       (currentFunction : Name)
       (currentParameters : List (Param .impure)) :
       (alternative : Alt .impure) →
@@ -1056,7 +1065,7 @@ mutual
   Total proof-producing traversal of the exact alternative array stored in one
   actual impure cases node.
   -/
-  def certifyCases
+  @[no_expose] def certifyCases
       (currentFunction : Name)
       (currentParameters : List (Param .impure)) :
       (cases : Cases .impure) →
@@ -1082,7 +1091,7 @@ mutual
   code. Termination follows from the real mutually nested `Code`, `Cases`,
   `Alt`, and alternative-list structure rather than an external fuel estimate.
   -/
-  def certifyCode
+  @[no_expose] def certifyCode
       (currentFunction : Name)
       (currentParameters : List (Param .impure)) :
       (code : Code .impure) →

@@ -3,7 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Ownership.FieldTypes
+
+module
+
+public import CertiLean.Contract.Ownership.FieldTypes
+
+import all CertiLean.Source.Ownership.StepsKeep
 
 /-!
 # Runs that keep the field types of the heap
@@ -62,6 +67,8 @@ module `StepsKeep`:
   projections of a field whose type depends on the constructor are checked in the alternative of
   that constructor. The code of a join point is checked with no known tag.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

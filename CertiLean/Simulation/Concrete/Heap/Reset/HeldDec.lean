@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls
 
 /-!
 # The release of an owned local before the reuse switch
@@ -39,6 +41,8 @@ the other locals and keeps the reads of the field locals.
 It holds for every program, runtime, context, frame, list of locals, list of indices, size, token,
 flag, cell and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

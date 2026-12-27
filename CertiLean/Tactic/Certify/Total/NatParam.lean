@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Calls
-import CertiLean.EndToEnd.Claim.ImmediateCall
+module
+
+public import CertiLean.EndToEnd.Claim.ImmediateCall
+public import CertiLean.Tactic.Certify.Calls
 
 /-!
 # `f.certified.total` on immediate arguments, in every runtime interface
@@ -36,6 +38,8 @@ the arguments, the casts of their Clight values (`Calls.castedLemma` for a scala
 tagged word), their bound and the readback equation (`Eq.refl` at each `Bool` or enumeration
 case, `casesProve`) are elaborated per function; the lemmas are stated once, for every program.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Concrete
-import CertiLean.Simulation.Concrete.Main.Inline
+module
+
+public import CertiLean.Runtime.Header.Inline.Concrete
+public import CertiLean.Simulation.Concrete.Main.Inline
 
 /-!
 # `lean_unbox` computes its argument shifted right by one
@@ -33,6 +35,8 @@ function. The contract route keeps `lean_unbox` an external whose contract `Cont
 names the same result `w >>> 1` (with an unchanged memory); `computes_unbox` is about the inline
 body of the header and does not discharge that contract.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Unbox
 

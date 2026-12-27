@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Concrete
+module
+
+public import CertiLean.Runtime.Header.Inline.Concrete
 
 /-!
 # Bodies that call internal functions
@@ -49,6 +51,8 @@ the Clight1 entry.
   `Program.declarationTypeBEq` compares, object pointers such as `lean_object *` included (the
   parameter of `lean_nat_to_int`); `member_of_declaredParameterValue?`: its values are arguments.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

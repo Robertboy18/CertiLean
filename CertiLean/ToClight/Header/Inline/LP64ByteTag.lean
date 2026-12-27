@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.LinkedByteTag
-import CertiLean.Runtime.Lowering.LP64
+module
+
+public import CertiLean.Runtime.Header.Inline.LinkedByteTag
+public import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # The byte caller in the pinned LP64 context
@@ -22,6 +24,8 @@ for a lowered function there:
   for every byte the call of `fn` returns `taggedWord byte.toNat` in 71 silent steps and keeps every
   existing block. The proof assumes no behavior of an external runtime call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ByteTagCaller
 

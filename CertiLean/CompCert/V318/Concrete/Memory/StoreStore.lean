@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
-import CertiLean.CompCert.V318.Concrete.Memory.StoreLoad
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
+public import CertiLean.CompCert.V318.Concrete.Memory.StoreLoad
 
 /-!
 # A store over a store
@@ -20,6 +22,8 @@ import CertiLean.CompCert.V318.Concrete.Memory.StoreLoad
   that agree at the block, and the store back from a memory that agrees with the earlier store at
   the block, which agrees with the memory before the earlier store there.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

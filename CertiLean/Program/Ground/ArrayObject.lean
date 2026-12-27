@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Ground.Constructor
+module
+
+public import CertiLean.Program.Ground.Constructor
 
 /-!
 # Array statics in the initial memory of a certified program
@@ -26,6 +28,8 @@ of `m_data` at offset `24 + 8 * i`, readable as a 64-bit integer for a number an
 to offset 0 of the block of the named static for an address
 (`Certificate.groundArrayObject_readback`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

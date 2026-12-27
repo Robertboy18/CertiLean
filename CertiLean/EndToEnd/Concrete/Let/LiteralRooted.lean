@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Concrete.Let.StringStep
-import CertiLean.Simulation.Concrete.Call.FrameEntry
-import CertiLean.Simulation.Concrete.Call.WarmLet
+module
+
+public import CertiLean.EndToEnd.Concrete.Let.StringStep
+public import CertiLean.Simulation.Concrete.Call.FrameEntry
+public import CertiLean.Simulation.Concrete.Call.WarmLet
 
 /-!
 # Allocating literals in a program-rooted frame
@@ -30,6 +32,8 @@ the locals). This module removes this premise:
   continuation to the `let`. This is the form of the steps of the framed body simulation
   (`FramedLocatedRecursive` is `LocatedRecursiveWith` at a root frame with no entry premise).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Global
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Counts
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counts
 
 /-!
 # Count words without increment room
@@ -28,6 +30,7 @@ non-final decrement steps `countedDecRecursive` and `countedCheckedDecRecursive`
   of `CountsReady.increment_zero` other than `CountsReady 0`.
 -/
 
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

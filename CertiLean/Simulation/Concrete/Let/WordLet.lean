@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Data.LetCall
-import CertiLean.Simulation.Concrete.Let.LiteralStep
-import CertiLean.Simulation.Concrete.Let.WordNames
-import CertiLean.Simulation.Concrete.WordProgramStore
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.LetCall
+public import CertiLean.Simulation.Concrete.Let.LiteralStep
+public import CertiLean.Simulation.Concrete.Let.WordNames
+public import CertiLean.Simulation.Concrete.WordProgramStore
 
 /-!
 # Natural literals of 64 bits, as a call and a store
@@ -22,6 +25,8 @@ takes both ranges, under the premises of the allocation).
 
 The results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

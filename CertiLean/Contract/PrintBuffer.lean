@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Claim.Fresh
+
+module
+
+public import CertiLean.Simulation.Claim.Fresh
 
 /-!
 # A temporary output buffer copied into a Lean string
@@ -14,6 +17,8 @@ This is one way to return a new text, and it works from every memory. No contrac
 asks for it: a function that returns a text may use any number of buffers, or
 none (`Contract.Returned`, with the outcome of `run` in `Returned.printed`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.PrintBuffer
 

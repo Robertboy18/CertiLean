@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Data.ReleaseCascade
-import CertiLean.Simulation.Concrete.Heap.Header.Keeps
-import CertiLean.Simulation.Concrete.Heap.Header.Alloc
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.ReleaseCascade
+public import CertiLean.Simulation.Concrete.Heap.Header.Alloc
+public import CertiLean.Simulation.Concrete.Heap.Header.Keeps
 
 /-!
 # The headers of the special kinds along the steps of a body
@@ -38,6 +41,8 @@ have all these laws.
 
 Every result holds for every selection, program, world, memory and heap.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

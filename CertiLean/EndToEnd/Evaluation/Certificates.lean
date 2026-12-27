@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Certificate
-import CertiLean.Base.Kernel
-import CertiLean.Quote.LCNF
-import CertiLean.Quote.Surface
+module
+
+public import CertiLean.Base.Kernel.Evaluation
+public import CertiLean.Program.Certificate
+public import CertiLean.Quote.LCNF
+public import CertiLean.Quote.Surface
 
 /-!
 # Generic certificate constructors
@@ -38,6 +40,8 @@ kernel. Impure LCNF signatures are quoted by `Quote.quoteSignature`; a
 signature that cannot be quoted (one with metavariables or metadata in its
 types) becomes an unknown constant, which the kernel rejects.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Quote
 

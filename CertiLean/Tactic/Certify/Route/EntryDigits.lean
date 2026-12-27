@@ -1,4 +1,6 @@
-import CertiLean.Tactic.Certify.Route.Object
+module
+
+public import CertiLean.Tactic.Certify.Route.Object
 
 /-!
 # Heap updates that keep the entry table of digits
@@ -8,6 +10,8 @@ whole execution. The three projections of `later.withDigits allocation.digits` a
 those of `later`. Check new objects against this same table, since the digits of a new big number
 can have a different meaning in an unrelated table.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

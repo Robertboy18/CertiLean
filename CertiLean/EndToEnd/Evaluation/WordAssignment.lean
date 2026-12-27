@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.WordRun
-import CertiLean.Simulation.Concrete.WordProgramStore
+module
+
+public import CertiLean.EndToEnd.Evaluation.WordRun
+public import CertiLean.Simulation.Concrete.WordProgramStore
 
 /-! # Storing small natural literals through the word wrapper
 
@@ -16,6 +18,8 @@ constant argument, and `smallWordStore` runs the call and the assignment of its 
 object-pointer local for a value below `2 ^ 63`, from a memory with `LocalAllocationInvariant`,
 with empty traces and the effects of `WordProgramBoundary.SmallWordStoreEffect`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Config.WordLinked
 

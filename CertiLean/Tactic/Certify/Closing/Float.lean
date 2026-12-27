@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Scalar.ArrayCall
-import CertiLean.Tactic.Certify.Table.Closing
+
+module
+
+public import CertiLean.Tactic.Certify.Scalar.ArrayCall
+public import CertiLean.Tactic.Certify.Table.Closing
 
 /-!
 # Refinement for bodies that read binary64 arrays
@@ -11,6 +14,8 @@ The check requires the actual declaration of each called symbol to have the
 right ABI. The proof extends the dispatcher by just the four reads. The payload
 invariant relates each eight-byte scalar array to the double loads at its block.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

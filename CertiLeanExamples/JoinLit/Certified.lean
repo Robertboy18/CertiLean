@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.JoinLit.Certificate
-import CertiLean.Tactic.Certify.Certify
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+import all CertiLeanExamples.JoinLit.Certificate
+public import CertiLeanExamples.JoinLit.Certificate
+public import CertiLean.Tactic.Certify.Certify
 
 /-!
 # `certilean joinLit` and the result of the call of `joinLit`
@@ -18,6 +22,8 @@ call of the function on the bytes of every `b : Bool` and `x : UInt8` returns th
 `CertiLeanExamples.JoinLit.Certificate` are certify's (`checked_eq` uses the assembly certificate),
 so `returns`, stated over them, is a corollary of `joinLit.certified.returns`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.JoinLit
 

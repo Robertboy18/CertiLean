@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Main.Calls
-import CertiLean.Simulation.Concrete.Main.Decrement
-import CertiLean.Simulation.Main.Tail
+module
+
+public import CertiLean.Simulation.Concrete.Main.Calls
+public import CertiLean.Simulation.Concrete.Main.Decrement
+public import CertiLean.Simulation.Main.Tail
+
+import all CertiLean.Simulation.Concrete.Main.Calls
 
 /-!
 # Concrete generated-main returns
@@ -14,6 +18,8 @@ import CertiLean.Simulation.Main.Tail
 The error, exit-code and no-exit return paths of generated `main` and its
 successful tail.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated-main error caller

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Call.Route
-import CertiLean.Tactic.Certify.Total.NatParam
-import CertiLean.EndToEnd.Claim.ImageCall
+module
+
+public import CertiLean.EndToEnd.Claim.ImageCall
+public import CertiLean.Tactic.Certify.Call.Route
+public import CertiLean.Tactic.Certify.Total.NatParam
 
 /-!
 # `f.certified.total` on an input image
@@ -57,6 +59,8 @@ In the first two, the well-formedness of the image and of its argument
 `casesProve`) are elaborated per function (`ImageSignature.proofs`); the lemmas are stated once,
 for every program.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

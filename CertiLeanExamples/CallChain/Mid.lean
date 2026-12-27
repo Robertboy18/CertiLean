@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.CallChain.Leaf
-import CertiLean.EndToEnd.Certify.Total
-import CertiLean.Runtime.Concrete.CtorRead
+module
+
+import all Lean.Compiler.LCNF.Types
+import all CertiLeanExamples.CallChain.Leaf
+public import CertiLeanExamples.CallChain.Leaf
+public import CertiLean.EndToEnd.Certify.Total
+public import CertiLean.Runtime.Concrete.CtorRead
 
 /-!
 # `mid` as a framed callee that calls
@@ -51,6 +55,8 @@ runtime interface `dispatcher` of the program (`mid.certified.total`, `top.certi
 validator and of `lower_refines` on a module with calls (`tests/CertiLeanTest/Body/Module.lean`,
 `ShapedCall.lean`, `Validate.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CallChain
 

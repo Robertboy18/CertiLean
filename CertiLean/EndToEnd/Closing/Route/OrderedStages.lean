@@ -1,7 +1,11 @@
-import CertiLean.EndToEnd.Closing.Route.Order
-import CertiLean.EndToEnd.Closing.Route.BuilderStages
+module
+
+public import CertiLean.EndToEnd.Closing.Route.BuilderStages
+public import CertiLean.EndToEnd.Closing.Route.Order
 
 /-! # Replay of direct and lazy initializers that read or build closures -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellBuilder
 

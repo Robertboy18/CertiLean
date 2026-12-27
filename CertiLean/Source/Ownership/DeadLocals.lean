@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.ElimDead.Primitive
-import CertiLean.Source.Ownership.Final
+module
+
+public import CertiLean.Passes.ElimDead.Primitive
+public import CertiLean.Source.Ownership.Final
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Runs that read no dead local
@@ -35,6 +39,8 @@ their arguments from the heap and change only the heap and the allocation fronti
 (`closurePartialApply.observes`, `Primitives.LetObservation.withPartialApply`) and the closed
 calls of a program (`closedCall_observes`, `Primitives.LetObservation.closeCalls`).
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

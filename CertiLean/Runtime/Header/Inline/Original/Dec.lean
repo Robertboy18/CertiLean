@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.DecDefinitions
-import CertiLean.Runtime.Header.Inline.Original.ScalarEval
+module
+
+public import CertiLean.Runtime.Header.Inline.DecDefinitions
+public import CertiLean.Runtime.Header.Inline.Original.ScalarEval
 
 /-!
 # The Clight1 `lean_dec` on an immediate
@@ -19,6 +21,8 @@ names and that defines `lean_is_scalar` as the internal function of the unmodifi
 and keeps every existing block. It also assumes that the call temporary and `lean_is_scalar` differ
 from the parameter. Pointer arguments are not covered.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount
 

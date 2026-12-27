@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Certify.Built.Inline
-import CertiLean.Tactic.Certify.Counted.InitialClaim
-import CertiLean.Contract.Rows.Claim
-import CertiLean.Contract.Rows.Inline.Row
+module
+
+public import CertiLean.Contract.Rows.Claim
+public import CertiLean.Contract.Rows.Inline.Row
+public import CertiLean.Tactic.Certify.Built.Inline
+public import CertiLean.Tactic.Certify.Counted.InitialClaim
+public import CertiLean.Tactic.Certify.Decision
 
 /-!
 # The header route: an `@[extern]` function by the header row of its `lean.h` body
@@ -54,6 +56,8 @@ names the other functions that the body calls, which no covered call reaches
 `f.certified.refines_graph` (`graphProof?`), the claim on every caller graph of objects, whose
 memory the construction supplies.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

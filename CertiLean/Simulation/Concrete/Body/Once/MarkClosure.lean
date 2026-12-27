@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Once.Mark
-import CertiLean.Runtime.Concrete.Closure
+module
+
+public import CertiLean.Runtime.Concrete.Closure
+public import CertiLean.Simulation.Concrete.Body.Once.Mark
 
 /-!
 # A fresh closure under `lean_mark_persistent`
@@ -15,6 +17,8 @@ import CertiLean.Runtime.Concrete.Closure
   at the count word by its `closure` rule and pushes nothing, for every memory, function and
   arity.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

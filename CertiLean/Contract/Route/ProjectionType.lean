@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Heap.DeleteGuard
-import Lean.Elab.Term
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.DeleteGuard
+public import Lean.Elab.Term
 
 /-! # Specializing a deletion rule to its original signature
 
@@ -10,6 +13,8 @@ The proofs with and without scalar reads share a body. At the original policy,
 keep the original predicate names in the public statements. Lean checks the
 specialized proofs against those statements by definitional equality.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.InPlaceAt
 

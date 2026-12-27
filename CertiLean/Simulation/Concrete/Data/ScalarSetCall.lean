@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ScalarHeap
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarHeap
 
 /-!
 # The generated `sset` and `uset` calls on the concrete model
@@ -43,6 +45,8 @@ CompCert 3.18 model:
   state and the memory effect is one store in the object's block, which is
   not a block of the caller's locals.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.TypedLayout
-import CertiLean.Simulation.Concrete.Closure.SpineEntry
+
+module
+
+public import CertiLean.EndToEnd.Closing.TypedLayout
+public import CertiLean.Simulation.Concrete.Closure.SpineEntry
 
 /-! # Constructor spines from argument trees
 
@@ -11,6 +14,8 @@ For a list traversal along field 1, field 0 can even contain a closure.
 `ArgumentTree.Spine` and `ArgumentTree.Spine.layout` are in Closing/Closure/RootsReached.lean, where
 the closure claims at laid-out arguments use them (`ParametersSpineTrees`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.ArgumentTree
 

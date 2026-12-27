@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Recursive
+module
+
+public import CertiLean.Simulation.Concrete.Recursive
 
 /-!
 # A trivial further entry premise
@@ -14,6 +16,8 @@ premises `first` and `second`, a located simulation under the entry premises
 `[first, second, fun _ _ _ => True]` is one under `[first, second]`, and back. A lemma stated
 under a third entry premise `extra` thus gives the lemma under two at `extra := fun _ _ _ => True`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldStepsWith
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldStepsWith
 
 /-!
 # The covered reset block with releases before its reuse switch
@@ -23,6 +25,8 @@ Simulation/Concrete/Heap/Reset/HeldSteps.lean).
 It holds for every program, runtime, context, frame, list of locals, list of indices, set of
 signatures and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

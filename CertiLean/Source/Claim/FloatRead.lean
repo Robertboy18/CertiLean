@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ScalarArray
+
+module
+
+public import CertiLean.Source.Claim.ScalarArray
 
 /-!
 # Float array reads
@@ -9,6 +12,8 @@ import CertiLean.Source.Claim.ScalarArray
 The table uses the same source steps as byte arrays. It counts eight-byte
 elements and transports the bits of each double without doing arithmetic.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

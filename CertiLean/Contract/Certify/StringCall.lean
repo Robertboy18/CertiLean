@@ -3,17 +3,20 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Exact.String
-import CertiLean.Contract.String.Byte
-import CertiLean.Contract.String.ByteSize
-import CertiLean.Contract.String.DecEq
-import CertiLean.Contract.String.Get
-import CertiLean.Contract.String.Memcmp
-import CertiLean.Contract.String.Position
-import CertiLean.Simulation.Contract.Route
-import CertiLean.Simulation.Concrete.Call.External
-import CertiLean.Simulation.Concrete.Data.LetCall
-import CertiLean.Contract.Rows.StringSize
+
+module
+
+public import CertiLean.Contract.Exact.String
+public import CertiLean.Contract.Rows.StringSize
+public import CertiLean.Contract.String.Byte
+public import CertiLean.Contract.String.ByteSize
+public import CertiLean.Contract.String.DecEq
+public import CertiLean.Contract.String.Get
+public import CertiLean.Contract.String.Memcmp
+public import CertiLean.Contract.String.Position
+public import CertiLean.Simulation.Concrete.Call.External
+public import CertiLean.Simulation.Concrete.Data.LetCall
+public import CertiLean.Simulation.Contract.Route
 
 /-!
 # The calls of the `String` operations of the table as external call runs
@@ -111,6 +114,8 @@ For every program, every runtime that includes the contracts and every string of
 `String.decEq`, `String.Pos.Raw.get` and `String.Pos.Raw.next` by them
 (`Tactic.Certify.ArrayCall.callee_callRunAt`, under `RouteTie`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.StringCall
 

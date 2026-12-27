@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.RefCount.ReleaseReady
 
-@[expose] public section
+public import CertiLean.Runtime.RefCount.ReleaseReady
 
 /-!
 # Keeping the fields of a constructor alive
@@ -24,6 +23,8 @@ uncounted, stuck, or single-threaded with a count above the number of times `fie
   constructor with the fields `fields`, and every heap value among `fields` is in `roots`, then
   `KeptFields s fields`, also when fields alias.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

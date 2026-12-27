@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Byte.Array
-import Init.Data.ByteArray.Lemmas
-import Std.Data.ByteSlice
+
+module
+
+public import CertiLean.Contract.Byte.Array
+public import Init.Data.ByteArray.Lemmas
+public import Std.Data.ByteSlice
 
 /-!
 # The borrowed arguments of `lean_byteslice_beq`
@@ -14,6 +17,8 @@ The model follows Lean 4.37's `runtime/byteslice.cpp`. Equal pointers succeed
 immediately. Otherwise it compares lengths, then the two byte ranges. Aliasing
 is allowed throughout. The external implementation remains a runtime contract.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.Slice
 

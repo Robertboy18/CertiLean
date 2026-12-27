@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.ElimDead.Primitive
-import CertiLean.Simulation.Concrete.SelfTail.Let
+module
+
+public import CertiLean.Passes.ElimDead.Primitive
+public import CertiLean.Simulation.Concrete.SelfTail.Let
 
 /-!
 # The parameters bound by a self tail call
@@ -26,6 +28,8 @@ parameter:
 * `selfTailAssignedPairs_bindParams_read`: the frame after the assignments of a self tail call
   agrees on every non-`void` parameter with the callee frame of the call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

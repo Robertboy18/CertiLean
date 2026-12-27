@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.OwnedBigRun
-import CertiLean.Contract.Marked.Drops
+module
+
+public import CertiLean.Contract.Marked.Drops
+public import CertiLean.Simulation.Contract.OwnedBigRun
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Checks of runs of owned locals beside big numbers
@@ -87,6 +91,8 @@ numbers (`State.DropsBig bigs`):
 
 All hold for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

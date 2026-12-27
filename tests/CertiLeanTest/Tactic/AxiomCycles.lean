@@ -4,6 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+module
+
+public section
+
 /-!
 # Inductive types with an axiom in the type of a constructor
 

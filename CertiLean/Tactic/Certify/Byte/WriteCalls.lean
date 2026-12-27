@@ -1,11 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Byte.Copy
-import CertiLean.Contract.Exact.Bytes
-import CertiLean.Tactic.Certify.Counted.Bytes
-import CertiLean.Tactic.Certify.Byte.ArrayReads
-import CertiLean.Source.Claim.ByteWrite
+
+module
+
+public import CertiLean.Contract.Byte.Copy
+public import CertiLean.Contract.Exact.Bytes
+public import CertiLean.Source.Claim.ByteWrite
+public import CertiLean.Tactic.Certify.Byte.ArrayReads
+public import CertiLean.Tactic.Certify.Counted.Bytes
 
 /-!
 # Call simulation for byte array writes
@@ -14,6 +17,8 @@ Every source push or slice step gives a call of the registered external on the r
 arguments. A write may reuse its destination. Only a copy decrements the old count.
 Reads before or after a write use the same call theorem as read-only functions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ByteWrite
 

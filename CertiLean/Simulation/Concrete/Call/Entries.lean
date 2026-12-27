@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Callee
+module
+
+public import CertiLean.Simulation.Concrete.Call.Callee
 
 /-!
 # The call knot from the arguments that the C functions take
@@ -36,6 +38,8 @@ run predicate:
   non-void entries of the arguments at that parameter list: the `calls` premise of the `let` call
   route `LocatedRecursiveWith.presentCallLetAt_of_lowering` at the void parameters.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

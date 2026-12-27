@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.HeaderCountedShaped
-import CertiLean.Contract.ShapedHeaders
+
+module
+
+public import CertiLean.Contract.HeaderCountedShaped
+public import CertiLean.Contract.ShapedHeaders
 
 /-!
 # The contract route of counted self tail bodies with object `cases` on every object shape, at the
@@ -32,6 +35,8 @@ constructors, closures with a tag below 256 and big numbers tied by a headed gho
 (`EmbeddedHeaderHeapRelation.ofTies`), each by `EmbeddedHeaderHeapRelation.others`. The claim
 holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

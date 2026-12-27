@@ -3,13 +3,22 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Nat.CallDropsModule
-import CertiLean.EndToEnd.Closing.Counted.ContractReached
-import CertiLean.Contract.Route.Parts
-import CertiLean.Tactic.Certify.Route.Functions
-import CertiLean.EndToEnd.Rows.NatAbsCall
+
+module
+
+public import CertiLean.Contract.Route.Parts
+public import CertiLean.Contract.Rows.Nat.CallDropsModule
+public import CertiLean.EndToEnd.Closing.Counted.ContractReached
+public import CertiLean.EndToEnd.Rows.NatAbsCall
+public import CertiLean.Tactic.Certify.Route.Functions
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-! # Releasing arguments of counted arithmetic modules on reached heaps -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 open Lean Lean.Compiler.LCNF

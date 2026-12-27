@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.Initial
-import CertiLean.Simulation.Concrete.Body.Counted.ScalarShapedModule
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Initial
+public import CertiLean.Simulation.Concrete.Body.Counted.ScalarShapedModule
 
 /-!
 # The counted scalar shaped claims from the initial memory with its statics
@@ -30,6 +33,8 @@ These hold for every program, runtime, projection identifiers, primitives, shape
 function, body and table of statics. Every closing input has the world of the empty table at the
 initial memory of its program (`Closing.Input.emptyInitialWorld`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

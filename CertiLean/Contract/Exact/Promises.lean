@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Exact.Refs
-import CertiLean.Contract.PromiseCall
+module
+
+public import CertiLean.Contract.Exact.Refs
+public import CertiLean.Contract.PromiseCall
 
 /-!
 # The contracts of promises have one outcome
@@ -13,6 +15,8 @@ import CertiLean.Contract.PromiseCall
 `lean_io_promise_resolve` and `lean_io_promise_result_opt` have one result and one memory, for the calling thread alone
 (`PromiseCall.det`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

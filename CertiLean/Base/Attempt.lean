@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean
 
-@[expose] public section
+public import Lean
 
 /-!
 # Attempts that are dropped
@@ -30,6 +29,8 @@ It keeps the traces, which say what the attempt did, the heartbeats spent, the n
 that no name of the attempt is given again, in `TermElabM` the info trees, and every `IO.Ref`. A
 value that outlives the attempt must not contain metavariables made in it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify
 

@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Enter
+
+module
+
+public import CertiLean.Source.Ownership.Enter
 
 /-!
 # The callee contract from assumed parameter constructors
@@ -19,6 +22,8 @@ it assumes of the parameters (`Ownership.check P W ctors ctors`), at the calls w
 cells of these constructors (`CtorsAt`), with no premise on the values bound to the parameters:
 the bodies ask the contract of a call only at such values.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

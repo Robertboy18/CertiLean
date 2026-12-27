@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Route.Numbers.Site
-import CertiLean.Tactic.Certify.Route.Numbers.WordReady
-import CertiLean.EndToEnd.Closing.Route.OrderedRuns
-import CertiLean.Simulation.Concrete.Heap.Counted.ExternalUnion
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.OrderedRuns
+public import CertiLean.Simulation.Concrete.Heap.Counted.ExternalUnion
+public import CertiLean.Tactic.Certify.Route.Numbers.Site
+public import CertiLean.Tactic.Certify.Route.Numbers.WordReady
 
 /-! # Numeric initialization stages
 
@@ -13,6 +16,8 @@ initializer calls. All calls run in one runtime, which meets their
 contracts (`Contract.BigWord.entries`). The common store proof gives
 the postcondition at the memory reached after the whole sequence.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit
 

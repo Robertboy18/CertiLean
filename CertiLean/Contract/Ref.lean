@@ -1,11 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.RefCall
-import CertiLean.Contract.Share
-import CertiLean.Contract.ThunkGet
-import CertiLean.Contract.Array.Held
-import CertiLean.Contract.Array.Written
+
+module
+
+public import CertiLean.Contract.Array.Held
+public import CertiLean.Contract.Array.Written
+public import CertiLean.Contract.Share
+public import CertiLean.Contract.ThunkGet
+public import CertiLean.Source.Claim.RefCall
 
 /-!
 # Cells on LP64
@@ -21,6 +24,8 @@ null, and first gives a value that it stores thread-shared counts (`mark_mt`). A
 to the memory at the moment when it reads or writes the word: the value is there, or the call still waits.
 What other threads do before and after this moment is said by `Entry.beside`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.RefCell
 

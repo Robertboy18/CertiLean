@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.Share
-import CertiLean.Simulation.Concrete.Layers.RefCount
+
+module
+
+public import CertiLean.Runtime.RefCount.Share
+public import CertiLean.Simulation.Concrete.Layers.RefCount
 
 /-!
 # `lean_mark_mt` on the Clight memory
@@ -19,6 +22,8 @@ unfinished task (its count is never one of one thread, `alloc_task`, object.cpp:
 external object of a class that holds Lean objects (the event-loop handles, which are created
 thread-shared, uv/timer.cpp:110, uv/signal.cpp:149, uv/tcp.cpp:93, uv/udp.cpp:77).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

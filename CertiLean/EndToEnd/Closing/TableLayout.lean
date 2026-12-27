@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.TypedLayout
+
+module
+
+public import CertiLean.EndToEnd.Closing.TypedLayout
 
 /-!
 # Building recursive inputs from a type table
@@ -11,6 +14,8 @@ A recursive field is checked against its own type index. Fields absent from the 
 hold any tree. Allocation then proves the table predicate on the actual heap, even after
 the other arguments have been allocated.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

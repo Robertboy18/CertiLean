@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.TreeFields
-import CertiLean.Contract.HeaderCountedShapedNonTail
-import CertiLean.EndToEnd.Body.Search
+
+module
+
+public import CertiLean.Contract.HeaderCountedShapedNonTail
+public import CertiLean.EndToEnd.Body.Search
+public import CertiLean.Tactic.Certify.Route.TreeFields
 
 /-! # Replaying recursive comparison checks with arbitrary layouts -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

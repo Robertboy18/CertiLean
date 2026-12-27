@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Joined.Calls
-import CertiLean.EndToEnd.Closing.Once.Cold
-import CertiLean.Simulation.Concrete.Jump.Reads
+
+module
+
+public import CertiLean.EndToEnd.Closing.Joined.Calls
+public import CertiLean.EndToEnd.Closing.Once.Cold
+public import CertiLean.Simulation.Concrete.Jump.Reads
 
 /-!
 # Bodies with join points, calls and once reads
@@ -32,6 +35,8 @@ takes the warm path only in the caller worlds whose once cells are filled, so th
 Compiler IR → C refinement under the premise `OnceStatics.Warm` of the caller world, for every declaration,
 profile, call table and value of the once cells of its IR types.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

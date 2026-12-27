@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Runtime.ReturnsAt
-import CertiLean.Simulation.Concrete.Call.Header
-import CertiLean.Simulation.Concrete.InternalRun
-import CertiLean.CompCert.V318.Semantics.Unrebase
+module
+
+public import CertiLean.CompCert.V318.Semantics.Unrebase
+public import CertiLean.Simulation.Concrete.Call.Header
+public import CertiLean.Simulation.Concrete.InternalRun
+public import CertiLean.Simulation.Runtime.ReturnsAt
 
 /-!
 # `lean_unsigned_to_nat`, `lean_uintN_to_nat` and `lean_usize_to_nat` at every runtime interface
@@ -87,6 +89,8 @@ their `CallsRefine` at every runtime interface, for the three widths at once and
 source step of a conversion is `Source.Model.Prim.uintToNat`, which has no additional
 small-Nat-bound premise on the word, and `uintToNat_computes_word` computes its result.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

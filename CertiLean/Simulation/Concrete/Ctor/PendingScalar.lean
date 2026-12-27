@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Route.Filled
+module
+
+public import CertiLean.Contract.Route.Filled
 
 /-!
 # The scalar heap relation across a pending constructor
@@ -24,6 +26,8 @@ module shows that each target transition of the initialization keeps
 * an assignment into a generated local block
   (`PendingConstructorRelationCore.scalarHeap_assignLocal`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

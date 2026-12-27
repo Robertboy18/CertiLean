@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Base.Kernel.Evaluation
 
 /-!
 # The errors that a decision goes on without
@@ -19,6 +21,8 @@ the kernel evaluates to `false` has a reason of its own (`falseCheck?`).
 This module is below `CertiLean.EndToEnd`, so that the proofs of the claims there can use it. A claim that a limit
 stopped is in a list of its own too (`noteStopped`, CertiLean/Tactic/Certify/CheckedDecl.lean).
 -/
+
+public section
 
 namespace CertiLean.Tactic.Certify
 

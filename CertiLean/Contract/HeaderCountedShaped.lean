@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.Contract.Header
+
+module
+
+public import CertiLean.Contract.Counted.Shaped
+public import CertiLean.Contract.Header
 
 /-!
 # The contract route of counted self tail bodies with object `cases`, at the inline-closure header
@@ -34,6 +37,8 @@ at the tie `MpzTied` of the ghost `MpzGhost.withWord` of every entry world and e
 The body arms of such a body may compare `Nat`s through the contracts of the registry, read object
 fields and call the declaration itself in tail position. The claim holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

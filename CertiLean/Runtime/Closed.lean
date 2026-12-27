@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Impure.Semantics
 
-@[expose] public section
+public import CertiLean.Impure.Semantics
 
 /-!
 # The closed-program call relation
@@ -27,6 +26,8 @@ body in a fresh frame (`enter`), returned to the caller's frame by `leave`.
 * `closedCall_induction`: induction, every call relation that contains `prim` and every body run
   whose calls it covers contains `closedCall`.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

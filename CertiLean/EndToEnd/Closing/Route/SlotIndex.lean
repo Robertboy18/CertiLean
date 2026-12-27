@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.CellIndex
-import CertiLean.EndToEnd.Closing.Route.CellLookup
-import CertiLean.EndToEnd.Closing.Static.Filled
-import CertiLean.Simulation.Ground.SourceCalls
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellIndex
+public import CertiLean.EndToEnd.Closing.Route.CellLookup
+public import CertiLean.EndToEnd.Closing.Static.Filled
+public import CertiLean.Simulation.Ground.SourceCalls
 
 /-!
 # Indexing initializer tables
@@ -14,6 +17,8 @@ indices preserve the first occurrence of every Lean name, including when
 several names have the same index. Static addresses use the numbers of the
 actual Clight identifiers. Every accepted table passes the original checks.
 -/
+
+public section
 
 open Lean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC CertiLean.EmitC.ToClight

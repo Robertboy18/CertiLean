@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Compiler.LCNF.ExplicitBoxing
-import CertiLean.Passes.Boxing.Preservation
-import CertiLean.Passes.ElimDead.Sound
+module
+
+public import CertiLean.Passes.Boxing.Preservation
+public import CertiLean.Passes.ElimDead.Sound
+public import Lean.Compiler.LCNF.ExplicitBoxing
+
+import all Lean.Compiler.LCNF.ExplicitBoxing
 
 /-!
 # Translation validation of the exported `explicitBoxing` pass
@@ -43,12 +47,22 @@ repository: one needs an actual run of Lean's `explicitBoxing` in `CompilerM`. T
 that consumed them (`Program.Passes`) had no instance either and were removed.
 -/
 
+@[expose] public section
+
 namespace CertiLean
 
 open Lean
 open Lean.Compiler.LCNF
 
 namespace Runtime
+
+/-- Lean hides the definition of `explicitBoxing` from module clients. Its input
+and output phases both reduce to impure LCNF in the pinned compiler. -/
+theorem explicitBoxing_run_type :
+    (Array (Decl explicitBoxing.phase.toPurity) →
+      CompilerM (Array (Decl explicitBoxing.phaseOut.toPurity))) =
+    (Array (Decl .impure) → CompilerM (Array (Decl .impure))) := by
+  rfl
 
 /--
 An exact successful execution of Lean 4.37's exported
@@ -69,7 +83,8 @@ structure ExplicitBoxingPassRun
   ioState : ST.Internal.Void IO.RealWorld
   finalIOState : ST.Internal.Void IO.RealWorld
   run_eq :
-    (((explicitBoxing.run sourceDecls compilerContext).run compilerState)
+    (((cast explicitBoxing_run_type explicitBoxing.run sourceDecls compilerContext).run
+          compilerState)
         |>.run coreContext coreState) ioState =
       EST.Out.ok
         ((targetDecls, finalCompilerState), finalCoreState)

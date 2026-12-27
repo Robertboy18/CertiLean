@@ -4,19 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Callee
-import CertiLean.Simulation.Concrete.Call.Let
-import CertiLean.Simulation.Concrete.Call.PresentedPrimitive
-import CertiLean.Simulation.Concrete.Data.ScalarSetInternal
-import CertiLean.Simulation.Concrete.Data.Unbox
-import CertiLean.Simulation.Concrete.Data.DecExternalCalls
-import CertiLean.Simulation.Concrete.Closure.LetStep
-import CertiLean.Simulation.Concrete.SelfTail.Let
-import CertiLean.Simulation.Concrete.SelfTail.BufferedCallee
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Source.Claim.NatCall
-import CertiLean.Source.Claim.ExactCall
-import CertiLean.Source.Claim.CallFamily
+module
+
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Simulation.Concrete.Call.Let
+public import CertiLean.Simulation.Concrete.Call.PresentedPrimitive
+public import CertiLean.Simulation.Concrete.Closure.LetStep
+public import CertiLean.Simulation.Concrete.Data.DecExternalCalls
+public import CertiLean.Simulation.Concrete.Data.ScalarSetInternal
+public import CertiLean.Simulation.Concrete.Data.Unbox
+public import CertiLean.Simulation.Concrete.SelfTail.BufferedCallee
+public import CertiLean.Simulation.Concrete.SelfTail.Let
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Source.Claim.CallFamily
+public import CertiLean.Source.Claim.ExactCall
+public import CertiLean.Source.Claim.NatCall
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The bodies the framed steps cover
@@ -91,6 +95,8 @@ simulation derives that every closed call returns a value of the `let`'s type
 `CalleeBodyReady.emitJoinPoints_eq`: a certified body emits no join point outside its `cases`
 arms. The simulation of a certified body is in `Body/Callee.lean`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

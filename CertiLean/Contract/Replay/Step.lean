@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Runtime.CalledExternalsKey
-import CertiLean.CompCert.V318.Semantics.Unrebase
+
+module
+
+public import CertiLean.CompCert.V318.Semantics.Unrebase
+public import CertiLean.Contract.Runtime.CalledExternalsKey
+
+import all CertiLean.CompCert.V318.Semantics.Model
 
 /-!
 # Checked execution of one Clight step
@@ -12,6 +17,8 @@ import CertiLean.CompCert.V318.Semantics.Unrebase
 One step packages its successor with the Clight derivation and uniqueness at that state.
 An external operation needs both properties, even if only one branch of the program uses it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Replay
 
@@ -399,7 +406,7 @@ private def distinctLocals (xs : List Clight.Ident) : Decidable xs.Nodup :=
 
 /-- Executable Clight step. Failed operand checks and unsupported external
 effects remain inconclusive. -/
-def next (handler : Handler r) : (q : Q) → Option { s // Next q s }
+@[no_expose] def next (handler : Handler r) : (q : Q) → Option { s // Next q s }
   | .calling (.internal f) vs k m => do
     let xs := f.parameters ++ f.variables
     let _ : Decidable (xs.map Prod.fst).Nodup := distinctLocals (xs.map Prod.fst)

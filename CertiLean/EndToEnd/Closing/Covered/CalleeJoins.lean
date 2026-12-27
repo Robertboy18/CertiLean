@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.JoinsEntry
-import CertiLean.Contract.Counted.Closing
-import CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCall
+module
+
+public import CertiLean.Contract.Counted.Closing
+public import CertiLean.EndToEnd.Closing.Covered.JoinsEntry
+public import CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCall
 
 /-!
 # The line route with join points at the covered fact
@@ -21,6 +23,8 @@ import CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCall
 
 Both hold for every program, input, map of owned locals, map of rooms and cost.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

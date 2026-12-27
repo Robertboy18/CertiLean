@@ -4,28 +4,31 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Registry
-import CertiLean.Tactic.Certify.Validation
-import CertiLean.Tactic.Certify.HeaderRoute
-import CertiLean.Tactic.Certify.Imported
-import CertiLean.Contract.Rows.Inline.ArrayUpdates
-import CertiLean.Contract.Rows.Inline.ColdTests
-import CertiLean.Contract.Rows.Inline.Compare
-import CertiLean.Contract.Rows.Inline.Constants
-import CertiLean.Contract.Rows.Inline.ExactDivision
-import CertiLean.Contract.Rows.Inline.Exclusive
-import CertiLean.Contract.Rows.Inline.Floats
-import CertiLean.Contract.Rows.Inline.Marks
-import CertiLean.Contract.Rows.Inline.NatArith
-import CertiLean.Contract.Rows.Inline.NumberCalls
-import CertiLean.Contract.Rows.Inline.OfNat
-import CertiLean.Contract.Rows.Inline.Owned
-import CertiLean.Contract.Rows.Inline.ScalarUpdates
-import CertiLean.Contract.Rows.Inline.ScalarReserve
-import CertiLean.Contract.Rows.Inline.Strings
-import CertiLean.Contract.Rows.Inline.ToInt
-import CertiLean.Contract.Rows.Inline.Utf8
-import CertiLean.Base.Names
+module
+
+public import CertiLean.Base.Names
+public import CertiLean.Contract.Registry
+public import CertiLean.Contract.Rows.Inline.ArrayUpdates
+public import CertiLean.Contract.Rows.Inline.ColdTests
+public import CertiLean.Contract.Rows.Inline.Compare
+public import CertiLean.Contract.Rows.Inline.Constants
+public import CertiLean.Contract.Rows.Inline.ExactDivision
+public import CertiLean.Contract.Rows.Inline.Exclusive
+public import CertiLean.Contract.Rows.Inline.Floats
+public import CertiLean.Contract.Rows.Inline.Marks
+public import CertiLean.Contract.Rows.Inline.NatArith
+public import CertiLean.Contract.Rows.Inline.NumberCalls
+public import CertiLean.Contract.Rows.Inline.OfNat
+public import CertiLean.Contract.Rows.Inline.Owned
+public import CertiLean.Contract.Rows.Inline.ScalarReserve
+public import CertiLean.Contract.Rows.Inline.ScalarUpdates
+public import CertiLean.Contract.Rows.Inline.Strings
+public import CertiLean.Contract.Rows.Inline.ToInt
+public import CertiLean.Contract.Rows.Inline.Utf8
+public import CertiLean.Tactic.Certify.FreshObjects
+public import CertiLean.Tactic.Certify.HeaderRoute
+public import CertiLean.Tactic.Certify.Imported
+public import CertiLean.Tactic.Certify.Validation
 
 /-!
 # `certilean`
@@ -95,6 +98,8 @@ time, heartbeats, the kernel's share of both and the size of the declarations
 it adds (`Certified.costText`). Heartbeats
 count allocations, so the warning does not depend on the load of the machine.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.OwnedCallsAt
-import CertiLean.EndToEnd.Closing.Counted.Initial
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.OwnedCallsAt
+public import CertiLean.EndToEnd.Closing.Counted.Initial
 
 /-!
 # The closure heap relation of a body with owned releases, satisfiable at the initial memory
@@ -58,6 +61,8 @@ that holds their blocks; this module constructs none. `ClosureHeapPlaced.of_worl
 (`EndToEnd/Closing/Closure/HeapPlaced.lean`) gives such a memory for one closure with no fixed
 argument: the memory after its emitted allocation from the initial memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

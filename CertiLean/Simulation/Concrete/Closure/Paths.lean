@@ -3,12 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.Spine
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.Spine
 
 /-! # Constructor field paths in a heap of closures and constructors
 
 Only projections extend a path. In particular, the result of calling an
 arbitrary argument closure is never assumed to have this property. -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

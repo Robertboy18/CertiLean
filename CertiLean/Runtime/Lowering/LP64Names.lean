@@ -5,12 +5,13 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.CompCert.V318.Clight
-public import CertiLean.Base.Utf8
 
-@[expose] public section
+public import CertiLean.Base.Utf8
+public import CertiLean.CompCert.V318.Clight
 
 /-! # The disjoint LP64 identifier supplies for C names and generated temporaries -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.LP64ClightContext
 

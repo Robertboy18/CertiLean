@@ -295,6 +295,9 @@ def text(files, others, listed, corpus, controls, sources, sample):
     w("`native_decide` proves every goal of the benchmark. The table leaves out those that are "
       "[false or have no known proof](#goals-that-do-not-count).\n")
     out.extend(proved_rows(runs, methods, groups))
+    with_plots = all(m in methods for m in ("native", "certified", "fast")) and timed_goals(groups["Public goals"], runs)
+    if with_plots:
+        w("\n![Eligible public goals proved and routes taken by the default tactic](goals.svg)")
     known = used_files(listed, corpus, controls)
     fresh = [runs["certified"][i] for i in never_used(listed, corpus, controls) if i not in never and i in runs["certified"]]
     near, far = ([r for r in fresh if (r["id"] in known) == b] for b in (True, False))
@@ -309,7 +312,7 @@ def text(files, others, listed, corpus, controls, sources, sample):
         w("Times are median CPU milliseconds for the tactic and kernel check on the same goals solved by all "
           "three tactics. Imports and failures are excluded from these medians. See [Cost](#cost) for the "
           "cost of unsuccessful attempts.\n")
-        if timed_goals(groups["Public goals"], runs):
+        if with_plots:
             w("![Share of uses replaced by project](replacement.svg)\n")
             w("![Cumulative share of matched proofs by CPU time](timing.svg)\n")
         out.extend(by_project(listed, corpus, runs))

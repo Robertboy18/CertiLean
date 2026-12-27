@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.IntDivDefinitions
-import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.IntDivDefinitions
+public import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
 
 /-!
 # The Clight bodies of `lean_nat_div` and `lean_nat_mod`
@@ -37,6 +39,8 @@ the result of the call on a zero divisor and `differenceTemporary` (`_t'4`) that
 The unboxing and the test of `n2` are `IntArithClight.divisionBranch` at `size_t`.
 `Tactic.Header.NatDivision.computes_natDivision_small` runs the small path.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatArithClight
 

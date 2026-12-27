@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Knot
-import CertiLean.Simulation.Contract.TaggedBox
-import CertiLean.Simulation.Concrete.Call.OrdinaryWarm
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.OrdinaryWarm
+public import CertiLean.Simulation.Contract.Knot
+public import CertiLean.Simulation.Contract.TaggedBox
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The lines of the contract route
@@ -21,6 +26,8 @@ the tagged scalar types (`LocatedRecursiveWith.boxedScalarLet_at`) and a change 
 same heap (`LocatedRecursiveWith.change_entryPremise`). The bodies themselves and their calls are
 in `Simulation/Contract/Route.lean`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

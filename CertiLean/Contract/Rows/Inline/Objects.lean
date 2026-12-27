@@ -4,12 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.EndToEnd.Certify.ArrayCounted
-import CertiLean.Contract.Rows.Inline.Contracted
-import CertiLean.Contract.Rows.Inline.Counts
-import CertiLean.Contract.Rows.Inline.ObjectReads
-import CertiLean.Contract.Rows.Inline.Row
+module
+
+public meta import CertiLean.Contract.Rows.Inline.ObjectBodies
+
+public import CertiLean.Contract.Counted.Shaped
+public import CertiLean.Contract.Rows.Inline.Contracted
+public import CertiLean.Contract.Rows.Inline.Counts
+public import CertiLean.Contract.Rows.Inline.ObjectReads
+public import CertiLean.Contract.Rows.Inline.Row
+public import CertiLean.EndToEnd.Certify.ArrayCounted
 
 /-!
 # The claims of the functions that read arrays
@@ -24,6 +28,8 @@ size or an index that is a scalar object, and an index below the size.
 * `Objects`: the tie of these calls, the arrays, strings, forced thunks and counts of the state.
 * The rows of `Array.size`, `Array.usize`, `Array.getInternalBorrowed`, `Array.ugetBorrowed`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

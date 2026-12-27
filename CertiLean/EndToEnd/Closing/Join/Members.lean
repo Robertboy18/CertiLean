@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.ShapedReads
-import CertiLean.Contract.Concrete.Jump.MemberLet
+
+module
+
+public import CertiLean.Contract.Concrete.Jump.MemberLet
+public import CertiLean.EndToEnd.Closing.Join.ShapedReads
 
 /-!
 # The closing theorem of a body with join points and calls of members of its module
@@ -22,6 +25,8 @@ that the kernel evaluates (`joinStepCheck`, `ScalarPrefix.readCheck` or `JoinMem
 Compiler IR → C refinement, for every input, module, calls of members, shape context, claim context, list of
 links, `let` check and body that the premises accept.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

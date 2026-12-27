@@ -5,12 +5,11 @@ Authors: Robert Joseph George
 -/
 
 module
+
+public import CertiLean.Base.FieldInversions
+public import CertiLean.Impure.CaseSelections
 public import CertiLean.Impure.Direct.SupportedType
 public import CertiLean.Impure.Semantics
-public import CertiLean.Impure.CaseSelections
-public import CertiLean.Base.FieldInversions
-
-@[expose] public section
 
 /-!
 # Readiness of impure LCNF code
@@ -37,6 +36,8 @@ a whole declaration. The remaining theorems invert these predicates: consequence
 the readiness of a case expression on to the alternative chosen by `selectAlt?`, and
 `CasesReady.selectAlt?_ctorAlt`: in a ready `cases` the tag of an explicit alternative selects it.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

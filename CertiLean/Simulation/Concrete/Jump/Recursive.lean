@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Jump.Edge
-import CertiLean.Simulation.Concrete.StraightLine
+module
+
+public import CertiLean.Simulation.Concrete.Jump.Edge
+public import CertiLean.Simulation.Concrete.StraightLine
 
 /-!
 # Join declarations and jumps in the located recursion
@@ -33,6 +35,8 @@ environment (`Exec.joinPoint_iff`).
   join body, under the continuation of the label, whose call continuation is
   the one of the jump (`Continuation.callContinuation_callContinuation`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

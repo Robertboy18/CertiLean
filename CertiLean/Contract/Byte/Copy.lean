@@ -1,12 +1,17 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Byte.ArrayGrow
-import CertiLean.Contract.Scalar.Empty
+
+module
+
+public import CertiLean.Contract.Byte.ArrayGrow
+public import CertiLean.Contract.Scalar.Empty
 
 /-!
 # Empty byte buffers and the header of a copied buffer
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

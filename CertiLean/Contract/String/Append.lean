@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract
-import CertiLean.Contract.String.Copy
-import CertiLean.Simulation.Claim.StringData
-import CertiLean.CompCert.V318.Concrete.Memory.ByteRangeJoin
+
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteRangeJoin
+public import CertiLean.Contract.String.Copy
+public import CertiLean.Simulation.Claim.StringData
+public import CertiLean.Simulation.Contract
 
 /-!
 # The contract of `lean_string_append`
@@ -48,6 +51,8 @@ example).
 `StringAppend` includes shared inputs and growth. `StringAppendInPlace` names the original
 branch with a strict header on the borrowed suffix.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

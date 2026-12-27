@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Counted.Join
-import CertiLean.Simulation.Concrete.Heap.DeleteReset
-import CertiLean.Runtime.RefCount.LastReference
+module
+
+public import CertiLean.Runtime.RefCount.LastReference
+public import CertiLean.Simulation.Concrete.Heap.Counted.Join
+public import CertiLean.Simulation.Concrete.Heap.DeleteReset
 
 /-!
 # The counted run of a `resetjp` join point
@@ -51,6 +53,8 @@ and a constructor of count `1` whose fields the release keeps (`KeptFields`). It
 of a constructor of count `1` whose release frees one of its own fields: `ReleaseReady` also
 counts the reference of `x` to the field (`State.heapRefs`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

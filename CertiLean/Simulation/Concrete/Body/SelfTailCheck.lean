@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Validate
-import CertiLean.Simulation.Concrete.SelfTail.BufferedLet
+module
+
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Simulation.Concrete.SelfTail.BufferedLet
 
 /-!
 # The self tail calls under the holes of a body witness
@@ -29,6 +31,8 @@ its certificate `BodyReadyWith.selfTail` needs `tails = true` and the site of th
   `tails = true` and that `drops`; `BodyModule.checkAt_sound_selfTails` is its case
   `drops = false` (`BodyModule.checkAt`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,18 +4,22 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.Cases
-import CertiLean.Simulation.Concrete.Closure.BigCases
-import CertiLean.Simulation.Concrete.Closure.Borrow
-import CertiLean.Simulation.Concrete.Closure.ObjTagFacts
-import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
-import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
-import CertiLean.Simulation.Concrete.Closure.OwnedBody
-import CertiLean.Simulation.Concrete.Closure.Projection
-import CertiLean.Simulation.Concrete.Closure.RefCountWith
-import CertiLean.Simulation.Concrete.Closure.Shared
-import CertiLean.Simulation.Concrete.Closure.SpineLive
-import CertiLean.Contract.Owned.BigCheck
+module
+
+public import CertiLean.Contract.Owned.BigCheck
+public import CertiLean.Simulation.Concrete.Body.Covered.Cases
+public import CertiLean.Simulation.Concrete.Closure.BigCases
+public import CertiLean.Simulation.Concrete.Closure.Borrow
+public import CertiLean.Simulation.Concrete.Closure.ObjTagFacts
+public import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
+public import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
+public import CertiLean.Simulation.Concrete.Closure.OwnedBody
+public import CertiLean.Simulation.Concrete.Closure.Projection
+public import CertiLean.Simulation.Concrete.Closure.RefCountWith
+public import CertiLean.Simulation.Concrete.Closure.Shared
+public import CertiLean.Simulation.Concrete.Closure.SpineLive
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Reads and counts before the released parameters
@@ -23,6 +27,8 @@ import CertiLean.Contract.Owned.BigCheck
 `BorrowPrefix` is the readiness of a body that reads fields and counts borrowed locals before its first
 release, and `BorrowPrefix.apply` adds a closure application to it. `Closure/ObjTag.lean` runs it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

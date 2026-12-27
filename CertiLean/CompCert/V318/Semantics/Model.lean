@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Clight
+module
+
+public import CertiLean.CompCert.V318.Clight
 
 /-!
 # The abstract Clight semantic model
@@ -24,6 +26,8 @@ separation and dereference preservation, assignment readback, casted values and
 locals that survives by-value stores, and `PointerMemoryLaws`. It ends with the empty
 environments and their update operations.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 
@@ -891,7 +895,7 @@ Bind one local identifier to a block and type, replacing any earlier binding of 
 returns the new binding at `identifier` and the old lookup elsewhere; `elements` receives the
 binding by ordered insertion, replacing the entry with the same identifier.
 -/
-def LocalEnvironment.set
+@[no_expose] def LocalEnvironment.set
     {model : Model}
     (environment : LocalEnvironment model)
     (identifier : Clight.Ident)

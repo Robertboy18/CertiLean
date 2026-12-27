@@ -91,6 +91,12 @@ set_option maxRecDepth 65536 in
 /-- The results outside the namespace `CertiLean`, and those that no other code uses. `#assert_axioms prefix CertiLean`
 below checks the second kind too. They are listed so that `scripts/dups.py` does not count them as unused. -/
 def targets : Array Name := #[
+  `CertiLean.Examples.Http.retryBatch,
+  `CertiLean.Examples.Http.retryServerError,
+  `CertiLean.Examples.Http.retry429,
+  `CertiLean.Examples.Http.retryServerErrorC,
+  `CertiLean.Examples.Http.firstRetry.certified.refines,
+  `CertiLean.Examples.Http.retryCount.certified.refines,
   `CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.exists_closed_runtime,
   `CertiLean.CompCert.V318.Concrete.Runtime.Interface.bounded_call,
   `CertiLean.CompCert.V318.Concrete.Runtime.not_includesOf_bounded,

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Expr
+module
+
+public import CertiLean.ToClight.Expr
 
 /-!
 # The lowered shape of a generated void runtime call
@@ -16,6 +18,8 @@ followed by the call of `function` at that identifier on `arguments`. The functi
 `function` fixes the Clight type of the call, so one structure covers every void runtime call of
 generated code.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC
 

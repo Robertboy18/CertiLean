@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.LastReference
-import CertiLean.Simulation.Concrete.Cases.ObjTag
-import CertiLean.Simulation.Concrete.Heap.Shape
+
+module
+
+public import CertiLean.Runtime.RefCount.LastReference
+public import CertiLean.Simulation.Concrete.Cases.ObjTag
+public import CertiLean.Simulation.Concrete.Heap.Shape
 
 /-!
 # Constructor spines
@@ -42,6 +45,8 @@ need not be one, so the fact of such a loop is about the whole spine of the para
 
 All results hold for every state, every value and every list of positions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.SelfTail.Framed
-import CertiLean.Simulation.Concrete.Heap.ShapedCalls
-import CertiLean.Simulation.Concrete.Body.Shaped
+module
+
+public import CertiLean.Simulation.Concrete.Body.Shaped
+public import CertiLean.Simulation.Concrete.Heap.ShapedCalls
+public import CertiLean.Simulation.Concrete.SelfTail.Framed
 
 /-!
 # Self tail calls on shaped arguments
@@ -33,6 +35,8 @@ body that passes `codeShapeOk` makes every call on shaped arguments, its self ta
   certificate of its body by the shaped validator with self tail calls
   (`ShapedBodyReadyWith … true`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

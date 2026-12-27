@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Covered.JoinsRoute
-import CertiLean.EndToEnd.Closing.Covered.JoinsWrapper
-import CertiLean.EndToEnd.Closing.Covered.JoinsPresentWrapper
-import CertiLean.EndToEnd.Closing.Covered.JumpsWrapper
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.JoinsPresentWrapper
+public import CertiLean.EndToEnd.Closing.Covered.JoinsWrapper
+public import CertiLean.EndToEnd.Closing.Covered.JumpsWrapper
+public import CertiLean.Tactic.Certify.Covered.JoinsRoute
 
 /-!
 # The covered route of a wrapper of a joins member
@@ -27,6 +29,8 @@ that are not void
 (`CoveredJoinsPresentEntryRefines`) when the wrapper has a void parameter, at all of them
 (`CoveredJoinsEntryRefines`) otherwise; the member may have void parameters.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CoveredJoinsWrapperRoute
 

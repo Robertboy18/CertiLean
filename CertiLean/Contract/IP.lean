@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.CanonicalAnswer
-import CertiLean.Contract.IP.Input
-import CertiLean.Contract.Unary
+
+module
+
+public import CertiLean.Contract.CanonicalAnswer
+public import CertiLean.Contract.IP.Input
+public import CertiLean.Contract.Unary
 
 /-!
 # Runtime contracts for the pure IPv4 and IPv6 conversions
@@ -13,6 +16,8 @@ returns (`answer`): `none` for a rejected text, `some` of the address vector for
 text. The contract asks for this object in new blocks and for no change to an earlier one (`Returned`). It does
 not say which blocks these are, or which buffers the C++ code allocates and frees on the way.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.IP
 

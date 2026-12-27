@@ -2,10 +2,12 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 
-import CertiLean.Contract.String.Copy
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Claim.StringData
-import CertiLean.CompCert.V318.Concrete.Memory.ByteRangeJoin
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteRangeJoin
+public import CertiLean.Contract.String.Copy
+public import CertiLean.Simulation.Claim.StringData
+public import CertiLean.Simulation.Contract
 
 /-!
 # UTF-8 character push
@@ -15,6 +17,8 @@ The LP64 model follows lean.h:1488 and object.cpp:2223 in Lean 4.37.
 persistent strings by copying before the write. The runtime code itself is
 outside the proof. The result representation follows from the stores.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

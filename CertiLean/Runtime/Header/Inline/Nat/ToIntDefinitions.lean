@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions
 
 /-!
 # The Clight body of `lean_nat_to_int`
@@ -36,6 +38,8 @@ The `skip`s of `SimplExpr`'s `makeseq`, which the exporters do not print, are ke
 `lean_is_scalar` (`AdaptedHeader.isScalarFundef`) at the types of
 `NatCompareClight.unboxType` and `NatCompareClight.isScalarType`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatToIntClight
 

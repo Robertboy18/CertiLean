@@ -4,10 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Assumed
-import CertiLean.Base.Names
+module
+
+public meta import CertiLean.Base.Names
+
+public import CertiLean.Base.Names
+public import CertiLean.Tactic.Certify.Assumed
 
 /-! # Inspecting the assumptions of a reached claim -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

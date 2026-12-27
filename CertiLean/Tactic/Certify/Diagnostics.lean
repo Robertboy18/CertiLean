@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Certify.Total
-import CertiLean.ToClight.Identifier
-import CertiLean.EndToEnd.Closing.Route.Names
+module
+
+public import CertiLean.EndToEnd.Certify.Total
+public import CertiLean.EndToEnd.Closing.Route.Names
+public import CertiLean.ToClight.Identifier
 
 /-!
 # Texts and diagnostics of the selection phase
@@ -23,6 +25,8 @@ call a comparison of the contract registry or an `ofNat` or `ofInt` extern
 (`Contract.holeReason?`). Every
 function here only computes text; none decides a verdict.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Extern
-import CertiLean.Runtime.Header.IsShared
-import CertiLean.Simulation.Locals.Captured
+module
+
+public import CertiLean.Runtime.Header.Extern
+public import CertiLean.Runtime.Header.IsShared
+public import CertiLean.Simulation.Locals.Captured
 
 /-!
 # Lowering of reference-count calls
@@ -14,6 +16,8 @@ import CertiLean.Simulation.Locals.Captured
 The exact lowered calls of ownership increments and decrements, direct deletion and
 exclusivity observations.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated exclusivity observations

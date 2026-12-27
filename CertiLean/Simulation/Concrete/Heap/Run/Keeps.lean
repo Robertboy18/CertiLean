@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.RefCount.RunFrame
-import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+public import CertiLean.Simulation.RefCount.RunFrame
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Runs on owned locals keep their caller's frame
@@ -28,6 +33,8 @@ tables.
 * `OwnedPersistentReady.writeUnowned`: a write of a local that is neither owned nor borrowed keeps
   the owned and borrowed locals ready, with no persistent local.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

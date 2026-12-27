@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
 
 /-!
 # The Clight body of `lean_nat_lxor`
@@ -32,6 +34,8 @@ of `lean_nat_sub` (`NatSubClight.Identifiers`): the scalar tests and the slow pa
 `lean_nat_sub`, the unboxed words are in its temporaries of `lean_unbox`, and the result of
 `lean_box` is in `differenceTemporary`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatArithClight
 

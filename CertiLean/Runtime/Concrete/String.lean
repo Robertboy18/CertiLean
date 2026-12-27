@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
-import CertiLean.Runtime.Concrete.Alloc
-import CertiLean.Runtime.Concrete.Indexed
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
+public import CertiLean.Runtime.Concrete.Alloc
+public import CertiLean.Runtime.Concrete.Indexed
 
 /-!
 # String objects in CompCert memory
@@ -58,6 +60,8 @@ The model covers less than the C++ function:
 * `stringAllocationMemory_headerReads`, `_dataRead`, `_terminatorRead`: the initialized header,
   fields and bytes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

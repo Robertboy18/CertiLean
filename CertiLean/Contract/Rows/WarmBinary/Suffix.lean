@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Rows.Int.ArithSmall
+
+module
+
+public import CertiLean.Contract.Rows.Int.ArithSmall
 
 /-!
 # The tail of a unary wrapper around a binary header function
@@ -13,6 +16,8 @@ return `.long c`. It needs the wrapper's parameter, locals and return type, `arg
 target `callee` with two object parameters, and `Computes` of `callee` from `.long a` and `.long b`
 to `.long c`, where `first` holds `.long b`. It holds for any words `a`, `b`, `c`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.WarmBinary
 

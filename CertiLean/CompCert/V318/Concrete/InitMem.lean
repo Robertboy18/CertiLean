@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
-import CertiLean.CompCert.V318.Concrete.Model
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
+public import CertiLean.CompCert.V318.Concrete.Model
 
 /-!
 # Properties of concrete global initialization
@@ -16,6 +18,8 @@ are preserved through zero filling, initializer stores and permission restrictio
 and correctly aligned initializer lists always initialize (CompCert's
 `init_mem_exists`).
 -/
+
+@[expose] public section
 
 /-!
 ## Preservation through concrete global initialization

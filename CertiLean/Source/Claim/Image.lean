@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.Represent
+module
+
+public import CertiLean.Source.Claim.Represent
 
 /-!
 # Object images: a computable read-back of object results
@@ -39,6 +41,8 @@ evaluation can check, and from the final Clight memory by the matching memory re
 
 Proof scope: none by itself; these are output representations of total correctness.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

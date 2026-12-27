@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.Objects
-import CertiLean.Contract.Rows.StringEq
+module
+
+public meta import CertiLean.Contract.Rows.StringEq
+
+public import CertiLean.Contract.Rows.Inline.Objects
+public import CertiLean.Contract.Rows.StringEq
+
+import all Init.Data.String.Bootstrap
 
 /-!
 # The claims of the functions that read strings
@@ -22,6 +28,8 @@ size, so its claim is over the contract of that function (`Contract.stringEqCold
 The functions of `String.Internal` have the C functions of the public ones, so they have the same
 claims.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.String
 

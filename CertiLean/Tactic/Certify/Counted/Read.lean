@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.ReadInitial
-import CertiLean.EndToEnd.Closing.Counted.ReadStatics
-import CertiLean.Tactic.Certify.Static.Initial
-import CertiLean.Tactic.Certify.Counted
-import CertiLean.Tactic.Certify.Warm.Module
+
+module
+
+public meta import CertiLean.EndToEnd.Closing.Static.ClosureWorld
+
+public import CertiLean.EndToEnd.Closing.Counted.ReadInitial
+public import CertiLean.EndToEnd.Closing.Counted.ReadStatics
+public import CertiLean.Tactic.Certify.Counted
+public import CertiLean.Tactic.Certify.Static.Initial
+public import CertiLean.Tactic.Certify.Warm.Module
 
 /-!
 # The counted read route of `certilean`
@@ -35,6 +40,8 @@ values `Closing.tablesStored`, from `Closing.tablesCountedRefines_linked` with t
 * `CountedRead.certifyWarm`: the warm module route, and this route for a module that the warm
   module route does not take.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CountedRead
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Config
+module
+
+public import CertiLean.EndToEnd.Config
 
 /-!
 # The helpers of the LP64 header
@@ -15,6 +17,8 @@ natural-literal helpers (`lp64LiteralHeader`). Both are read off the header
 equation `Config.lp64Facts.header_eq`; the examples that use them do not
 rebuild the header.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

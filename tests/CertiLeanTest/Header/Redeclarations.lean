@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.ToClight.Declaration
 import CertiLean.EmitC.Surface
-import CertiLean.EmitC.Upstream
+import CertiLean.EmitC.Envelope
 
 section
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Table.Closing
-import CertiLean.Contract.Rows.ScalarExport
+
+module
+
+public import CertiLean.Contract.Rows.ScalarExport
+public import CertiLean.Tactic.Certify.Table.Closing
 
 /-!
 # Refinement for bodies that call exported functions on scalars
@@ -13,6 +16,8 @@ The check requires the declaration of each called symbol in the translation unit
 signature of its row. The calls refine at every invariant of the world (`calls`), so the claim of a
 single body asks nothing of the memory of its caller.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

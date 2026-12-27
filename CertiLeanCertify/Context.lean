@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.CheckedDecl
+module
+
+public import CertiLean.Tactic.Certify.CheckedDecl
 
 /-!
 # The elaboration context of `lake exe certify`
@@ -15,6 +17,8 @@ fresh context, under a limit of heartbeats of its own or one that several action
 a runtime exception of the action as an error that `runtimeException?` recognizes. These are
 programs of the binary, not theorems: nothing here is proved.
 -/
+
+public meta section
 
 open Lean Elab
 

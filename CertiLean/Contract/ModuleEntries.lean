@@ -1,7 +1,12 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
-import CertiLean.Simulation.Contract.Knot
+
+module
+
+public import CertiLean.Simulation.Contract.Knot
 
 /-! # Closing a module proof at a selected function -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.EmitC CertiLean.EmitC.Simulation

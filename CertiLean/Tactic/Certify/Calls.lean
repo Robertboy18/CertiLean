@@ -4,13 +4,19 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.CallSite
-import CertiLean.Tactic.Certify.Contract.Nodes
-import CertiLean.Tactic.Certify.Module
-import CertiLean.Tactic.Certify.ReturnEquation
-import CertiLean.ToClight.Identifier
-import CertiLean.Contract.FilteredInput
-import CertiLean.Tactic.Certify.Labeled
+module
+
+public meta import CertiLean.Tactic.Certify.Contract.Nodes
+public meta import CertiLean.Tactic.Certify.Diagnostics
+public meta import CertiLean.Tactic.Certify.Labeled
+
+public import CertiLean.Contract.FilteredInput
+public import CertiLean.Runtime.Header.Inline.CallSite
+public import CertiLean.Tactic.Certify.Contract.Nodes
+public import CertiLean.Tactic.Certify.Labeled
+public import CertiLean.Tactic.Certify.Module
+public import CertiLean.Tactic.Certify.ReturnEquation
+public import CertiLean.ToClight.Identifier
 
 /-!
 # The call route of `certify`
@@ -55,6 +61,8 @@ passes its enumerations on, such as `x == y` or a chain of such tests, needs no 
 runtime interface with no external call (`Calls.silentTotal`).
 -/
 
+public section
+
 namespace CertiLean.Tactic.Certify.Calls
 
 open Lean Meta
@@ -63,6 +71,8 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC
 open CertiLean.EndToEnd
 open CertiLean.Runtime.Header.Inline
+
+meta section
 
 private def capabilityMiss : Name := `CertiLean.Calls.outsideDerivation
 
@@ -340,6 +350,8 @@ def headerNodes (rows : Array Header.Row) (evaluation : Evaluation) (scope : Lis
       if row.symbol == symbol && (← callers.allM (aliasOf row.function)) then return [row]
     return []
 
+end
+
 /-- The program of every input defines `lean_usize_to_nat` (at its LP64 identifier) as the
 function `Clight1Literal.usizeToNatFunctions` gives for `name`: the header's `lean_usize_to_nat`
 (`Clight1.LiteralRuntimeHeader.InlineBoundaryCertificate.usizeToNatMember`, from the header of either
@@ -357,6 +369,8 @@ theorem _root_.CertiLean.EndToEnd.Closing.Input.usizeToNat_mem (input : Closing.
   cases found
   rw [Concrete.Runtime.Clight1Literal.sourceIdentifier_usizeToNat header]
   exact input.programCertificate.headerDefinition_mem header.inline.usizeToNatMember
+
+meta section
 
 /-- The header nodes of the conversions to `Nat` that the bodies of `evaluation` at the positions
 `scope` call (`externCallers`), with the membership proofs over `input`. The narrow conversions

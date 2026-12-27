@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.Calls
+module
+
+public import CertiLean.Tactic.Certify.Calls
+public import CertiLean.Tactic.Certify.Verdict.State
 
 /-!
 # Step I of the certification decision: the program and its links
@@ -13,6 +15,8 @@ import CertiLean.Tactic.Certify.Calls
 `instantiate` adds the program, the function, the declaration (or its parameters), the body and the links of
 the `lean.h` functions with a header row under `f.certified`. It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

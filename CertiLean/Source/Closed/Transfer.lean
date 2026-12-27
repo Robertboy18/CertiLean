@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Closed.Effects
-import CertiLean.Source.Ownership.Enter
+module
+
+public import CertiLean.Source.Closed.Effects
+public import CertiLean.Source.Ownership.Enter
 
 /-!
 # Closed calls of a smaller module
@@ -25,6 +27,8 @@ bodies partially apply: the closures of `Q` take the arities of `Q`.
   under the partial applications `pa`, when every declaration of `P` whose name meets `S` is one of
   `Q` and the body of every such declaration of `Q` has `LetCallsIn S T` at every `let`.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

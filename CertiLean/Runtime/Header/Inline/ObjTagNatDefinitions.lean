@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Definition
-import CertiLean.Runtime.Header.Inline.UInt
+module
+
+public import CertiLean.Runtime.Header.Inline.Definition
+public import CertiLean.Runtime.Header.Inline.UInt
 
 /-!
 # The Clight body of `lean_obj_tag_nat`
@@ -31,6 +33,8 @@ This module holds definitions only; `Simulation.Concrete.Cases.ObjTagNat` states
 * `names`, `objectTagNatFunction` and `definition`: the C names of the body, the body over a naming
   of them, and its table entry.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ObjectTagNatClight
 

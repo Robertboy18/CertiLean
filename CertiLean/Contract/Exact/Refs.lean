@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Exact.Counts
-import CertiLean.Contract.Ref
+module
+
+public import CertiLean.Contract.Exact.Counts
+public import CertiLean.Contract.Ref
 
 /-!
 # The contracts of thunks, references and finished tasks have one outcome
@@ -14,6 +16,8 @@ import CertiLean.Contract.Ref
 reads (`MarkFields.unique`). So each function on a thunk, a reference or a finished task has one result and one memory,
 for the calling thread alone (`RefCell.det`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

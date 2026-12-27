@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.UInt
+module
+
+public import CertiLean.Runtime.Header.Inline.UInt
 
 /-!
 # The Clight of the `Bool` conversions of `lean.h` with no unsigned body
@@ -26,6 +28,8 @@ The definitions below are those bodies in Clight1, with the parameter identifier
 `int`, `int64_t` and `ptrdiff_t` the signed `long` of the LP64 targets, and `size_t` the
 `unsigned long`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.BoolHeaderClight
 

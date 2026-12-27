@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Source.Interface
 
-@[expose] public section
+public import CertiLean.Source.Interface
 
 /-!
 # Adequacy of the parametric step
@@ -18,6 +17,8 @@ relation, and `closedCall_body` closes the knot. `adequacy_body` is the form the
 consumes (a run of the body from the entry state); `adequacy_at` names the specification so that a
 concrete one can be substituted.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

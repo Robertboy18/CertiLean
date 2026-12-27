@@ -3,7 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Claim.CallTable
+
+module
+
+public import CertiLean.Source.Claim.CallTable
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # Source steps of the exported functions on scalars
@@ -23,6 +30,8 @@ The 14 rows are the functions on one `double` or `float` that Lean defines
 * `ScalarOp.Step`: the source step, the call of the row (`Row.call`), which keeps the state.
 * `ScalarOp.table`: the functions as a `CallTable`.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

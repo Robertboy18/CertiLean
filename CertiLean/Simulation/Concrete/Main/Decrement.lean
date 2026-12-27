@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.RefCount
-import CertiLean.Simulation.Concrete.Call.Frame
-import CertiLean.Simulation.Concrete.Main.DecRef
+module
+
+public import CertiLean.Simulation.Call.RefCount
+public import CertiLean.Simulation.Concrete.Call.Frame
+public import CertiLean.Simulation.Concrete.Main.DecRef
 
 /-!
 # The final `lean_dec_ref(res)` of generated `main`
@@ -38,6 +40,8 @@ variables.
 * `Memory.State.AgreesAt.dereferencePreservation`: a block on which two
   memories agree keeps every C-visible dereference.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

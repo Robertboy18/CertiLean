@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.InitMem.Preserved
-import CertiLean.Simulation.Concrete.Call.Frame
-import CertiLean.Simulation.Concrete.Jump.Erased
+module
+
+public import CertiLean.Program.InitMem.Preserved
+public import CertiLean.Simulation.Concrete.Call.Frame
+public import CertiLean.Simulation.Concrete.Jump.Erased
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Concrete jump arguments
@@ -14,6 +18,8 @@ import CertiLean.Simulation.Concrete.Jump.Erased
 World-indexed jump arguments: captured assignments, the source arguments across the
 assignments, and the argument lists.
 -/
+
+@[expose] public section
 
 /-!
 ## World-indexed captured jump assignments

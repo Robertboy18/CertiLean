@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Check
+module
+
+public import CertiLean.Source.Ownership.Check
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Typing facts of impure code that the ownership checker does not check
@@ -24,6 +28,8 @@ is `LetsHold.cases` for it.
 `LetsHold.cases`: `LetsHold P (.cases cs)` gives `LetsHold P` of the code of every alternative;
 `LetsHold.ofCases` (with `AltListLetsHold.of_mem`) is the converse.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

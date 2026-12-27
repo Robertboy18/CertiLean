@@ -1,8 +1,12 @@
-import CertiLean.EndToEnd.Closing.Route.OrderedStages
-import CertiLean.EndToEnd.Closing.Route.BuilderRuns
-import CertiLean.EndToEnd.Closing.Route.OrderedRuns
+module
+
+public import CertiLean.EndToEnd.Closing.Route.BuilderRuns
+public import CertiLean.EndToEnd.Closing.Route.OrderedRuns
+public import CertiLean.EndToEnd.Closing.Route.OrderedStages
 
 /-! # A checked reader after direct stores and once calls that read or build closures -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 
@@ -124,7 +128,8 @@ theorem StartupBuilderRuns.of_launch {calls : StartupCalls} {arities : CellUnit 
     input.constantStartAt digits need projectionIds (constants := order.assignments)
       (cells := order.cells) sound (named.codesAt atCodes) reads disjoint
   subst table
-  rw [CellBuilder.check, StaticPlan.replayState_eq] at replay
+  rw [CellBuilder.check, CellReplay.smallSteps_eq, CellBuilder.cachedUsing_eq,
+    StaticPlan.replayValue_eq, StaticPlan.replayState_eq] at replay
   obtain ⟨⟨value, final⟩, ran⟩ := Option.isSome_iff_exists.mp replay
   obtain ⟨kept, runs⟩ := CellReplay.runWith_sound ran
   rw [← start.2.1.sourceNext_eq] at runs

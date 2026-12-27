@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Closure.Steps
+module
+
+public import CertiLean.Tactic.Certify.Closure.Steps
 
 /-!
 # The owned head of a body that partially applies and applies no closure
@@ -36,6 +38,8 @@ List.cons → let x_4 := proj[1] x_1; inc x_4; dec x_1; let x_5 := pap f._lam_0 
 
 as one step of the closure route, the block (`ClosureStep.branch`).
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

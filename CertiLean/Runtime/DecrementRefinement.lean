@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Release
 
-@[expose] public section
+public import CertiLean.Runtime.Release
 
 /-!
 # The decrement and deletion contract of a primitive set
@@ -26,6 +25,8 @@ shows that `Primitives.withConcreteReferenceEffects`, which installs the
 concrete relations, satisfies it, so the contract is inhabited by every
 primitive set after that replacement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.Log2
+module
+
+public import CertiLean.Simulation.Rows.Log2
 
 /-!
 # The `uint8_t` functions of `lean.h` compute their Lean definitions
@@ -27,6 +29,8 @@ states it once over the width (`UIntType.computes_*`; `UIntType.computes_log2` o
 The theorems and their attributes `@[header_row]` are generated from the widths and the
 operations by `unsigned_header_theorems UInt8` (`Tactic.Header.Generate`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.UInt8
 

@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.RetainedDec
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
-import CertiLean.Simulation.Concrete.Heap.Covered.Leaf
-import CertiLean.Simulation.Concrete.Body.Validate
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+public import CertiLean.Simulation.Concrete.Heap.Covered.Leaf
+public import CertiLean.Simulation.Concrete.Heap.RetainedDec
 
 /-!
 # Retaining numeric constructor fields in a checked caller
@@ -15,6 +18,8 @@ import CertiLean.Simulation.Concrete.Body.Validate
 final release. The number of projections determines the required headroom.
 An unchanged suffix starts with its numeric locals available for checked drops.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Reached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Reached
 
 /-!
 # The steps of the reached closure memories
@@ -22,6 +25,8 @@ every object of a reached source state has the count 1
 caller conditions `ClosureCallerReady` at the final memory (readiness, not reachability), from
 which the next certified call runs by `ClosureCallerReady.call`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

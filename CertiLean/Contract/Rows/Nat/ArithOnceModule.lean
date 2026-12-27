@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Nat.ArithModule
-import CertiLean.Contract.OnceModule
-import CertiLean.Contract.Rows.Nat.ArithCountedModule
+module
+
+public import CertiLean.Contract.OnceModule
+public import CertiLean.Contract.Rows.Nat.ArithCountedModule
+public import CertiLean.Contract.Rows.Nat.ArithModule
 
 /-!
 # The contract module route with once reads and the Nat arithmetic of `lean.h`
@@ -36,6 +38,8 @@ joins them, for every module, every selection of kinds and every table of once c
   (`ContractOnceModuleCallRefinesOver counted (NatArithRun.extend base)`);
   `natArithOnceModuleCallRefines_linked` is it at `dispatcher`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

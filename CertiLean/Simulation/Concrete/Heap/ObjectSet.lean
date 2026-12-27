@@ -4,9 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Ctor.Set
-import CertiLean.Simulation.Concrete.Heap.SetTag
-import CertiLean.Simulation.Concrete.Heap.Shape
+module
+
+public import CertiLean.Simulation.Concrete.Ctor.Set
+public import CertiLean.Simulation.Concrete.Heap.SetTag
+public import CertiLean.Simulation.Concrete.Heap.Shape
+
+import all CertiLean.Simulation.Block.Locals
+import all CertiLean.Simulation.Locals.Captured
 
 /-!
 # `lean_ctor_set` calls of the constructor layer
@@ -40,6 +45,8 @@ any runtime that includes the constructor layer (`ConstructorRuntimeLayer.Includ
 
 All results are operational refinement statements for every program (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.WarmShaped
-import CertiLean.Contract.HeaderCountedShaped
-import CertiLean.Contract.ShapedHeaders
-import CertiLean.Simulation.Concrete.Body.Once.Stored
-import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.EndToEnd.Closing.Once.Cold
-import CertiLean.EndToEnd.Closing.Warm.Tables
+module
+
+public import CertiLean.Contract.HeaderCountedShaped
+public import CertiLean.Contract.ShapedHeaders
+public import CertiLean.Contract.WarmShaped
+public import CertiLean.EndToEnd.Closing.Ground
+public import CertiLean.EndToEnd.Closing.Once.Cold
+public import CertiLean.EndToEnd.Closing.Warm.Tables
+public import CertiLean.Simulation.Concrete.Body.Once.Stored
 
 /-!
 # The contract route of shaped bodies that read statics and once cells, at the inline-closure header
@@ -53,6 +55,8 @@ The arms of such a body may compare `Nat`s through the contracts of the registry
 fields, read the ground statics and once cells of the tables and make no self tail call. The claim
 holds for every program, every pair of tables and every stored value of the types of the cells.
 -/
+
+@[expose] public section
 
 open Lean
 open Lean.Compiler.LCNF

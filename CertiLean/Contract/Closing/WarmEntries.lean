@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.DropsOnceModule
+
+module
+
+public import CertiLean.Contract.DropsOnceModule
 
 /-! # Warm module entries for closed calls
 
@@ -12,6 +15,8 @@ import CertiLean.Contract.DropsOnceModule
 entry claim (`EntriesRun` of `ClightCallRunAtWarm` under `pre`), then the closed calls
 `p.closeCalls P` satisfy the same entry claim.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

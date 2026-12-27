@@ -3,13 +3,23 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Route.RunStatic
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.RunStatic
+
+import all CertiLean.EndToEnd.Closing.Route.CellArray
+import all CertiLean.EndToEnd.Closing.Route.CellReplay
+import all CertiLean.Source.Claim.NumberCall
+import all CertiLean.Source.Readback
 
 /-! # Replaying initializers that branch on an opaque platform flag
 
 Use one Boolean consistently throughout the sequence. Checking both values
 lets the kernel verify termination without knowing which platform it runs on.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 
@@ -47,7 +57,7 @@ private theorem onFlag_eq {σ : Type} [Stored σ] (q : PlatformFlag) (u : CellUn
   · rfl
 
 /-- The same replay and publication checks as `fromPlan`, at one platform answer. -/
-noncomputable def atFlag (q : PlatformFlag) (b : Bool) (plan : StaticPlan) (items : List Surface.ExternalItem)
+@[no_expose] noncomputable def atFlag (q : PlatformFlag) (b : Bool) (plan : StaticPlan) (items : List Surface.ExternalItem)
     (names : List (Name × String)) (fuel : Nat) (units : List CellUnit) : Bool :=
   (runWith (fun u stored s =>
       body u stored (onFlag q b u stored (max fuel u.calls.length)) s u.code)

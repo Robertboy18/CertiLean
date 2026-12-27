@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Claim.ArrayCopy
-import CertiLean.Source.Claim.ExactCall
-import CertiLean.Source.Claim.CallFamily
+
+module
+
+public import CertiLean.Source.Claim.ArrayCopy
+public import CertiLean.Source.Claim.CallFamily
+public import CertiLean.Source.Claim.ExactCall
 
 /-!
 # The primitives with the calls of all tables
@@ -38,6 +41,8 @@ write an array do it on arrays with any number of references (`ArrayOp.countedTa
 
 Proof scope: none by itself.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -3,10 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Certify.ArrayClosing
-import CertiLean.Contract.Callee.Table
-import CertiLean.Contract.Counted.Closing
-import CertiLean.Contract.Rows.Nat.ArithClosing
+
+module
+
+public import CertiLean.Contract.Callee.Table
+public import CertiLean.Contract.Counted.Closing
+public import CertiLean.Contract.Rows.Nat.ArithClosing
+public import CertiLean.EndToEnd.Certify.ArrayClosing
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The claim of a body with contract calls and reads of the `Array` table
@@ -62,6 +69,8 @@ identifiers (`HeaderArrayContractCallRefines`), whose profile has the facts of t
 Every input and every program that meets the premises: the theorems are not about one example.
 `Int.ofNat` is not selected here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 

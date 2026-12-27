@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.RootsReached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.RootsReached
 
 /-!
 # Initial layouts are reached
@@ -26,6 +29,8 @@ trees that the emitted allocations can build:
   is reached (`ClosureEntryReached`) and the values are ready arguments there, for every program
   and code map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

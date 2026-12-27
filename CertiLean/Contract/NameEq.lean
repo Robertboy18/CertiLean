@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.String.DecEq
+
+module
+
+public import CertiLean.Contract.String.DecEq
 
 /-!
 # The contract of `lean_name_eq`
@@ -33,6 +36,8 @@ builds have the words of the function that this code computes (`ToClight.nameHas
 
 That the machine code of the runtime meets this contract is an assumption, as for every entry.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

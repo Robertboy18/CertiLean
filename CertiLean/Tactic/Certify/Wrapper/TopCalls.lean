@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Wrapper
+
+module
+
+public import CertiLean.Tactic.Certify.Wrapper
 
 /-!
 # Bodies that pass parameters to members with object `cases`
@@ -30,6 +33,8 @@ The candidate is only a choice of the route: the claim comes from the shaped rou
 reads at the module of the body and its members (`Shaped.certify?` with the member route of
 `Wrapper.certify?`), whose checks the kernel evaluates; a body that they reject is not certified.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Wrapper
 

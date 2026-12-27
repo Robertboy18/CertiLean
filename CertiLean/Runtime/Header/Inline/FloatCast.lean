@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Float32
+module
+
+public import CertiLean.Runtime.Header.Inline.Float32
 
 /-!
 # The Clight of the float-to-integer casts of `lean.h`
@@ -61,6 +63,8 @@ conditionals translate as in `unsignedCast`, into the temporary `temporary`, whi
 assigned to `result`. `lean_float_to_isize` (lines 3433-3444) branches on
 `sizeof(size_t) == sizeof(uint64_t)`; it is not transcribed here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.FloatCastClight
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Root
-import CertiLean.Program.Pipeline
+
+module
+
+public import CertiLean.Program.Pipeline
+public import CertiLean.Simulation.Concrete.Root
 
 /-!
 # The located root of a function-section member
@@ -22,6 +25,8 @@ entry and the self-call and partial-application readiness of the body.
 
 All of these hold for all programs, every runtime interface and every function section.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC
 

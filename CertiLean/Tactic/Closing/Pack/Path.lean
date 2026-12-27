@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Pack.Shared
-import CertiLean.Tactic.Closing.Pack.PushStage
-import CertiLean.EndToEnd.Closing.Pack.Assign
+
+module
+
+public import CertiLean.EndToEnd.Closing.Pack.Assign
+public import CertiLean.EndToEnd.Closing.Pack.Shared
+public import CertiLean.Tactic.Closing.Pack.PushStage
 
 /-! Compose initializer executions through their released Clight memories. -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

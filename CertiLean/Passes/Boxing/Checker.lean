@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Check
-import CertiLean.Passes.Boxing.Basic
+module
+
+public import CertiLean.Impure.Check
+public import CertiLean.Passes.Boxing.Basic
 
 /-!
 # An executable checker for the explicit-boxing input contract
@@ -20,6 +22,8 @@ Boolean result, and `validateExplicitBoxingInput_sound` shows that `true` implie
 `ExplicitBoxingDeclReady`. This module proves soundness only, not that every ready
 declaration is accepted.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 
@@ -92,7 +96,7 @@ private def checkExplicitBoxingAlts
 Decide `ExplicitBoxingCodeReady` for impure code within `fuel` nested nodes. A successful
 result is a proof over Lean's `Code .impure`; running out of fuel rejects.
 -/
-def checkExplicitBoxingCodeWithFuel :
+@[no_expose] def checkExplicitBoxingCodeWithFuel :
     (fuel : Nat) → (code : Code .impure) →
       Except ExplicitBoxingCheckError
         (PLift (ExplicitBoxingCodeReady code))

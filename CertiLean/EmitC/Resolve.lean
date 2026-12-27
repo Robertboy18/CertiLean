@@ -4,11 +4,22 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Compiler.ClosedTermCache
-import Lean.Compiler.LCNF.EmitUtil
-import Lean.Compiler.LCNF.Internalize
-import CertiLean.EmitC.Direct
-import CertiLean.EmitC.KeyTrie
+module
+
+public import CertiLean.EmitC.Direct
+public import CertiLean.EmitC.KeyTrie
+public import Lean.Compiler.ClosedTermCache
+public import Lean.Compiler.ExportAttr
+public import Lean.Compiler.ExternAttr
+public import Lean.Compiler.LCNF.EmitC
+public import Lean.Compiler.LCNF.EmitUtil
+public import Lean.Compiler.LCNF.Internalize
+public import Lean.Compiler.ModPkgExt
+public import Lean.Environment
+
+import all Lean.Compiler.ExternAttr
+import all Lean.Compiler.LCNF.Basic
+import all Lean.Compiler.LCNF.Types
 
 /-!
 # Resolution of LCNF data for C emission
@@ -30,6 +41,8 @@ can evaluate every transparent stage on a concrete input. The real
 environment enters only through `EmitEnvironment.ofEnvironment`, which the
 preparation run `prepareFunctionSection` applies to the environment it reads.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Resolve
 

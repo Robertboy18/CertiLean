@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Counted.JoinBodies
-import CertiLean.Simulation.Concrete.Heap.JoinedRun
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.JoinBodies
+public import CertiLean.Simulation.Concrete.Heap.JoinedRun
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Certified callee bodies with join points and jumps
@@ -47,6 +51,8 @@ The index `free = true` says that the code is lowered before the empty Clight ta
 
 They hold for every program, callee, body, join environment, continuation and Clight tail.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

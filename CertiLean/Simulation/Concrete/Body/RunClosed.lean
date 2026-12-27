@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.RunTarget
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.RunTarget
 
 /-!
 # Run call targets of the closed model of a module
@@ -17,6 +20,8 @@ calls are the body runs of `callee` (`RunCallTarget.bodyRuns`). Its four facts a
 `bodyRuns_persistent` (with `closeCallsAt_heapBelowNext`). The run check of a caller in the same
 model takes such targets as its call table.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

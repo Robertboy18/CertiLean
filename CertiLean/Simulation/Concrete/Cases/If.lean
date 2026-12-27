@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.Arm
-import CertiLean.Simulation.Concrete.StraightLine
-import CertiLean.Simulation.Cases.Tag
+module
+
+public import CertiLean.Simulation.Cases.Tag
+public import CertiLean.Simulation.Concrete.Cases.Arm
+public import CertiLean.Simulation.Concrete.StraightLine
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Optimized `if` on a `uint8` discriminant
@@ -37,6 +41,8 @@ instances: `LocatedRecursiveWith.scalarIf` (with `scalarTwoConstructor` at `[cto
 root frame, invariant, result relation and Clight tail, and `scalarIfScalarRecursive`
 (Data/ScalarRecursive.lean).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,9 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Int.ArithCounted
-import CertiLean.Contract.Rows.Int.ArithModule
-import CertiLean.Contract.Rows.Nat.CallDropsModule
+
+module
+
+public import CertiLean.Contract.Rows.Int.ArithCounted
+public import CertiLean.Contract.Rows.Int.ArithModule
+public import CertiLean.Contract.Rows.Nat.CallDropsModule
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The primitive calls of a module with count steps and the `Int` arithmetic of `lean.h`
@@ -28,6 +35,8 @@ and entry heap over that map (`ContractModuleCalleesReady`), every body passes
 refines from big arguments under the closed calls of the module, the counts and the contracts,
 those of `Contract.IntArith.family` (and `lean_nat_to_int` when selected) included.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.FreeOrder
-import CertiLean.CompCert.V318.Concrete.Model
-import CertiLean.CompCert.V318.Rename
-import CertiLean.CompCert.V318.Semantics.Steps
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.FreeOrder
+public import CertiLean.CompCert.V318.Concrete.Model
+public import CertiLean.CompCert.V318.Rename
+public import CertiLean.CompCert.V318.Semantics.Steps
+
+import all CertiLean.CompCert.V318.Semantics.Model
 
 /-!
 # Block relocation of the concrete memory
@@ -74,6 +78,8 @@ A renaming must leave the names of the definitions of the program alone (`StepRe
 because a body names a global function or variable in the same way as a local one. The external
 calls stay a premise of `StepRelocation`: no theorem here relocates `runtime.externalCall`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete
 

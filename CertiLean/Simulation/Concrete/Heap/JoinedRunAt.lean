@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Run
-import CertiLean.Simulation.Concrete.Heap.StaticsCall
-import CertiLean.Simulation.Concrete.Jump.Returning
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Run
+public import CertiLean.Simulation.Concrete.Heap.StaticsCall
+public import CertiLean.Simulation.Concrete.Jump.Returning
 
 /-!
 # The counted call of a callee with join points from caller worlds with a premise
@@ -31,6 +33,8 @@ caller's world (`entryExtras`). It is `JoinedCallee.returning_keptWith` at the e
 world satisfies. The result holds for every program, runtime, primitives, premise, list of entry
 premises and callee.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

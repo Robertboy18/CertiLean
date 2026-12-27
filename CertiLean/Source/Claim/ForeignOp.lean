@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EmitC.NameBytes
-import CertiLean.Source.Claim.CallTable
-import CertiLean.Source.Claim.ForeignCalls
+
+module
+
+public import CertiLean.EmitC.NameBytes
+public import CertiLean.Source.Claim.CallTable
+public import CertiLean.Source.Claim.ForeignCalls
 
 /-! # The source steps of the foreign calls
 
@@ -14,6 +17,8 @@ at the same arguments in the same state. `ForeignCall.table` is the table with o
 a row of `foreignCalls`. Each row is a table of its own, so a body asks only for what the rows that it
 calls need.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

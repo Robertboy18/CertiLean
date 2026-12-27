@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Line
+module
+
+public import CertiLean.EndToEnd.Closing.Line
 
 /-!
 # The module route of the validator
@@ -48,6 +50,8 @@ members of such a module (`Closing.Input`, one per C definition of one evaluatio
   (`ClightSemantics.Steps` from the call to a state in `ResultRelation`), where `ModuleCallRefines`
   states `CallRefines`, so a caller reads the final memory without fixing the runtime.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

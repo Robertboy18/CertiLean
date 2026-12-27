@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.LoweringCases
+module
+
+public import CertiLean.Base.LoweringCases
 
 /-!
 # Induction over successful monadic list maps
@@ -22,6 +24,8 @@ other.
 `List.mapM` at a cons cell and at any append. `mapM_closed` shows that every property of computations closed under
 `pure` and `>>=` holds for a `List.mapM` whose function has it at every input.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Readiness
 

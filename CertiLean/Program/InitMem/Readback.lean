@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.InitMem
-import CertiLean.Runtime.Header.Main
+module
+
+public import CertiLean.CompCert.V318.Concrete.InitMem
+public import CertiLean.Runtime.Header.Main
 
 /-!
 # Initial memory of generated string and byte globals
@@ -19,6 +21,8 @@ generated C strings and the ground string objects) reads back as its bytes in th
 every memory that preserves its block (`BytesReadback.ofPreservesExistingBlocks`).
 `Program.InitMem.Lowering` and `Program.InitMem.Preserved` build on these facts.
 -/
+
+@[expose] public section
 
 /-!
 ## Initial-memory readiness of generated string globals

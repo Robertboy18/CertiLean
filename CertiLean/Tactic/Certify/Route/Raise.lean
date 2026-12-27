@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Route.All
-import CertiLean.Tactic.Certify.Route.Externs
+
+module
+
+public import CertiLean.Contract.Route.All
+public import CertiLean.Tactic.Certify.Route.Externs
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The checks of a module serve every larger tie
@@ -21,6 +26,8 @@ needs. A module is checked at its own switches `need`. This module gives its fac
 
 The results hold for every program and module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

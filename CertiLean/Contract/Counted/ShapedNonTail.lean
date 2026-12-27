@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.Simulation.Contract.Knot
+
+module
+
+public import CertiLean.Contract.Counted.Shaped
+public import CertiLean.Simulation.Contract.Knot
 
 /-!
 # Contract claims of counted self tail recursive bodies with non-tail self calls
@@ -20,6 +23,8 @@ premise `WithCounts 0 good` of the contract line.
 
 It holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

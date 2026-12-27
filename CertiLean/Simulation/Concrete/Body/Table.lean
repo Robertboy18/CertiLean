@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
+module
+
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
 
 /-!
 # The call table of the body validator
@@ -15,6 +17,8 @@ function in `functions`, its membership in the program and the distinct definiti
 program), its ground statics and its once targets (`OnceTarget`), each named by position by the
 witness of a body. `BodyModule.cells` is the table of once cells of the targets.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

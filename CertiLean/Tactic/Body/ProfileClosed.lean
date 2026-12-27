@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Body.Profile
-import CertiLean.Simulation.Concrete.Call.Module
+module
+
+public import CertiLean.EndToEnd.Body.Profile
+public import CertiLean.Simulation.Concrete.Call.Module
 
 /-!
 # The profile of the inline-closure header in the closed model of a module
@@ -17,6 +19,8 @@ import CertiLean.Simulation.Concrete.Call.Module
   a call of a declaration of `P` runs its body, so not every call step is `Source.Model.Prim`,
   and without the closure facts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

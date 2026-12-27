@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Enter
+module
+
+public import CertiLean.Source.Ownership.Enter
 
 /-!
 # Runs whose calls meet a condition, through join points
@@ -24,6 +26,8 @@ calls of such a body must follow the jumps.
 
 It holds for every runtime model, condition, join environment, state and code.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

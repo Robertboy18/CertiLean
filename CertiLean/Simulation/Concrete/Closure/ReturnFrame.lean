@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ObjTag
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ObjTag
 
 /-!
 # A caller's roots across an accumulator loop
@@ -12,6 +15,9 @@ The loop owns its own locals. A separate list of values remains in the caller.
 The combined worklist accounts for aliasing without making those values usable
 by local instructions. Track the tag of the accumulator only while it is owned.
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.Runtime

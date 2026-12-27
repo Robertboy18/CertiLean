@@ -5,8 +5,15 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean
+
 public meta import Lean
+
+public import Lean
+
+/-- The C name of the temporary of the compiler: of the conditional of `abs`, of the `&&` of `div`
+and `mod` at `int64_t` and `ptrdiff_t`, and (as `UIntHeaderClight.temporaryName`) of the
+conditional of the unsigned `div` and `mod` and of the calls of the unsigned `toNat`. -/
+@[expose] public def CertiLean.Tactic.Header.Generate.compilerTemporary : String := "lean_header_temporary"
 
 @[expose] public meta section
 

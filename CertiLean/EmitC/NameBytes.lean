@@ -3,17 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+
 module
+
 public import CertiLean.Base.Utf8
 public import Lean.Compiler.LCNF.Types
-import all Init.Prelude
-import all Init.Meta.Defs
+
 import all Init.Data.ToString.Name
+import all Init.Meta.Defs
+import all Init.Prelude
+import all Lean.Compiler.LCNF.Types
 import all Lean.Data.Name
 import all Lean.Expr
-import all Lean.Compiler.LCNF.Types
-
-@[expose] public section
 
 /-!
 # Name comparisons by UTF-8 bytes
@@ -49,6 +50,8 @@ gives the same comparisons with the string components compared by their UTF-8 by
   `Lean.Name.toStringWithSep`) is Lean's: it compares characters and calls the `partial` function
   `needsNoEscapeAsciiRest`, and compares no two strings.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Utf8
 

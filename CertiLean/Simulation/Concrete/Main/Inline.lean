@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Main.Program
+module
+
+public import CertiLean.Simulation.Concrete.Main.Program
 
 /-!
 # Concrete generated-main helpers
@@ -13,6 +15,8 @@ The concrete Clight1 executions of the helpers generated `main` calls: their ent
 states and parameter reads, the inline wrappers, the object-tag helpers and the
 projection helpers, also in represented form.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete entry for generated-main Clight1 helpers

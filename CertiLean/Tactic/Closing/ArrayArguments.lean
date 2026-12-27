@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Assumption
-import CertiLean.Runtime.RefCount.OwnedRelease
-import CertiLean.EndToEnd.Certify.ArrayCounted
+
+module
+
+public meta import CertiLean.Assumption
+
+public import CertiLean.Assumption
+public import CertiLean.EndToEnd.Certify.ArrayCounted
+public import CertiLean.Runtime.RefCount.OwnedRelease
 
 /-!
 # The claims of the array route on the objects that the arguments reach
@@ -37,6 +42,8 @@ arguments reach, `ArgumentObjectsRepresented`:
 The claim says what the memory after the call holds for the reached objects and the new ones, and
 nothing of the objects of the caller that the arguments do not reach.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

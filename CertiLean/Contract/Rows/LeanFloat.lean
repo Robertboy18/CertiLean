@@ -4,12 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Claim
-import CertiLean.Contract.Rows.Float
-import CertiLean.Contract.Rows.Generate.Float
-import CertiLean.Contract.Rows.Generate.FloatHeader
-import CertiLean.Contract.Rows.Generate.FloatModel
-import CertiLean.Simulation.Rows.SignedCompare
+module
+
+public meta import CertiLean.Contract.Rows.Claim
+
+public import CertiLean.Contract.Rows.Claim
+public import CertiLean.Contract.Rows.Float
+public import CertiLean.Contract.Rows.Generate.Float
+public import CertiLean.Contract.Rows.Generate.FloatHeader
+public import CertiLean.Contract.Rows.Generate.FloatModel
+public import CertiLean.Simulation.Rows.SignedCompare
+
+import all Init.Data.SInt.Float
 
 /-!
 # The `double` functions of `lean.h` at Lean's `Float`
@@ -86,6 +92,8 @@ the canonical NaN; so `lean_float_negate` has no header row.
 `Float32.toFloat` are `opaque` in Lean 4.37 (`Init/Data/Float/Float32.lean`), with no definition
 to compare the conversions with.
 -/
+
+@[expose] public section
 
 open Float.Model Float.Model.UnpackedFloat
 
@@ -239,7 +247,7 @@ binary_word_theorems CertiLean.Tactic.Header.LeanFloat Float.Model Float Format.
 /-! ## The unsigned and signed conversions of the concrete model -/
 
 /-- `FloatFormat.ofWord .unsigned a` is the bits of `UInt32.toFloat a`. -/
-theorem ofWord32_unsigned (a : UInt32) : FloatFormat.ofWord .unsigned a = a.toFloat.toBits := rfl
+theorem ofWord32_unsigned (a : UInt32) : FloatFormat.ofWord .unsigned a = a.toFloat.toBits := by rfl
 
 set_option hygiene false in
 /-- `zero_extended_float_theorem T` (`T` is `UInt8` or `UInt16`) declares `ofWord32_unsigned_t`:
@@ -259,7 +267,7 @@ zero_extended_float_theorem UInt8
 zero_extended_float_theorem UInt16
 
 /-- `FloatFormat.ofWord .unsigned a` is the bits of `UInt64.toFloat a`. -/
-theorem ofWord64_unsigned (a : UInt64) : FloatFormat.ofWord .unsigned a = a.toFloat.toBits := rfl
+theorem ofWord64_unsigned (a : UInt64) : FloatFormat.ofWord .unsigned a = a.toFloat.toBits := by rfl
 
 /-- `FloatFormat.ofWord .unsigned` of the LP64 `size_t` of `a` is the bits of `USize.toFloat a`. -/
 theorem ofWord64_unsigned_usize (a : USize) :
@@ -302,11 +310,11 @@ theorem ofWord32_signed_int16 (a : Int16) :
 
 /-- `FloatFormat.ofWord .signed` of the bits of `a` is the bits of `Int32.toFloat a`. -/
 theorem ofWord32_signed_int32 (a : Int32) : FloatFormat.ofWord .signed a.toUInt32 =
-    a.toFloat.toBits := rfl
+    a.toFloat.toBits := by rfl
 
 /-- `FloatFormat.ofWord .signed` of the bits of `a` is the bits of `Int64.toFloat a`. -/
 theorem ofWord64_signed_int64 (a : Int64) : FloatFormat.ofWord .signed a.toUInt64 =
-    a.toFloat.toBits := rfl
+    a.toFloat.toBits := by rfl
 
 end CertiLean.CompCert.V318.Concrete.Binary64
 

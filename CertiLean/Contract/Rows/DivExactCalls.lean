@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Nat.DivExact
-import CertiLean.Contract.Rows.Int.DivExact
-import CertiLean.Simulation.Concrete.Call.TableCalls
-import CertiLean.Source.Claim.ExactCall
+module
+
+public import CertiLean.Contract.Rows.Int.DivExact
+public import CertiLean.Contract.Rows.Nat.DivExact
+public import CertiLean.Simulation.Concrete.Call.TableCalls
+public import CertiLean.Source.Claim.ExactCall
 
 /-!
 # The calls of the exact quotients refine under the MPZ tie
@@ -24,6 +26,8 @@ import CertiLean.Source.Claim.ExactCall
   `MpzGhost.withWord`, at every call relation within the closed calls over primitives with the
   table. General: every program, every caller and every such call relation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.DivExact
 

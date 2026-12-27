@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.ArraySizeDefinitions
-import CertiLean.Contract.Rows.StringSize
-import CertiLean.Source.Claim.ArrayRep
+module
+
+public import CertiLean.Contract.Rows.StringSize
+public import CertiLean.Runtime.Header.Inline.ArraySizeDefinitions
+public import CertiLean.Source.Claim.ArrayRep
 
 /-!
 # The execution of `lean_array_get_size` on every array object
@@ -30,6 +32,8 @@ The theorems hold for every checked program whose global environment resolves th
 to these bodies and whose `lean_array_object` layout puts `m_size` at byte 8. The memory form
 bounds `24 + 8 * capacity < 2 ^ 64`, so `m_size` is the length exactly.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.ArraySize
 

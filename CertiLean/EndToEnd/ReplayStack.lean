@@ -1,13 +1,21 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.ReplayApply
+
+module
+
+public import CertiLean.EndToEnd.ReplayApply
+
+import all CertiLean.Contract.Replay
+import all CertiLean.Contract.Replay.Step
 
 /-! # Bounded replay using saved caller rows
 
 Charge each exposed transition to the same step bound as the ordinary
 checker, while reusing the rows justified by ReplayFrames.
 -/
+
+public section
 
 namespace CertiLean.EndToEnd.Replay.Stack
 

@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Static.Publication
+
+module
+
+public import CertiLean.EndToEnd.Closing.Static.Publication
 
 /-!
 # Publishing the tagged result of a closed initializer
@@ -9,6 +12,8 @@ import CertiLean.EndToEnd.Closing.Static.Publication
 Use the reserved blocks of the actual program. The two cell stores and the slot store change
 no permissions, so a subsequent initializer can publish its own result.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

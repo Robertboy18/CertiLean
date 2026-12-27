@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Upstream
-import CertiLean.EmitC.Resolve
+module
+
+public import CertiLean.EmitC.Resolve
+public import Lean.Compiler.LCNF.EmitC
 
 /-!
 # Validation against Lean's public C emitter
@@ -17,6 +19,8 @@ proof-producing validator for rendered function-definition slices.
 
 The complete translation-unit composition is built in `EmitC.Pipeline`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Public
 
@@ -103,24 +107,6 @@ structure EmitCForDeclsRun
     (emitCForDecls moduleName declarationNames
         |>.run coreContext coreState) ioState =
       EST.Out.ok (output, finalCoreState) finalIOState
-
-/-- The execution recorded by an `EmitCForDeclsRun` is also an execution of the bridged composition
-`OutputComposition.emitCForDeclsViaBridge`, from the same initial states and with the same output and final states. -/
-theorem EmitCForDeclsRun.bridge_run_eq
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    (run :
-      EmitCForDeclsRun moduleName declarationNames output) :
-    (OutputComposition.emitCForDeclsViaBridge
-          moduleName declarationNames
-        |>.run run.coreContext run.coreState) run.ioState =
-      EST.Out.ok
-        (output, run.finalCoreState)
-        run.finalIOState := by
-  simpa only
-      [OutputComposition.emitCForDeclsViaBridge_eq] using
-    run.run_eq
 
 /--
 Successful executions of both public C emission and transparent

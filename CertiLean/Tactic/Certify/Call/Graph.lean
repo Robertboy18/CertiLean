@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Instruction.Nodes
-import CertiLean.Contract.Rows.ClaimDispatcher
-import CertiLean.Contract.Runtime.CalledExternalsKey
+module
+
+public import CertiLean.Contract.Rows.ClaimDispatcher
+public import CertiLean.Contract.Runtime.CalledExternalsKey
+public import CertiLean.Tactic.Certify.Instruction.Nodes
 
 /-!
 # The call graph of the call route, and its total correctness proof
@@ -34,6 +36,8 @@ nodes (`Calls.instructionNodes`, the `lean_unsigned_to_nat` of a `Nat` literal) 
 call route, with the same header and instruction nodes. A function of the C file that the call
 route certifies with another kind of node has to be added here, so that both clients see it.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Calls
 

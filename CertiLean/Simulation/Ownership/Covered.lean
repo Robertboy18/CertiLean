@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.Check
-import CertiLean.Source.Ownership.Decrement
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Check
+public import CertiLean.Source.Ownership.Decrement
 
 /-!
 # The checker state of an owned list
@@ -29,6 +31,8 @@ otherwise. For every list and every typing:
   the list;
 * `nodup_eraseDups`: `List.eraseDups` has no repeated element (for any type with a lawful `BEq`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

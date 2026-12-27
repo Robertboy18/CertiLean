@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Ready.Declarations
+module
+
+public import CertiLean.EmitC.Ready.Declarations
 
 /-!
 # Object-representation readiness
@@ -14,6 +16,8 @@ constructors their immediate scalar, and scalar boxing calls a helper returning
 `lean_object *`. These checkers verify that each generated destination uses the
 representation its producer returns.
 -/
+
+@[expose] public section
 
 /-!
 ## Object-representation readiness for generated C
@@ -487,7 +491,7 @@ private def checkAltsWithFuel
 Total proof-producing checker for object representation over every impure-LCNF
 code constructor.
 -/
-def checkCodeWithFuel :
+@[no_expose] def checkCodeWithFuel :
     (fuel : Nat) →
     (context : Direct.Context) →
     (code : Code .impure) →
@@ -763,7 +767,7 @@ private def checkAltsWithFuel
 Total proof-producing checker for scalar-boxing result representation over
 every impure-LCNF code constructor.
 -/
-def checkCodeWithFuel :
+@[no_expose] def checkCodeWithFuel :
     (fuel : Nat) →
     (code : Code .impure) →
     Except CheckError (PLift (CodeReady code))

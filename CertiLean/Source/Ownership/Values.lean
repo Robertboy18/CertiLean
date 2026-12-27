@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Holds
+
+module
+
+public import CertiLean.Source.Ownership.Holds
 
 /-!
 # What the checker records about values
@@ -87,6 +90,8 @@ Persistent values added to the frame keep `Holds` (`Holds.append_persistent`, th
 `ownedAddressCount_eq_zero_of_persistent`); `Values` gives that the value of a variable of kind
 `scalar` or `persistent` is persistent (`VarHolds.noCounted`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

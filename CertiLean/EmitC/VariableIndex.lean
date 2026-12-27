@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import CertiLean.EmitC.KeyTrie
 public import CertiLean.EmitC.NameBytes
-
-@[expose] public section
 
 /-!
 # The variables in scope by an index, for the kernel
@@ -26,6 +25,8 @@ A scan of the list of these variables makes such a check quadratic in the length
 A check that goes down a body puts each new variable in front of its list. The largest number and the index of the
 longer list then take one step from those of the shorter list, which the kernel has evaluated before.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC
 

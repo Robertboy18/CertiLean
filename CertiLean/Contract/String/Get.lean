@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.String.Byte
+module
+
+public import CertiLean.Contract.String.Byte
+
+import all CertiLean.Contract.String.Byte
 
 /-!
 # The contract of `lean_string_utf8_get`
@@ -30,6 +34,8 @@ character, and a position that is not a scalar object (a `Nat` of `2 ^ 63` or mo
 the contract: the rule admits no call there, so no theorem built on it says what the runtime
 returns at such a position.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

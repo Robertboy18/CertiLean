@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Increment
-import CertiLean.Runtime.RefCount.RunKeeps
-import CertiLean.Source.Claim.ArrayCall
+
+module
+
+public import CertiLean.Runtime.RefCount.RunKeeps
+public import CertiLean.Simulation.Contract.Increment
+public import CertiLean.Source.Claim.ArrayCall
 
 /-!
 # Big numbers at the decremented locals
@@ -81,6 +84,8 @@ On the counted route, `State.DropsBig drops` is a fact that the checked decremen
 its premise `transport` is `State.DropsBig.decrement`. Every state has `State.DropsBig []`, and a
 state at which every local of `drops` is tagged or unbound has `State.DropsBig drops`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

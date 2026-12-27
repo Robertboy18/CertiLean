@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Ctor
+module
+
+public import CertiLean.Simulation.Call.Ctor
 
 /-!
 # Resolution of the closure helpers
@@ -14,6 +16,8 @@ Complete-program resolution of the runtime helpers called by closure application
 and `lean_closure_set`): each resolved target is a global call target of the assembled
 program whose called function is the exact external of the pinned header.
 -/
+
+@[expose] public section
 
 /-!
 ## Closure application helpers

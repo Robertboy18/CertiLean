@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Run.Cost
+
+module
+
+public import CertiLean.EndToEnd.Closing.Run.Cost
 
 /-!
 # Run costs in the closed models
@@ -37,6 +40,8 @@ Scope: every program, arity table and returning run of a closed model. The closu
 of the closed source model are assumed absent in `Exec.closedSourceCost`: a cost of a closure
 application, which runs a call of the closed relation, is not derived here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

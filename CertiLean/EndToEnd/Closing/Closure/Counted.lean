@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted
-import CertiLean.Simulation.Concrete.Closure.ApplicationLet
+module
+
+public import CertiLean.EndToEnd.Closing.Counted
+public import CertiLean.Simulation.Concrete.Closure.ApplicationLet
 
 /-!
 # The counted claim over closure applications
@@ -26,6 +28,8 @@ application (`LocatedEntryRelation.countedClosureApplicationLetRecursive`) asks 
 At `applyClosure := MatchedApplyClosure call` the closure applications of the model are the
 matched saturating applications of `lean_apply_n` whose runs call `call`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

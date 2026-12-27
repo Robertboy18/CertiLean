@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Reset.Nested
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Reset.Nested
 
 /-!
 # The entry of a reset block of an owned local of an enclosing `resetjp`
@@ -32,6 +34,8 @@ the flag.
 * `JumpStructuralEnvironment.countedHeldNestedResetRecursive`: the field reads of the holder and
   the inner reset block whose reuse body goes on to the enclosing reuse switch.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

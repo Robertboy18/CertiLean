@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.ShapedClosed
-import CertiLean.Simulation.Concrete.Jump.Nested
-import CertiLean.Simulation.Concrete.Jump.ShapedFramed
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ShapedClosed
+public import CertiLean.Simulation.Concrete.Jump.Nested
+public import CertiLean.Simulation.Concrete.Jump.ShapedFramed
 
 /-!
 # The call of a callee whose body with join points has object `cases`
@@ -29,6 +32,8 @@ import CertiLean.Simulation.Concrete.Jump.ShapedFramed
 Compiler IR → C refinement, for every program, runtime with that layer, primitive set, shape context and
 body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

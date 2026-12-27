@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Once.InitReadLet
-import CertiLean.EndToEnd.Closing.Once.Initial
+module
+
+public import CertiLean.EndToEnd.Closing.Once.InitReadLet
+public import CertiLean.EndToEnd.Closing.Once.Initial
 
 /-!
 # Initializer runs with a chosen final fact
@@ -43,6 +45,8 @@ with a scalar once read (`f.certified.refines_initial_nested`, depth 2 for one n
 every obligation, the source run of each initializer and the distinctness of the cells included,
 discharged by the kernel's check.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

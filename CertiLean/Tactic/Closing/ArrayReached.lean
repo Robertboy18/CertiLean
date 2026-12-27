@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.ContractReached
-import CertiLean.EndToEnd.Certify.ArrayCounted
-import CertiLean.EndToEnd.Certify.ContractArray
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayCounted
+public import CertiLean.EndToEnd.Certify.ContractArray
+public import CertiLean.EndToEnd.Closing.Counted.ContractReached
 
 /-!
 # The claims of the array route at reached memories
@@ -26,6 +29,8 @@ of these ties holds there (`ClosureEntryReached.gatedRouteTie`,
 run from every reached memory with no premise on the arguments (`CountedReachedRuns.of_good`).
 For every program, runtime, projection identifiers, module, function and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

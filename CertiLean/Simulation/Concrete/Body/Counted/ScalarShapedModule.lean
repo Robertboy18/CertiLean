@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.Counted.ScalarShapedCall
-import CertiLean.Simulation.Concrete.Heap.ReleaseShapeCheck
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Counted.ScalarShapedCall
+public import CertiLean.Simulation.Concrete.Heap.ReleaseShapeCheck
 
 /-!
 # Counted bodies with object `cases` and scalar field reads over a module
@@ -28,6 +31,8 @@ a run of the body under the closed calls of `P` is a run under their calls on sh
 It holds for every program, module, signature, shape context and body; the declaration of the
 body need not be one of `P`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

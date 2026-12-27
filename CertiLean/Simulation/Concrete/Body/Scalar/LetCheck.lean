@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Scalar.Shaped
-import CertiLean.Simulation.Concrete.Body.StoreFree
+module
+
+public import CertiLean.Simulation.Concrete.Body.Scalar.Shaped
+public import CertiLean.Simulation.Concrete.Body.StoreFree
 
 /-!
 # The checks of scalar literal and extern call `let`s between field reads
@@ -36,6 +38,8 @@ gives their Boolean checks, evaluated by the kernel, and the soundness of each.
 The results hold for every program, runtime, primitives, module, call table, shape context, claim
 context and generated callee.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

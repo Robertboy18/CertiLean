@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.Read
-import CertiLean.Simulation.Concrete.Body.RunValidate
-import CertiLean.Simulation.Concrete.Heap.PersistentRead
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Read
+public import CertiLean.Simulation.Concrete.Body.RunValidate
+public import CertiLean.Simulation.Concrete.Heap.PersistentRead
 
 /-!
 # The check of a covered body after owned reads
@@ -30,6 +32,8 @@ import CertiLean.Simulation.Concrete.Heap.PersistentRead
   simulation of every such body of every program, from entry states where the values of the
   tables are persistent.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

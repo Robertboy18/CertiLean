@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Reads
+module
+
+public import CertiLean.Simulation.Concrete.Reads
 
 /-!
 # Generated-local reads from a checked binding
@@ -19,6 +21,8 @@ import CertiLean.Simulation.Concrete.Reads
 
 All three hold for all programs and every runtime interface.
 -/
+
+@[expose] public section
 
 /--
 In a source state `state` that binds no local (`unbound`), a local `fvarId` that reads `read` after

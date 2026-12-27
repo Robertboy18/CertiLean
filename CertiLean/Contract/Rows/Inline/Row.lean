@@ -4,10 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.Calls
-import CertiLean.Contract.Rows.Inline.TieText
-import CertiLean.Simulation.Rows.Row
-import CertiLean.ToClight.Identifier
+module
+
+public meta import CertiLean.Contract.Rows.Inline.Claim
+public meta import CertiLean.Contract.Rows.Inline.TieText
+public meta import CertiLean.Simulation.Rows.Row
+public meta import CertiLean.ToClight.Identifier
+public meta import Lean
+
+public import CertiLean.Contract.Rows.Inline.Calls
+public import CertiLean.Contract.Rows.Inline.TieText
+public import CertiLean.Simulation.Rows.Row
+public import CertiLean.ToClight.Identifier
 
 /-!
 # Rows for externs whose C function is `static inline` in `lean.h`
@@ -42,6 +50,8 @@ those that the code does not define, which no covered call reaches.
 `inlineClaim? f` gives the claim of `f`: the statement and proof of its row, or, for another constant
 with the C function of a standard extern (`Source.canonical`), those of `Refines.alias`.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Header.Inline
 
@@ -180,7 +190,9 @@ def isStepOf (step : Expr) (f : Name) : MetaM Bool := do
     return (← nameOf (mkApp3 (mkConst ``Source.Model.CallTable.name) operations table operation)) == f
   | (``Step.of, #[whole, _, _]) => isCallsOf whole f
   | (``Step.given, #[name, _]) =>
-    return (← nameOf name) == f && ((← getConstInfo f) matches .opaqueInfo _)
+    -- Read the original declaration kind. The exported view also hides definitions.
+    let info ← withExporting (getConstInfo f) (isExporting := false)
+    return (← nameOf name) == f && (info matches .opaqueInfo _)
   | (`CertiLean.Tactic.Header.Inline.Step.unary, arguments)
   | (`CertiLean.Tactic.Header.Inline.Step.guarded, arguments) =>
     -- These steps are defined in `Inline.Step`, which has rows and so imports this module.

@@ -4,16 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.ReplayHeap
-import CertiLean.Program.Ground.NameHash
-import CertiLean.Runtime.Header.Inline.OfNatDefinitions
-import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
-import CertiLean.Contract.Nat.Call
-import CertiLean.Simulation.Concrete.WordNat
-import CertiLean.Contract.MallocGhost
-import CertiLean.Contract.Nat.Arith
-import CertiLean.Contract.IntArith
-import CertiLean.Contract.Nat.Abs
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
+public import CertiLean.Contract.IntArith
+public import CertiLean.Contract.MallocGhost
+public import CertiLean.Contract.Nat.Abs
+public import CertiLean.Contract.Nat.Arith
+public import CertiLean.Contract.Nat.Call
+public import CertiLean.Contract.ReplayHeap
+public import CertiLean.Program.Ground.NameHash
+public import CertiLean.Runtime.Header.Inline.OfNatDefinitions
+public import CertiLean.Simulation.Concrete.WordNat
 
 /-!
 # Numeric contracts in checked Clight executions
@@ -22,6 +24,8 @@ The contract registry specifies the number and effect of each slow path. Replay 
 needs a unique final memory. Use one deterministic implementation of the abstract MPZ allocator
 and prove that it meets `Contract.Allocates`. The payload layout is private to the model.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Replay
 
@@ -195,13 +199,13 @@ private def readCall (op : Source.Model.NatCallOp) : ReadDomain NatCall.family o
 /-- The replay operation of the slow natural arithmetic path `op` (`NatArith.family`), with results
 built by `buildNat`. Its check declines a call that returns an argument (`lean_nat_big_mod` of a
 heap number by the tagged zero). -/
-def arithmetic (op : NatArith.Slow) : Operation :=
+@[no_expose] def arithmetic (op : NatArith.Slow) : Operation :=
   built NatArith.family op (readArith op) buildNat buildNat_sound
 
 /-- The replay operation of the natural runtime call `op` (`NatCall.family`), with results built by
 `buildNat`. Its check accepts a power, and a shift of a nonzero number, only within the fuel bound
 (`guardCall`). -/
-def natCall (op : Source.Model.NatCallOp) : Operation :=
+@[no_expose] def natCall (op : Source.Model.NatCallOp) : Operation :=
   built NatCall.family op (readCall op) buildNat buildNat_sound
 
 /-- The same word conversion is used by the large-literal layer. -/
@@ -224,7 +228,8 @@ private def comparison (c : NatComparison) : Operation where
       return ⟨(.int (if c.test a b then 1 else 0), m), x, y, a, b, rfl, heap, ha, hb, rfl, rfl⟩
     | _, _ => none
 
-private def buildInt (m : Memory.State) (i : Int) : Option (Value × Memory.State) := do
+/-- Build the signed integer as a tagged word or a fresh MPZ allocation. -/
+@[no_expose] def buildInt (m : Memory.State) (i : Int) : Option (Value × Memory.State) := do
   if Source.Model.IntSmall i then return (.long (taggedWord (Source.Model.intPayload i)), m)
   return (.pointer m.nextBlock Offset.zero, ← mpzMemory m i)
 
@@ -358,7 +363,7 @@ private def binaryWord (op : UInt64 → UInt64 → UInt64) : Operation where
     | _, _ => none
 
 /-- Signed arithmetic uses the same deterministic allocator as naturals. -/
-def intArithmetic (op : IntArith.Slow) : Operation :=
+@[no_expose] def intArithmetic (op : IntArith.Slow) : Operation :=
   built IntArith.family op (readInt op) buildInt buildInt_sound
 
 /-- The replay operation for the numeric external function `ef`, or `none` when `ef` is not one
@@ -366,7 +371,7 @@ of the numeric entries tried here: the word-to-`Nat` conversion, the comparisons
 `NatComparison.all`, the slow paths of `NatArith.family` and `IntArith.family`, the size-to-`Int`
 and big `Int`-to-`Nat` conversions, `lean_uint64_mix_hash`, the signed word-to-`Int` wrappers, the
 narrowing conversions of big numbers, and the calls of `NatCall.family`. -/
-def numericOperation (ef : Clight.ExternalFunction) : Option Operation := do
+@[no_expose] def numericOperation (ef : Clight.ExternalFunction) : Option Operation := do
   if ef = WordNatRuntimeLayer.external then return arithmetic .usizeToNat
   if let some c := NatComparison.all.find? (fun c => decide (ef = c.entry.external)) then
     return comparison c

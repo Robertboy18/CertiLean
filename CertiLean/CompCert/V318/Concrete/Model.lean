@@ -9,7 +9,9 @@ LICENSES/LGPL-3.0-or-later.txt and NOTICE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Basic
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Basic
 
 /-!
 # The concrete Clight model
@@ -20,6 +22,8 @@ global environment of `Globalenvs.v` (consecutive blocks in source order) with i
 fold properties, the initial memory `init_mem` with the static readiness of each
 definition, and the external-call interface that the runtime layers instantiate.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete CompCert 3.18 global environments
@@ -63,7 +67,7 @@ def empty
   nextBlock := .one
 
 /-- Add one named global at the current next block. -/
-def Environment.add
+@[no_expose] def Environment.add
     (environment : Environment)
     (entry : Clight.Ident × Clight.GlobDef) :
     Environment :=

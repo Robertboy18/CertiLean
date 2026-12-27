@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.Claim
+module
+
+public import CertiLean.Contract.Rows.Inline.Claim
 
 /-!
 # One memory for the ties of the inline claims
@@ -20,6 +22,8 @@ objects with one owner each: an array, a byte array, a float array, a string and
 * `Sample.covers`: a source step from the state whose arguments the C function takes is a call that
   the claim covers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

@@ -6,8 +6,6 @@ Authors: Robert Joseph George
 
 module
 
-@[expose] public section
-
 /-!
 # Lists related elementwise
 
@@ -21,6 +19,8 @@ relate their argument values to numbers by it, and the entry of a generated func
 * `List.Forall₂.length_eq`, `.append`, `.reverse`: related lists have the same length, and stay
   related one behind the other and read from the end.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

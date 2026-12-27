@@ -4,19 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Closure.Contracts
-import CertiLean.EndToEnd.Closing.Closure.Header
-import CertiLean.EndToEnd.Closing.Closure.Module
-import CertiLean.EndToEnd.Closing.Closure.Owned
-import CertiLean.EndToEnd.Closing.Counted
-import CertiLean.EndToEnd.Closing.PapLine
-import CertiLean.EndToEnd.Closing.TableDeclarations
-import CertiLean.Contract.Closure.NatSubLet
-import CertiLean.Simulation.Concrete.Body.RunValidate
-import CertiLean.Simulation.Concrete.Closure.OwnedApply
-import CertiLean.Tactic.Body.ClosureProfile
-import CertiLean.Tactic.Certify.Calls
-import CertiLean.Tactic.Certify.Module
+module
+
+public import CertiLean.Contract.Closure.NatSubLet
+public import CertiLean.EndToEnd.Closing.Closure.Contracts
+public import CertiLean.EndToEnd.Closing.Closure.Header
+public import CertiLean.EndToEnd.Closing.Closure.Module
+public import CertiLean.EndToEnd.Closing.Closure.Owned
+public import CertiLean.EndToEnd.Closing.Counted
+public import CertiLean.EndToEnd.Closing.PapLine
+public import CertiLean.EndToEnd.Closing.TableDeclarations
+public import CertiLean.Simulation.Concrete.Body.RunValidate
+public import CertiLean.Simulation.Concrete.Closure.OwnedApply
+public import CertiLean.Tactic.Body.ClosureProfile
+public import CertiLean.Tactic.Certify.Calls
+public import CertiLean.Tactic.Certify.Module
 
 /-!
 # The steps of a body that applies closures
@@ -56,6 +58,8 @@ primitives (`ClosureLeafReady`). This module reads that head and builds the proo
 
 The counted route itself (`certifyClosure`) is in `Tactic/Certify/Counted.lean`.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

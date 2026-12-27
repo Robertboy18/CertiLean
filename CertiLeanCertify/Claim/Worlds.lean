@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Route.Everywhere
-import CertiLeanCertify.Claim.Form
-import CertiLeanCertify.Context
+module
+
+public import CertiLean.Tactic.Certify.Route.Everywhere
+public import CertiLeanCertify.Claim.Form
+public import CertiLeanCertify.Context
 
 /-!
 # The claims over all worlds in the report
@@ -33,6 +35,8 @@ condition on the closures that they reach (`EveryWorldClaim.closedTermsText`).
 
 This is code of the report: it states no theorem.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 
@@ -354,13 +358,25 @@ def worldStored? (ns : Name) (route : Expr) : MetaM (Option (Array Name)) := do
 /-- The error of a claim that certify could not add, on one line (`Entry.failedClaims`). -/
 def oneLine (error : IO.Error) : String := (toString error).replace "\n" " "
 
+/-- A claim over worlds keeps `Closing.selectedContracts` in its function map. Read the families
+from that definition, asking the kernel which branch of each conditional the map selects. Keep
+unknown selections intact so `CountedRuntime.of?` still rejects them. -/
+private def expandSelections (env : Environment) (contracts : Expr) : Expr :=
+  contracts.replace fun part => do
+    let name := ``CertiLean.EndToEnd.Closing.selectedContracts
+    guard (part.isAppOfArity name 4 && !part.hasLooseBVars && !part.hasFVar && !part.hasMVar)
+    let definition ← (env.find? name).bind (·.value?)
+    return (definition.beta part.getAppArgs).replace fun family => do
+      guard (family.isAppOfArity ``ite 5)
+      [family.getArg! 3, family.getArg! 4].find? (Kernel.isDefEqGuarded env {} family)
+
 /-- The runtimes of the claims over worlds of the function with the value `route` (`EndToEnd.RouteFunction.externs`,
 `EndToEnd.RouteFunction.contracts`). None when a contract of the function has no words. -/
 def worldRuntime? (env : Environment) (route : Expr) : Option CountedRuntime := do
   let head := ``CertiLean.EndToEnd.RouteFunction.mk
   let function ← route.find? (·.isAppOf head)
   let field (name : Name) : Option Expr := do function.getAppArgs[← binderIndex? env head name]?
-  CountedRuntime.of? (← field `contracts) (← field `externs)
+  CountedRuntime.of? (expandSelections env (← field `contracts)) (← field `externs)
 
 /-- Add the claim over all worlds of the function with the code of `code` beside its certificate `ns`:
 from its claim of the counted route (`closureClaim?`), or from a second certificate by this route

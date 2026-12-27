@@ -5,12 +5,12 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean.LabelAttribute
-public import Lean.Meta.Tactic.Simp.RegisterCommand
+
 public meta import Lean.LabelAttribute
 public meta import Lean.Meta.Tactic.Simp.RegisterCommand
 
-@[expose] public section
+public import Lean.LabelAttribute
+public import Lean.Meta.Tactic.Simp.RegisterCommand
 
 /-!
 # Attributes of the tactic library
@@ -25,6 +25,8 @@ the shape a tagged declaration must have. The simp sets are only used as
 set. An attribute for a tool that does not exist yet is registered with the
 change that adds the tool.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic
 

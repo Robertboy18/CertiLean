@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Deterministic
-import CertiLean.CompCert.V318.Semantics.Rebase
+module
+
+public import CertiLean.CompCert.V318.Semantics.Deterministic
+public import CertiLean.CompCert.V318.Semantics.Rebase
 
 /-!
 # Determinism of the Clight steps of internal functions closed under calls
@@ -37,6 +39,8 @@ This module covers a set `S` of internal functions closed under calls.
 * `Continuation.sizeOf_le_rebase`, `Continuation.call_rebase_ne`: a caller frame rebased onto
   `base` is not `base`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318
 

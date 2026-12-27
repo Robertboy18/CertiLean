@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Closure
-import CertiLean.Simulation.Locals.Declared
+module
+
+public import CertiLean.Simulation.Call.Closure
+public import CertiLean.Simulation.Locals.Declared
 
 /-!
 # Lowering of partial-application lets
@@ -18,6 +20,8 @@ program through an internal function or an external declaration
 (`PartialApplicationFunctionResolution.Occurrence`). The emitted statements of the let and the
 checked lowering of its allocation statement are `PapLetLowering`.
 -/
+
+@[expose] public section
 
 /-!
 ## Source function of a partial application
@@ -170,7 +174,7 @@ Build the exact partial-application occurrence from an emitted internal
 function whose Surface-C name and parameter/result types match the generated
 closure expression.
 -/
-noncomputable def Occurrence.ofInternal
+@[no_expose] noncomputable def Occurrence.ofInternal
     {model : ClightSemantics.Model}
     {program : Clight.ProgramInput}
     {memory : model.Memory}
@@ -245,7 +249,7 @@ function declaration, a prototype, whose Surface-C name and parameter/result
 types match the generated closure expression. The program may define the function
 in another file: it has at the lowered name a function of the declared type (`typed`).
 -/
-noncomputable def Occurrence.ofDeclaration
+@[no_expose] noncomputable def Occurrence.ofDeclaration
     {model : ClightSemantics.Model}
     {memory : model.Memory}
     {directContext : Direct.Context}

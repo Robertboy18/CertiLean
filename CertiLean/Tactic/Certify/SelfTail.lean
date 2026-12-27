@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Calls
-import CertiLean.EndToEnd.Closing.SelfTailModule
-import CertiLean.Simulation.Concrete.Body.SelfTailCheck
+module
+
+public import CertiLean.EndToEnd.Closing.SelfTailModule
+public import CertiLean.Simulation.Concrete.Body.SelfTailCheck
+public import CertiLean.Tactic.Certify.Calls
 
 /-!
 # The self tail module route of `certilean`
@@ -28,6 +30,8 @@ declarations of the module, at the links `f.certified.links` of the header-table
 bodies call (or none), from `Closing.selfTailsModuleCallRefines_at`, with one `SelfTailCallee`
 per member with a self call in tail position.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.SelfTail
 

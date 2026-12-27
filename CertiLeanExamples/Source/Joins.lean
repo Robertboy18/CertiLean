@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.WP
+module
+
+public import CertiLean.Source.WP
 
 /-!
 # Join-point summaries
@@ -19,6 +21,8 @@ every jump site agrees with the definition site on them (inserting a join point 
 outer keeps the outer ones). Summaries are built in dependency order (`wp_jp`, `wp_jmp`);
 `Corpus.JpEx` uses one.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

@@ -1,10 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-module
-public import CertiLean.Passes.CoalesceRC.Release
 
-@[expose] public section
+module
+
+public import CertiLean.Passes.CoalesceRC.Release
 
 /-!
 # Reference-count headroom through a block
@@ -12,6 +12,8 @@ public import CertiLean.Passes.CoalesceRC.Release
 Only moving an increment across a release can make a count saturate
 earlier. Charge preceding increments to every object to allow aliasing.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CoalesceRC
 open CertiLean.Runtime

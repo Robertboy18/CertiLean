@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.DropsModule
+
+module
+
+public import CertiLean.Contract.Counted.DropsModule
 
 /-!
 # The contract route with count steps and drops
@@ -28,6 +31,8 @@ is the same claim for a module whose `let`s pass `countedBigLetsModuleWithBoxes`
 `Closing.Input.countedDropsModuleCallRefinesOverWithBoxes`; the claim at `countedBigLetsModule` is
 its instance.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

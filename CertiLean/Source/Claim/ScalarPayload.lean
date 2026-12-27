@@ -1,7 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ScalarArray
+
+module
+
+public import CertiLean.Source.Claim.ScalarArray
+
+import all Init.Data.FloatArray.Basic
 
 /-!
 # From Lean scalar arrays to the bytes of an LCNF object
@@ -9,6 +14,8 @@ import CertiLean.Source.Claim.ScalarArray
 The source steps read the bits of each element of a `FloatArray`, for both
 tagged and word indices. The encoding is little-endian on LP64.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model.ScalarKind
 

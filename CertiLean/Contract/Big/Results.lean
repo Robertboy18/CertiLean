@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Drops
-import CertiLean.Contract.TaggedBoxDrops
+
+module
+
+public import CertiLean.Contract.Counted.Drops
+public import CertiLean.Contract.TaggedBoxDrops
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The calls whose results are big numbers
@@ -44,6 +49,8 @@ callee does:
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 
@@ -582,12 +589,9 @@ theorem bigResultNamesFrom_members (P : List (Decl .impure)) :
     · next differ =>
       refine bigResultNamesFrom_members P fuel _ ?_
       simp only [beq_iff_eq] at differ
-      have shorter := List.length_filter_le (fun name => P.all fun d =>
-        d.name != name ||
-          match d.value with
-          | .code body => bigResultBody P names body
-          | _ => true) names
-      omega
+      -- Filtering never increases the list, so a changed length strictly decreases it.
+      exact Nat.lt_of_lt_of_le
+        (Nat.lt_of_le_of_ne (List.length_filter_le _ _) differ) (Nat.le_of_lt_succ bound)
 
 /-- **Every module passes `bigResultMembers` at `bigResultNames`**: the declarations that
 `bigResultNames P` names satisfy the premise `bodies` of `bigResult_closedCall`

@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Callee
-import CertiLean.Simulation.Concrete.EntryPremises
-import CertiLean.Simulation.Concrete.Heap.Counted
-import CertiLean.Simulation.Concrete.Jump.Framed
-import CertiLean.Simulation.Concrete.Jump.Frontier
-import CertiLean.Simulation.Concrete.Jump.Premised
-import CertiLean.Simulation.Concrete.Jump.Recursive
+module
+
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Simulation.Concrete.EntryPremises
+public import CertiLean.Simulation.Concrete.Heap.Counted
+public import CertiLean.Simulation.Concrete.Jump.Framed
+public import CertiLean.Simulation.Concrete.Jump.Frontier
+public import CertiLean.Simulation.Concrete.Jump.Premised
+public import CertiLean.Simulation.Concrete.Jump.Recursive
 
 /-!
 # The `jp` and `jmp` steps of the counted recursion
@@ -42,6 +44,9 @@ They hold for every program, join declaration, jump and continuation. The fact o
 may read the values of the jump arguments: `entry` receives their evaluation in the source state
 (`EvalArgs`), which `jumpStep` passes on.
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean

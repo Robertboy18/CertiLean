@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Closing
-import CertiLean.EndToEnd.Closing.Once.Cold
-import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.Simulation.Concrete.HeapImage
+
+module
+
+public import CertiLean.Contract.Closing
+public import CertiLean.EndToEnd.Closing.Ground
+public import CertiLean.EndToEnd.Closing.Once.Cold
+public import CertiLean.Simulation.Concrete.HeapImage
 
 /-!
 # The cold claim of a body that reads once cells, at the initial memory of the program
@@ -40,6 +43,8 @@ memory of a program every once cell is cold: both words of each cell load 0
 The concrete instance is `coldChar_initial` in `tests/CertiLeanTest/Certify/OnceInit.lean`: the
 claim of a real Lean definition from the initial memory of its program, with no premise left.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Input
 

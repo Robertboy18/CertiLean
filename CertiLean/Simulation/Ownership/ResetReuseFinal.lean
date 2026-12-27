@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Ownership.ResetReuseLift
-import CertiLean.Simulation.Ownership.ResetDeleteLift
+module
+
+public import CertiLean.Simulation.Ownership.ResetDeleteLift
+public import CertiLean.Simulation.Ownership.ResetReuseLift
 
 /-!
 # `Backed` along the move of a reuse allocation
@@ -51,6 +53,8 @@ body of `r` from the moved entry state (`LogicalBodyLifts`), and
 `Exec.resetSwitch_mixed_moved_lift` is the first at a `FinalTree` body without jumps
 (`LogicalBodyLifts.of_finalTree`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

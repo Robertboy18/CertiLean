@@ -4,9 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Decide.Failure
-import CertiLean.Tactic.Decide.Fusion
-import Init.Internal.Order.While
+module
+
+public import CertiLean.Tactic.Decide.Failure
+public import CertiLean.Tactic.Decide.Fusion
+public import Init.Internal.Order.While
+
+import all Init.Data.Range.Polymorphic.SInt
+import all Init.Data.Range.Polymorphic.UpwardEnumerable
 
 /-!
 # Proofs of a decision in Lean
@@ -17,6 +22,8 @@ gives a proof that the kernel has checked and that depends on no axiom but the s
 `Failure`, which is `Failure.refuted` when the attempt shows that the proposition is false.
 `withBudget` limits an attempt.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Decide
 
@@ -39,8 +46,9 @@ private def checkedLemma (p proof : Expr) : TermElabM (Except Failure Expr) := d
   let name ← try mkAuxLemmaSync levels p proof catch err =>
     if ← isStepLimit err then return .error (.steps (maxHeartbeats.get (← getOptions)))
     throw err
-  if let .error why ← (auditedAxioms [name]).run then
-    return .error (.error m!"{why.phase}: {why.reason}")
+  unless ← Axioms.standardOnly #[name] do
+    if let .error why ← (auditedAxioms [name]).run then
+      return .error (.error m!"{why.phase}: {why.reason}")
   return .ok (mkConst name (levels.map mkLevelParam))
 
 /-- The failure of an attempt that finds the value `false` for `decision`: the proposition is false,
@@ -214,14 +222,14 @@ section
 open Std.PRange
 
 /-- Unsigned successors exist exactly while the sum fits the platform word. -/
-private theorem usizeSuccMany (x : USize) (n : Nat) :
+theorem usizeSuccMany (x : USize) (n : Nat) :
     (UpwardEnumerable.succMany? n x).map USize.toNat =
     if x.toNat + n < 2 ^ System.Platform.numBits then some (x.toNat + n) else none := by
   simp only [UpwardEnumerable.succMany?, ← USize.size_eq_two_pow]
   split <;> rfl
 
 /-- A nonnegative step from a signed word can overflow only at the upper bound. -/
-private theorem isizeSuccMany (x : ISize) (n : Nat) :
+theorem isizeSuccMany (x : ISize) (n : Nat) :
     (UpwardEnumerable.succMany? n x).map ISize.toInt =
     if x.toInt + n ≤ (2 : Int) ^ (System.Platform.numBits - 1) - 1 then some (x.toInt + n)
     else none := by
@@ -236,30 +244,30 @@ private theorem isizeSuccMany (x : ISize) (n : Nat) :
     rfl
 
 /-- Check an exclusive unsigned endpoint after projection to naturals. -/
-private theorem usizeFilterLT (x : Option USize) (y : USize) :
+theorem usizeFilterLT (x : Option USize) (y : USize) :
     (x.filter (· < y)).map USize.toNat = (x.map USize.toNat).filter (· < y.toNat) := by
   exact (Option.filter_map (f := USize.toNat) (p := (· < y.toNat))).symm
 
 /-- Check an inclusive unsigned endpoint after projection to naturals. -/
-private theorem usizeFilterLE (x : Option USize) (y : USize) :
+theorem usizeFilterLE (x : Option USize) (y : USize) :
     (x.filter (· ≤ y)).map USize.toNat = (x.map USize.toNat).filter (· ≤ y.toNat) := by
   exact (Option.filter_map (f := USize.toNat) (p := (· ≤ y.toNat))).symm
 
 /-- An unsigned range with no lower bound starts at zero. -/
-private theorem usizeLeast : (UpwardEnumerable.least : USize) = 0 := rfl
+theorem usizeLeast : (UpwardEnumerable.least : USize) = 0 := by exact rfl
 
 /-- Check an exclusive signed endpoint after projection to integers. -/
-private theorem isizeFilterLT (x : Option ISize) (y : ISize) :
+theorem isizeFilterLT (x : Option ISize) (y : ISize) :
     (x.filter (· < y)).map ISize.toInt = (x.map ISize.toInt).filter (· < y.toInt) := by
   exact (Option.filter_map (f := ISize.toInt) (p := (· < y.toInt))).symm
 
 /-- Check an inclusive signed endpoint after projection to integers. -/
-private theorem isizeFilterLE (x : Option ISize) (y : ISize) :
+theorem isizeFilterLE (x : Option ISize) (y : ISize) :
     (x.filter (· ≤ y)).map ISize.toInt = (x.map ISize.toInt).filter (· ≤ y.toInt) := by
   exact (Option.filter_map (f := ISize.toInt) (p := (· ≤ y.toInt))).symm
 
 /-- A signed range with no lower bound starts at the minimum representable word. -/
-private theorem isizeLeast : (UpwardEnumerable.least : ISize) = ISize.minValue := rfl
+private theorem isizeLeast : (UpwardEnumerable.least : ISize) = ISize.minValue := by exact rfl
 
 end
 
@@ -272,7 +280,7 @@ private theorem isizeFull (r : Std.Rii ISize) : r.size = 2 ^ System.Platform.num
   | inr h => rw [h]; decide +kernel
 
 /-- Expose the width in the cardinality of the full unsigned range. -/
-private theorem usizeFull (r : Std.Rii USize) : r.size = 2 ^ System.Platform.numBits := by rfl
+theorem usizeFull (r : Std.Rii USize) : r.size = 2 ^ System.Platform.numBits := by rfl
 
 /-- The proof of `p = q` that rewriting used, where `proof` is its proof of `p` from the goal `rest`
 that it left, which is `q`. If `simp` changed the goal without such a proof, the two are equal by
@@ -299,13 +307,20 @@ def rewriting (p : Expr) (afterReplay := false) : TermElabM (Except Failure Expr
     `(Lean.Parser.Tactic.simpLemma| ↓ $(mkCIdent n):ident)
   -- Keep the goal that the rules leave across all alternatives. Backtracking to the original one
   -- can force a large allocation even when the reduced decision is false.
-  let [rest] ← run goal.mvarId! (← `(tactic| try simp only [usizeFull, isizeFull, $rules,*]))
+  -- The signed full-range rule needs a private Lean instance. Its absence must not
+  -- disable every other simplification in a modular client.
+  let visibleRules (names : Array Name) : TermElabM (Array (TSyntax ``Lean.Parser.Tactic.simpLemma)) := do
+    let env ← getEnv
+    (names.filter env.contains).mapM fun n => `(Lean.Parser.Tactic.simpLemma| $(mkCIdent n):ident)
+  let widths ← visibleRules #[``usizeFull, ``isizeFull]
+  let [rest] ← run goal.mvarId! (← `(tactic| try simp only [$widths,*, $rules,*]))
     | close
   let saved ← saveState
   let decideWord ← `(tactic| (
     cases System.Platform.numBits_eq with
     | inl h => rw [h]; decide +kernel
     | inr h => rw [h]; decide +kernel))
+  let signedStart ← visibleRules #[``isizeLeast]
   let tac ← `(tactic| (
     first
     | apply eqOfPrefix
@@ -333,7 +348,7 @@ def rewriting (p : Expr) (afterReplay := false) : TermElabM (Except Failure Expr
         Std.Roc.getElem?_toList_eq, Std.Roo.getElem?_toList_eq, Std.Roi.getElem?_toList_eq,
         Std.Rio.getElem?_toList_eq, Std.Ric.getElem?_toList_eq,
         usizeLeast, usizeFilterLT, usizeFilterLE, usizeSuccMany,
-        isizeLeast, isizeFilterLT, isizeFilterLE, isizeSuccMany,
+        $signedStart,*, isizeFilterLT, isizeFilterLE, isizeSuccMany,
         ← USize.toNat_toBitVec, USize.toBitVec_neg, USize.toBitVec_add, USize.toBitVec_ofNat,
         ← ISize.toInt_toBitVec, ISize.toBitVec_neg, ISize.toBitVec_add,
         ISize.toBitVec_minValue, ISize.toBitVec_maxValue, ISize.toBitVec_ofNat]

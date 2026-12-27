@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.RunCases
+module
+
+public import CertiLean.Simulation.Concrete.Body.RunCases
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Object `cases` trees on one local, at any fact that tags it
@@ -23,6 +27,8 @@ result is known to hold a constructor value.
 
 Every program, callee, witness, headroom, owned and borrowed locals, local and fact.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

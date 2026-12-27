@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing
+
+module
+
+public import CertiLean.EndToEnd.Closing
 
 /-!
 # The distinctness checks of `Closing.Input.check` over the names themselves
@@ -34,6 +37,8 @@ forms equal:
 The comparisons of LCNF names (the `FVarId`s of `lexicalCheckBody` and `State.write`, by index into
 one table) are `CertiLeanTest.EndToEnd.NameIndex`. No premise but the hypotheses stated.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NameIndex
 

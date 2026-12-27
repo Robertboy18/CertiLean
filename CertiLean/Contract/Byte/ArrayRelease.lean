@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Byte.ArrayReserve
-import CertiLean.Simulation.Concrete.Main.DecRef
+
+module
+
+public import CertiLean.Contract.Byte.ArrayReserve
+public import CertiLean.Simulation.Concrete.Main.DecRef
 
 /-!
 # Releasing the old buffer after copying
@@ -10,6 +13,8 @@ import CertiLean.Simulation.Concrete.Main.DecRef
 A scalar array has no children. The ordinary reference-count rules therefore
 release at most one block. If its count survives, the bytes stay available.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.ByteWrite
 

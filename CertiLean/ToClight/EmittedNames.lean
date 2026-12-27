@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Direct.SwitchArms
-import CertiLean.ToClight.Names
+module
+
+public import CertiLean.EmitC.Direct.SwitchArms
+public import CertiLean.ToClight.Names
 
 /-!
 # Generated local-name separation for ownership calls
@@ -15,6 +17,8 @@ automatic declarations whose source names differ from the selected ownership
 runtime operation. The generic Surface-C-to-Clight lifting remains isolated in
 `OwnershipIncrementNames`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OwnershipIncrementGeneratedNames
 

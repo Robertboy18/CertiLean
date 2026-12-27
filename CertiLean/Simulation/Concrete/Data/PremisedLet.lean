@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
 
 /-!
 # Literal `let`s under entry premises
@@ -24,6 +26,8 @@ They hold for every program, literal `let`, root frame, invariant, result relati
 and list of such premises. The small natural literal `let`s, the call of `lean_unsigned_to_nat`
 and the assignment of its result, are `premisedLet` at `LocatedEntryRelation.naturalLetSimulation`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

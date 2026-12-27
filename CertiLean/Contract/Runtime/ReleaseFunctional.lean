@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Dispatcher
+module
+
+public import CertiLean.Simulation.Dispatcher
 
 /-!
 # The release calls of the dispatcher are functional
@@ -30,6 +32,8 @@ enter only here, at the dispatcher, whose base `Runtime.Interface.empty` has no 
 
 Proof scope: facts of the runtime model, no claim about a source function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

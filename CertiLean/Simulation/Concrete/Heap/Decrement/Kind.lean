@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Decrement.Known
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Known
 
 /-!
 # The final `dec` of an owned local in a heap of any payload kind
@@ -30,6 +32,8 @@ big numbers (`State.LeafCascade`), and the `dec` of an owned local whose release
 ready.
 Both hold for every frame, owned locals, local and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

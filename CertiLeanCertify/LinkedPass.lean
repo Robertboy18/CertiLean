@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.Allowance
-import CertiLeanCertify.Claim
-import CertiLeanCertify.PublicationRetries
+module
+
+public import CertiLeanCertify.Allowance
+public import CertiLeanCertify.Claim
+public import CertiLeanCertify.PublicationRetries
 
 /-!
 # Decisions with the functions of other modules linked
@@ -18,6 +20,8 @@ share, and `LinkReport` says what one of them linked and recorded. `keptCopies` 
 put the certificate of such a decision in the place of the one before.
 -/
 
+public meta section
+
 open Lean Elab
 
 namespace CertiLeanCertify
@@ -26,8 +30,8 @@ open CertiLean.Tactic.Certify
 
 /-- What a decision linked into the C file of its function, and what it recorded. -/
 structure LinkReport extends Recorded where
-  /-- The publication allowance was spent before the linker ran. An
-  initializer proof may still fit the module's separate allowance. -/
+  /-- The publication budget prevented a retry or cut it short. The initializer proof may
+  still fit the module's separate allowance. -/
   deferred : Bool := false
   /-- The functions of other modules that it linked (`Entry.linked`). -/
   linked : Array Name := #[]

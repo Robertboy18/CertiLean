@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Entry.Laws
+module
+
+public import CertiLean.Simulation.Entry.Laws
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Resources for the boxed-argument prefix
@@ -25,6 +29,8 @@ from its pointer-law form, from the singleton function entry or from CompCert's
 a successful `emitFunctionDefinition` result, whose store lowering of the prefix into
 `_args` is `BoxedEntryEmission.storeLowering`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 

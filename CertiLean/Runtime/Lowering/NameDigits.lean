@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import CertiLean.CompCert.V318.PositiveNumber
 public import CertiLean.Runtime.Lowering.LP64Names
-
-@[expose] public section
 
 /-!
 # The identifier of a C name from the codes of its characters
@@ -26,6 +25,8 @@ literals for each.
 
 All of them hold for every name. A code from 128 on is encoded with `String.utf8EncodeChar`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight.Positive
 

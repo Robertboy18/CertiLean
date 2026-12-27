@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Layers.RefCountLinked
+module
+
+public import CertiLean.Simulation.Concrete.Layers.RefCountLinked
 
 /-!
 # A run of the linked deletion loop for every `ColdRelease` run
@@ -24,6 +26,8 @@ Other storage, such as a 4-byte local of a generated function, needs no object h
 `LinkReady.ofReadable` gives `LinkReady` over all blocks whose count can be read from the three
 header conditions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
 

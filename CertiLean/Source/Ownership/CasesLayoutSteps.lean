@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.CasesLayout
-import CertiLean.Runtime.Closed
-import CertiLean.Source.EraseRC
-import CertiLean.Source.Model
+
+module
+
+public import CertiLean.Runtime.Closed
+public import CertiLean.Source.EraseRC
+public import CertiLean.Source.Model
+public import CertiLean.Source.Ownership.CasesLayout
 
 /-!
 # Steps that keep the layouts
@@ -41,6 +44,8 @@ impure LCNF in the source model with ghost reference counts do:
   condition of states that such writes keep survives the binding of such parameters;
   `LayoutsHold.bindParams` is its instance at `LayoutsHold`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

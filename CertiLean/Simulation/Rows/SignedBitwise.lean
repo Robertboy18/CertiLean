@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.SignedCompare
+module
+
+public import CertiLean.Simulation.Rows.SignedCompare
 
 /-!
 # The bitwise operations of the signed integer types of `lean.h`
@@ -55,6 +57,8 @@ The 20 bodies are entries of the lowering table `UIntHeaderClight.definitions`
 `Tactic.Header.Generate.signedBitwiseRows` with the bodies `signedBitwiseBody`, so
 `lake exe certify` relates a call of `lean_intN_land` … `lean_isize_complement` to its row.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 
@@ -171,6 +175,7 @@ theorem computes_word_of_toInt64 (numBits : System.Platform.numBits = 64)
 end CertiLean.Tactic.Header.ISize
 
 namespace CertiLean.Tactic.Header.Generate
+meta section
 
 open Lean Elab Command
 
@@ -253,6 +258,7 @@ elab "signed_bitwise_header_theorems " type:ident : command => do
   for op in signedBitwiseOperations do
     elabCommand (← liftMacroM (signedBitwiseTheorem s op))
 
+end
 end CertiLean.Tactic.Header.Generate
 
 namespace CertiLean.Tactic.Header.Int8

@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Covered.Jumps
+
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.Jumps
 
 /-!
 # The tables of the covered route with jumps
@@ -28,6 +31,8 @@ takes two tables: the owned locals `ownedAt j` at the entry of each join point `
 
 It is meta code and states no theorem itself.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.CoveredJumpsRoute
 

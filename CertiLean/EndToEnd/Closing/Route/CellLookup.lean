@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.Cells
-import CertiLean.EmitC.NameTable
+
+module
+
+public import CertiLean.EmitC.NameTable
+public import CertiLean.EndToEnd.Closing.Route.Cells
 
 /-! # Name lookups during source replay
 
@@ -10,6 +13,8 @@ Each initializer must see the values read by its own code, and each
 referenced value must already have been published. Shared prefixes
 make a list scan expensive for large initializer tables.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 

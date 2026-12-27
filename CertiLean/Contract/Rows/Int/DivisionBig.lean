@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Int.ArithBig
-import CertiLean.Contract.Rows.Int.Division
+module
+
+public import CertiLean.Contract.Rows.Int.ArithBig
+public import CertiLean.Contract.Rows.Int.Division
 
 /-!
 # `lean_int_div`, `lean_int_mod`, `lean_int_ediv` and `lean_int_emod` under the contracts
@@ -37,6 +39,8 @@ itself with one more reference (`Effect.remainder`, the retaining branch of
 block, and the store of its count changes a block of the memory, which
 `Memory.State.PreservesExistingBlocks` excludes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntArithBig
 

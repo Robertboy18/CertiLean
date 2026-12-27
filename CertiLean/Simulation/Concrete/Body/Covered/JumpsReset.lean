@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.JumpsCheck
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.JumpsCheck
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The check of reset blocks whose bodies jump to enclosing join points
@@ -33,6 +37,8 @@ Its join bodies pass `checkCoveredJumpsOnAt`.
   gives `ScalarJoinsFact` and `FieldShapes` (before a `dec`) or `OwnedJoinsFact` (after one); the
   deletion header is asked only when `resetEntry = true`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

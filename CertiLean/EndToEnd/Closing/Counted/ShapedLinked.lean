@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.Shaped
-import CertiLean.EndToEnd.Closing.Shaped.Linked
-import CertiLean.Simulation.Concrete.Heap.Header.Calls
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Shaped
+public import CertiLean.EndToEnd.Closing.Shaped.Linked
+public import CertiLean.Simulation.Concrete.Heap.Header.Calls
 
 /-!
 # The closing theorem for a counted self tail body that calls header-table functions
@@ -28,6 +30,8 @@ as a body of the shaped route does (`Closing/Shaped/Linked.lean`), for example a
 
 Both hold for every program; the claim is `CountedShapedCallRefines` (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

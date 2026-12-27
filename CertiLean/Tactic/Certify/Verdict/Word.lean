@@ -4,9 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.WordLiteral
-import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.Call.Route
+module
+
+public meta import CertiLean.EndToEnd.Closing.WordLiteral
+
+public import CertiLean.EndToEnd.Closing.WordLiteral
+public import CertiLean.Tactic.Certify.Call.Route
+public import CertiLean.Tactic.Certify.Verdict.State
+
+/-!
+# Checking word literals
+
+Build a refinement proof when evaluation recognizes a nonallocating literal body.
+-/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

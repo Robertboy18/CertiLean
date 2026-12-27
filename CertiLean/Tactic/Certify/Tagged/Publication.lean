@@ -1,10 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Tagged.Forward
-import CertiLean.Tactic.Certify.Initializer
+
+module
+
+public import CertiLean.EndToEnd.Closing.Tagged.Forward
+public import CertiLean.Tactic.Certify.Initializer
 
 /-! # Composing the checked tagged initializer, forwarding module and reader -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Once
 

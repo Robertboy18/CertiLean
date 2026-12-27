@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Entry
-import CertiLean.Simulation.Concrete.Let.BoxCall
+module
+
+public import CertiLean.Simulation.Concrete.Entry
+public import CertiLean.Simulation.Concrete.Let.BoxCall
+
+import all CertiLean.Simulation.Locals.Declared
 
 /-!
 # The concrete scalar-boxing edge
@@ -13,6 +17,8 @@ import CertiLean.Simulation.Concrete.Let.BoxCall
 The world-indexed scalar-boxing let: its exact execution, the recursive relation and
 entry after it, the edge, and its complete-program form.
 -/
+
+@[expose] public section
 
 /-!
 ## World-indexed execution of scalar boxing

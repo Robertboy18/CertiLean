@@ -4,10 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Bridge
-import CertiLean.EndToEnd.Certify.CodeName
-import CertiLean.Base.Kernel
-import CertiLean.Quote.Segments
+module
+
+public meta import CertiLean.EndToEnd.Certify.CodeName
+public meta import CertiLean.Quote.LCNF
+public meta import CertiLean.Quote.Segments
+
+public import CertiLean.Base.Kernel
+public import CertiLean.EndToEnd.Certify.CodeName
+public import CertiLean.Quote.Segments
+public import CertiLean.Tactic.Certify.Bridge
 
 /-!
 # `certilean_record`
@@ -20,6 +26,8 @@ quoted data the kernel reduces, so statements about the recording are proved by
 `kernel_rfl`; `check_bridge f.certified.record` checks it against the real
 compiler and emitter.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

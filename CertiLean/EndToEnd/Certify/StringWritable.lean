@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Certify.StringCall
-import CertiLean.Contract.ObjectsTie
+
+module
+
+public import CertiLean.Contract.Certify.StringCall
+public import CertiLean.Contract.ObjectsTie
 
 /-!
 # The writable string bytes
@@ -34,6 +37,8 @@ heap is writable at offset `stringDataOffset` of the block of its address when i
   of static objects whose writable bytes are given, and at the ground initial source state at the
   count of each header, whose string objects are uncounted.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

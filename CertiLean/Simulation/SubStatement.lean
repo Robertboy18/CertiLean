@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Region
+module
+
+public import CertiLean.Simulation.Region
 
 /-!
 # Statements nested in a Clight statement
@@ -31,6 +33,8 @@ by an earlier one, so every nested statement is a lookup subregion of the whole 
 
 All results hold for every Clight statement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

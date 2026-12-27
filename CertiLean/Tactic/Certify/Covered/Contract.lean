@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.CoveredHeader
-import CertiLean.Tactic.Certify.Covered.Route
+module
+
+public import CertiLean.Contract.CoveredHeader
+public import CertiLean.Tactic.Certify.Covered.Route
 
 /-!
 # Contract calls before a covered run, in `certilean`
@@ -23,6 +25,8 @@ under `Config.lp64InlineClosure` and, in place of the body validator, states the
 claim `f.certified.refines` is `EndToEnd.CoveredContractCallRefines` (`refines`), from
 `Closing.Input.CalleeEntryReady.coveredContractCallRefines`, which holds for all programs.
 -/
+
+public meta section
 
 open Lean Meta
 open Lean.Compiler.LCNF

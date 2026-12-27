@@ -4,15 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.IfJoins
-import CertiLean.Simulation.Concrete.Heap.Covered.ObjTag
-import CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls
-import CertiLean.Simulation.Concrete.Heap.Covered.Reuse
-import CertiLean.Simulation.Concrete.Heap.Reset.Arms
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldJoin
-import CertiLean.Simulation.Concrete.Heap.Reset.NestedJoin
-import CertiLean.Simulation.Concrete.Heap.Reset.HolderHeldJoin
-import CertiLean.Simulation.Concrete.Heap.Reset.NestedReady
+module
+
+public import CertiLean.Simulation.Concrete.Cases.IfJoins
+public import CertiLean.Simulation.Concrete.Heap.Covered.ObjTag
+public import CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls
+public import CertiLean.Simulation.Concrete.Heap.Covered.Reuse
+public import CertiLean.Simulation.Concrete.Heap.Reset.Arms
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldJoin
+public import CertiLean.Simulation.Concrete.Heap.Reset.HolderHeldJoin
+public import CertiLean.Simulation.Concrete.Heap.Reset.NestedJoin
+public import CertiLean.Simulation.Concrete.Heap.Reset.NestedReady
 
 /-!
 # The reset block with two join points
@@ -34,6 +36,8 @@ applies it at its induction hypotheses.
 
 They hold for every program, runtime, frame, headroom, fact and lexical root.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

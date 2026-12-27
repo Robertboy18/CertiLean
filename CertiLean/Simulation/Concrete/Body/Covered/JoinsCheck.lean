@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.JoinsCheckDefs
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.JoinsCheckDefs
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The check of a covered body whose object `cases` arms declare reset blocks
@@ -84,6 +88,8 @@ no join point, except (when `resetCalls = true`) the reset block of a field loca
 `checkResetNested` or `checkResetHolder` accepts, or a chain of reset blocks nested at any depth that
 `checkResetChainWith` accepts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

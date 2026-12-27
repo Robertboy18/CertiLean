@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Rows.Generate.Signed
 
-@[expose] public meta section
+public import CertiLean.Runtime.Rows.Generate.Signed
 
 /-!
 # The conversions to `double`, generated from the words
@@ -32,6 +31,8 @@ The module imports only `CertiLean.Runtime.Rows.Generate.Signed` (and so `Lean`)
 declarations name their constants by their full names, which the modules that run the command
 import.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Header.Generate
 

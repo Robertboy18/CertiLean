@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.ArrayGetDefinitions
-import CertiLean.Contract.Rows.StringSize
-import CertiLean.Contract.Array.Get
+module
+
+public import CertiLean.Contract.Array.Get
+public import CertiLean.Contract.Rows.StringSize
+public import CertiLean.Runtime.Header.Inline.ArrayGetDefinitions
 
 /-!
 # The execution of `lean_array_get_core` and `lean_array_uget_borrowed` on every slot
@@ -44,6 +46,8 @@ release builds drop), so the only premise on the index is that the slot load suc
 
 The owned getters `lean_array_fget` and `lean_array_uget`, which add `lean_inc` of the result.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.ArrayGet
 

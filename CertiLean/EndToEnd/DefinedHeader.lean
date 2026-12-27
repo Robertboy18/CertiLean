@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation
-import CertiLean.Runtime.Header.Inline.OfBitVecUnit
+module
+
+public import CertiLean.EndToEnd.Evaluation
+public import CertiLean.Runtime.Header.Inline.OfBitVecUnit
+
+import all CertiLean.EndToEnd.Config
 
 /-!
 # Certificates against the header without the declarations a unit defines
@@ -49,6 +53,8 @@ Scope: the OfBitVec development models lean.h:2254's sequence (the borrowed conv
 `lean_dec`, then the scalar) and restricts itself to tagged inputs below `2^63`, with no claim for
 the heap-backed decrement case.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Program
 

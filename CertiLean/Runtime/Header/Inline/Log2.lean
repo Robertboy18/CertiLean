@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.UInt
+module
+
+public import CertiLean.Runtime.Header.Inline.UInt
 
 /-!
 # The Clight of `lean_uintN_log2`
@@ -30,6 +32,8 @@ for `uint8_t` and `uint16_t`), cast to `uintN_t` by the assignment; the constant
 width `width` with the parameter `first` (`a`) and the variable `result` (`res`): SimplLocals
 lifts both to temporaries, as CompCert 3.18's `clightgen` prints.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.UIntHeaderClight
 

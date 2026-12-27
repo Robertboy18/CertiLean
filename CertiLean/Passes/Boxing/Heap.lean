@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Relation
-import CertiLean.Runtime.Ownership
+module
+
+public import CertiLean.Passes.Boxing.Relation
+public import CertiLean.Runtime.Ownership
 
 /-!
 # Heap updates under the explicit-boxing relation
@@ -27,6 +29,8 @@ changed object. Ownership-count lemmas derive that condition from
 `ExplicitHeapCorrespondence.clearMappedConstructorField_withRoots` clears corresponding
 fields of a mapped count-one constructor pair, for arbitrary external roots.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

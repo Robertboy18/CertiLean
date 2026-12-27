@@ -3,13 +3,21 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Entry
-import CertiLean.EndToEnd.EntryCheck.Render
-import CertiLean.Contract.FilteredInput
-import CertiLean.EndToEnd.NameIndex
-import CertiLean.EndToEnd.EntryCheck.Callees
-import CertiLean.Contract.Runtime.CalledExternals
-import CertiLean.EndToEnd.Certify.Total
+
+module
+
+public import CertiLean.Contract.FilteredInput
+public import CertiLean.Contract.Runtime.CalledExternals
+public import CertiLean.EndToEnd.Certify.Total
+public import CertiLean.EndToEnd.Entry
+public import CertiLean.EndToEnd.EntryCheck.Callees
+public import CertiLean.EndToEnd.EntryCheck.Render
+public import CertiLean.EndToEnd.NameIndex
+
+import all Init.Meta.Defs
+import all Init.Prelude
+import all Lean.Compiler.LCNF.Types
+import all Lean.Expr
 
 /-!
 # A Boolean check of the entry run of a function of the closed fragments or of a module (every program)
@@ -98,6 +106,8 @@ pipeline input is known, for the call route (`Calls.check_of_entryCheck`).
 The equalities of Clight types, functions and program inputs that `check` decides use the
 `DecidableEq` instances derived below for the Clight syntax.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Call.Box
+module
+
+public import CertiLean.ToClight.Call.Box
 
 /-!
 # Lowering of literal calls
@@ -12,6 +14,8 @@ import CertiLean.ToClight.Call.Box
 The checked lowering of the runtime calls that build literals, after `SimplLocals`
 and at Clight1.
 -/
+
+@[expose] public section
 
 /-!
 ## Checked lowering of generated literal runtime calls

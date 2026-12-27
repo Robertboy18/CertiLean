@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Basic
-import CertiLean.Simulation.Induction
-import CertiLean.Simulation.Lexical.Entry
-import CertiLean.Simulation.Refinement
+module
+
+public import CertiLean.Passes.Boxing.Basic
+public import CertiLean.Simulation.Induction
+public import CertiLean.Simulation.Lexical.Entry
+public import CertiLean.Simulation.Refinement
 
 /-!
 # Entry relations and source typing
@@ -25,6 +27,8 @@ The module continues with the semantic assembly of generated code over
 `EmittedCodeLowering` (`generated`, `assembly`, `childEntry`) and
 `SourceTypingProvider`, the dynamic source typing of generated-C execution.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ExplicitBoxingObjectReadiness
 

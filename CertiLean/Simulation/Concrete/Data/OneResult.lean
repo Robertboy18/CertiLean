@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Link
-import CertiLean.Simulation.Concrete.Data.GeneratedClosures
+module
+
+public import CertiLean.CompCert.V318.Concrete.Link
+public import CertiLean.Simulation.Concrete.Data.GeneratedClosures
 
 /-!
 # The generated runtime has one result per call
@@ -28,6 +30,8 @@ that a base may have.
 
 Proof scope: facts of the runtime model, no claim about a source function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

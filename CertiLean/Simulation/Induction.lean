@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Body
+module
+
+public import CertiLean.Simulation.Body
 
 /-!
 # Recursive simulation edges over `Exec`
@@ -15,6 +17,8 @@ entry relation. This module defines `RecursiveEntryRelation` and
 `RecursiveSimulationExistence` and the edge laws for successors and jumps, which
 extend the existence of a child simulation to its parent.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

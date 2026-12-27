@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EmitC.NumberTrie
-import CertiLean.EndToEnd.Closing.Words
-import CertiLean.Tactic.Certify.Route.Externs
-import CertiLean.Tactic.Certify.Table.Route
+
+module
+
+public import CertiLean.EmitC.NumberTrie
+public import CertiLean.EndToEnd.Closing.Words
+public import CertiLean.Tactic.Certify.Route.Externs
+public import CertiLean.Tactic.Certify.Table.Route
+
+import all CertiLean.EndToEnd.Config
 
 /-!
 # The table functions of a program
@@ -32,6 +37,8 @@ All other questions are about the short list `present`: a table that the program
 definitions themselves (`TablesDefined.of_functions`). At `present = []` they evaluate nothing. A second
 claim about the same C file, such as the one of an initializer, asks them again of the same list.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -105,8 +112,12 @@ theorem TableKey.mem_entries {key : TableKey} {symbol : String} (named : key.sym
 
 /-! ## The index -/
 
+meta section
+
 deriving instance Lean.ToExpr for TableName
 deriving instance Lean.ToExpr for TableKey
+
+end
 
 /-- **The operations by the number of the identifier of their C name**, in a tree by the remainder modulo
 65521 (`KeyTrie.ofNumbers`). Several operations can have one C function. It is a literal, which the

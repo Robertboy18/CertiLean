@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Int.Builder
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Int.Builder
 
 /-!
 # Calling a numeric constructor builder
@@ -13,6 +16,8 @@ numeric temporary first. The result after this optional step is exactly
 the source premise of `LocatedRecursiveWith.withCountsOfFit` applied to
 `BodyModule.retainedFieldsOnDropsWithBase`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder
 

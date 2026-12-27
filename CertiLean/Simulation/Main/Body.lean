@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Prefix
-import CertiLean.Simulation.Main.Return
+module
+
+public import CertiLean.Simulation.Block.Prefix
+public import CertiLean.Simulation.Main.Return
 
 /-!
 # Execution of the generated-main body
@@ -27,6 +29,8 @@ internal function of type `uint8_t -> lean_object*`. `GeneratedMainVariableLower
 recovers the automatic-variable layout (`res` and `ret`) and the parameters, and shows
 that the allocation names are pairwise distinct.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMainSimulation
 
@@ -631,7 +635,7 @@ Execute the exact checked-Clight initialization prefix emitted by Lean's
 generated `main`, stopping at the retained success/failure,
 task-manager-finalization, and result-return suffix.
 -/
-def InitializationPrefixExecutionResources.statementPrefix
+@[no_expose] def InitializationPrefixExecutionResources.statementPrefix
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -757,7 +761,7 @@ theorem InitializationPrefixExecutionResources.statementPrefix_clightStatements
       data.setupStatement,
       data.initializeModuleStatement,
       data.markStatement
-    ] :=
+    ] := by
   rfl
 
 /-- The body of the lowered generated `main` is `Clight.Statement.sourceSeq` of the prefix statements followed by

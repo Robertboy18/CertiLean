@@ -3,13 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.ReachedSource
-import CertiLean.EndToEnd.Closing.Arguments
-import CertiLean.Tactic.Certify.Answers
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Base.Attempt
+
+module
+
+public import CertiLean.Base.Attempt
+public import CertiLean.EndToEnd.Closing.Arguments
+public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Certify.Route.ReachedSource
 
 /-! # Counted calls on the original source module without an argument layout -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Direct
+module
+
+public import CertiLean.EmitC.Direct
+
+import all CertiLean.EmitC.Surface
 
 /-!
 # Primitive specifications for Lean's C emitter
@@ -15,6 +19,8 @@ the direct surface-C constructor uses those tables exactly. Agreement with the
 private execution is established only at the public
 `emitCForDecls` output boundary.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Correspondence
 

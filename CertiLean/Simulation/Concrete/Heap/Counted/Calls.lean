@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Call.Let
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Call.Let
 
 /-!
 # Counted calls without floors
@@ -44,6 +47,8 @@ headroom set `(· = 0)` with signatures of cost `0` is the knot of the counts wi
 
 All results are operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

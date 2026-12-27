@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Built.Graph
-import CertiLean.EndToEnd.Closing.Static.Runs
+
+module
+
+public import CertiLean.EndToEnd.Closing.Static.Runs
+public import CertiLean.Tactic.Certify.Built.Graph
 
 /-!
 # Caller graphs over the program's statics
@@ -11,6 +14,8 @@ The checked plan realizes the objects reached from the program's pointer globals
 The caller can then allocate a graph over those objects, including arrays sharing
 elements with other arrays. The reserved pointer blocks survive the construction.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

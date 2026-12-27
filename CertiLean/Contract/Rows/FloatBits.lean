@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.LeanFloat32
+module
+
+public import CertiLean.Contract.Rows.LeanFloat32
 
 /-!
 # The tests and the bits of a float, on bit patterns
@@ -27,6 +29,8 @@ They follow from two facts for every format: which bit patterns unpack to a NaN,
 finite number (`LeanFloat.unpack_tests`), and that a mask of consecutive ones tests the field under
 it (`LeanFloat.and_mask_eq_iff`, `LeanFloat.and_mask_eq_zero_iff`).
 -/
+
+@[expose] public section
 
 open Float.Model Float.Model.UnpackedFloat
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.Extent
+module
+
+public import CertiLean.Simulation.Contract.Extent
 
 /-!
 # The `Int` arithmetic of `lean.h` under the contracts of its runtime calls
@@ -59,6 +61,8 @@ of the bodies that call `Int.neg`, `Int.add`, `Int.sub` or `Int.mul` assume the 
 `lean_big_int64_to_int` (`EndToEnd.IntArithCallRefines`). Division and remainder
 use their respective contracts in `Contract.Rows.Int`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

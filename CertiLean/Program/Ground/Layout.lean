@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Ground.Represents
+module
+
+public import CertiLean.Program.Ground.Represents
 
 /-!
 # The object layout of Lean values, as a specification
@@ -68,6 +70,8 @@ have the sizes and values `fields`: Lean 4.37 places the fields of 8 bytes first
 words, the last one padded with zero bytes. An instance for a structure of scalars is then, for
 example, `⟨fun c => .constructor 0 [] (scalarArea [scalarField c.r, scalarField c.g])⟩`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

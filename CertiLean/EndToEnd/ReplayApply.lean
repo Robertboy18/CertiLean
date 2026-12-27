@@ -4,17 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ReplayLiteral
-import CertiLean.EndToEnd.ReplayFrames
-import CertiLean.EndToEnd.ReplayMark
-import CertiLean.EndToEnd.Evaluation
-import CertiLean.Simulation.Concrete.Body.Once.Cold
+module
+
+public import CertiLean.EndToEnd.Evaluation
+public import CertiLean.EndToEnd.ReplayFrames
+public import CertiLean.EndToEnd.ReplayLiteral
+public import CertiLean.EndToEnd.ReplayMark
+public import CertiLean.Simulation.Concrete.Body.Once.Cold
+
+import all CertiLean.EndToEnd.ReplayLiteral
 
 /-! # Saturated closure calls in closed replay
 
 Check the callee in the base runtime, as required by the closure application layer.
 The replay proves uniqueness of the returned memory along the executed path. This
 avoids a global closure condition on every function of the same Clight type. -/
+
+public section
 
 namespace CertiLean.EndToEnd.Replay
 
@@ -85,7 +91,9 @@ private def retain (m : Memory.State) : (xs : List Value) →
 
 private abbrev Arity := ClosureApplicationHeaderClight.FixedArity
 
-private def application? (ef : Clight.ExternalFunction) (vs : List Value) : Option Arity := do
+/-- Return the fixed arity if the argument count and the closure entry point agree. -/
+def application? (ef : Clight.ExternalFunction) (vs : List Value) :
+    Option ClosureApplicationHeaderClight.FixedArity := do
   let n := vs.length - 1
   if h : 0 < n ∧ n ≤ RuntimeHeaderClight.closureMaxArgs then
     let a : Arity := ⟨n, h.1, h.2⟩
@@ -295,7 +303,8 @@ private def handlers (p : CheckedProgram) (fuel : Nat) : (n : Nat) → Handler (
   | 0 => literals p fuel
   | n+1 => applyLayer p fuel n (handlers p fuel n)
 
-private def onceExternal :=
+/-- The external signature of the object initializer. -/
+def onceExternal : Clight.ExternalFunction :=
   let spec := RuntimeHeaderClight.onceColdSpec LP64ClightContext.context
   ToClight.externalFunction LP64ClightContext.context spec.name
     (ToClight.externalSignature spec.arguments spec.result Clight.defaultCallingConvention)
@@ -497,7 +506,7 @@ yet initialized and otherwise reading the slot, over eight layers of the fixed-a
 calls `lean_apply_1` to `lean_apply_16`, each running the callee in the layer below, over
 `literalRuntime p`. Initializer and closure calls nest at most eight deep each.
 -/
-def applicationRuntime (p : CheckedProgram) := onceTier p 8
+def applicationRuntime (p : CheckedProgram) : Runtime.Interface := onceTier p 8
 
 /-- Initializer layers forward the two tagged operations unchanged, so the
 same frame optimizations apply at the root and inside closure replay. -/

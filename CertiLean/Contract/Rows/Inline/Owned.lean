@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.Objects
-import CertiLean.Contract.Rows.Inline.ObjectUpdates
+module
+
+public meta import CertiLean.Contract.Rows.Inline.ObjectUpdates
+public meta import CertiLean.Contract.Rows.Inline.Objects
+
+public import CertiLean.Contract.Rows.Inline.ObjectUpdates
+public import CertiLean.Contract.Rows.Inline.Objects
 
 /-!
 # The claims of the functions that return a part of an object
@@ -23,6 +28,8 @@ The domain is an index in bounds and, for `Thunk.get`, a thunk that has its valu
 nothing of the default value of `get!`, for which the C function prints a message, or of a thunk
 whose value is not computed yet.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

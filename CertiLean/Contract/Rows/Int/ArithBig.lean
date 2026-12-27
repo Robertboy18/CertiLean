@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.IntArith
-import CertiLean.Contract.Rows.Int.Arith
-import CertiLean.Contract.Rows.Nat.ArithBig
+module
+
+public import CertiLean.Contract.IntArith
+public import CertiLean.Contract.Rows.Int.Arith
+public import CertiLean.Contract.Rows.Nat.ArithBig
 
 /-!
 # `lean_int_neg`, `lean_int_add`, `lean_int_sub` and `lean_int_mul` under the contracts
@@ -50,6 +52,8 @@ each operation of the table at once:
   function `neg` of `Contract.IntArith.family`; the one small argument with a large negation is
   `-2 ^ 31`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntArithBig
 

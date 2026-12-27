@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Main
-import CertiLean.ToClight.Ready.Callable
-import CertiLean.ToClight.Ready.Section
-import CertiLean.EmitC.Text
-import CertiLean.EmitC.Run
+module
+
+public import CertiLean.EmitC.Run
+public import CertiLean.EmitC.Text
+public import CertiLean.ToClight.Main
+public import CertiLean.ToClight.Ready.Callable
+public import CertiLean.ToClight.Ready.Section
 
 /-!
 # The certified pipeline run
@@ -17,6 +19,8 @@ The checked compiler boundary from impure LCNF to Clight: the function-section
 certificate, its lowering to Surface C and Clight, the translation-unit
 certificate, and the stage trace of the emitter's four append-only output stages.
 -/
+
+@[expose] public section
 
 /-!
 ## Proof-carrying LCNF-to-Clight function-section pipeline
@@ -957,7 +961,7 @@ private def certifyMatchingTarget
 Check a stage trace only when the direct emitter and Clight lowerer use the
 same target model.
 -/
-def certify
+@[no_expose] def certify
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1071,45 +1075,6 @@ def VerifiedStageTrace.toGeneratedCTranslationUnitCertificate
     initialization_render_eq := trace.initialization_render_eq
     envelope_initialization_eq := rfl
   }
-
-/--
-The trace interface implies the same exact public-run, initialization,
-Clight-lowering, and complete generated-C equation as the search-based
-certificate path.
--/
-theorem VerifiedStageTrace.sound
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {clightContext : ToClight.Context}
-    (trace :
-      VerifiedStageTrace
-        moduleName declarationNames output resolved
-        runtime clightContext) :
-    (OutputComposition.emitCForDeclsViaBridge
-          moduleName declarationNames
-        |>.run trace.run.coreContext trace.run.coreState)
-        trace.run.emitIOState =
-      EST.Out.ok
-        (output, trace.run.emitFinalCoreState)
-        trace.run.emitFinalIOState ∧
-    Initialization.initializationAndMainText
-        moduleName resolved.environment
-        resolved.localDeclarations =
-      .ok trace.trace.initializationAndMain ∧
-    ToClight.lowerTranslationUnit
-        clightContext trace.unit =
-      .ok trace.lowered ∧
-    output =
-      Envelope.fileHeaderText
-          moduleName resolved.environment.imports ++
-        trace.unit.render ++
-        trace.trace.initializationAndMain ++
-        Envelope.fileFooterText :=
-  ⟨(Pipeline.Public.ResolvedEmitCForDeclsRun.toEmitterBridge trace.run).bridge_run_eq,
-    trace.toGeneratedCTranslationUnitCertificate.sound⟩
 
 /--
 Some verified stage trace for `runtime` and `clightContext` has `run` as its

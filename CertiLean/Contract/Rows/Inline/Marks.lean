@@ -4,12 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.ObjectsTie
-import CertiLean.Simulation.Concrete.Heap.SetTag
-import CertiLean.Source.Claim.ScalarPayload
-import CertiLean.Contract.Rows.Inline.ObjectUpdates
-import CertiLean.Contract.Rows.Inline.ScalarArrays
-import CertiLean.Contract.Rows.Inline.Strings
+module
+
+public meta import CertiLean.Contract.Rows.Inline.ObjectBodies
+public meta import CertiLean.Contract.Rows.Inline.UpdateBodies
+
+public import CertiLean.Contract.ObjectsTie
+public import CertiLean.Contract.Rows.Inline.ObjectUpdates
+public import CertiLean.Contract.Rows.Inline.ScalarArrays
+public import CertiLean.Contract.Rows.Inline.Strings
+public import CertiLean.Simulation.Concrete.Heap.SetTag
+public import CertiLean.Source.Claim.ScalarPayload
 
 /-!
 # The claims of `markLinear` and `propagateMark`
@@ -30,6 +35,8 @@ the state: `HeapObject.withMark` sets it in the header of the source object.
 The claims say nothing of the mark of an object with more than one owner, which the C functions copy
 first.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

@@ -3,9 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.ReuseCells
-import CertiLean.Source.Ownership.Check
-import CertiLean.Source.Ownership.Invariant
+
+module
+
+public import CertiLean.Runtime.ReuseCells
+public import CertiLean.Source.Ownership.Check
+public import CertiLean.Source.Ownership.Invariant
+
+import all Init.Meta.Defs
+import all Init.Prelude
+import all Lean.Expr
 
 /-!
 # Checker states and counted states
@@ -95,6 +102,8 @@ the records), the freshness of the parameters, and the join point body;
 reset and reuse; and the token premises `hpending` and `hperm` of
 `Entry.lift_fragmentFinal`, which need the liveness of borrowed variables through their backers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

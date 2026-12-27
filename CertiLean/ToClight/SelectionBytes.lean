@@ -3,12 +3,24 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Header.Inline.DivExactDefinitions
-import CertiLean.Runtime.Header.Inline.Int64SintDefinitions
-import CertiLean.Runtime.Header.Inline.IntDivDefinitions
-import CertiLean.Runtime.Header.Inline.Nat.AbsDefinitions
-import CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions
-import CertiLean.Base.Utf8Of
+
+module
+
+public meta import CertiLean.Runtime.Header.Inline.DivExactDefinitions
+public meta import CertiLean.Runtime.Header.Inline.Int64SintDefinitions
+public meta import CertiLean.Runtime.Header.Inline.IntDivDefinitions
+public meta import CertiLean.Runtime.Header.Inline.Nat.AbsDefinitions
+public meta import CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions
+public meta import CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions
+public meta import CertiLean.Runtime.Header.Inline.OfNatDefinitions
+public meta import CertiLean.Runtime.Header.Inline.UIntDefinitions
+
+public import CertiLean.Base.Utf8Of
+public import CertiLean.Runtime.Header.Inline.DivExactDefinitions
+public import CertiLean.Runtime.Header.Inline.Int64SintDefinitions
+public import CertiLean.Runtime.Header.Inline.IntDivDefinitions
+public import CertiLean.Runtime.Header.Inline.Nat.AbsDefinitions
+public import CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions
 
 /-!
 # The pre-encoded keys of the header selections of the lowering
@@ -34,6 +46,8 @@ the strings; `intArithSymbolBytes`, `toIntSymbolBytes`, `int64ToIntNameBytes` an
 `natArithSymbolBytes`, which no theorem restates by the strings, are checked against the bytes of
 their keys by `#guard` in `CertiLeanTest.EmitC`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Certify.Total
+module
+
+public import CertiLean.EndToEnd.Certify.Total
 
 /-!
 # The statements of `returns`
@@ -21,6 +23,8 @@ parameters (`constructorCounts`, `optionParameter`), and the binder names of the
 applied, from a scalar `f.certified.total` at every runtime interface (both
 read the total with `scalarTotal?`, and each is one application of a lemma for every program).
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify
 

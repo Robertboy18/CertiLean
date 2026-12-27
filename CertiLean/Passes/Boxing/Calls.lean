@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Context
+module
+
+public import CertiLean.Passes.Boxing.Context
 
 /-!
 # Explicit boxing of calls and applications
@@ -31,6 +33,8 @@ arguments and the contract. Both closure branches share the primitive step
 real full-call, partial-application and closure-application evaluations. The reuse
 package of `CertiLean.Passes.Boxing.Lets` is the same structure at `.reuse`.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

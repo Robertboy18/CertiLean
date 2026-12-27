@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.Utf8
-import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
-import CertiLean.Contract.Nat.Arith
-import CertiLean.Simulation.Concrete.Let.BigNat
+module
+
+public import CertiLean.Base.Utf8
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
+public import CertiLean.Contract.Nat.Arith
+public import CertiLean.Simulation.Concrete.Let.BigNat
+
+import Std.Data.String.ToNat
 
 /-!
 # The contract of `lean_cstr_to_nat`
@@ -26,6 +30,8 @@ file: `lean_cstr_to_nat("18446744073709551616")`. The function is compiled C++, 
 
 All results hold for every number, memory, ghost and runtime.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

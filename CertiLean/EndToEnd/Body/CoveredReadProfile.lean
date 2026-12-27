@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.ReadChecked
-import CertiLean.Simulation.Concrete.Heap.ModelKeeping
-import CertiLean.EndToEnd.Body.CoveredProfile
+module
+
+public import CertiLean.EndToEnd.Body.CoveredProfile
+public import CertiLean.Simulation.Concrete.Body.Covered.ReadChecked
+public import CertiLean.Simulation.Concrete.Heap.ModelKeeping
 
 /-!
 # Modules of reads at the replacement runtime header
@@ -26,6 +28,8 @@ primitives whose calls of the names with a stored value read it (`Primitives.wit
   those of `Source.Model.prims`, and they keep the uncounted objects
   (`Source.Model.prims_keepsUncounted`). For all programs, tables and stored values.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

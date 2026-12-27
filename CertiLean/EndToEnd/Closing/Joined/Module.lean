@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Joined.Calls
-import CertiLean.EndToEnd.Closing.Module
-import CertiLean.Simulation.Concrete.Call.EntriesKnot
-import CertiLean.Simulation.Concrete.Jump.Module
+
+module
+
+public import CertiLean.EndToEnd.Closing.Joined.Calls
+public import CertiLean.EndToEnd.Closing.Module
+public import CertiLean.Simulation.Concrete.Call.EntriesKnot
+public import CertiLean.Simulation.Concrete.Jump.Module
 
 /-!
 # Modules whose members may declare join points
@@ -26,6 +29,8 @@ member of the join route with call `let`s, from the kernel's reductions of its b
 the header certificates of the profile; `ReadyCallee.entriesCallee` gives an `EntriesCallee` for
 a member of the line route.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

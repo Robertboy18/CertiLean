@@ -9,7 +9,9 @@ LICENSES/LGPL-3.0-or-later.txt and NOTICE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Steps
+module
+
+public import CertiLean.CompCert.V318.Semantics.Steps
 
 /-!
 # Whole-program Clight semantics and termination
@@ -21,6 +23,9 @@ whole-program semantics `clightSemantics`, its finite executions `Star`, and
 
 The step from Clight to CompCert's assembly is not proved in this library.
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.BackendBridge
 
 open CertiLean.CompCert.V318

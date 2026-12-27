@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Exact.String
-import CertiLean.Runtime.Header.Inline.StringEqDefinitions
-import CertiLean.Contract.String.Eq
-import CertiLean.Contract.Rows.StringSize
+module
+
+public import CertiLean.Contract.Exact.String
+public import CertiLean.Contract.Rows.StringSize
+public import CertiLean.Contract.String.Eq
+public import CertiLean.Runtime.Header.Inline.StringEqDefinitions
 
 /-!
 # The execution of `lean_string_eq` and `lean_string_dec_eq` on every two string objects
@@ -46,6 +48,8 @@ every object of the runtime it is the reference count word.
 `Tactic.Header.Inline.String.decEq_refines` proves the claim of `String.decEq` from
 `callReturnsFrom_decEq`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.StringEq
 

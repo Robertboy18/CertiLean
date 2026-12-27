@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Steps
+module
+
+public import CertiLean.CompCert.V318.Semantics.Steps
 
 /-!
 # Running a Clight execution under another call continuation
@@ -22,6 +24,8 @@ caller frame. The step cases that inspect the continuation are the returns (thro
 continuation `stop` that runs to a return state is followed, from a caller frame, by the return
 step into that frame.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

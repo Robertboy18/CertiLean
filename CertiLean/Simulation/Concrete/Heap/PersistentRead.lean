@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
-import CertiLean.Simulation.Concrete.Heap.Covered.Persistent
-import CertiLean.Simulation.Concrete.Heap.Covered.Read
-import CertiLean.Simulation.Concrete.Heap.Covered.ReadCall
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
+public import CertiLean.Simulation.Concrete.Heap.Covered.Persistent
+public import CertiLean.Simulation.Concrete.Heap.Covered.Read
+public import CertiLean.Simulation.Concrete.Heap.Covered.ReadCall
 
 /-!
 # Owned reads of persistent statics and cells
@@ -37,6 +39,8 @@ The counted call of a generated function whose body is `PersistentReadReady` is
 
 These hold for every program, function, table of statics and cells and covered body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

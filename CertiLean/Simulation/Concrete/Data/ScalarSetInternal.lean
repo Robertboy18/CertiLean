@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ScalarSet
-import CertiLean.Simulation.Concrete.Data.SetterHeader
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarSet
+public import CertiLean.Simulation.Concrete.Data.SetterHeader
 
 /-!
 # Scalar setters on their Clight1 bodies in recursive generated-body simulations
@@ -31,6 +33,8 @@ integer and `size_t` setters and external float setters
 builds the writable recursive simulation of a chain of setters from a writable
 simulation of its tail along either route, at every root frame.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

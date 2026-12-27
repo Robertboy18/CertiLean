@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.WrapOf.Execution
-import CertiLeanExamples.IncludesFor
-import CertiLean.Simulation.Runtime.ReturnsAt
-import CertiLean.EndToEnd.Runtime.FieldEntry
+module
+
+import all CertiLeanExamples.IncludesFor
+import all CertiLeanExamples.WrapOf.Execution
+public import CertiLeanExamples.WrapOf.Execution
+public import CertiLeanExamples.IncludesFor
+public import CertiLean.Simulation.Runtime.ReturnsAt
+public import CertiLean.EndToEnd.Runtime.FieldEntry
 
 /-!
 # `wrapOf` at every runtime that meets the helper contracts at the external functions it calls
@@ -42,6 +46,8 @@ These are statements about the one program `checked` of `wrapOf`, for every runt
 identifier set, word, memory and continuation (and, in `wrapOfEntry_runs`, every entry identifier
 and temporary).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.WrapOf
 

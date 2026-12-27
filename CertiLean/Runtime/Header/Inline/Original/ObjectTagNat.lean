@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.ObjTagNatSteps
-import CertiLean.Runtime.Header.Inline.Original.Box
-import CertiLean.Runtime.Header.Inline.Original.ObjectTag
+module
+
+public import CertiLean.Runtime.Header.Inline.ObjTagNatSteps
+public import CertiLean.Runtime.Header.Inline.Original.Box
+public import CertiLean.Runtime.Header.Inline.Original.ObjectTag
 
 /-!
 # The Clight1 `lean_obj_tag_nat` on an immediate
@@ -26,6 +28,8 @@ import CertiLean.Runtime.Header.Inline.Original.ObjectTag
   steps, for every runtime interface and continuation, and keeps every existing block. It also
   assumes that the parameter of the wrapper differs from the names of its two callees.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ObjectTagNatClight
 

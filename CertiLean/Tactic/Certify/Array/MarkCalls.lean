@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Array.Mark
-import CertiLean.Source.Claim.ArrayMarkCall
-import CertiLean.Tactic.Certify.Route.Tie
+
+module
+
+public import CertiLean.Contract.Array.Mark
+public import CertiLean.Source.Claim.ArrayMarkCall
+public import CertiLean.Tactic.Certify.Route.Tie
 
 /-!
 # Mark propagation on the ordinary array route
@@ -12,6 +15,8 @@ The C test reads the source carrier. The array table already proves that byte
 is zero, so the operation can never reach the nonlinear copy or panic path.
 In particular, it preserves every field needed by later reads and writes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayMarkCall
 

@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean.Compiler.LCNF.Basic
 
-@[expose] public section
+public import Lean.Compiler.LCNF.Basic
 
 /-!
 # Quoting impure LCNF
@@ -21,6 +20,8 @@ constructor is impure-only are quoted as `rfl`.
 `certilean_record` uses it to store what the compiler computed as a definition the
 kernel can reduce.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Quote
 

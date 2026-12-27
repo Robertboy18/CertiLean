@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Setter
+module
+
+public import CertiLean.Runtime.Header.Setter
 
 /-!
 # Clight1 execution of the scalar constructor getters
@@ -37,6 +39,8 @@ so the getters are stated over `ConstructorSetterClight.Identifiers` and return 
 at the setters' l-values `Clight1Execution.Setter.scalarLocation` and
 `Clight1Execution.Setter.usizeLocation`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMain.Clight1Header
 

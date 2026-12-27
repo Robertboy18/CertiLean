@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Of.Nat
-import CertiLean.Contract.Rows.Nat.Compare
+module
+
+public import CertiLean.Contract.Of.Nat
+public import CertiLean.Contract.Rows.Nat.Compare
 
 /-!
 # The executions of `lean_int_neg`, `lean_int_add`, `lean_int_sub`, `lean_int_mul`,
@@ -46,6 +48,8 @@ every program and every runtime with these call targets and layer, not for one e
 route takes them at the dispatcher (`Tactic.Certify.Calls.intArithDispatcherNodes` and
 `Tactic.Certify.Calls.intOfNatDispatcherNodes`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntArith
 

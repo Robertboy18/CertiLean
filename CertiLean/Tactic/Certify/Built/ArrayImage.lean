@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Built.ArgumentGraph
+
+module
+
+public import CertiLean.Tactic.Certify.Built.ArgumentGraph
 
 /-! # Calls from allocated argument graphs on the array route -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

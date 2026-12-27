@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.CallSite
+module
+
+public import CertiLean.Runtime.Header.Inline.CallSite
 
 /-!
 # Bodies that run to a statement
@@ -25,6 +27,8 @@ of the call, such as a fresh pointer, needs the run up to that call separately f
   Clight1 entry into `locals`: from a frame memory for the reader (`FrameMemory`), for every
   continuation, a finite run reaches one state of `stop` at one frame memory for its reader.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

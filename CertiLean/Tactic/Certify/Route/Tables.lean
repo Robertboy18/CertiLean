@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.Tie
-import CertiLean.Tactic.Certify.Byte.ArrayReads
-import CertiLean.Contract.Rows.DivExactCalls
-import CertiLean.Contract.Rows.Within
-import CertiLean.Contract.Rows.Nat.Abs
-import CertiLean.Contract.Rows.Nat.ArithCountedModule
+
+module
+
+public import CertiLean.Contract.Rows.DivExactCalls
+public import CertiLean.Contract.Rows.Nat.Abs
+public import CertiLean.Contract.Rows.Nat.ArithCountedModule
+public import CertiLean.Contract.Rows.Within
+public import CertiLean.Tactic.Certify.Byte.ArrayReads
+public import CertiLean.Tactic.Certify.Route.Tie
 
 /-!
 # The calls of the contract tables keep the tie of a counted body
@@ -42,6 +45,8 @@ ByteArrayHeld`). The calls of the `Array` table are in `Route/Arrays.lean`.
 
 All results hold for every program, world, ghost of the route and tie with the laws.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

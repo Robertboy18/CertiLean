@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.Warm
-import CertiLean.EndToEnd.Closing.ReadReached
-import CertiLean.Simulation.Concrete.Body.StaticsRun
-import CertiLean.Tactic.Certify.Covered.Route
-import CertiLean.Tactic.Certify.Once
-import CertiLean.Tactic.Certify.Statics
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.Warm
+public import CertiLean.EndToEnd.Closing.ReadReached
+public import CertiLean.Simulation.Concrete.Body.StaticsRun
+public import CertiLean.Tactic.Certify.Covered.Route
+public import CertiLean.Tactic.Certify.Once
+public import CertiLean.Tactic.Certify.Statics
 
 /-!
 # The covered route after reads of ground statics, in certify
@@ -50,6 +52,8 @@ another route certifies, such as the ground route or the once route, keeps that 
 That order is a priority of the verdict, not a bound of the claim of either kind. A `cases` on a
 read local and a projection of a read passed on without an `inc` are outside it.
 -/
+
+public meta section
 
 open Lean Lean.Meta Lean.Elab Lean.Compiler.LCNF
 open CertiLean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

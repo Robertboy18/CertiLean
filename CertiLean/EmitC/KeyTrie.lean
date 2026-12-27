@@ -3,11 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-module
-public import Lean.Expr
-public import CertiLean.Base.Utf8
 
-@[expose] public section
+module
+
+public import CertiLean.Base.Utf8
+public import Lean.Expr
 
 /-!
 # Association lists split by an index of their keys
@@ -35,6 +35,8 @@ structural forms to which `insert_eq`, `bucket_eq` and `Name.index_eq` prove the
   the whole list. The entries of a bucket keep their order in the list, so the first match is the
   same.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC
 

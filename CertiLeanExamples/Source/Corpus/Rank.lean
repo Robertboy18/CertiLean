@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Interface
+module
+
+public import CertiLean.Source.Interface
 
 /-!
 # The rank of the corpus checks
@@ -15,6 +17,8 @@ argument of a recursive declaration): `levelRank level measure`. A call to a low
 decreases (`levelRank_level`), and so does a call at the same level with a smaller measure
 (`levelRank_measure`).
 -/
+
+@[expose] public section
 
 open Lean
 

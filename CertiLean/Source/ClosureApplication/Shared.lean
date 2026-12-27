@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.ClosureApplication
-import CertiLean.Source.Ownership.Reuse
+module
+
+public import CertiLean.Runtime.ClosureApplication
+public import CertiLean.Source.Ownership.Reuse
 
 /-!
 # The shared saturating closure application
@@ -51,6 +53,8 @@ transition in either rule.
   and a claim about bodies that apply a closure takes `saturatingApplyClosure call`, where the
   source application has runs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

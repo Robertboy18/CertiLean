@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.RefCount
 
-@[expose] public section
+public import CertiLean.Runtime.RefCount
 
 /-!
 # Scalar fields of constructor objects
@@ -27,6 +26,8 @@ scalar region. A projection leaves the state unchanged; a write keeps a state we
 the same position. `Runtime.Model` installs both relations, at the byte order of its
 `Primitives`, as the scalar projection and scalar write of the runtime model.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

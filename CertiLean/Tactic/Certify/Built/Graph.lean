@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Built.Bytes
-import CertiLean.Tactic.Certify.Built.Opaque
+
+module
+
+public import CertiLean.Tactic.Certify.Built.Bytes
+public import CertiLean.Tactic.Certify.Built.Opaque
 
 /-!
 # Constructing the target heap of a source graph
@@ -13,6 +16,8 @@ The caller describes source objects, their sizes, references to earlier objects
 and counts. The construction chooses the blocks, contents and target words.
 No memory or target layout is an input to the graph.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

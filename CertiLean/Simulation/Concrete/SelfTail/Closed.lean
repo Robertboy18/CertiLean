@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Scope
-import CertiLean.Simulation.Concrete.SelfTail.Bind
-import CertiLean.Simulation.Concrete.Call.Callee
-import CertiLean.Simulation.Concrete.SelfTail.Restart
+module
+
+public import CertiLean.Impure.Scope
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Simulation.Concrete.SelfTail.Bind
+public import CertiLean.Simulation.Concrete.SelfTail.Restart
 
 /-!
 # The closed self tail recursion of a generated function
@@ -45,6 +47,8 @@ together for any single declaration, by well-founded induction on the closed cal
   `SelfTailFunction.closedRecursive` is the located body over the closed primitives of
   `[declaration]` (`startRuns` at `none`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

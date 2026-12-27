@@ -2,8 +2,11 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Counted.Placement
-import CertiLean.EndToEnd.Closing.Closure.RootsReached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.RootsReached
+public import CertiLean.EndToEnd.Closing.Counted.Placement
 
 /-!
 # Owned arguments in counted placements
@@ -13,6 +16,8 @@ other objects whose target representation only needs a count. These objects
 may be passed through unkept parameters. A saturated one may also be owned
 or captured, since releasing it never examines the payload.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

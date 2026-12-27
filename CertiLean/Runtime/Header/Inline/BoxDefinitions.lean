@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.DecDefinitions
-import CertiLean.CompCert.V318.Semantics.Eval
+module
+
+public import CertiLean.CompCert.V318.Semantics.Eval
+public import CertiLean.Runtime.Header.Inline.DecDefinitions
 
 /-!
 # The Clight body of `lean_box`
@@ -30,6 +32,8 @@ This module gives its CompCert 3.18 Clight over a lowering context, in two forms
 The module holds definitions and these equations only; `Clight1.InitializationHeader.box_word_steps`
 (`Runtime.Header.Inline.Original.Box`) runs the Clight1 form on LP64.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.InitializationHeaderClight
 

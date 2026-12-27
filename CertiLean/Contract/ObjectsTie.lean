@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.RouteLine
-import CertiLean.Simulation.Concrete.Data.AtBlocks
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.AtBlocks
+public import CertiLean.Simulation.Contract.RouteLine
 
 /-!
 # Ties of every heap object to its block
@@ -24,6 +27,8 @@ source heap of `state` has `good object memory block` at the block `block` of it
 the block), the laws above are laws of the tie: `ObjectsTie.preserveTarget`, `.write`, `.heap`,
 `.freeList`, `.allocateConstructor`, `.allocate`, `.replace`, `.eraseObject` and `.keeps`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

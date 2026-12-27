@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Diagnostics
+module
+
+public import CertiLean.Tactic.Certify.Diagnostics
 
 /-!
 # The labels of a Clight body for the derivations of `certify`
@@ -17,6 +19,8 @@ The search for the statement at a label of a body, as `ClightSemantics.findLabel
 (a loop, such as the `goto _start` of a tail self call) instead of unfolding it without end.
 These are meta-level functions: the kernel checks the `CallsReturn` derivations they build.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ClosureRoute
 

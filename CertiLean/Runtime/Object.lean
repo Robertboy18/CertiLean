@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Impure.Ready
-public import CertiLean.EmitC.NameBytes
 
-@[expose] public section
+public import CertiLean.EmitC.NameBytes
+public import CertiLean.Impure.Ready
 
 /-!
 # Runtime objects, values and states
@@ -36,6 +35,8 @@ object fields of the right length is valid (`HeapObject.initialConstructor_valid
 state well formed (`State.allocate_wellFormed`, `State.allocateConstructor_wellFormed`).
 `Runtime.RefCount` imports this module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

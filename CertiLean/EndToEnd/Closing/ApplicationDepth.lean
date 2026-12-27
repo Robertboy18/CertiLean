@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.World
-import CertiLean.Simulation.Concrete.Data.GeneratedClosures
-import CertiLean.Tactic.Certify.Route.Ready
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.World
+public import CertiLean.Simulation.Concrete.Data.GeneratedClosures
+public import CertiLean.Tactic.Certify.Route.Ready
 
 /-!
 # At nesting depth 0 no closure is applied
@@ -29,6 +32,8 @@ own body begins with an application, which is why the claims take one relation f
 The results hold for every program (compiler IR → C refinement). A body that applies a closure after another
 step is not covered: `AppliesFirst` looks at the first call only.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

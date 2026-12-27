@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.PushCopy
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Source.Ownership.Reuse
+module
+
+public import CertiLean.Contract.Array.PushCopy
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Source.Ownership.Reuse
 
 /-!
 # Writes into an array with any number of references and any elements
@@ -37,6 +39,8 @@ An array shared between threads whose last reference is given up is left out: no
 
 All results hold for every state. Proof scope: none by itself.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

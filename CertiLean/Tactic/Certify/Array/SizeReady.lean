@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Certify.ArrayCall
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
+
+module
+
+public import CertiLean.Contract.Certify.ArrayCall
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
 
 /-!
 # `SizeReady` from lookups that the kernel evaluates
@@ -22,6 +25,8 @@ import CertiLean.Simulation.Concrete.Body.ArrayCheck
   `functionAt` finds at `ids.size`, `ids.toString` and `ids.box`, one `freshIn` conjunction and the
   offset of `m_size`. For every program and all identifiers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 

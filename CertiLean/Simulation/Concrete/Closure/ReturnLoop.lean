@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ReturnFrame
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ReturnFrame
 
 /-!
 # Source certificates for loops that return an accumulator
@@ -14,6 +17,9 @@ becomes the tracked value, independently of its fields' shapes. The
 certificates track ownership only, under every closure application relation
 and at every count: the room of the counts is the C run's (room 0).
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.Runtime
 

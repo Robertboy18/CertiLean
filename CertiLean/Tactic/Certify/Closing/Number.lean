@@ -1,12 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Table.Closing
-import CertiLean.Contract.Rows.ToIntRoute
-import CertiLean.Contract.Rows.NumberExternal
-import CertiLean.Contract.Rows.OfNatLT
-import CertiLean.Contract.Rows.Within
-import CertiLean.EndToEnd.Closing.OfBitVec
+
+module
+
+public import CertiLean.Contract.Rows.NumberExternal
+public import CertiLean.Contract.Rows.OfNatLT
+public import CertiLean.Contract.Rows.ToIntRoute
+public import CertiLean.Contract.Rows.Within
+public import CertiLean.EndToEnd.Closing.OfBitVec
+public import CertiLean.Tactic.Certify.Table.Closing
 
 /-!
 # Closing calls of number operations
@@ -23,6 +26,8 @@ invariant of the calls that build a number. The standalone route takes it at its
 own tie (`calls`), the counted route at the tie of a counted body
 (`Tactic/Certify/Route/Numbers.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

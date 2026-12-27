@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Callee
-import CertiLean.Program.InitMem.Clight1
-import CertiLean.Source.ClosureApplication.Shared
+
+module
+
+public import CertiLean.EndToEnd.Closing.Callee
+public import CertiLean.Program.InitMem.Clight1
+public import CertiLean.Source.ClosureApplication.Shared
 
 /-!
 # The claim of a body that reads statics
@@ -48,6 +51,8 @@ initial memory of the program:
   memory, the block of the address of each name is the block of the global its pointer global
   points to (`ToClight.pointerTarget?`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

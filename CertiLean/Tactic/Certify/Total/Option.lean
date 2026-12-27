@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Certify.Total
-import CertiLean.EndToEnd.Claim.Object
-import CertiLean.Base.Dropped
+module
+
+public import CertiLean.Base.Dropped
+public import CertiLean.EndToEnd.Certify.Total
+public import CertiLean.EndToEnd.Claim.Object
 
 /-!
 # Lean source → C correctness for an `Option UInt32` argument
@@ -27,6 +29,8 @@ without a transition of `lean_is_scalar` (`TotalRuntime.isScalarExtension`), wit
 (`Source.Claim.objectInputs`, `TotalRepresentation.optionObject`) and the scalar of the result
 (`TotalRepresentation.scalar`).
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify
 

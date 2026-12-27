@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Layers.Union
-import CertiLean.Simulation.Concrete.RefCount
+module
+
+public import CertiLean.Simulation.Concrete.Layers.Union
+public import CertiLean.Simulation.Concrete.RefCount
 
 /-!
 # Operational runtime layer for reference-count increments, decrements and the cold release
@@ -107,6 +109,8 @@ These cases stay outside the layer, so a release that reaches one of them has no
 `coldRelease?` computes a `ColdRelease` transition on a concrete memory and the blocks it frees
 in order (`coldRelease?_sound`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Call
-import CertiLean.Simulation.Concrete.Data.ProjLetFact
-import CertiLean.Simulation.Concrete.EntryPremises
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.ProjLetFact
+public import CertiLean.Simulation.Concrete.EntryPremises
+public import CertiLean.Simulation.Concrete.Heap.Call
 
 /-!
 # Counted simulations that keep the counts to the return
@@ -56,6 +59,8 @@ every result relation:
 
 All results are operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Body.Search
-import CertiLean.EndToEnd.Closing.Once.Place
+module
+
+public import CertiLean.EndToEnd.Body.Search
+public import CertiLean.EndToEnd.Closing.Once.Place
 
 /-!
 # Proofs of lookups in the lowered file
@@ -19,6 +21,8 @@ name, and `reducedPremise` leaves of a lookup, and of the check of a table of on
 file does not state as `LP64ClightContext.sourceIdentifier` of a literal has no place here; its lookup is
 then left to the evaluation of the kernel.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Place
 

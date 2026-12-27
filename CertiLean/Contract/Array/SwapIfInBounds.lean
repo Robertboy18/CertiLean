@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Swap
+module
+
+public import CertiLean.Contract.Array.Swap
 
 /-!
 # The contract of `lean_array_swap`
@@ -33,6 +35,8 @@ result.
   writable slots holding values of type `lean_object *`.
 * The contract row of `arraySwapIfInBoundsEntry` for `Array.swapIfInBounds` (`@[contract_row]`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

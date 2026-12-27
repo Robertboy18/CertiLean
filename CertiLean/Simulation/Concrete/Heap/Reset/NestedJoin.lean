@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Reset.Nested
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Reset.Nested
 
 /-!
 # A reset block on a field local of an enclosing reset block, then the enclosing reuse switch
@@ -33,6 +35,8 @@ It holds for every program, runtime, context, frame, lists of locals, indices an
 layouts and state. The outer body here is one field read before the inner block; constructor
 `let`s, call `let`s and releases between them are not covered.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

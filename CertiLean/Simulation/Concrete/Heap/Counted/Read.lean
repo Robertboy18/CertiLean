@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Above
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Above
 
 /-!
 # Modules of counted bodies after reads, from warm caller worlds
@@ -45,6 +47,8 @@ module, premise and pair of tables:
 * `ReadySignaturesAt.countedReadModule`: ready signatures are a `CountedReadModule` at the premise
   that always holds and the empty tables.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

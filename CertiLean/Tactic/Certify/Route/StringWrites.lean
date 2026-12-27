@@ -2,10 +2,15 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Route.Arrays
-import CertiLean.Tactic.Certify.String.PushCall
+
+module
+
+public import CertiLean.Tactic.Certify.Route.Arrays
+public import CertiLean.Tactic.Certify.String.PushCall
 
 /-! # String writes at the tie of the counted route -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RouteTie
 

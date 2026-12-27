@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ScalarHeap
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarHeap
 
 /-!
 # The scalar area of a fresh constructor
@@ -37,6 +39,8 @@ with `size_t` fields or with 8 or more scalar bytes the area is undefined
 after the allocation and the relation is established only once the setters
 fill it (`ScalarInitRun.scalarRelation` in `Data.ScalarArea`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

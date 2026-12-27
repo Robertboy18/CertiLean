@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.DivExactCalls
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Base.Kernel.Evaluation
+public import CertiLean.Contract.Rows.DivExactCalls
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
 
 /-!
 # The slices of both exact quotients from lookups
@@ -25,6 +27,8 @@ that finds a definition names a member (`EndToEnd.mem_of_lookup`).
 
 Scope: every checked program; nothing is assumed about how its definitions were lowered.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 

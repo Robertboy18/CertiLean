@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Lexical.History
+module
+
+public import CertiLean.Simulation.Lexical.History
 
 /-!
 # Lexical spines of join histories
@@ -22,6 +24,8 @@ history at a spine point is declared at a spine point `.jp declaration next`
 whose history is the captured prefix. `LexicalSpine.joinBody` moves the spine
 into the body of such a selected join.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

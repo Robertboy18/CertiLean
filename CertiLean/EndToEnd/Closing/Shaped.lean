@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Line
-import CertiLean.Simulation.Concrete.Body.ShapedClosed
-import CertiLean.Simulation.Concrete.Body.ShapedValidate
+module
+
+public import CertiLean.EndToEnd.Closing.Line
+public import CertiLean.Simulation.Concrete.Body.ShapedClosed
+public import CertiLean.Simulation.Concrete.Body.ShapedValidate
 
 /-!
 # The closing theorem for a call-free body with object `cases`, from the shaped validator
@@ -29,6 +31,8 @@ model of the closed calls of the declaration:
 The claim is `ShapedCallRefines` (compiler IR → C refinement) of the input's Clight function, from typed
 arguments with the parameter shapes of the shape context.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

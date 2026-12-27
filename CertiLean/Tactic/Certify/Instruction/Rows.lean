@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.CstrToNat
-import CertiLean.EndToEnd.Closing
-import CertiLean.Simulation.Concrete.UnsignedToNat
-import CertiLean.Simulation.Concrete.Data.GeneratedClosures
-import CertiLean.Simulation.Concrete.Layers.StringAllocation
+module
+
+public import CertiLean.Contract.CstrToNat
+public import CertiLean.EndToEnd.Closing
+public import CertiLean.Simulation.Concrete.Data.GeneratedClosures
+public import CertiLean.Simulation.Concrete.Layers.StringAllocation
+public import CertiLean.Simulation.Concrete.UnsignedToNat
 
 /-!
 # Instruction rows: the `lean.h` functions that the C file calls for instructions
@@ -58,6 +60,8 @@ layers (`lean_alloc_closure`, `lean_closure_set`, `lean_apply_1`) name the model
 follows Lean 4.37's `lean_apply_1`: it reads the function and the fixed arguments, frees the closure
 (or runs `lean_dec_ref` on it) and then makes the call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.InstructionRows
 

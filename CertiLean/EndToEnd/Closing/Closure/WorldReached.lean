@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.World
-import CertiLean.Simulation.Concrete.Closure.CallsWithin
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.World
+public import CertiLean.Simulation.Concrete.Closure.CallsWithin
 
 /-!
 # Callers whose closures are closures of certified functions
@@ -35,6 +38,8 @@ model has no run, and there a callback has the primitives of its own certificate
 (`RouteFunction.primitives`).
 All results are for every program and every closed world (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

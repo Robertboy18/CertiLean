@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Direct.SwitchArms
-import CertiLean.EmitC.Ready.Basic
-import CertiLean.EmitC.Resolve
-import CertiLean.ToClight.Labels
-import CertiLean.ToClight.Ready.LabelFold
-import CertiLean.EmitC.TailCall
-import CertiLean.Base.LoweringCases
+module
+
+public import CertiLean.Base.LoweringCases
+public import CertiLean.EmitC.Direct.SwitchArms
+public import CertiLean.EmitC.Ready.Basic
+public import CertiLean.EmitC.Resolve
+public import CertiLean.EmitC.TailCall
+public import CertiLean.ToClight.Labels
+public import CertiLean.ToClight.Ready.LabelFold
 
 /-!
 # Generated-label readiness
@@ -20,6 +22,8 @@ label inventory of a declaration as the emitter walks it, proves that a reserved
 label distinct from every binder name is fresh, and checks the labels of every
 declaration retained after Lean's internalization pass.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated-label readiness
@@ -999,7 +1003,7 @@ private def generatedLabelsUniqueDecidable (context : Direct.Context) (code : Co
     simp only [distinctCompiled, decide_eq_true_eq, Code.GeneratedLabelsUnique])
 
 /-- Check one exact internalized declaration and retain the kernel proof. -/
-def checkDeclaration
+@[no_expose] def checkDeclaration
     (baseContext : Direct.Context)
     (declaration : Decl .impure) :
     Except CheckError

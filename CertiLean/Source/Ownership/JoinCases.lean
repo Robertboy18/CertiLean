@@ -3,7 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.JoinTyped
+
+module
+
+public import CertiLean.Source.Ownership.JoinTyped
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Typed jumps of checked bodies
@@ -21,6 +26,8 @@ its arguments the kinds of the parameters:
   every alternative that meets `p`, at jump facts that hold where `TypedJump` holds: for every
   program and every such body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

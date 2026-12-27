@@ -2,9 +2,11 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.EndToEnd.Closing.Ground.ValueRuns
-import CertiLean.EndToEnd.Closing.Ground.Literal
+module
+
+public import CertiLean.EndToEnd.Closing.Ground.Literal
+public import CertiLean.EndToEnd.Closing.Ground.ValueRuns
+public import CertiLean.Tactic.Certify.Decision
 
 /-!
 # Reached callers beside a ground claim
@@ -13,6 +15,8 @@ The ground route checks a dispatcher call. A covered reader can also have a coun
 claim from reached memories at the inline-closure header. They concern different
 programs. Keep the first program and give the second its own namespace.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

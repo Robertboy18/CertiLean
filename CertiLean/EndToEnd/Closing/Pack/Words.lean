@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Pack.Source
+
+module
+
+public import CertiLean.EndToEnd.Closing.Pack.Source
 
 /-!
 # Calls of modeled externs on tagged words
@@ -14,6 +17,8 @@ the result is a tagged word too, the call neither reads nor changes the heap
 the executable form of the externs (`Source.Model.prim?`), and `wordCall?_sound` gives it the
 contract of a call handler (`SoundWith`), for every module and every table of stored values.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

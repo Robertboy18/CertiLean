@@ -2,10 +2,10 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-module
-public import CertiLean.EmitC.NumberTrie
 
-@[expose] public section
+module
+
+public import CertiLean.EmitC.NumberTrie
 
 /-!
 # Looking up growing lists during lowering
@@ -14,6 +14,8 @@ A declaration pushes a binding onto a list. A fixed depth lets all the
 lookups on that list reuse the index of its tail during kernel evaluation.
 The depth affects only the length of the bucket scans.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

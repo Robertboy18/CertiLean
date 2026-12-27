@@ -1,10 +1,14 @@
-import CertiLeanCertify.Report
+module
+
+public import CertiLeanCertify.Report
 
 /-! # Selecting rows of a certify report
 
 Selection uses report order. The order in which certify decides the functions can
 differ, and a selected function may need the verdict of its implementation.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 open Lean

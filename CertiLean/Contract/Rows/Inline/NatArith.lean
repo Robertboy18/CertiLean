@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.Row
-import CertiLean.Contract.Rows.Inline.Sample
-import CertiLean.Contract.Rows.Nat.ArithCounted
+module
+
+public import CertiLean.Contract.Rows.Inline.Row
+public import CertiLean.Contract.Rows.Inline.Sample
+public import CertiLean.Contract.Rows.Nat.ArithCounted
 
 /-!
 # The claims of the `Nat` arithmetic of `lean.h`
@@ -23,6 +25,8 @@ The body of `lean_nat_mod` returns a big first argument itself when the second i
 reference, so its claim is at the tie with the reference counts (`Counted`); the others are at
 `MpzTied`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.NatArith
 

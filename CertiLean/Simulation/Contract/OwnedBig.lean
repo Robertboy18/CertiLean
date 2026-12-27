@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Drops
+
+module
+
+public import CertiLean.Simulation.Contract.Drops
 
 /-!
 # Owned locals beside big numbers
@@ -35,6 +38,8 @@ With `State.DropsBig.decrement`, `State.DropsBig.release`, `State.DropsBig.write
 state.DropsBig bigs` survives each of these steps (the last one with `owned` for `x :: owned` and
 no borrowed local).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

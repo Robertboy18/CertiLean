@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.SharedReached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.SharedReached
 
 /-!
 # Run costs: count budgets at an amount that the run fixes
@@ -40,6 +43,8 @@ only. The closed models (`Primitives.closeCallsAt`), where a call runs a body of
 its cost is the cost of that body run, have their cost derivations in
 EndToEnd/Closing/Run/CostClosed.lean.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

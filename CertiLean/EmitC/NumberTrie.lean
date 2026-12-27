@@ -3,12 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-module
-public import Lean.Elab.Deriving.ToExpr
-public import CertiLean.EmitC.KeyTrie
-public import Lean.ToExpr
 
-@[expose] public section
+module
+
+public import CertiLean.EmitC.KeyTrie
+public import Lean.Elab.Deriving.ToExpr
+public import Lean.ToExpr
 
 /-!
 # Sets of numbers in a `KeyTrie`
@@ -30,6 +30,8 @@ empirical heuristic, not a bound: numbers with one remainder share a leaf, which
 The index of a closed list can be a literal, which the interpreter computes once (`Lean.ToExpr`). The kernel then does
 not build it.
 -/
+
+@[expose] public section
 
 deriving instance Lean.ToExpr for CertiLean.EmitC.KeyTrie
 

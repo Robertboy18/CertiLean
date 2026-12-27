@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.State
+module
+
+public import CertiLean.Simulation.Concrete.State
 
 /-!
 # Pending constructors
@@ -13,6 +15,8 @@ Generated C allocates a constructor header before its fields are set. This modul
 relates the source allocation to a pending constructor in an evolving world, binds
 it to its generated local, and completes it once every field is set.
 -/
+
+@[expose] public section
 
 /-!
 ## Pending constructors in an evolving allocation world

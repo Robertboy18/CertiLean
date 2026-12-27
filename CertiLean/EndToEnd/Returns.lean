@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Laws
-import CertiLean.Runtime.Object
+module
+
+public import CertiLean.CompCert.V318.Concrete.Laws
+public import CertiLean.Runtime.Object
 
 /-! # Scalar return claims
 
@@ -16,6 +18,8 @@ internal function `function` on the Clight values of `arguments` steps to a retu
 value of `result` to `continuation.callContinuation`, for every runtime interface, initial memory
 and continuation. It constrains neither the traces nor the final memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

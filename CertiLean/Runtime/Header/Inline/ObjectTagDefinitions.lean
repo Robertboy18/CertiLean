@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.DecDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.DecDefinitions
 
 /-!
 # The Clight bodies of `lean_unbox`, `lean_ptr_tag` and `lean_obj_tag`
@@ -43,6 +45,8 @@ This module gives their CompCert 3.18 Clight on the LP64 types (`size_t` is `uns
 The module holds definitions and these equations only; `Runtime.Header.Inline.Original.ObjectTag`
 runs the Clight1 `lean_unbox` and `lean_obj_tag` on an immediate.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.LeanObjectTagClight
 

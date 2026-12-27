@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.CallSearch
-import CertiLean.Program.WordHeader
-import CertiLean.Runtime.Header.Basic
+module
+
+public import CertiLean.EmitC.CallSearch
+public import CertiLean.Program.WordHeader
+public import CertiLean.Runtime.Header.Basic
 
 /-!
 # The `lean_uint64_to_nat` boundary of the LP64 header
@@ -34,6 +36,9 @@ and that `build` succeeds.
   are in the assembled program.
 * `prototype_of_build`: a prototype of either name lowers to a function of type `abi`.
 -/
+
+@[expose] public section
+
 namespace CertiLean.EmitC.WordBoundary
 
 open CertiLean.CompCert.V318
@@ -90,7 +95,7 @@ private def compatible (context : ToClight.Context) (declaration : Surface.Funct
 prototype of `lean_uint64_to_nat` or `lean_big_uint64_to_nat` whose linkage or lowered type
 `compatible` rejects, or a function or global definition of either name. Conditional, include and
 pragma items give `unsupportedExternalItem`. -/
-def sourceError? (context : ToClight.Context) : Surface.ExternalItem → Option ToClight.Error
+@[no_expose] def sourceError? (context : ToClight.Context) : Surface.ExternalItem → Option ToClight.Error
   | .functionDeclaration declaration =>
       if reserved declaration.name && !compatible context declaration then
         some (.conflictingHeaderDeclaration declaration.name) else none
@@ -119,7 +124,7 @@ private def extend (context : ToClight.Context) (base : Program.HeaderBoundary)
 
 /-- Supply the LP64 word conversion from the header of the recorded translation unit. The large
 callee is a declaration, not an implementation of the allocator. -/
-def build (context : ToClight.Context) (_ : context.target = .lp64) (base : Program.HeaderBoundary)
+@[no_expose] def build (context : ToClight.Context) (_ : context.target = .lp64) (base : Program.HeaderBoundary)
     (unit : Surface.TranslationUnit) : ToClight.Result Program.HeaderBoundary := do
   if demanded unit then
     validate context unit

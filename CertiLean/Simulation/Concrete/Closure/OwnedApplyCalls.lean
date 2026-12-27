@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.OwnedApply
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.OwnedApply
 
 /-!
 # Applications of calls that keep owned locals ready
@@ -50,6 +53,8 @@ The step lemmas on `ArgumentsReady` with closures (`ArgumentsReady.perm`, `Argum
 `ArgumentsReady.release`, `ArgumentsReady.increment` and `ArgumentsReady.increments`) hold for
 every list of values and every state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

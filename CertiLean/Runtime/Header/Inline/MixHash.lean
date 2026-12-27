@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Ground.NameHash
-import CertiLean.Runtime.Header.Inline.UInt
+module
+
+public import CertiLean.Program.Ground.NameHash
+public import CertiLean.Runtime.Header.Inline.UInt
 
 /-!
 # The Clight of `lean_uint64_mix_hash` and `lean_uint32_mix_hash`
@@ -37,6 +39,8 @@ the assignment `x = x op e`. A constant has the first C type that holds it: `uns
 `0xc6a4a7935bd1e995`, `unsigned int` for `0xcc9e2d51` and `0xe6546b64`, and `int` for the others.
 `mixHash64` and `mixHash32` are these bodies over the identifiers of their names.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.UIntHeaderClight
 

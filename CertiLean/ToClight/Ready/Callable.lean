@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.KeyTrie.Members
-import CertiLean.EmitC.ModuleInitializer
-import CertiLean.EmitC.Resolve
-import CertiLean.Impure.Fuel
-import CertiLean.ToClight.Function
+module
+
+public import CertiLean.EmitC.KeyTrie.Members
+public import CertiLean.EmitC.ModuleInitializer
+public import CertiLean.EmitC.Resolve
+public import CertiLean.Impure.Fuel
+public import CertiLean.ToClight.Function
 
 /-!
 # Callable readiness for generated partial applications
@@ -26,6 +28,8 @@ its name is not in `ToClight.definedFunctionNames` of the complete unit (no
 definition of the unit and no function of `ToClight.headerFunctionNames` has
 that name), matching the declaration-shadowing rule of checked Clight lowering.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.PartialApplicationCallableReadiness
 
@@ -245,7 +249,7 @@ private def occurrence
         (fun _ member => found.property member)
 
 /-- Check one function table entry against the exact emitted unit. -/
-def checkSurfaceOccurrence (info : Direct.FunctionInfo) (unit : Surface.TranslationUnit) :
+@[no_expose] def checkSurfaceOccurrence (info : Direct.FunctionInfo) (unit : Surface.TranslationUnit) :
     Option (SurfaceOccurrence (ToClight.definedFunctionNames unit.items) info unit.items) :=
   occurrence info unit (definitions unit)
 
@@ -482,7 +486,7 @@ private def checkCode (unit : Surface.TranslationUnit) (names : Definitions unit
           return hcode.symm ▸ .delete nextReady
 
 /-- Total proof-producing traversal of every impure LCNF code constructor. -/
-def checkCodeWithFuel (fuel : Nat) (context : Direct.Context)
+@[no_expose] def checkCodeWithFuel (fuel : Nat) (context : Direct.Context)
     (unit : Surface.TranslationUnit) (code : Code .impure) :
     Except CheckError (CodeReady context unit code) :=
   checkCode unit (definitions unit) fuel context code
@@ -585,7 +589,7 @@ structure Certificate
       resolved.internalized.declarations.toList
 
 /-- Run the complete finite callable-occurrence check. -/
-def check
+@[no_expose] def check
     (resolved : Resolve.FunctionSection)
     (runtime : Resolve.RuntimeBoundary)
     (unit : Surface.TranslationUnit) :

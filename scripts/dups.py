@@ -15,7 +15,7 @@ Repeat --lib to select directories. The unused declaration check looks for uses 
 - near-duplicate definitions: definitions of 10 or more lines that share 70% of their 5-token shingles (MinHash, as
   near_dups.py does for theorems), with the lines beyond one definition per cluster.
 - unused: public declarations whose last name component occurs in code (comments stripped) only at declaration
-  sites, across the library, CertiLeanCertify, tests, audit, Asm, MetaAsm and the lakefile. Instances and
+  sites, across the library, CertiLeanCertify, tests, audit, optional packages and the lakefile. Instances and
   declarations tagged with an attribute that registers them (simp, csimp, macro, ...) are not counted.
 - equivalences: theorems `A ... <-> B ...` whose two sides are headed by two different Prop-valued definitions of
   the library, and equalities `f xs = g xs` between two different library functions over the same arguments.
@@ -48,7 +48,7 @@ REGISTER = ('simp', 'header_row', 'contract_row', 'csimp', 'header_simp', 'comma
             'init', 'builtin_init', 'lower_monad_simps', 'lower_step_simps', 'instance', 'default_instance',
             'test_driver', 'match_pattern', 'reducible', 'coe', 'ext', 'grind', 'aesop', 'induction_eliminator',
             'cases_eliminator', 'certilean_assumption', 'app_unexpander', 'delab', 'env_linter', 'code_action')
-SEARCH = ('CertiLean', 'CertiLeanExamples', 'CertiLeanCertify', 'tests', 'audit', 'Asm', 'MetaAsm',
+SEARCH = ('CertiLean', 'CertiLeanExamples', 'CertiLeanCertify', 'tests', 'audit', 'packages',
           'lakefile.lean', 'CertiLean.lean', 'CertiLeanExamples.lean')
 
 

@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.NonSkip
-import CertiLean.Simulation.Relation
+module
+
+public import CertiLean.Simulation.Block.NonSkip
+public import CertiLean.Simulation.Relation
+
+import all CertiLean.Program.Assemble
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Lowering of case bodies
@@ -24,6 +29,8 @@ simulation.
 and `SelectedCaseLowering` is the exhaustive route with its `BodyData`,
 `dispatchState` and `bodyContinuation`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

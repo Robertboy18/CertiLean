@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing
-import CertiLean.Simulation.Concrete.Jump.Nested
-import CertiLean.Simulation.Concrete.Jump.Steps
-import CertiLean.Simulation.Concrete.Root.Section
+module
+
+public import CertiLean.EndToEnd.Closing
+public import CertiLean.Simulation.Concrete.Jump.Nested
+public import CertiLean.Simulation.Concrete.Jump.Steps
+public import CertiLean.Simulation.Concrete.Root.Section
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The closing theorem for bodies with join points
@@ -30,6 +34,8 @@ and `Closing.Input.of_joinsCheck` turns it into `Closing.Input.JoinsReady`. Unde
 from the framed simulation `JoinBodyReady.framedOn_of_check` with the structural jump environment
 of every certified function (`JumpStructuralEnvironment.ofCertified`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

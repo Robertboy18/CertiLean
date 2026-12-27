@@ -4,19 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Closure.OwnedCalls
-import CertiLean.EndToEnd.Concrete.Closure.OwnedPapCases
-import CertiLean.Tactic.Certify.Apply.Cases
-import CertiLean.Tactic.Certify.Apply.Releases
-import CertiLean.Tactic.Certify.Contract.Prefix
-import CertiLean.Tactic.Certify.Counted.InitialClaim
-import CertiLean.Tactic.Certify.Counted.Pointed
-import CertiLean.Tactic.Certify.Counted.Scans
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Certify.MemberReady
-import CertiLean.Tactic.Certify.PapHead
-import CertiLean.Tactic.Certify.Paths.Head
-import CertiLean.Tactic.Certify.SpinesClaim
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.OwnedCalls
+public import CertiLean.EndToEnd.Concrete.Closure.OwnedPapCases
+public import CertiLean.Tactic.Certify.Apply.Cases
+public import CertiLean.Tactic.Certify.Apply.Releases
+public import CertiLean.Tactic.Certify.Contract.Prefix
+public import CertiLean.Tactic.Certify.Counted.InitialClaim
+public import CertiLean.Tactic.Certify.Counted.Pointed
+public import CertiLean.Tactic.Certify.Counted.Scans
+public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Certify.MemberReady
+public import CertiLean.Tactic.Certify.PapHead
+public import CertiLean.Tactic.Certify.Paths.Head
+public import CertiLean.Tactic.Certify.SpinesClaim
 
 /-!
 # The data and the module route of the counted route of `certilean`
@@ -55,6 +57,8 @@ the members are evaluated with that header, the bodies are certified under the p
 `f.certified.refines` is `EndToEnd.ModuleEntryCountedRefinesAt` at the header program, runtime and
 projection identifiers (`Closing.moduleEntryCountedRefinesAt_linked`).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

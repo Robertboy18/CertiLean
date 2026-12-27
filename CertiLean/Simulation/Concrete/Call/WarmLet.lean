@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.Warm
-import CertiLean.Simulation.Concrete.Call.Let
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Let
+public import CertiLean.Simulation.Concrete.Call.Warm
 
 /-!
 # Warm calls inside a framed body
@@ -35,6 +38,8 @@ passes to every such entry (`WarmTransport`) and to every larger set of reserved
 * `LocatedRecursiveWith.drop_warmWithin`: the entry premise `RootFrame.WarmWithin` holds at every
   located entry of the frame when `warm` holds at the root, so it can be dropped.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

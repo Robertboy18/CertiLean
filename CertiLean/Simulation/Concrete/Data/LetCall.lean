@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Frame
-import CertiLean.Simulation.Concrete.Entry
+module
+
+public import CertiLean.Simulation.Concrete.Call.Frame
+public import CertiLean.Simulation.Concrete.Entry
+
+import all CertiLean.Program.Assemble
+import all CertiLean.Simulation.Block.Locals
+import all CertiLean.Simulation.Locals.Declared
 
 /-!
 # Located entries after a helper-call let
@@ -32,6 +38,8 @@ the memory of the entry and keeps the variables of its lowering state;
 `AllocationEntryRelation.afterSetupLetCall` are its steps, and `LocatedEntryRelation.afterLetCall`
 is its instance without setup.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -142,7 +150,7 @@ theorem decayArray_localExpr
 After the call and the assignment, the bound variable `x` is read through its
 generated Clight local, at any temporaries.
 -/
-noncomputable def capturedRead
+@[no_expose] noncomputable def capturedRead
     {resultType : Clight.CType}
     (fresh :
       ToClight.FreshTemporaryCertificate LP64ClightContext.context

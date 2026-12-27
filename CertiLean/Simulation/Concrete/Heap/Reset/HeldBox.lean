@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Counted.Set
-import CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.Set
+public import CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls
 
 /-!
 # Tagged boxes before the reuse switch of a reset block
@@ -24,6 +27,8 @@ heap and binds a tagged value, so the fact at the reuse switch holds with `y` ow
 It holds for every program, runtime, context, frame, list of locals, list of indices, size, token,
 flag, cell list and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,7 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Program.Ground.Source
+
+module
+
+public import CertiLean.Program.Ground.Source
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The bodies of the functions that build a `Name`
@@ -28,6 +33,8 @@ checks read such bodies.
 
 They hold for every program, body and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

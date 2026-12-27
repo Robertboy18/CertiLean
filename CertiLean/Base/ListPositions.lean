@@ -6,8 +6,6 @@ Authors: Robert Joseph George
 
 module
 
-@[expose] public section
-
 /-!
 # A test at increasing positions of a list
 
@@ -16,6 +14,8 @@ position, so a kernel evaluation takes a number of steps quadratic in the length
 and tests the value at each position when it gets there. It needs increasing positions and fails without them
 (`allAt_sound`), so a check that asks for increasing positions needs no comparison of every two of them either.
 -/
+
+@[expose] public section
 
 namespace CertiLean.ListPositions
 

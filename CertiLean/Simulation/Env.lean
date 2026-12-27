@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.RefCount
-import CertiLean.Simulation.Contract.Field
+module
+
+public import CertiLean.Simulation.Call.RefCount
+public import CertiLean.Simulation.Contract.Field
 
 /-!
 # Natural-literal cast to `uint32_t`
@@ -14,6 +16,8 @@ import CertiLean.Simulation.Contract.Field
 generated natural literals (`ToClight/Literal.lean`) gives the `uint32_t` cast the
 object-set execution uses.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

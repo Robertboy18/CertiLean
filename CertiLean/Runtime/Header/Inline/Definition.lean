@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Lowering.Basic
+module
+
+public import CertiLean.Runtime.Lowering.Basic
 
 /-!
 # Header function definitions over a naming
@@ -16,6 +18,8 @@ with the identifiers of `context` (`identifierOf`) and pairs it with the identif
 it fails with `missingIdentifier` (`identifierIn`) when `context` has no identifier for the symbol
 or for one of the names.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.UIntHeaderClight
 

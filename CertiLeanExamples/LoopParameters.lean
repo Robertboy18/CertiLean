@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Recording
-import CertiLean.Runtime.Model
+module
+
+import all Lean.Compiler.LCNF.Basic
+public import CertiLean.EndToEnd.Recording
+public import CertiLean.Runtime.Model
 
 /-!
 # The byte parameters and the `false` arm of the recorded self tail loops
@@ -21,6 +24,8 @@ arm on `true`. `loopCode trueArm` is that body for the arm `trueArm` on `true`, 
 define their bodies as instances of it. `falseExecution` runs the arm on `false` once for both, for
 any arm on `true`, any primitives and any join points.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.LoopParameters
 

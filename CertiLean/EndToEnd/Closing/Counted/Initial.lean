@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted
-import CertiLean.EndToEnd.Closing.Ground.ValueWorld
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted
+public import CertiLean.EndToEnd.Closing.Ground.ValueWorld
 
 /-!
 # The counts of the initial world
@@ -35,6 +38,8 @@ every projection identifiers (`AllocationStateRelation.withIds`,
 `GroundValueInitialWorld.allocationStateRelation_ids`): the relation reads object fields at a
 pointer type, whose access does not depend on the identifiers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

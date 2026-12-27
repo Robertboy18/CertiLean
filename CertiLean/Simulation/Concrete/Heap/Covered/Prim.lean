@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
-import CertiLean.Simulation.Concrete.Heap.Decrement.Kind
-import CertiLean.Simulation.Concrete.Heap.Decrement.Mpz
-import CertiLean.Source.Ownership.Final
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Kind
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Mpz
+public import CertiLean.Source.Ownership.Final
 
 /-!
 # The modeled externs on the covered fact with big-number leaves
@@ -62,6 +64,8 @@ program and every state:
 
 Not proved here: the target side of the steps of `Prim`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -1,11 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Closing.Pack.PushStage
-import CertiLean.Tactic.Certify.ArrayPersistent.PushCheck
-import CertiLean.Tactic.Certify.Initializer
-import CertiLean.Tactic.Certify.Publication.Inputs
-import CertiLean.Tactic.Certify.Publication.Path
+
+module
+
+public import CertiLean.Tactic.Certify.ArrayPersistent.PushCheck
+public import CertiLean.Tactic.Certify.Initializer
+public import CertiLean.Tactic.Certify.Publication.Inputs
+public import CertiLean.Tactic.Certify.Publication.Path
+public import CertiLean.Tactic.Closing.Pack.PushStage
 
 /-! # Generating a publication proof for a two-read array initializer
 
@@ -13,6 +16,8 @@ The caller supplies the initializer input and line readiness of a module member.
 tables, reads and assertions are checked on that same emitted program. The resulting
 stage still requires actual earlier roots and the image of the array to be extended.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Once
 

@@ -4,13 +4,20 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Det
-import CertiLean.Source.Root
-import CertiLean.Runtime.Box
-import CertiLean.Runtime.DecrementRefinement
-import CertiLean.Runtime.PartialApply
-import CertiLean.Source.ReferenceEffects
-import CertiLean.Base.ListEntries
+module
+
+public import CertiLean.Base.ListEntries
+public import CertiLean.Runtime.Box
+public import CertiLean.Runtime.DecrementRefinement
+public import CertiLean.Runtime.PartialApply
+public import CertiLean.Source.Det
+public import CertiLean.Source.ReferenceEffects
+public import CertiLean.Source.Root
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The concrete source model
@@ -106,6 +113,8 @@ applications, `reset` and `reuse` empty.
   the empty state, and `Certificate.sound` proves `p` from one observed closed run of the root
   that returned `boolVal true`.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF CertiLean.Runtime
 

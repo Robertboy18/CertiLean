@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Contract.RouteLine
+
+module
+
+public import CertiLean.Simulation.Contract.RouteLine
 
 /-!
 # Object invariants for runtime calls
@@ -10,6 +13,8 @@ The memory of an object may describe its header as well as its payload.
 Block-local invariants that hold of new constructors survive the ordinary
 steps of a checked call. This covers buffer storage and MPZ counts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

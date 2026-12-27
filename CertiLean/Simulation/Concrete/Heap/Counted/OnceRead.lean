@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.Once.ReadLet
-import CertiLean.Simulation.Concrete.Heap.Counted.GroundRead
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+public import CertiLean.Simulation.Concrete.Heap.Counted.GroundRead
 
 /-!
 # Once reads on the counted route
@@ -27,6 +30,8 @@ the premise of its continuation. This module states it on the counted route:
 
 They hold for every program, function, closed term, table of statics and continuation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

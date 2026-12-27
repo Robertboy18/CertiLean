@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.CompCert.V318.Semantics.Unrebase
-import CertiLean.Simulation.Concrete.Call.WarmLet
-import CertiLean.Simulation.Concrete.Closure.Application
-import CertiLean.Simulation.Main.RuntimeExtension
+
+module
+
+public import CertiLean.CompCert.V318.Semantics.Unrebase
+public import CertiLean.Simulation.Concrete.Call.WarmLet
+public import CertiLean.Simulation.Concrete.Closure.Application
+public import CertiLean.Simulation.Main.RuntimeExtension
 
 /-!
 # The runs of the callees of closures inside a root frame
@@ -31,6 +34,8 @@ steps of `lean_apply_n` itself keep. This module gives both sides for a body in 
 
 All results are operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

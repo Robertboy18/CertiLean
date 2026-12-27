@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Value
+module
+
+public import CertiLean.Runtime.Header.Value
 
 /-!
 # Runtime refinement for case dispatch
@@ -23,6 +25,8 @@ CompCert 3.18, with the bridge from the LP64 form to the unsigned form. The
 `ofComponents` constructors assemble both refinements from these parts, with round-trip
 theorems and concrete instances.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 

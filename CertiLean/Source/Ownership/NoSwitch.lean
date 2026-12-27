@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Final
+module
+
+public import CertiLean.Source.Ownership.Final
 
 /-!
 # States whose flags have no token
@@ -24,6 +26,8 @@ every program:
   (every `let` the checker accepts): the checker's steps that add no flag and no token of a flag
   (`switchKind`) keep `NoSwitch`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

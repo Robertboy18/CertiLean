@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoins
-import CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCheck
-import CertiLean.Simulation.Concrete.Heap.Covered.Image
-import CertiLean.Simulation.Concrete.Heap.JoinedRun
-import CertiLean.Simulation.Concrete.Heap.Module.CallRec
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoins
+public import CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCheck
+public import CertiLean.Simulation.Concrete.Heap.Covered.Image
+public import CertiLean.Simulation.Concrete.Heap.JoinedRun
+public import CertiLean.Simulation.Concrete.Heap.Module.CallRec
 
 /-!
 # Calls of callees whose bodies are counted trees with join points at the covered fact
@@ -37,6 +39,8 @@ import CertiLean.Simulation.Concrete.Heap.Module.CallRec
 They hold for every program, runtime, callee, module, frame, map of owned locals, map of rooms and
 headroom.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

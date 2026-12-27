@@ -1,10 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.FilledCells
-import CertiLean.EndToEnd.Evaluation.Globals
+
+module
+
+public import CertiLean.EndToEnd.Closing.FilledCells
+public import CertiLean.EndToEnd.Evaluation.Globals
 
 /-! # Checked indices for the cells of a large initializer table -/
+
+public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics
 

@@ -4,10 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Decide.Run
-import CertiLean.Tactic.Decide.Source
-import CertiLean.Tactic.Decide.Proof
-import CertiLean.EndToEnd.ReplayStack
+module
+
+public meta import CertiLean.EndToEnd.ReplayApply
+public meta import CertiLean.EndToEnd.ReplayStack
+
+public import CertiLean.EndToEnd.ReplayStack
+public import CertiLean.Tactic.Decide.Proof
+public import CertiLean.Tactic.Decide.Run
+public import CertiLean.Tactic.Decide.Source
 
 /-!
 # `certified_decide`
@@ -151,6 +156,8 @@ the kernel, and no axiom for an observed run (the premise `hrun` of
 `Source.Claim.TotalCorrect.of_run_true`) is used. The opt-in `+native` of `CertiLeanAsm.Native` is
 the one mode that uses such an axiom, one per run, and the check admits no other one there.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Decide
 
@@ -604,7 +611,10 @@ private def replayProof (root : Name) (word literals locals : Bool) (rounds runt
       let eq ← mkEqSymm (mkApp3 (mkConst ``decide_eq_true) p body.appArg! proof)
       add total (mkConst root) (← transportRun fn out (mkConst runName) eq)
   let _ ← add observed observation (mkConst runName)
-  let _ ← auditedAxioms [total, observed]
+  -- Replay needs the standard bound for both claims. Only a rejection needs
+  -- the individual dependency sets to report the offending claims and axioms.
+  unless ← inPhase "A (audit)" (Axioms.standardOnly #[total, observed]) do
+    discard <| auditedAxioms [total, observed]
   return (total, observed)
 
 /-- Checked Clight replay of a closed root whose usual routes gave no total claim, or why there is

@@ -6,8 +6,6 @@ Authors: Robert Joseph George
 
 module
 
-@[expose] public section
-
 /-!
 # Runtime constants of the pinned `lean.h`
 
@@ -23,6 +21,8 @@ structures. `CertiLean.Simulation.Header.ConstantsAgree` proves every definition
 repository that restates one of them equal to its field. The module imports nothing, so
 any module can use it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.LeanHeader
 

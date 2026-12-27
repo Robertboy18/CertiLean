@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.Simulation.Concrete.Body.GroundConstructor
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground
+public import CertiLean.Simulation.Concrete.Body.GroundConstructor
 
 /-!
 # The claim at the initial memory with the objects of constructor statics
@@ -25,6 +28,8 @@ source object of every static, which the block of its address represents:
   `ToClight.flatConstructorStatics`, with the object of each static read by
   `ToClight.flatConstructor?` (`Program.Certificate.flatConstructor?_blockRelation`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

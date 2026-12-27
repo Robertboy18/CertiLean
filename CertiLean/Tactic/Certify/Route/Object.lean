@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.BodyReady
-import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
-import CertiLean.Simulation.Concrete.Heap.Cell.Compact
-import CertiLean.Tactic.Certify.Route.Mark
-import CertiLean.Contract.Route.All
+
+module
+
+public import CertiLean.Contract.Route.All
+public import CertiLean.Simulation.Concrete.Closure.BodyReady
+public import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
+public import CertiLean.Simulation.Concrete.Heap.Cell.Compact
+public import CertiLean.Tactic.Certify.Route.Mark
 
 /-!
 # The C objects of a source heap
@@ -47,6 +50,8 @@ elements. It asks nothing of a task, a promise and an external object of a class
 (`PlainClass`), whose last release has no step in the source model, and nothing of an object that is
 persistent or stuck.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

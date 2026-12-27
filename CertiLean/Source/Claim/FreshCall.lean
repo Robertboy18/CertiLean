@@ -1,7 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ScalarReserve
+
+module
+
+public import CertiLean.Source.Claim.ScalarReserve
+
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # Single allocations from a tagged argument
@@ -10,6 +16,8 @@ Quotation records the target, version suffix and revision of the Lean build
 that produces these tables. Each source step is relative to these literals.
 Using it for a different build requires matching the new build data.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

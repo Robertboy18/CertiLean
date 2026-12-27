@@ -3,10 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.ScalarLine
-import CertiLean.Simulation.Concrete.Call.NatCalls
-import CertiLean.Simulation.Concrete.Call.RuntimeTable
-import CertiLean.Simulation.Concrete.Jump.Returning
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.NatCalls
+public import CertiLean.Simulation.Concrete.Call.RuntimeTable
+public import CertiLean.Simulation.Concrete.Jump.Returning
+public import CertiLean.Simulation.Contract.ScalarLine
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The bodies of the contract route
@@ -54,6 +62,8 @@ at the primitives with the `Nat` calls (`BodiesRefineAtEntries` at `primitives.w
 the function map has no name of that table, and `ReadyCallee.bodiesRefineAt_withExacts` the same
 at the primitives with the exact quotients (`primitives.withTable Source.Model.ExactOp.table`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

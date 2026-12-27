@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Code
+module
+
+public import CertiLean.ToClight.Code
 
 /-!
 # Generated-code regions inside a function
@@ -19,6 +21,8 @@ of the current basic block and its target tail. It contains compiler and syntax
 evidence only; runtime state and execution remain in the recursive
 relation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

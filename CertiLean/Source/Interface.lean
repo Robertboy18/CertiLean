@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Closed
 
-@[expose] public section
+public import CertiLean.Runtime.Closed
 
 /-!
 # The source interface: frames, specifications and the parametric step
@@ -24,6 +23,8 @@ public import CertiLean.Runtime.Closed
 
 `Source.adequacy` turns one `Step` per declaration into closed-program calls.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

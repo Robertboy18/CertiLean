@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Result
-import CertiLean.EndToEnd.Closing.Closure.ReachedPaths
-import CertiLean.Contract.Concrete.Closure.Restart
-import CertiLean.Simulation.Concrete.Closure.ReturnLoop
+
+module
+
+public import CertiLean.Contract.Concrete.Closure.Restart
+public import CertiLean.EndToEnd.Closing.Closure.ReachedPaths
+public import CertiLean.EndToEnd.Closing.Closure.Result
+public import CertiLean.Simulation.Concrete.Closure.ReturnLoop
 
 /-! # Wrappers around an accumulator loop
 
@@ -20,6 +23,8 @@ is on the results of the forwarded call.
 `AccumulatorWrapperRefines.roots` moves that claim to reached heaps (`ClosureRootsRun`) when
 `1 + entry < 2 ^ 31`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.SignedCompare
+module
+
+public import CertiLean.Runtime.Header.Inline.SignedCompare
 
 /-!
 # The Clight of the bitwise operations of the signed integer types of `lean.h`
@@ -39,6 +41,8 @@ The bitwise operations of `ISize` (`lean.h` lines 3130-3171) are the same bodies
 and `size_t`, which are `long` and `unsigned long` on the LP64 targets: `bitwise` and `complement`
 at `long` and `UIntHeaderClight.Width.uint64`, the bodies of `lean_int64_*`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SignedHeaderClight
 

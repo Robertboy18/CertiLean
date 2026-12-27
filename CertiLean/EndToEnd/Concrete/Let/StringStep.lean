@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Concrete.Let.BigNatStep
-import CertiLean.Simulation.Concrete.Let.String
+module
+
+public import CertiLean.EndToEnd.Concrete.Let.BigNatStep
+public import CertiLean.Simulation.Concrete.Let.String
 
 /-!
 # Recursive step of string-literal lets
@@ -28,6 +30,8 @@ The call target is resolved in the assembled program from the external
 function and their addresses follow from the containment of the function's string table in the
 final string table of the certificate, as for the natural literals of `Let/BigNatStep.lean`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.LiteralFunctionNames
 

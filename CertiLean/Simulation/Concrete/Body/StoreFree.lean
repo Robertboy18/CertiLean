@@ -3,7 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.HeapBelow
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.HeapBelow
+
+import all CertiLean.Source.Extern
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Runs with no store keep the heap
@@ -23,6 +29,8 @@ import CertiLean.Simulation.Concrete.Call.HeapBelow
 
 All results hold for every runtime model or primitives, module, code and run.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

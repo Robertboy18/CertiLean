@@ -4,7 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.If
+module
+
+public import CertiLean.Simulation.Concrete.Cases.If
+
+import all CertiLean.Simulation.Block.Locals
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Scalar switch dispatch
@@ -30,6 +35,8 @@ straight-line bodies, ifs and switches, and
 `LocatedRoot.body_of_casesLine` (`Cases.Body`) attaches
 the simulation of such a body to the emitted function body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

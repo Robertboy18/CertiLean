@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Contract.HeaderWarmShaped
-import CertiLean.EndToEnd.Contract.TablesInitial
-import CertiLean.EndToEnd.Closing.Once.Initial
+
+module
+
+public import CertiLean.EndToEnd.Closing.Once.Initial
+public import CertiLean.EndToEnd.Contract.HeaderWarmShaped
+public import CertiLean.EndToEnd.Contract.TablesInitial
 
 /-!
 # The warm claim of a shaped body at the inline-closure header, at the initial memory
@@ -45,6 +48,8 @@ every table of once cells, every parameter shape and every body: the theorems ar
 example. They state a call from one world, not the startup of the whole program, and give no
 source run.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics
 

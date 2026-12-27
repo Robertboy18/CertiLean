@@ -6,8 +6,6 @@ Authors: Robert Joseph George
 
 module
 
-@[expose] public section
-
 /-!
 # String comparisons by UTF-8 bytes
 
@@ -32,6 +30,8 @@ lists of bytes is fast. This module gives the byte forms that the lowering uses 
 * `utf8_bytes% "s"`, the UTF-8 bytes of a string literal as a list literal, which the macro computes
   when the term is elaborated (`bytes "s"` is it by evaluation).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Utf8
 

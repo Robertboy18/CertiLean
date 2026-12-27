@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Certify.ArrayPersistent.PushWorld
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.PushWorld
 
 /-! # Marking the result of a copying push -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 

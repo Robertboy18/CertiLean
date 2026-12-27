@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.Objects
-import CertiLean.Contract.Rows.Inline.ObjectUpdates
+module
+
+public meta import CertiLean.Contract.Rows.Inline.ObjectBodies
+public meta import CertiLean.Contract.Rows.Inline.Objects
+public meta import CertiLean.Contract.Rows.Inline.UpdateBodies
+
+public import CertiLean.Contract.Rows.Inline.ObjectUpdates
+public import CertiLean.Contract.Rows.Inline.Objects
 
 /-!
 # The claims of the functions that write into arrays
@@ -20,6 +26,8 @@ object. `Array.swapIfInBounds` also covers an index out of bounds, at every arra
 nothing of an array with more than one owner, which the C function copies first, and the claim of
 `Array.set!` says nothing of an index out of bounds, where the C function prints a message.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.Array
 

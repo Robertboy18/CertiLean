@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ObjTagAt
-import CertiLean.Simulation.Concrete.Closure.CallStep
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.CallStep
+public import CertiLean.Simulation.Concrete.Closure.ObjTagAt
 
 /-!
 # Using a constructor returned by a counted call
@@ -13,6 +16,9 @@ The caller can keep a frame across the call. The source obligations concern the
 returned heap only. The target run, local store, constructor tag read and subsequent
 reference-count operations follow from the call and branch certificates.
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean Lean.Compiler.LCNF CertiLean

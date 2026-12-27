@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import Lean.Elab.Command
+import CertiLean.EmitC.Upstream
 import CertiLean.ToClight.Main
 import CertiLeanExamples.ExitSeven.Source
 import CertiLean.ToClight.Init

@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.RefCount.Encoding
 
-@[expose] public section
+public import CertiLean.Runtime.RefCount.Encoding
 
 /-!
 # Increment headroom of a logical reference count
@@ -43,6 +42,8 @@ increments. `RefCount.Encodes.incRefN` (`Runtime.RefCount.Sticky`) is therefore 
 step for every count, with no `IncrementFits` premise. The counted simulations still carry room as
 an upper bound at entry (`CountsReady headroom`, `HeadroomFits`); they keep their statements.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

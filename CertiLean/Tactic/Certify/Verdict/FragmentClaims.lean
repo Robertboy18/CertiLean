@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.Verdict.Claims
-import CertiLean.Tactic.Certify.Verdict.Steps
-import CertiLean.Tactic.Certify.Verdict.JoinContract
-import CertiLean.Tactic.Certify.Verdict.JoinShaped
+module
+
+public import CertiLean.Tactic.Certify.Verdict.Claims
+public import CertiLean.Tactic.Certify.Verdict.JoinContract
+public import CertiLean.Tactic.Certify.Verdict.JoinShaped
+public import CertiLean.Tactic.Certify.Verdict.State
+public import CertiLean.Tactic.Certify.Verdict.Steps
 
 /-!
 # The claims of the object, join and scalar fragments
@@ -18,6 +20,8 @@ definition for each fragment: the object-tag fragment (`objectClaim`), the join 
 parameters (`joinShapedClaim`), with steps (`joinStepsClaim`) and without them (`joinsClaim`), and the scalar
 fragments (`scalarClaim`), which also give `f.certified.total`. It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

@@ -3,10 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.HeapLaw
-import CertiLean.Runtime.SetGuard
-import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
-import CertiLean.Simulation.Concrete.Heap.DeleteReset
+
+module
+
+public import CertiLean.Runtime.RefCount.HeapLaw
+public import CertiLean.Runtime.SetGuard
+public import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
+public import CertiLean.Simulation.Concrete.Heap.DeleteReset
+
+import all CertiLean.Simulation.Concrete.Main.Ops
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Guarded deletions
@@ -41,6 +47,8 @@ scalar read even without an evaluation.
 
 All results hold for every code, state and primitives.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

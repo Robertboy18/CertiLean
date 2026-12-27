@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Certify.ArrayPersistent.Cold
-import CertiLean.EndToEnd.Closing.Tagged.Publication
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.Cold
+public import CertiLean.EndToEnd.Closing.Tagged.Publication
 
 /-!
 # Publishing a counted initializer result
@@ -11,6 +14,8 @@ Each checked call runs at its own specified runtime. The mark walk visits counte
 then the stores release the cell. The resulting memory, count relation and warm cell supply
 the actual caller of the following initializer or reader.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Publication
 

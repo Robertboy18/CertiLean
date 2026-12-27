@@ -3,13 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Counted.Pointed
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Base.Attempt
-import CertiLean.EndToEnd.Closing.Closure.Execution
-import CertiLean.EndToEnd.Closing.Closure.TailsHeader
+
+module
+
+public import CertiLean.Base.Attempt
+public import CertiLean.EndToEnd.Closing.Closure.Execution
+public import CertiLean.EndToEnd.Closing.Closure.TailsHeader
+public import CertiLean.Tactic.Certify.Counted.Pointed
+public import CertiLean.Tactic.Certify.Decision
 
 /-! # Checked switches on the forwarded arguments of a loop -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

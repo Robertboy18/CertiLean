@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Module
-import CertiLean.Simulation.Concrete.Body.Counted.Validate
-import CertiLean.Simulation.Concrete.Heap.Header.Calls
-import CertiLean.Source.ClosureApplication.Shared
+module
+
+public import CertiLean.EndToEnd.Closing.Module
+public import CertiLean.Simulation.Concrete.Body.Counted.Validate
+public import CertiLean.Simulation.Concrete.Heap.Header.Calls
+public import CertiLean.Source.ClosureApplication.Shared
 
 /-!
 # The counted route of the closing theorem
@@ -84,6 +86,8 @@ further premise on the caller's memory that `EntryCountedCallRun` states.
 declaration itself is a primitive call (none is answered, as the declaration is not an extern of
 `Source.primNames`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

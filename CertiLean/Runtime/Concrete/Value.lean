@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Model
-import CertiLean.Runtime.Concrete.Digits
-import CertiLean.Runtime.Concrete.TaggedWord
-import CertiLean.Runtime.Header.Value
-import CertiLean.Runtime.Literal
-import CertiLean.Runtime.Lowering.LP64
+module
+
+public import CertiLean.CompCert.V318.Concrete.Model
+public import CertiLean.Runtime.Concrete.Digits
+public import CertiLean.Runtime.Concrete.TaggedWord
+public import CertiLean.Runtime.Header.Value
+public import CertiLean.Runtime.Literal
+public import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # Concrete values and worlds
@@ -19,6 +21,8 @@ source heap addresses to blocks, its evolving embedding, the world index of the
 direct refinement, and the LP64 value relation (boxed scalars as odd words, heap
 objects through the block map).
 -/
+
+@[expose] public section
 
 /-!
 ## Source heap addresses and concrete CompCert blocks

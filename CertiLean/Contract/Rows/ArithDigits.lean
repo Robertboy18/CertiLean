@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Rows.Int.ArithClosing
+
+module
+
+public import CertiLean.Contract.Rows.Int.ArithClosing
 
 /-!
 # Arithmetic with the caller's table of digits
@@ -11,6 +14,8 @@ every contract in the body, and the result tie. The caller provides the initial
 tie. The runtime supplies an outcome of each applicable contract part.
 It may choose among several admissible memories.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

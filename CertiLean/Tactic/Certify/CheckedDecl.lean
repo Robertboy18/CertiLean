@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.Kernel
-import CertiLean.Base.Dropped
+module
+
+public meta import CertiLean.Base.Dropped
+public meta import Lean
+
+public import CertiLean.Base.Dropped
+public import CertiLean.Base.Kernel.Evaluation
 
 /-!
 # Adding checked declarations
@@ -25,6 +30,8 @@ Each constant that `graft` copies is reused when the current environment already
 same statement, and otherwise added and checked again by the kernel, renamed (`again`) where the
 current environment has another constant of the same name.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

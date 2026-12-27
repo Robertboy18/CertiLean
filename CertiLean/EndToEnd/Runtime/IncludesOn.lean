@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Runtime.Includes
-import CertiLean.Simulation.Main.RuntimeExtension
+module
+
+public import CertiLean.Simulation.Main.RuntimeExtension
+public import CertiLean.Simulation.Runtime.Includes
 
 /-!
 # The helper contracts at the external functions that a run calls
@@ -55,6 +57,8 @@ three.
 Proof scope: facts of the Clight semantics and the runtime model, no claim about a source
 function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

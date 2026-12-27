@@ -3,7 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Module.Call
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Module.Call
+
+import all CertiLean.Simulation.Block.Locals
+import all CertiLean.Simulation.Locals.Declared
 
 /-!
 # The counted call let
@@ -51,6 +57,8 @@ counted run, which is used with the caller's locals and the `reserved` blocks, a
 result by `LetCallOutcome.countsReady_of_callMemory` (`Data/ProjLetFact.lean`). All results are
 operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

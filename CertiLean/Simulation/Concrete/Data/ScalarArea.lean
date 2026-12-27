@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
-import CertiLean.Simulation.Concrete.Data.ScalarStore
-import CertiLean.Runtime.Concrete.CtorData
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
+public import CertiLean.Runtime.Concrete.CtorData
+public import CertiLean.Simulation.Concrete.Data.ScalarStore
 
 /-!
 # The `size_t` and scalar area of a constructor block
@@ -41,6 +43,8 @@ This module relates that area and says how the setters fill it:
   `writeBytes` with the source `ScalarSet` update
   (`HeapObject.withScalarBytes`, `replaceRange`) inside the scalar area.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

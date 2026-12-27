@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.Wrapper
-import CertiLean.EndToEnd.Closing.Covered.JoinsEntry
-import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry
-import CertiLean.Simulation.Concrete.Closure.SpineEntry
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.JoinsEntry
+public import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry
+public import CertiLean.EndToEnd.Closing.Covered.Wrapper
+public import CertiLean.Simulation.Concrete.Closure.SpineEntry
 
 /-!
 # The call of a body whose object `cases` arms may declare reset blocks, from a caller state
@@ -42,6 +44,8 @@ The main results:
 The claim of a wrapper of such a callee is in
 `CertiLean/EndToEnd/Closing/Covered/JoinsPresentWrapper.lean`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,10 +4,22 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Laws
-import CertiLean.Simulation.Concrete.Reads
-import CertiLean.Simulation.Let.Scalar
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Base.Kernel.Evaluation
+public import CertiLean.CompCert.V318.Concrete.Laws
+public import CertiLean.Simulation.Concrete.Reads
+public import CertiLean.Simulation.Let.Scalar
+
+import all Init.Data.Array.BasicAux
+import all Init.Data.List.Control
+import all Init.Data.List.Range
+import all Init.Data.Nat.Bitwise.Basic
+import all Init.Data.Nat.Div.Basic
+import all Init.Data.Repr
+import all Init.Data.ToString.Basic
+import all Init.Meta.Defs
+import all Lean.Expr
 
 /-!
 # Discharged simulation laws
@@ -21,6 +33,8 @@ LP64 lowering is entered in the concrete model
 `RuntimeRefinement.BoxedDeclarationEntry`
 (`SeventeenArguments.exists_boxedDeclarationEntry`).
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete casts for generated natural literals

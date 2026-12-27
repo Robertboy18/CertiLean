@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.FieldOf.Field
-import CertiLean.EndToEnd.Closing.Object
+module
+
+import all Lean.Compiler.LCNF.Types
+import all CertiLeanExamples.FieldOf.Field
+public import CertiLeanExamples.FieldOf.Field
+public import CertiLean.EndToEnd.Closing.Object
 
 /-!
 # `fieldOf` calls `field`: the module closed by the general theorem
@@ -31,6 +35,8 @@ Kept while `lake exe certify` does not certify `field` (the body validator leave
 the hole `let fst.2 := proj[0] p.1`) or `fieldOf`: this module is the sole
 evidence for a module call of a function with a projection.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FieldOf
 

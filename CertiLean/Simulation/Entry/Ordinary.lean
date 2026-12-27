@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Body
+module
+
+public import CertiLean.Simulation.Body
 
 /-!
 # Calls of functions with ordinary parameters
@@ -17,6 +19,8 @@ extends to the complete internal call (`BodyCertificate.internalExecution`), and
 every function entry of a call that has one gives its steps to a related state
 (`BodyCertificate.exists_steps`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

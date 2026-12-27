@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.NumericReturn
-import CertiLean.Simulation.Concrete.Heap.Decrement.Call
-import CertiLean.Simulation.Concrete.Body.Ready
+
+module
+
+public import CertiLean.Contract.NumericReturn
+public import CertiLean.Simulation.Concrete.Body.Ready
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Call
 
 /-!
 # Releasing a constructor after retaining its numeric fields
@@ -13,6 +16,8 @@ import CertiLean.Simulation.Concrete.Body.Ready
 The projected objects survive the parent release. The remaining body can use
 the existing numeric decrement rules, even when several fields alias.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 open Lean Lean.Compiler.LCNF

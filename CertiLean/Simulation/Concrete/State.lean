@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Locals
-import CertiLean.Passes.Boxing.Basic
-import CertiLean.Runtime.Concrete.Ctor
-import CertiLean.Simulation.Locals.Declared
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Locals
+public import CertiLean.Passes.Boxing.Basic
+public import CertiLean.Runtime.Concrete.Ctor
+public import CertiLean.Simulation.Locals.Declared
+
+import all CertiLean.Runtime.Box
 
 /-!
 # Concrete world state
@@ -17,6 +21,8 @@ types, the state inside one generated function with its local cleanup, object
 destinations, and the paired allocations of boxed scalars, MPZ naturals, strings
 and other objects.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated local-frame blocks

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Executable
+module
+
+public import CertiLean.Program.Executable
 
 /-!
 # Verified process-entry adapter
@@ -15,6 +17,8 @@ the conventional two-argument C `main`. This module installs a fresh,
 zero-argument internal Clight wrapper that calls the exact retained generated
 `main(0, 0)` occurrence and returns its result.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.EntryAdapter
 

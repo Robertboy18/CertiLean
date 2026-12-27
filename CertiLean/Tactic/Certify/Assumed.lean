@@ -3,13 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Arguments
-import CertiLean.Tactic.Closing.ArrayArguments
-import CertiLean.Tactic.Certify.Answers
-import CertiLean.Tactic.Certify.Array.Header
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Certify.DropsInitialClaim
-import CertiLean.Base.Heartbeats.Basic
+
+module
+
+public meta import CertiLean.Source.Claim.ForeignTable
+
+public import CertiLean.Base.Heartbeats.Basic
+public import CertiLean.EndToEnd.Closing.Arguments
+public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Array.Header
+public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Certify.DropsInitialClaim
+public import CertiLean.Tactic.Closing.ArrayArguments
 
 /-!
 # The reported claim under an assumption on the arguments
@@ -53,6 +58,8 @@ Such a claim is optional work, which a verdict does once it is complete and audi
 the claim gets its own audit, and when it fails, the environment and the messages are restored and
 the verdict stands without it. Only an interrupt propagates.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Assumed
 
@@ -355,6 +362,12 @@ private def visit (opaqueGraphs : Bool) (kinds : List Name)
       if kinds.contains name then return true
       -- Unboxed parameters occupy no heap block, even when their Lean constructors have fields.
       if DropsInitialClaim.scalarTypes.contains name then return false
+      -- The foreign table gives each handle type the external layout.
+      -- Extended graphs place its class, data and count (single-threaded or atomic).
+      if opaqueGraphs && type.isConst &&
+          (CertiLean.Source.Model.Foreign.handleTypes.lookup name).isSome then
+        modify ({ · with hidden := true })
+        return false
       if name == ``Quot then return ← descend type.getAppArgs[0]!
       let some (.inductInfo info) := (← getEnv).find? name | cases descend type
       let arguments := type.getAppArgs
@@ -384,8 +397,8 @@ partial def graphUnresolved (type : Expr) : StateT Search MetaM Bool :=
 field (`holds`). Types are unfolded as the compiler does, irreducible ones too. The answer is
 `something` when the type of the function cannot be read or a limit stops the search, so that no
 claim is reported as one about such arguments for want of an answer.
-Only for extended graphs, a packaged type with opaque contents is hidden,
-since all the opaque runtime kinds can occur in these graphs. -/
+Only for extended graphs, opaque type packages and the external handles of the
+foreign table are hidden. These graphs can hold all opaque runtime kinds. -/
 private def searchArguments (check : Expr → StateT Search MetaM Bool)
     (function : Name) : MetaM Holds := do
   let some info := (← getEnv).find? function | return .something

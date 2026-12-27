@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.StaticReached
-import CertiLean.EndToEnd.Closing.Counted.ContractReached
-import CertiLean.Contract.DropsOnceModule
-import CertiLean.EndToEnd.Contract.OnceShapedModule
+
+module
+
+public import CertiLean.Contract.DropsOnceModule
+public import CertiLean.EndToEnd.Closing.Closure.StaticReached
+public import CertiLean.EndToEnd.Closing.Counted.ContractReached
+public import CertiLean.EndToEnd.Contract.OnceShapedModule
 
 /-!
 # The counted drops claims with table reads at memories reached from a world with statics
@@ -45,6 +48,8 @@ heap the caller's heap every caller condition but `warm` holds there:
   under the premise `pre` of the claim on its arguments; `CountedStaticReachedRuns.of_dropsAt`:
   the same at `CountedDropsWarmModuleCallRefinesAtPrims` (`pre = countedBigArguments P`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

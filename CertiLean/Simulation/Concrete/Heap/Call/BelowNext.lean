@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Call
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Call
 
 /-!
 # Call runs from heaps below their allocation frontier
@@ -21,6 +24,8 @@ states whose heap lies below the allocation frontier holds for every source stat
 The refinement claims of the shaped routes state no `HeapBelowNext` premise; their proofs take it
 from these theorems. Compiler IR → C refinement, for every program, runtime, function and call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Once.Cold
+module
+
+public import CertiLean.Simulation.Concrete.Body.Once.Cold
 
 /-!
 # The cold path of an object once read from one run of its initializer
@@ -24,6 +26,8 @@ world, for every program, cell and initializer:
   than the slot and the cell, and keeps from the end of the run the reserved blocks other than the
   slot and the cell, so `after` passes to it at every block that it reads there.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

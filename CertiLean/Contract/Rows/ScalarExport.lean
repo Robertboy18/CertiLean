@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Exact.Scalar
-import CertiLean.Contract.Scalar.Export
-import CertiLean.Simulation.Concrete.Call.External
-import CertiLean.Simulation.Concrete.Call.Header
+
+module
+
+public import CertiLean.Contract.Exact.Scalar
+public import CertiLean.Contract.Scalar.Export
+public import CertiLean.Simulation.Concrete.Call.External
+public import CertiLean.Simulation.Concrete.Call.Header
 
 /-!
 # Simulation of the exported functions on scalars
@@ -15,6 +18,8 @@ A call of an exported function on scalars (`Source.Model.ScalarOp`) touches neit
 state. So one theorem, `run`, covers all of them, at every invariant of the world and in every
 runtime with their contracts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.ScalarExport
 

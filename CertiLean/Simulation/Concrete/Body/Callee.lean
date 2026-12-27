@@ -4,15 +4,19 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Once.ReadLet
-import CertiLean.Simulation.Concrete.Body.Ready
-import CertiLean.Simulation.Concrete.Data.Unbox
-import CertiLean.Simulation.Concrete.Body.Let
-import CertiLean.Simulation.Concrete.Heap.Counted
-import CertiLean.Simulation.Concrete.Heap.ScalarSet
-import CertiLean.Simulation.Concrete.SelfTail.Callee
-import CertiLean.Simulation.Concrete.Call.WarmLet
-import CertiLean.Simulation.Concrete.Call.OrdinaryWarm
+module
+
+public import CertiLean.Simulation.Concrete.Body.Let
+public import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+public import CertiLean.Simulation.Concrete.Body.Ready
+public import CertiLean.Simulation.Concrete.Call.OrdinaryWarm
+public import CertiLean.Simulation.Concrete.Call.WarmLet
+public import CertiLean.Simulation.Concrete.Data.Unbox
+public import CertiLean.Simulation.Concrete.Heap.Counted
+public import CertiLean.Simulation.Concrete.Heap.ScalarSet
+public import CertiLean.Simulation.Concrete.SelfTail.Callee
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Module callees from certified bodies
@@ -61,6 +65,8 @@ instance the header-table externs over a map linked with their header functions,
 every terminating run of the body of a declaration in the closed model is a `ClightCallRun` of its
 lowered function. `lower_refines` is the case where no primitive call answers a name of the map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLean.Tactic.Run
 
 /-!
 # Tests for `f.certified.total` on an `Option UInt32` argument
@@ -58,6 +59,12 @@ example (base : Interface)
         (fun b : UInt32 => scalarValue (.uint32 b)) uint32Value_injective)
       present :=
   present.certified.total base excluded
+
+/-- The two tag cases include a quantified field in the second conjunct. -/
+example (x : UInt32) :
+    ObjectReturns present.certified.program present.certified.function none (.uint32 0) ∧
+    ObjectReturns present.certified.program present.certified.function (some x) (.uint32 1) := by
+  constructor <;> certified_run
 
 #check @present.certified.total
 

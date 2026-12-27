@@ -5,10 +5,10 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Scalar
-import all Lean.Compiler.LCNF.Basic
 
-@[expose] public section
+public import CertiLean.Runtime.Scalar
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The impure runtime model
@@ -26,6 +26,8 @@ objects and preservation of well-formedness. `model` assembles these into the
 `RuntimeModel` used by the semantics, and its tag observation agrees with
 `Value.caseTag?`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

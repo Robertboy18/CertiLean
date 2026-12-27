@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.IsSome.Source
-import CertiLean.Tactic.Certify.Certificate
+module
+
+import all CertiLeanExamples.IsSome.Source
+public import CertiLeanExamples.IsSome.Source
+public import CertiLean.Tactic.Certify.Certificate
 
 /-!
 # End to end: `isSome'` on `Option UInt32`
@@ -44,6 +47,8 @@ This module is not a hand simulation: it restates the certificate that
 `isSome'.certified.returns`, fragment `objectTag`), which exists only in
 certify's environment, as a library constant, and adds the source run.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.IsSome
 

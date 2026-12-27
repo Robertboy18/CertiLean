@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Once.InitReads
+module
+
+public import CertiLean.EndToEnd.Closing.Once.InitReads
 
 /-!
 # The once read whose initializer reads once cells
@@ -44,6 +46,8 @@ With `inner` empty, `OnceInitReadsRefines.of_initRefines` gives the initializer 
 depth 0 from the refinement `OnceInitRefines` of an initializer that reads no once cell, and every
 table without entries is cold or warm (`OnceStatics.ColdOrWarm.nil`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

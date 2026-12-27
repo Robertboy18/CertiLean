@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Ground.ValueWorld
-import CertiLean.EndToEnd.Closing.Ground.ValueRuns
-import CertiLean.Tactic.Certify.Verdict.Steps
+module
+
+public import CertiLean.EndToEnd.Closing.Ground.ValueRuns
+public import CertiLean.EndToEnd.Closing.Ground.ValueWorld
+public import CertiLean.Tactic.Certify.Verdict.Steps
 
 /-!
 # The claims `refines` of the ground and array routes
@@ -22,6 +24,8 @@ The definitions: `groundRefines` (the ground route, at the ground statics of the
 `arrayRefines` (the array route, at the externals of the `Array` table) and `tableRefines` (the
 array route with `nat`, at the externals of the table of the exported `Nat` runtime functions).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

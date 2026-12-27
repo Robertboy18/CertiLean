@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Counted.Steps
+module
+
+public import CertiLean.Tactic.Certify.Counted.Steps
 
 /-!
 # The callees of the counted closure route
@@ -13,6 +15,8 @@ What `Tactic.Certify.Counted.certifyClosure` decided about a claim, `Plan`, and 
 callees whose bodies apply closures, with the premises of the claim about them: `callsProofs` when the callees
 release nothing before their applications, `ownedCallProof` when they release owned parameters.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.Route
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
-import CertiLean.Contract.Concrete.Jump.PremisedReady
-import CertiLean.Simulation.Concrete.Jump.Returning
+module
+
+public import CertiLean.Contract.Concrete.Jump.PremisedReady
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
+public import CertiLean.Simulation.Concrete.Jump.Returning
+public import CertiLean.Simulation.Contract.Route
 
 /-!
 # The internal call of a callee with join points under a predicate of the memory
@@ -41,6 +43,8 @@ identifiers of the generated header, from the calls that refine under `ScalarHea
 `example` gives its premises values at the primitives of the source model and the linked header
 externs. The results hold for every program, runtime, primitives and callee.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Once
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
-import CertiLean.Simulation.Concrete.Heap.Header.Calls
+
+module
+
+public import CertiLean.EndToEnd.Closing.Once
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+public import CertiLean.Simulation.Concrete.Heap.Header.Calls
 
 /-!
 # The counted claim of a body that reads once cells and statics
@@ -33,6 +36,8 @@ stored value of the types of the cells:
   (`GeneratedCallee.returning_of_bodyRecursiveAt`). At the empty table of statics the premise
   `StaticValues.PlacedAt` holds at every caller world.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

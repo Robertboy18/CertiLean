@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.RunKeeps
-import CertiLean.Runtime.SetGuard
-import CertiLean.Source.Model
-import CertiLean.Simulation.Concrete.Body.Once.Read
+module
+
+public import CertiLean.Runtime.RefCount.RunKeeps
+public import CertiLean.Runtime.SetGuard
+public import CertiLean.Simulation.Concrete.Body.Once.Read
+public import CertiLean.Source.Model
+
+import all CertiLean.Runtime.Box
 
 /-!
 # Runs and closed calls keep counted objects counted
@@ -30,6 +34,8 @@ from the steps of the primitives to whole runs and to the closed calls of a modu
 
 All hold for every program, code, state and primitives.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

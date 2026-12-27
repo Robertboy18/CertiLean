@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.HeapPlaced
-import CertiLean.EndToEnd.Closing.Closure.OwnedInitial
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.HeapPlaced
+public import CertiLean.EndToEnd.Closing.Closure.OwnedInitial
 
 /-!
 # The closure claims at reached memories
@@ -45,6 +48,8 @@ instead, which the kernel decides at the numeral room of a certified claim
 (`ClosureEntryReached.room_fits`). Memories reached through other emitted code are not covered, so
 the first conjunct (the claim from every caller memory under the caller conditions) stays as it is.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.LinkedPass
-import CertiLeanCertify.Preparation
-import CertiLeanCertify.TrustedBase
-import CertiLeanCertify.Claim.Commands
-import CertiLeanCertify.Claim.Generalize
+module
+
+public import CertiLeanCertify.Claim.Commands
+public import CertiLeanCertify.Claim.Generalize
+public import CertiLeanCertify.LinkedPass
+public import CertiLeanCertify.Preparation
+public import CertiLeanCertify.TrustedBase
 
 /-!
 # `lake exe certify`
@@ -448,6 +450,8 @@ field; the text report is the same with and without it.
 
 -/
 
+public meta section
+
 open Lean Elab
 open CertiLean.EndToEnd
 open CertiLean.Tactic.Certify
@@ -677,7 +681,7 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
       let .ok checked := result | return result
       return .ok (← generalizeClaims base (name ++ `certified) checked)
   let (certified, env) ← match stage, close? with
-    | .passes _, _ => run close?
+    | .passes .., _ => run close?
     | _, none => run none
     | _, some close => do
       -- A residual left open, which the module closes: again, with the module's proof.
@@ -926,6 +930,30 @@ private def decisionLimit? (error : IO.Error) : IO (Option String) := do
   let .userError text := error | return none
   return if (← kernelLimitMessages).contains text then some text else none
 
+/-- Linking the body of a closure can prove its calls at every nesting depth. Keep
+every earlier claim under its own name. Require the extra claim chosen by the report
+to assume only the runs of argument closures. -/
+private def addLinkedClosures (function : Name) (first second : Certified)
+    (before original : Environment) (firstCopies secondCopies : NameSet) :
+    Term.TermElabM (Except String Certified) := do
+  let env ← getEnv
+  let added := addedTheorems before env secondCopies
+  let (next, roles) ← listedClaims function second added
+  let (old, listed) ← withEnv original <|
+    listedClaims function first (addedTheorems before original firstCopies)
+  unless first.refines == second.refines && added.contains second.refines &&
+      added.contains next.reported && !original.contains next.reported do
+    return .error s!"no additional claim beside {first.refines}"
+  let lost ← lostClaims function before original listed roles added
+  unless lost.isEmpty do return .error s!"missing original claims: {lost}"
+  unless next.domains.all old.domains.contains && next.premises? == some #[nestedClosuresPremise] &&
+      (initializersRun env next.reported).isEmpty && (claimAssumptions env added.toList).isEmpty do
+    return .error s!"the linked claim has another requirement at {next.reported}"
+  let some info := env.find? next.reported | return .error s!"missing {next.reported}"
+  unless (← closureRuns? info.type).any fun runs => runs.arguments && runs.built? == some #[] do
+    return .error s!"unproved calls of built closures at {next.reported}"
+  return .ok (← inPlaceOf function first second)
+
 /-- The verdict of `name` with the last passes (`certifyRecordedWithMembers`) after its whole old
 verdict: `old seen`, the decision of `name` at `.old seen` with every fallback of the caller after
 it (the rerun with the module's proof of the residual in `generateVerdict`, and for a function of
@@ -938,7 +966,9 @@ of other modules linked (`linking?`: the context, source and publication budget 
 retry). When a limit of heartbeats stopped the pass `counted` there, that pass alone decides `name`
 again, as `furtherAttempts` says, and each of these attempts keeps its reasons (`tryFurther`). A
 local proof that needs warm cells can also improve by linking
-the counted pass, subject to the same budget and preservation check as a publication. A certificate
+the counted pass, subject to the same budget and preservation check as a publication. A local
+claim that needs the runs of built closures can gain another claim from both linked passes,
+with every earlier claim kept (`addLinkedClosures`). A certificate
 of the linked retry of `old` that needs them can improve by the same decision with more
 initializers (`improveLinked`), on a budget of its own (`LinkedPass.improvements`), and so can a
 local one when the linked decision that should close it left them out. The result is
@@ -957,7 +987,7 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
   let seen ← IO.mkRef []
   let linkedSeen ← IO.mkRef []
   let (verdict, env, linked) ← old seen linkedSeen
-  -- A cut or a skipped publication marks no passes. The larger recording
+  -- A cut, skipped or interrupted publication can leave no pass marked. The larger recording
   -- must still pass `CountedRoute.fills` before any proof work starts.
   let untried := linked.deferred || (linked.cut && linked.declarations == 0)
   let linkedRef ← IO.mkRef ({} : LinkReport)
@@ -973,14 +1003,23 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
     let some link := linking? | return .error {}
     let link := if further then { link with publications := link.improvements } else link
     let some before := certifying | return .error {}
-    let marks := (← linkedSeen.get).filter fun mark => mark.1 == .counted && mark.holds
-    if (marks.isEmpty && (passes || !untried)) || !needsInitialization original name c.refines then
-      return .error {}
+    let seen ← linkedSeen.get
+    let marks := seen.filter fun mark => mark.1 == .counted && mark.holds
+    let warm := needsInitialization original name c.refines
+    -- A local application can leave out the body of a closure with imported callees.
+    -- Both linked passes must have passed their checks in the earlier decision.
+    let built := !warm && passes && !linked && !further && !marks.isEmpty &&
+      !original.contains (name ++ `certified.refines_graph) &&
+      seen.any (fun mark => mark.1 == .applied && mark.holds) &&
+      (original.find? c.refines).any fun info => (leadingBinders info.type).any fun (_, type) =>
+        type.isAppOf ``CertiLean.EndToEnd.Closing.BuiltClosuresRun
+    if !built && (!warm || marks.isEmpty && (passes || !untried)) then return .error {}
     let some (size, retry) ← link.retry? context moduleEnv name timings | return .error {}
     let localCopies ← copied.get
     let localAdapted ← adapted.get
     let start ← allHeartbeats
-    let stage ← if passes then .passes <$> IO.mkRef marks else .old <$> IO.mkRef []
+    let stage ← if built then pure (.passes linkedSeen true)
+      else if passes then pure (.passes (← IO.mkRef marks)) else .old <$> IO.mkRef []
     let worthwhile := if further then CountedRoute.fills else fun _ _ => true
     let attempt : IO (Option (Certified × Environment)) := do
       copied.set copiedBefore
@@ -994,7 +1033,8 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
         | return none
       let newCopies ← copied.get
       let comparing := retry.comparing (← linkedRef.get).limit
-      let adopt := if linked then improveLinked else adoptLinked
+      let adopt := if built then addLinkedClosures
+        else if linked then improveLinked else adoptLinked
       work.enter "comparison"
       match ← comparing.run next (adopt name c candidate before original localCopies newCopies) with
       | (.error why, _) =>
@@ -1513,14 +1553,18 @@ def run (arguments : Arguments) : IO UInt32 := do
             if let some helper := helper? then
               IO.eprintln s!"certify: {name} retrying publication with {helper}"
           let retryAll ← allHeartbeats
-          let second ← try
-              some <$> work.decide "linked retry" (decideFunction retry moduleEnv
+          let (second, stopped) ← try
+              let result ← work.decide "linked retry" (decideFunction retry moduleEnv
                 provenance certifying copied adapted existing name (some (linkedRef, linkSource, helper?))
                 (.old linkedSeen) limit)
+              let stopped := match result.1 with
+                | .rejected why => why.timedOut
+                | .certified _ => false
+              pure (some result, stopped)
             catch error =>
               let some reason ← decisionLimit? error | throw error
               if arguments.timings then IO.eprintln s!"certify: {name} linked retry reached a limit: {reason}"
-              pure none
+              pure (none, isTimeout error)
           let comparing := retry.comparing (← linkedRef.get).limit
           -- A reader can keep its original principal theorem and discharge
           -- its last premise via an additional checked initializer theorem.
@@ -1571,7 +1615,13 @@ def run (arguments : Arguments) : IO UInt32 := do
               let unlinked := match verdict with
                 | .rejected _ => tried.unlinked
                 | .certified _ => #[]
-              pure (verdict, env, { unlinked, kept := tried.kept, cut := tried.cut })
+              -- The last reader can receive just a fraction of its allowance. Give it
+              -- the same initializer check as a skipped reader only if more is available.
+              let deferred ← if publication && stopped then
+                  pure <| (← improvements.get).canResume arguments.publicationBudget size
+                    step.maxHeartbeats comparing.maxHeartbeats
+                else pure false
+              pure (verdict, env, { unlinked, deferred, kept := tried.kept, cut := tried.cut })
     let cellsHeartbeats := ((← ownAccountHeartbeats.get) - cellsBefore) / 1000
     work.enter "claims"
     -- The theorems that the certification of `name` added, whatever the step that added them.
@@ -2471,15 +2521,3 @@ def run (arguments : Arguments) : IO UInt32 := do
   return if arguments.strict && (rejectedCount > 0 || !unadmitted.isEmpty) then 1 else 0
 
 end CertiLeanCertify
-
-/-- The entry point of `lake exe certify`. -/
-def main (args : List String) : IO UInt32 := do
-  match CertiLeanCertify.parseArguments args {} with
-  | some arguments => CertiLeanCertify.run arguments
-  | none =>
-      IO.eprintln "usage: lake exe certify [--json] [--statements] [--strict] [--allow-axiom <name>]... \
-        [--timings] [--world] [--members] [--ground] [--ground-batch <n>] [--blockers] \
-        [--auxiliaries] [--functions FILE | --shard I/N] [--publication-budget <n>] \
-        [--linked-heartbeats <n>] [--cells-heartbeats <n>] [--kernel-heartbeats <n>] \
-        [--package <Package>] <Module>"
-      return 2

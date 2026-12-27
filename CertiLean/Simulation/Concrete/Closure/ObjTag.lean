@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Closure.Narrow
-import CertiLean.Simulation.Concrete.Closure.Selected
-import CertiLean.Simulation.Concrete.Closure.CasesReady
+module
+
+public import CertiLean.Simulation.Concrete.Closure.CasesReady
+public import CertiLean.Simulation.Concrete.Closure.Narrow
+public import CertiLean.Simulation.Concrete.Closure.Selected
+
+import all CertiLean.Simulation.Concrete.Closure.BodyReady
 
 /-!
 # Object `cases` in front of closure applications
@@ -64,6 +68,8 @@ relation, which survives the `lean_obj_tag` call
 
 The results hold for every program, runtime, primitives, continuation and code map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

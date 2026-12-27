@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.RefCount.KeptFields
 
-@[expose] public section
+public import CertiLean.Runtime.RefCount.KeptFields
 
 /-!
 # The release of an object whose fields are kept
@@ -26,6 +25,8 @@ worklist, and that the release of an object of final count whose children are ke
   checked non-persistent increment, and, when the field count is above 1, the release of the
   pair from `[.heap address]` to the empty worklist exists.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

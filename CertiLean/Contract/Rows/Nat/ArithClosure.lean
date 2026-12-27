@@ -3,14 +3,21 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Closure.Compare
-import CertiLean.Simulation.Concrete.Closure.Counts
-import CertiLean.Runtime.Literal
-import CertiLean.Simulation.Concrete.Closure.RefCountWith
-import CertiLean.Source.Model
-import CertiLean.Source.Program
-import CertiLean.Contract.Rows.Nat.ArithCounted
-import CertiLean.Base.ListEntries
+
+module
+
+public import CertiLean.Base.ListEntries
+public import CertiLean.Contract.Closure.Compare
+public import CertiLean.Contract.Rows.Nat.ArithCounted
+public import CertiLean.Runtime.Literal
+public import CertiLean.Simulation.Concrete.Closure.Counts
+public import CertiLean.Simulation.Concrete.Closure.RefCountWith
+public import CertiLean.Source.Model
+public import CertiLean.Source.Program
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The calls of the Nat arithmetic beside the closure heap relation
@@ -43,6 +50,8 @@ not survive the count write of that retain at every memory (`Memory.State.Agrees
 frontier). Every statement holds for every program, every code map and every further tie with
 the stated laws.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

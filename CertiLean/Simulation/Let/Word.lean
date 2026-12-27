@@ -4,12 +4,19 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.CallSearch
-import CertiLean.Simulation.Let.Literal
-import CertiLean.ToClight.Call.Box
-import CertiLean.Runtime.Lowering.LP64
+module
+
+public import CertiLean.EmitC.CallSearch
+public import CertiLean.Runtime.Lowering.LP64
+public import CertiLean.Simulation.Let.Literal
+public import CertiLean.ToClight.Call.Box
+
+import all CertiLean.EmitC.CallSearch
+import all CertiLean.EmitC.Surface
 
 /-! # LP64 lowering of a natural literal passed as `uint64_t` -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation.WordNatural
 

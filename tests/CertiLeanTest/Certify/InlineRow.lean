@@ -376,6 +376,40 @@ def otherParameters : List Tie := [
 #eval show MetaM _ from do
   (← elementsOf (mkConst ``otherParameters)).mapM fun tie => return tieText? (← getEnv) tie
 
+/-! ## Fresh arrays and thunks -/
+
+set_option certified.callerHeaps true in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Array.emptyWithCapacity
+
+set_option certified.callerHeaps true in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Array.mkEmpty
+
+set_option certified.callerHeaps true in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Thunk.pure
+
+/-- The array wrappers share the same body and the same allocation primitive. -/
+example : reserveArray.contracts = [Contract.allocObjectEntry] ∧
+    GraphRefines (Source.Model.ArrayOp.table.Step .emptyWithCapacity) reserveArray Untied ∧
+    GraphRefines (Source.Model.ArrayOp.table.Step .mkEmpty) reserveArray Untied :=
+  ⟨rfl, _root_.Array.emptyWithCapacity.certified.refines_graph,
+    _root_.Array.mkEmpty.certified.refines_graph⟩
+
+/-- The thunk wrapper uses the small-object allocator. -/
+example : pureThunk.contracts = [Contract.allocSmallObjectEntry] ∧
+    GraphRefines (Source.Model.RefOp.table.Step (.make .forced)) pureThunk Untied :=
+  ⟨rfl, _root_.Thunk.pure.certified.refines_graph⟩
+
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms _root_.Array.emptyWithCapacity.certified.refines_graph
+  _root_.Array.mkEmpty.certified.refines_graph _root_.Thunk.pure.certified.refines_graph
+
 /-! ## The claims on constructed caller graphs -/
 
 set_option certified.callerHeaps true in

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Header
-import CertiLean.Simulation.Concrete.Closure.ObjTagRun
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Header
+public import CertiLean.Simulation.Concrete.Closure.ObjTagRun
 
 /-!
 # The module claim of a body with owned releases or object `cases` before closure applications
@@ -49,6 +52,8 @@ keeps another reference, so its claim asks four more facts of the caller:
 All results hold for every program, runtime, module, predicates `keep`, `tagged` and `shared`,
 list of spines, room and closure applications. Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

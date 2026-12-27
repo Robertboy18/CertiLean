@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldBox
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldDec
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldBox
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldDec
 
 /-!
 # Calls, boxes, releases, field copies, scalar sets and constructors before the reuse switch
@@ -76,6 +78,8 @@ the reset block and its reuse switch.
 It holds for every program, runtime, context, frame, list of locals, list of indices, size, token,
 flag, set of signatures and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.StoreStore
-import CertiLean.Simulation.Contract
-import CertiLean.Runtime.Concrete.Alloc
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.StoreStore
+public import CertiLean.Runtime.Concrete.Alloc
+public import CertiLean.Simulation.Contract
 
 /-!
 # The contracts of the object allocators
@@ -35,6 +37,8 @@ succeeds: the contracts are about the calls that return.
 * `allocObject_returns`, `allocSmallObject_returns`: the outcome that a runtime with the contract
   has, at every memory and every size in the domain.
 -/
+
+@[expose] public section
 
 attribute [-simp] Std.le_refl
 

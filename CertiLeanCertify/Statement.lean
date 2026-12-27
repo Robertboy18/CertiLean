@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Axioms
+module
+
+public import CertiLean.Tactic.Axioms
 
 /-!
 # JSON observation of theorem statements
@@ -19,6 +21,8 @@ the theorem `name` in the current environment and returns its role, its name, it
 universe parameters, its type written this way and the sorted list of its axioms
 (`CertiLean.Tactic.Axioms.of`); it fails when `name` is not a theorem.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

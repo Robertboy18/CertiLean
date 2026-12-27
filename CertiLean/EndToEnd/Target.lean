@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Lowering.LP64
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Base.Kernel.Evaluation
+public import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # The Clight target of the end-to-end examples
@@ -17,6 +19,8 @@ injectivity of source identifiers in the form the examples use, the Clight type
 `lean_object *` in its two spellings, and the emission of the impure type
 `UInt8` as `uint8_t`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

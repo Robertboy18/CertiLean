@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.TableTyped
-import CertiLean.Tactic.Certify.Contract.Shaped
+module
+
+public import CertiLean.EndToEnd.Closing.TableTyped
+public import CertiLean.Tactic.Certify.Contract.Shaped
 
 /-!
 # The table-typed claim of the shaped route
@@ -28,6 +30,8 @@ or of a module, the typed claim over a type table instead (`ContractShaped.table
   (`CountedShapedCallRefines.tableTyped`, `CountedShapedModuleCallRefines.tableTyped`), from
   arguments of their types (`ParametersOfTypes`) with no shape premise.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ShapedTable
 

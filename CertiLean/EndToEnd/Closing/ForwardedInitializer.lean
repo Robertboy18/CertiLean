@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.ForwardStatic
-import CertiLean.EndToEnd.Closing.Static.ReadWorld
+
+module
+
+public import CertiLean.EndToEnd.Closing.ForwardStatic
+public import CertiLean.EndToEnd.Closing.Static.ReadWorld
 
 /-!
 # The concrete return of a static initializer
@@ -10,6 +13,8 @@ import CertiLean.EndToEnd.Closing.Static.ReadWorld
 The counted call certificate supplies the count word after the call. Its embedding extension
 ensures that the pointer returned by the helper still designates the original global.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

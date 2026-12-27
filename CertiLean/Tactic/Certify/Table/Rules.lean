@@ -1,15 +1,18 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Header
-import CertiLean.Simulation.Concrete.Call.AllTables
-import CertiLean.Tactic.Certify.Table.Members
-import CertiLean.Tactic.Certify.Byte.ArrayClosing
-import CertiLean.Tactic.Certify.Byte.WriteClosing
-import CertiLean.Tactic.Certify.Closing.Float
-import CertiLean.Tactic.Certify.IP.Closing
-import CertiLean.Tactic.Certify.Closing.Number
-import CertiLean.Tactic.Certify.Scalar.ExportClosing
+
+module
+
+public import CertiLean.Contract.Header
+public import CertiLean.Simulation.Concrete.Call.AllTables
+public import CertiLean.Tactic.Certify.Byte.ArrayClosing
+public import CertiLean.Tactic.Certify.Byte.WriteClosing
+public import CertiLean.Tactic.Certify.Closing.Float
+public import CertiLean.Tactic.Certify.Closing.Number
+public import CertiLean.Tactic.Certify.IP.Closing
+public import CertiLean.Tactic.Certify.Scalar.ExportClosing
+public import CertiLean.Tactic.Certify.Table.Members
 
 /-!
 # The contracts of a checked module
@@ -18,6 +21,8 @@ Selecting a runtime table fixes the source calls, Clight entries, memory
 invariant and program checks together. A module uses the same invariant
 for all its functions, including compiler-generated helpers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

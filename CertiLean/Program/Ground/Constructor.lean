@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Ground.Load
-import CertiLean.Program.GroundStatic
+module
+
+public import CertiLean.Program.Ground.Load
+public import CertiLean.Program.GroundStatic
 
 /-!
 # Constructor statics in the initial memory of a certified program
@@ -31,6 +33,8 @@ pointer to that block (`Certificate.groundConstructorPointer_readback`). This is
 constructors of `Certificate.groundStringObject_bytesReadback` and
 `Certificate.groundStringPointer_bytesReadback`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

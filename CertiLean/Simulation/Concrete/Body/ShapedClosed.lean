@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Shaped
-import CertiLean.Simulation.Concrete.Heap.Call.BelowNext
+module
+
+public import CertiLean.Simulation.Concrete.Body.Shaped
+public import CertiLean.Simulation.Concrete.Heap.Call.BelowNext
 
 /-!
 # Call-free bodies with object `cases`, in the model of their closed calls
@@ -29,6 +31,8 @@ rule reads the header tag of any object (`Value.caseTag?`), so the tag the Cligh
 `ShapedBodyReady.closedCallRun` is the run and `ShapedBodyReady.shapedCallRefines` the claim, for
 every program, runtime, projection identifiers, primitives, shape context and generated callee.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

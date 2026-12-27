@@ -3,17 +3,23 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Marked.Warm
-import CertiLean.EndToEnd.Certify.ArrayClosing
-import CertiLean.Tactic.Certify.Array.Header
-import CertiLean.Tactic.Certify.BoundedHeartbeats
-import CertiLean.Tactic.Certify.DropsInitialClaim
-import CertiLean.Tactic.Certify.Calls.IntArith
-import CertiLean.Tactic.Certify.Nat.AbsCalls
-import CertiLean.Tactic.Certify.Nat.ToIntCalls
-import CertiLean.Tactic.Certify.Once
-import CertiLean.EndToEnd.Certify.ReleasedModule
-import CertiLean.Tactic.Certify.Statics
+
+module
+
+public meta import CertiLean.Contract.Marked.Warm
+public meta import CertiLean.Tactic.Certify.Nat.ToIntCalls
+
+public import CertiLean.Contract.Marked.Warm
+public import CertiLean.EndToEnd.Certify.ArrayClosing
+public import CertiLean.EndToEnd.Certify.ReleasedModule
+public import CertiLean.Tactic.Certify.Array.Header
+public import CertiLean.Tactic.Certify.BoundedHeartbeats
+public import CertiLean.Tactic.Certify.Calls.IntArith
+public import CertiLean.Tactic.Certify.DropsInitialClaim
+public import CertiLean.Tactic.Certify.Nat.AbsCalls
+public import CertiLean.Tactic.Certify.Nat.ToIntCalls
+public import CertiLean.Tactic.Certify.Once
+public import CertiLean.Tactic.Certify.Statics
 
 /-!
 # The choice of the claim with releases of owned objects of any kind
@@ -26,6 +32,8 @@ memories with no premise on the arguments, and `arguments` builds the arguments 
 before `callees`. When the other claims take the module, this one goes beside them (`beside`,
 `f.certified.released`), and `f.certified.refines_reached` is its corollary. Nothing is proved here: the kernel checks the theorem at those arguments.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ReleasedRoute
 

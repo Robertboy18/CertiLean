@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.ObjTagNat
-import CertiLean.Simulation.Concrete.Layers.Includes
-import CertiLean.Runtime.Header.Inline.Original.Box
-import CertiLean.Contract.Closing
+module
+
+public import CertiLean.Contract.Closing
+public import CertiLean.Runtime.Header.Inline.Original.Box
+public import CertiLean.Simulation.Concrete.Cases.ObjTagNat
+public import CertiLean.Simulation.Concrete.Layers.Includes
 
 /-!
 # Exact box and object-tag calls on immediate values
@@ -17,6 +19,8 @@ comparisons. The object-tag row uses the existing adapted scalar-test layer. Its
 keeps global membership, unique names, checked object layout and identifier separation; its
 caller still checks the exact wrapper body, function type, arguments and absence of shadowing.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.EnumTag
 

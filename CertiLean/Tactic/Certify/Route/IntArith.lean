@@ -3,9 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.Tables
-import CertiLean.Contract.Rows.Int.OfNatCounted
-import CertiLean.EndToEnd.Rows.NatIntArithDropsModule
+
+module
+
+public import CertiLean.Contract.Rows.Int.OfNatCounted
+public import CertiLean.EndToEnd.Rows.NatIntArithDropsModule
+public import CertiLean.Tactic.Certify.Route.Tables
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The `Int` arithmetic keeps the tie of a counted body
@@ -26,6 +33,8 @@ the contract tables (`TableKeeps`), as those of the Nat arithmetic do
 All results hold for every program, runtime with the contracts, ghost of the route, selection of
 kinds and tie with the laws.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

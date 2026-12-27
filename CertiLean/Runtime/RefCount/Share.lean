@@ -3,10 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-module
-public import CertiLean.Runtime.Release
 
-@[expose] public section
+module
+
+public import CertiLean.Runtime.Release
 
 /-!
 # Sharing an object with other threads
@@ -21,6 +21,8 @@ two kinds of such counts differently (a frozen thread-shared count ends the sear
 count of one thread does not), and the logical count does not tell them apart. So no statement here
 is about a run that shares such an object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

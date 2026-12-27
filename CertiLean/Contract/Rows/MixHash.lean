@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.CallSite
-import CertiLean.Runtime.Header.Inline.MixHash
-import CertiLean.Simulation.Rows.Unsigned
+module
+
+public import CertiLean.Runtime.Header.Inline.CallSite
+public import CertiLean.Runtime.Header.Inline.MixHash
+public import CertiLean.Simulation.Rows.Unsigned
 
 /-!
 # `lean_uint64_mix_hash` and `lean_uint32_mix_hash` compute their models
@@ -20,6 +22,8 @@ stay variables: no hash of a concrete value is evaluated.
 The Lean functions `mixHash` and `mixHash32` are `opaque`, so no theorem can state that the bodies
 compute them. These theorems are the reason for the contracts of `Contract.MixHash`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.MixHash
 

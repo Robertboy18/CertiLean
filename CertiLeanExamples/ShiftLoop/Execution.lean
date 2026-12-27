@@ -4,12 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.ShiftLoop.Body
-import CertiLean.EndToEnd.CalleeEntry
-import CertiLeanExamples.RefinesFrom
-import CertiLean.Tactic.CodeReady
-import CertiLean.EndToEnd.Closing.Object
-import CertiLean.EndToEnd.Closing.CalleeParameters
+module
+
+import all Lean.Compiler.LCNF.Basic
+import all CertiLeanExamples.RefinesFrom
+import all CertiLeanExamples.ShiftLoop.Body
+public import CertiLeanExamples.ShiftLoop.Body
+public import CertiLean.EndToEnd.CalleeEntry
+public import CertiLeanExamples.RefinesFrom
+public import CertiLean.Tactic.CodeReady
+public import CertiLean.EndToEnd.Closing.Object
+public import CertiLean.EndToEnd.Closing.CalleeParameters
 
 /-!
 # The generated C function of `shiftLoop` runs its self tail call
@@ -37,6 +42,8 @@ The return of the call at every runtime interface, `ShiftLoop.returns`, is in
 `CertiLeanExamples.ShiftLoop.Certified`: certify's return at `EndToEnd.dispatcher`, carried to every runtime
 interface because the body calls no function (`ReturnsAtCalls.returns_of_callFree`).
 -/
+
+public section
 
 namespace CertiLean.EndToEnd.ShiftLoop
 

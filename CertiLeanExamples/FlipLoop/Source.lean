@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.RecordingOf
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Tactic.Certify.RecordingOf
+public import CertiLean.Base.Kernel
 
 /-!
 # A one-declaration module with a self tail call: `flipLoop`
@@ -39,6 +41,8 @@ environment and fails the build unless they compute the recorded declarations, e
 answers, closure-arity limit and C text. The kernel-checked certificates in
 `CertiLeanExamples.FlipLoop.Certificate` are stated over `recording`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FlipLoop
 

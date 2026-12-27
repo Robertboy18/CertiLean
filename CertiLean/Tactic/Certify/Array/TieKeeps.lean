@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.NewObject
-import CertiLean.Contract.Certify.ArrayTie
+module
+
+public import CertiLean.Contract.Certify.ArrayTie
+public import CertiLean.Simulation.Concrete.Heap.NewObject
 
 /-!
 # Jumps and allocations at the tie of the array route
@@ -26,6 +28,8 @@ counts and both gates.
 
 All results hold for every world, state, memory and object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Strings
+module
+
+public import CertiLean.ToClight.Strings
 
 /-!
 # Resolved names of generated strings
@@ -16,6 +18,8 @@ entry of the second is inherited from the first or has the resolved name of its 
 string table of a lowered translation unit has the name of its literal
 (`lowerTranslationUnit_stringNames`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

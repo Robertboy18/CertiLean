@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ScalarGet
-import CertiLean.Simulation.Concrete.Data.ScalarSetCall
-import CertiLean.Simulation.Concrete.Data.Proj
+module
+
+public import CertiLean.Simulation.Concrete.Data.Proj
+public import CertiLean.Simulation.Concrete.Data.ScalarGet
+public import CertiLean.Simulation.Concrete.Data.ScalarSetCall
 
 /-!
 # The calls of the scalar getters on the concrete model
@@ -23,6 +25,8 @@ LP64 CompCert 3.18 model and for every checked program:
   `lean_ctor_get_<T>(o, offset)` has a complete execution returning that value, which preserves
   every existing block.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

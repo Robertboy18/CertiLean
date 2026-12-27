@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Int.ArithRun
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Base.Kernel.Evaluation
+public import CertiLean.Contract.Rows.Int.ArithRun
 
 /-!
 # The calls of a selection of the `Int` arithmetic of `lean.h` on the contract route
@@ -44,6 +46,8 @@ quotients `lean_int_div` and `lean_int_ediv`), for every list of kinds:
   name of a selected kind: `callsRefineAt_prim` at `Slice.returnsEval` for each kind, joined by
   `NatArithRun.callsRefineAt_selectedMap`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntArithRun
 

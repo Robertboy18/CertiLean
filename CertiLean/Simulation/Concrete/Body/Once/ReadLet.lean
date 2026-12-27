@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.GroundRead
-import CertiLean.Simulation.Concrete.Body.Once.Read
-import CertiLean.Simulation.Concrete.Main.Inline
+module
+
+public import CertiLean.Simulation.Concrete.Body.GroundRead
+public import CertiLean.Simulation.Concrete.Body.Once.Read
+public import CertiLean.Simulation.Concrete.Main.Inline
 
 /-!
 # The once read `x = once(&c, &c_once, _init_c);`
@@ -55,6 +57,8 @@ for every source value of the IR type.
 
 The cold path (the call of the cold function) and the filling of the cells are not in this module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

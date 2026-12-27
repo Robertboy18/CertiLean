@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Clight1
+module
+
+public import CertiLean.Runtime.Header.Clight1
 
 /-!
 # The executions of the `Nat` comparisons
@@ -31,6 +33,8 @@ In any Clight model, from the call state to the caller's `skip`:
 The facts of the body that do not depend on the branch are `Environment`; those of each
 branch are `ScalarBranch` and `HeapBranch`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatCompareClight
 

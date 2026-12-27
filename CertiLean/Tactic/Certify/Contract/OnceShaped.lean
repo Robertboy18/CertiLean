@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Contract.OnceShapedModule
-import CertiLean.Tactic.Certify.Shaped
+module
+
+public meta import CertiLean.EndToEnd.Contract.OnceShapedModule
+public meta import CertiLean.Simulation.Concrete.Body.Scalar.FreeRun
+
+public import CertiLean.EndToEnd.Contract.OnceShapedModule
+public import CertiLean.Tactic.Certify.Shaped
 
 /-!
 # Members with an object `cases` on the contract module route at once reads
@@ -29,6 +34,8 @@ name and with its self tail calls as holes (`validateCountedShapedAtWith checkOb
 * `tailLeaves`: the members with self tail calls that call no other member, certified alone.
 * `callee`: the premise `callees` of the theorem at a member, from that proof.
 -/
+
+public meta section
 
 open Lean Meta Elab
 open Lean.Elab.Term (TermElabM)

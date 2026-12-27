@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Certify.ArrayPersistent.PushMark
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.PushMark
 
 /-! # Reusing a published array as the input to another copying push -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 

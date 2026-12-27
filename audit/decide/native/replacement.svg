@@ -1,62 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="860" height="493" viewBox="0 0 860 493" role="img" font-family="DejaVu Sans, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="499" viewBox="0 0 800 499" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>Where did certified_decide replace native_decide?</title>
-<desc>Share of sampled uses with every goal proved. Projects with fewer than ten uses are grouped.</desc>
-<rect width="100%" height="100%" rx="14" fill="#f5f9f8"/>
-<text x="28" y="39" font-size="23" fill="#172f35" text-anchor="start" font-weight="700">Where did certified_decide replace native_decide?</text>
-<text x="28" y="68" font-size="15" fill="#49616a" text-anchor="start" font-weight="400">Share of sampled uses with every goal proved. Projects with fewer than ten uses are grouped.</text>
-<text x="28" y="111" font-size="16" fill="#172f35" text-anchor="start" font-weight="700">All projects</text>
-<rect x="290" y="97" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="97" width="321.98" height="15" rx="3" fill="#147655"/>
-<text x="768" y="111" font-size="15" fill="#172f35" text-anchor="end" font-weight="700">284 / 344</text>
-<text x="832" y="111" font-size="15" fill="#147655" text-anchor="end" font-weight="700">83%</text>
-<text x="28" y="155" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">lean4</text>
-<rect x="290" y="141" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="141" width="314.74" height="15" rx="3" fill="#147655"/>
-<text x="768" y="155" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">92 / 114</text>
-<text x="832" y="155" font-size="15" fill="#147655" text-anchor="end" font-weight="700">81%</text>
-<text x="28" y="189" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">LNSym</text>
-<rect x="290" y="175" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="175" width="390.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="189" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">41 / 41</text>
-<text x="832" y="189" font-size="15" fill="#147655" text-anchor="end" font-weight="700">100%</text>
-<text x="28" y="223" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">cedar-spec</text>
-<rect x="290" y="209" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="209" width="390.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="223" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">16 / 16</text>
-<text x="832" y="223" font-size="15" fill="#147655" text-anchor="end" font-weight="700">100%</text>
-<text x="28" y="257" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">arr-research.github.io</text>
-<rect x="290" y="243" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="243" width="286.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="257" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">11 / 15</text>
-<text x="832" y="257" font-size="15" fill="#147655" text-anchor="end" font-weight="700">73%</text>
-<text x="28" y="291" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">interactor-tool-godot-curvenet</text>
-<rect x="290" y="277" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="277" width="390.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="291" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">14 / 14</text>
-<text x="832" y="291" font-size="15" fill="#147655" text-anchor="end" font-weight="700">100%</text>
-<text x="28" y="325" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">mathlib4</text>
-<rect x="290" y="311" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="311" width="150.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="325" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">5 / 13</text>
-<text x="832" y="325" font-size="15" fill="#147655" text-anchor="end" font-weight="700">38%</text>
-<text x="28" y="359" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">lean-lang-sandbox</text>
-<rect x="290" y="345" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="345" width="390.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="359" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">11 / 11</text>
-<text x="832" y="359" font-size="15" fill="#147655" text-anchor="end" font-weight="700">100%</text>
-<text x="28" y="393" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">project-euler-solutions</text>
-<rect x="290" y="379" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="379" width="390.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="393" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">11 / 11</text>
-<text x="832" y="393" font-size="15" fill="#147655" text-anchor="end" font-weight="700">100%</text>
-<text x="28" y="427" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">logicaffeine</text>
-<rect x="290" y="413" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="413" width="351.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="427" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">9 / 10</text>
-<text x="832" y="427" font-size="15" fill="#147655" text-anchor="end" font-weight="700">90%</text>
-<text x="28" y="461" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">Other 24 projects</text>
-<rect x="290" y="447" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="447" width="291.52" height="15" rx="3" fill="#147655"/>
-<text x="768" y="461" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">74 / 99</text>
-<text x="832" y="461" font-size="15" fill="#147655" text-anchor="end" font-weight="700">75%</text>
+<desc>All projects 284 of 344. lean4 92 of 114. LNSym 41 of 41. cedar-spec 16 of 16. arr-research.github.io 11 of 15. interactor-tool-godot-curvenet 14 of 14. mathlib4 5 of 13. lean-lang-sandbox 11 of 11. project-euler-solutions 11 of 11. logicaffeine 9 of 10. Other 24 projects 74 of 99. Projects with fewer than ten sampled uses are grouped. Counts include excluded goals.</desc>
+<rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
+<text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">Where did certified_decide replace native_decide?</text>
+<text x="24" y="65" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">A use counts only if the default tactic proved every sampled goal at that location.</text>
+<path d="M24 124H776" stroke="#d8e3e8"/>
+<text x="24" y="105" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">All projects</text>
+<rect x="270" y="92" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="92" width="267.49" height="14" rx="3" fill="#08664f"/>
+<text x="702" y="105" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">284 / 344</text>
+<text x="776" y="105" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">82.6%</text>
+<text x="24" y="149" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">lean4</text>
+<rect x="270" y="136" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="136" width="261.47" height="14" rx="3" fill="#275891"/>
+<text x="702" y="149" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">92 / 114</text>
+<text x="776" y="149" font-size="15" fill="#275891" text-anchor="end" font-weight="700">80.7%</text>
+<text x="24" y="182" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">LNSym</text>
+<rect x="270" y="169" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="169" width="324.00" height="14" rx="3" fill="#275891"/>
+<text x="702" y="182" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">41 / 41</text>
+<text x="776" y="182" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
+<text x="24" y="215" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">cedar-spec</text>
+<rect x="270" y="202" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="202" width="324.00" height="14" rx="3" fill="#275891"/>
+<text x="702" y="215" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">16 / 16</text>
+<text x="776" y="215" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
+<text x="24" y="248" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">arr-research.github.io</text>
+<rect x="270" y="235" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="235" width="237.60" height="14" rx="3" fill="#275891"/>
+<text x="702" y="248" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">11 / 15</text>
+<text x="776" y="248" font-size="15" fill="#275891" text-anchor="end" font-weight="700">73.3%</text>
+<text x="24" y="281" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">interactor-tool-godot-curvenet</text>
+<rect x="270" y="268" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="268" width="324.00" height="14" rx="3" fill="#275891"/>
+<text x="702" y="281" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">14 / 14</text>
+<text x="776" y="281" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
+<text x="24" y="314" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">mathlib4</text>
+<rect x="270" y="301" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="301" width="124.62" height="14" rx="3" fill="#275891"/>
+<text x="702" y="314" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">5 / 13</text>
+<text x="776" y="314" font-size="15" fill="#275891" text-anchor="end" font-weight="700">38.5%</text>
+<text x="24" y="347" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">lean-lang-sandbox</text>
+<rect x="270" y="334" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="334" width="324.00" height="14" rx="3" fill="#275891"/>
+<text x="702" y="347" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">11 / 11</text>
+<text x="776" y="347" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
+<text x="24" y="380" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">project-euler-solutions</text>
+<rect x="270" y="367" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="367" width="324.00" height="14" rx="3" fill="#275891"/>
+<text x="702" y="380" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">11 / 11</text>
+<text x="776" y="380" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
+<text x="24" y="413" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">logicaffeine</text>
+<rect x="270" y="400" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="400" width="291.60" height="14" rx="3" fill="#275891"/>
+<text x="702" y="413" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">9 / 10</text>
+<text x="776" y="413" font-size="15" fill="#275891" text-anchor="end" font-weight="700">90.0%</text>
+<text x="24" y="446" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Other 24 projects</text>
+<rect x="270" y="433" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="433" width="242.18" height="14" rx="3" fill="#275891"/>
+<text x="702" y="446" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">74 / 99</text>
+<text x="776" y="446" font-size="15" fill="#275891" text-anchor="end" font-weight="700">74.7%</text>
+<text x="24" y="475" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Projects with fewer than ten sampled uses are grouped. Counts include excluded goals.</text>
 </svg>

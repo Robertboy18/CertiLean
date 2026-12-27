@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.ListInduction
-import CertiLean.ToClight.Expr
-import CertiLean.Base.LoweringCases
+module
+
+public import CertiLean.Base.LoweringCases
+public import CertiLean.EmitC.ListInduction
+public import CertiLean.ToClight.Expr
 
 /-!
 # Locality of statement lowering
@@ -31,6 +33,8 @@ declarations (`DeclareClosed`), `lowerStatement_preservesRelation` and
 list, alongside exact preservation for assignments and declaration-free syntax. Two final lemmas show that a declaration without an initializer emits no
 executable statement and binds its source name.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

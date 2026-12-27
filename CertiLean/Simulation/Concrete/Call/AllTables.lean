@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.NatCalls
-import CertiLean.Simulation.Concrete.Call.RuntimeTable
-import CertiLean.Source.Claim.AllTables
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.NatCalls
+public import CertiLean.Simulation.Concrete.Call.RuntimeTable
+public import CertiLean.Source.Claim.AllTables
 
 /-!
 # The calls of all tables of standard externs refine
@@ -24,6 +27,8 @@ import CertiLean.Source.Claim.AllTables
 
 Proof scope: none by itself. Each statement holds for every program and every caller.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

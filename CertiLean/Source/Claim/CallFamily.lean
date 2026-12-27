@@ -1,10 +1,19 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.RuntimeTable
-import CertiLean.Source.Claim.ForeignOp
+
+module
+
+public import CertiLean.Source.Claim.ForeignOp
+public import CertiLean.Source.Claim.RuntimeTable
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-! # Call relations for counted bodies -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

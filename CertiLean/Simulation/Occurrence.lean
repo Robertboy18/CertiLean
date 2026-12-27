@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Declaration
+module
+
+public import CertiLean.Simulation.Declaration
 
 /-!
 # The declaration in the assembled program
@@ -12,6 +14,8 @@ import CertiLean.Simulation.Declaration
 Whole-declaration execution at the declaration's occurrence in the complete
 generated program, and the assembled simulation built on it.
 -/
+
+@[expose] public section
 
 /-!
 ## Assembled whole-declaration simulation

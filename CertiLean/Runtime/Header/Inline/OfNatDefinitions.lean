@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions
 
 /-!
 # The Clight bodies of `lean_uintN_of_nat` and `lean_intN_of_nat`
@@ -71,6 +73,8 @@ The section `lean_uintN_of_nat_mk` holds the bodies behind the externs `UInt8.of
 `lean_uintN_of_nat` and then `lean_dec` on their owned argument: their table definitions
 `ofBitVecDefinition kind`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OfNatClight
 

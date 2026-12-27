@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Concrete.RefCount
+module
+
+public import CertiLean.Simulation.Concrete.RefCount
+public import CertiLean.Simulation.Contract
 
 /-!
 # Model ghosts for the allocating contracts and the ghost of the contract route
@@ -46,6 +48,8 @@ offset 8, Simulation/Contract.lean), at which `Contract.bigSizeToInt_exists` sat
 `ofWord` and `ofExtent` are model readings for the satisfiability of the contracts, not the layout
 of the runtime's `mpz`, which the pinned toolchain does not fix.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

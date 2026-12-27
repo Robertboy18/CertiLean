@@ -3,12 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Program.Ground.Layout
-import CertiLean.Program.Ground.Name
-import CertiLean.Runtime.Box
-import CertiLean.Runtime.Release
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Source.Claim.ByteArrayCall
+
+module
+
+public import CertiLean.Program.Ground.Layout
+public import CertiLean.Program.Ground.Name
+public import CertiLean.Runtime.Box
+public import CertiLean.Runtime.Release
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Source.Claim.ByteArrayCall
+
+import all CertiLean.Runtime.Box
 
 /-!
 # The value of a ground body in the source semantics
@@ -73,6 +78,8 @@ semantics returns a value that is `V`, and in the initial memory of the program 
 of the declaration points to a static object graph that represents `V`; no `GroundLayout` instance
 is involved.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

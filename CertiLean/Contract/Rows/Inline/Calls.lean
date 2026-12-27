@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.ScalarPayload
-import CertiLean.Contract.Rows.Inline.Claim
+module
+
+public import CertiLean.Contract.Rows.Inline.Claim
+public import CertiLean.Source.Claim.ScalarPayload
 
 /-!
 # The calls of a Lean function
@@ -26,6 +28,8 @@ is about the extern of its row:
 * `Step.given name step`: the step of an extern that is opaque in Lean. There is no Lean definition
   to compare the step with, so the claim itself says what the extern does.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

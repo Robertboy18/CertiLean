@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Locals
-import CertiLean.Source.Ownership.Closure
-import CertiLean.Source.Ownership.Final
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Locals
+public import CertiLean.Source.Ownership.Closure
+public import CertiLean.Source.Ownership.Final
 
 /-!
 # A `Nat` literal on the owned-locals fact
@@ -16,6 +18,8 @@ import CertiLean.Source.Ownership.Final
   small literal is a tagged value and keeps the heap; a large one allocates a fresh `mpz` cell of
   count one (`State.CoversExcept.allocate`). For every program and every state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

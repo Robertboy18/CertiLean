@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.ArrayPersistent.PushFrame
-import CertiLean.Contract.Certify.ArrayCall
-import CertiLean.Contract.Exact.Array
+
+module
+
+public import CertiLean.Contract.Certify.ArrayCall
+public import CertiLean.Contract.Exact.Array
+public import CertiLean.Tactic.Certify.ArrayPersistent.PushFrame
 
 /-!
 # The persistent push primitive
@@ -12,6 +15,8 @@ The source push allocates a new array without changing the old array or the coun
 its persistent elements. This relation is separate from ArrayOp.Step.push, which requires
 an exclusive array with a free slot. Both use the external name lean_array_push.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 open Lean

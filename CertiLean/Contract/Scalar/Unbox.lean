@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Concrete.Data.ScalarLoad
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarLoad
+public import CertiLean.Simulation.Contract
 
 /-!
 # The contracts of the unboxes that read an object
@@ -27,6 +30,8 @@ the type.
 * `EmbeddedConstructorScalarHeapRelation.objectUnbox`: every source unbox of an object is such a
   call, when the scalar areas of the constructor objects are related to the memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.InitMem
-import CertiLean.Runtime.Header.Data
-import CertiLean.Simulation.Concrete.Inline
-import CertiLean.Simulation.Concrete.Main.Header
-import CertiLean.Simulation.Main.Adapter
+module
+
+public import CertiLean.Program.InitMem
+public import CertiLean.Runtime.Header.Data
+public import CertiLean.Simulation.Concrete.Inline
+public import CertiLean.Simulation.Concrete.Main.Header
+public import CertiLean.Simulation.Main.Adapter
 
 /-!
 # Concrete generated-main programs
@@ -17,6 +19,8 @@ The checked LP64 programs around generated `main`: with the reconstructed and wi
 the exact runtime header, with the entry adapter, and the concrete laws of process
 entry, parameters and internal execution.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete generated-main parameter laws

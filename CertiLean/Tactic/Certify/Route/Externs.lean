@@ -3,35 +3,42 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Exact.Promises
-import CertiLean.Contract.Exact.Waits
-import CertiLean.Contract.Scalar.Unbox
-import CertiLean.Simulation.Concrete.Call.AllTables
-import CertiLean.Simulation.Concrete.Heap.TableKeeping
-import CertiLean.Tactic.Certify.Closing.Float
-import CertiLean.Tactic.Certify.Byte.ArrayClosing
-import CertiLean.Tactic.Certify.Route.ByteEdit
-import CertiLean.Tactic.Certify.Counted.IP
-import CertiLean.Tactic.Certify.Fresh.Foreign
-import CertiLean.Tactic.Certify.Calls.Name
-import CertiLean.Tactic.Certify.Calls.Owner
-import CertiLean.Tactic.Certify.Calls.Panic
-import CertiLean.Tactic.Certify.Array.MarkCalls
-import CertiLean.Tactic.Certify.Calls.Promise
-import CertiLean.Tactic.Certify.Calls.Ref
-import CertiLean.Tactic.Certify.Calls.Wait
-import CertiLean.Tactic.Certify.Route.Others
-import CertiLean.Tactic.Certify.Route.StringWrites
-import CertiLean.Tactic.Certify.String.WriteCalls
-import CertiLean.Tactic.Certify.Fresh.BytesRoute
-import CertiLean.Tactic.Certify.String.Tests
-import CertiLean.Tactic.Certify.Route.Arrays
-import CertiLean.Tactic.Certify.Route.Numbers
-import CertiLean.Tactic.Certify.Route.Tables
-import CertiLean.Tactic.Certify.Scalar.ExportClosing
-import CertiLean.Tactic.Certify.AllocationCall
-import CertiLean.Contract.Rows.DivExactCheck
-import CertiLean.Contract.Rows.Nat.IntArithTables
+
+module
+
+public import CertiLean.Contract.Exact.Promises
+public import CertiLean.Contract.Exact.Waits
+public import CertiLean.Contract.Rows.DivExactCheck
+public import CertiLean.Contract.Rows.Nat.IntArithTables
+public import CertiLean.Contract.Scalar.Unbox
+public import CertiLean.Simulation.Concrete.Call.AllTables
+public import CertiLean.Simulation.Concrete.Heap.TableKeeping
+public import CertiLean.Tactic.Certify.AllocationCall
+public import CertiLean.Tactic.Certify.Array.MarkCalls
+public import CertiLean.Tactic.Certify.Byte.ArrayClosing
+public import CertiLean.Tactic.Certify.Calls.Name
+public import CertiLean.Tactic.Certify.Calls.Owner
+public import CertiLean.Tactic.Certify.Calls.Panic
+public import CertiLean.Tactic.Certify.Calls.Promise
+public import CertiLean.Tactic.Certify.Calls.Ref
+public import CertiLean.Tactic.Certify.Calls.Wait
+public import CertiLean.Tactic.Certify.Closing.Float
+public import CertiLean.Tactic.Certify.Counted.IP
+public import CertiLean.Tactic.Certify.Fresh.BytesRoute
+public import CertiLean.Tactic.Certify.Fresh.Foreign
+public import CertiLean.Tactic.Certify.Route.Arrays
+public import CertiLean.Tactic.Certify.Route.ByteEdit
+public import CertiLean.Tactic.Certify.Route.Numbers
+public import CertiLean.Tactic.Certify.Route.Others
+public import CertiLean.Tactic.Certify.Route.StringWrites
+public import CertiLean.Tactic.Certify.Route.Tables
+public import CertiLean.Tactic.Certify.Scalar.ExportClosing
+public import CertiLean.Tactic.Certify.String.Tests
+public import CertiLean.Tactic.Certify.String.WriteCalls
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The calls of the tables of standard externs on the counted route
@@ -84,6 +91,8 @@ route, from one theorem for each table:
 
 All results hold for every program, world and ghost of the route.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

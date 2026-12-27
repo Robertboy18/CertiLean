@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Call.Arguments
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.Arguments
 
 /-!
 # The present arguments of a call
@@ -27,6 +30,8 @@ assembled program, is called on the arguments at the parameters that `drop` does
 every `drop`; a callee that drops no parameter is its instance at `parameters := []`, at which
 `presentEntries` keeps every entry.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

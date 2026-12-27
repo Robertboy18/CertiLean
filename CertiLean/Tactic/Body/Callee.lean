@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Object
+module
+
+public import CertiLean.EndToEnd.Closing.Object
 
 /-!
 # The generated callee of a recorded declaration
@@ -25,6 +27,8 @@ declaration, body, emitter context and lowered function. Its placement is the on
 `Closing.Input.objectRefines` builds, with the continuation `.stop`; its readiness facts are
 those of the function-section certificate of the recording and of `ObjectTagReady`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

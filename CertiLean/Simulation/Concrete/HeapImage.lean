@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Ctor.Pending
-import CertiLean.Simulation.Concrete.Data.ScalarHeap
+module
+
+public import CertiLean.Simulation.Concrete.Ctor.Pending
+public import CertiLean.Simulation.Concrete.Data.ScalarHeap
 
 /-!
 # Heap images at a function entry
@@ -37,6 +39,8 @@ generated function called on the image memory.
 The module also holds the lemmas about the empty world and the concrete
 `function_entry1` that these entries use.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

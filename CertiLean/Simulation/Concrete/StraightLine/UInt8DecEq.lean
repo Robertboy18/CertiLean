@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.UInt8DecEq
-import CertiLean.Simulation.Concrete.Call.Header
+module
+
+public import CertiLean.Runtime.Header.UInt8DecEq
+public import CertiLean.Simulation.Concrete.Call.Header
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # Concrete execution of `lean_uint8_dec_eq`
@@ -25,6 +31,8 @@ runs it in the concrete model `clightModel program runtime`; it is the header ro
 * `UInt8DecEq.callsRefine_prim`: in particular `Source.Model.prim` refines over
   `UInt8DecEq.functions`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.UInt8DecEq
 

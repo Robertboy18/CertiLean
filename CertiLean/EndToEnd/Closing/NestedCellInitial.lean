@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.CellInitial
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.CellInitial
 
 /-!
 # Once cells whose initializers read other once cells
@@ -43,6 +46,8 @@ initializer from a world where the cells it reads are filled. They do not prove 
 which runs the initializers on the cold path (`lean_obj_once_cold`), nor the startup of the whole
 program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

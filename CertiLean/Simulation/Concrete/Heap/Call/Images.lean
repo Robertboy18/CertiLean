@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Cell.Locals
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Cell.Locals
 
 /-!
 # The images of the closed calls, by levels
@@ -31,6 +34,8 @@ of a body run under `R` are body runs under the images of the calls of `R`, one 
 
 It holds for every program, primitives, claim, level, callee, argument list and states.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

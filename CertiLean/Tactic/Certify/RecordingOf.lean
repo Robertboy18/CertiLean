@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Record
+module
+
+public import CertiLean.Tactic.Certify.Record
 
 /-!
 # `recording_of%`
@@ -17,6 +19,8 @@ a function that certify does not certify writes `def recording : Recording := re
 the executable validates a constant `f.certified.record` as a certificate of `f`
 (`certificateOwner?`), and rejects `f` in phase V when it generates no certificate of `f`.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

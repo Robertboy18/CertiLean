@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.JoinLit.Source
-import CertiLean.EndToEnd.Target
-import CertiLean.Runtime.Header.UInt8DecEq
-import CertiLean.Tactic.Certify.Certificate
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+import all CertiLeanExamples.JoinLit.Source
+public import CertiLeanExamples.JoinLit.Source
+public import CertiLean.EndToEnd.Target
+public import CertiLean.Runtime.Header.UInt8DecEq
+public import CertiLean.Tactic.Certify.Certificate
 
 /-!
 # The checked complete program generated for `joinLit`
@@ -35,6 +39,8 @@ Each computation is evaluated by the kernel (`decide +kernel` or `kernel_rfl`);
 no proof runs Lean's compiler or emitter (`check_bridge recording`
 in `CertiLeanExamples.JoinLit.Source` runs them outside any proof).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.JoinLit
 

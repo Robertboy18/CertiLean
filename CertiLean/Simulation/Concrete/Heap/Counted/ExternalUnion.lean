@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
-import CertiLean.Simulation.Concrete.Call.External
-import CertiLean.Simulation.Concrete.Layers.ClosureApplication
-import CertiLean.Simulation.Main.RuntimeExtension
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.External
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+public import CertiLean.Simulation.Concrete.Layers.ClosureApplication
+public import CertiLean.Simulation.Main.RuntimeExtension
 
 /-!
 # Counted calls over added external calls
@@ -35,6 +38,8 @@ carries the counted call facts over, for every program, runtime and set of added
 All results are operational refinement statements (compiler IR → C refinement), with no premise beyond the
 run or the refinement over `runtime`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

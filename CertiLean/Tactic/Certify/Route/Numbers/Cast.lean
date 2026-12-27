@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Route.Numbers.Source
-import CertiLean.Contract.Rows.Inline.OfNat
-import CertiLean.Tactic.Certify.Route.Tables
+
+module
+
+public import CertiLean.Contract.Rows.Inline.OfNat
+public import CertiLean.Tactic.Certify.Route.Numbers.Source
+public import CertiLean.Tactic.Certify.Route.Tables
 
 /-! # Calls converting cached numbers to signed words
 
@@ -11,6 +14,8 @@ The inline C helper reads a tagged word or borrows a persistent MPZ. The
 second branch needs only the contract of the corresponding big conversion.
 The call preserves all old blocks, the reference counts and the heap relation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit.Cast
 

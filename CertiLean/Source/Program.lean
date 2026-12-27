@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Extern
-import CertiLean.Source.Header
+module
+
+public import CertiLean.Source.Extern
+public import CertiLean.Source.Header
+
+import all CertiLean.Source.Extern
 
 /-!
 # Recorded programs and fragment F0⁻
@@ -41,6 +45,8 @@ what the top half requires of one:
 
 `Source.Guard.check` decides both, by kernel evaluation (`Source.Guard.check_sound`).
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

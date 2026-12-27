@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.Line
+
+module
+
+public import CertiLean.EndToEnd.Closing.Join.Line
 
 /-!
 # The callee of a body of the counted route
@@ -16,6 +19,8 @@ The callee of a member of a module on the counted route (`RouteBodyReady.moduleC
 * `Input.routeCalleeCheck`: the test of the line route with join points at `routeValueCheck`.
 * `Input.RouteCalleeReady`: what it gives, for every input; `RouteCalleeReady.callee` is the callee.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

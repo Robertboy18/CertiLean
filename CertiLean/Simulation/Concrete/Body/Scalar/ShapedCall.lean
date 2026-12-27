@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Scalar.Shaped
+module
+
+public import CertiLean.Simulation.Concrete.Body.Scalar.Shaped
 
 /-!
 # Calls of bodies with scalar and `size_t` field reads
@@ -34,6 +36,8 @@ source state and memory satisfy the premise. `ScalarShapedReady` is the instance
 The results hold for every program, runtime, primitives, shape context, claim context and generated
 callee.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Refinement
-import CertiLean.Source.Readback
-import CertiLean.Simulation.Concrete.Deterministic
+module
+
+public import CertiLean.EndToEnd.Refinement
+public import CertiLean.Simulation.Concrete.Deterministic
+public import CertiLean.Source.Readback
 
 /-!
 # Proof scopes and correctness properties
@@ -81,6 +83,8 @@ or about the erasure of a default-pipeline recording; `Source.EraseRC` moves par
 existential form from the erasure to the recording run with reference counting treated as ghost
 (`sourceRunRC`).
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

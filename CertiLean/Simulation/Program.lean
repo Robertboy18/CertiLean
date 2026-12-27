@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Env
-import CertiLean.Simulation.Let.Scalar
+module
+
+public import CertiLean.Simulation.Env
+public import CertiLean.Simulation.Let.Scalar
 
 /-!
 # The complete-program theorems
@@ -14,6 +16,8 @@ The body correspondence stated in the complete generated program, the
 increment resources at an emitted declaration occurrence, and target
 compatibility of the complete program.
 -/
+
+@[expose] public section
 
 /-!
 ## Universal correspondence in the complete generated program

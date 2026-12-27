@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Claim.AllTables
+
+module
+
+public import CertiLean.Source.Claim.AllTables
 
 /-!
 # The heap changes of the calls of the tables
@@ -24,6 +27,8 @@ relation, and not once per operation.
 
 All results hold for every state and all primitives. Proof scope: none by itself.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

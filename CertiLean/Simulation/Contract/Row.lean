@@ -3,7 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import Lean
+
+module
+
+public meta import Lean
+
+public import Lean
 
 /-!
 # Contract rows
@@ -69,6 +74,8 @@ other rows as a list literal, so the list does not depend on the order of the im
 `contract_rows% [f₁, …, fₙ]` does not depend on the rows of other functions that the imports
 register either.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 
@@ -193,7 +200,9 @@ an extern Lean function; `tied?`, when given, replaces `ruleConstants decl`, and
 def addRow (decl model : Name) (family : Option Name) (entries : List Expr) (symbols : List String)
     (functions : List (String × Name)) (callers : List Name) (tied? : Option (List Name) := none)
     (familyConstant : Bool := false) : MetaM Unit := do
-  let env ← getEnv
+  let env := (← getEnv).setExporting false
+  -- The public interface hides theorem bodies. Check the original declaration
+  -- kind here so a row still requires a theorem and rejects an axiom.
   let some modelInfo := env.find? model
     | throwError "{model} is not a declaration"
   unless modelInfo matches .thmInfo _ do
@@ -284,8 +293,10 @@ initialize registerBuiltinAttribute {
           | throwError "the signature of {entry} names no C function literally"
         return symbol
       let sources ← members.mapM fun member => nameOf (mkApp (mkConst source) member)
+      -- Some runtime externs have private Lean names. Validate each exact name
+      -- in the same environment as the model and the C symbol.
       for function in sources do
-        unless (← getEnv).contains function do
+        unless ((← getEnv).setExporting false).contains function do
           throwError "{function} is not a declaration"
       let (functions, callers) := if calledBy then ([], sources) else
         (symbols.zip sources, [])
@@ -353,7 +364,7 @@ it rejects a function that no row names. -/
 syntax (name := contractRowsTerm) "contract_rows%" (" [" ident,* "]")? : term
 
 @[term_elab contractRowsTerm]
-private def elabContractRows : Term.TermElab := fun stx _ => do
+def elabContractRows : Term.TermElab := fun stx _ => do
   let rows := rowExtension.getState (← getEnv)
   let names (row : Row) := row.functions ++ row.callers
   let selected ← match stx with

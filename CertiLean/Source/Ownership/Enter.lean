@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Assume
-import CertiLean.Source.Ownership.Final
-import CertiLean.Source.Ownership.Initial
-import CertiLean.Source.Ownership.Jump
-import CertiLean.Source.Ownership.TreeValues
+
+module
+
+public import CertiLean.Source.Ownership.Assume
+public import CertiLean.Source.Ownership.Final
+public import CertiLean.Source.Ownership.Initial
+public import CertiLean.Source.Ownership.Jump
+public import CertiLean.Source.Ownership.TreeValues
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The checker state at the entry and the exit of a callee
@@ -134,6 +139,8 @@ borrowed one and a scalar none (`boundTokens (params.map paramVar) values`).
 * `exec_restrictFit`: a run that meets `CallsMeet` and `CasesFit` is a run under the calls that
   meet the condition and fits its `cases` under them, as `OwningCall.closedTyped` asks of a body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

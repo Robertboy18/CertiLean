@@ -1,13 +1,18 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Byte.WriteMove
-import CertiLean.Contract.Counted.Run
-import CertiLean.Runtime.RefCount.Sticky
+
+module
+
+public import CertiLean.Contract.Counted.Run
+public import CertiLean.Runtime.RefCount.Sticky
+public import CertiLean.Tactic.Certify.Byte.WriteMove
 
 /-!
 # Reference counts across byte buffer writes
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ByteWrite
 

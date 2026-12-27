@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.Extent
-import CertiLean.Simulation.Concrete.Data.ReleaseMpz
+module
+
+public import CertiLean.Simulation.Concrete.Data.ReleaseMpz
+public import CertiLean.Simulation.Contract.Extent
 
 /-!
 # The ghost of the contract route, with new numbers in the layout of the runtime
@@ -42,6 +44,8 @@ All results hold for every entry world, memory and integer, so for every table o
 of `DigitTable`. The digits themselves are no part of the memory of the model: the
 runtime allocates a second block for them, and `Contract.Allocates` has only the block of the object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

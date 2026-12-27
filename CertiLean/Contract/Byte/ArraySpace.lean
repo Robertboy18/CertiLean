@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Byte.ArrayPush
-import CertiLean.Simulation.Concrete.RefCount
+
+module
+
+public import CertiLean.Contract.Byte.ArrayPush
+public import CertiLean.Simulation.Concrete.RefCount
 
 /-!
 # Storage of a byte array
@@ -11,6 +14,8 @@ A counted buffer has a malloc size word and permissions for writes and release.
 A persistent buffer need only be readable. Copying a shared buffer requires the
 unmarked width-one header because a marked array can reject nonlinear use.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.ByteWrite
 

@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Wrapper
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Wrapper
 
 /-! # Forwarding wrappers on the line route
 
@@ -18,6 +21,8 @@ prefix, the call and then a suffix with `NoFurtherCalls` or a return. They also 
 `CalleeBodyReady` for the wrapper, a common base context, and a code map that sends each partially
 applied function of the member to the block of its symbol.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

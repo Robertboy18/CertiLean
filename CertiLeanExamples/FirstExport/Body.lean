@@ -4,10 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.FirstExport.Certificate
-import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
-import CertiLean.Simulation.Concrete.Data.Release
-import CertiLean.Simulation.Concrete.Heap.Counted
+module
+
+import all CertiLeanExamples.FirstExport.Certificate
+public import CertiLeanExamples.FirstExport.Certificate
+public import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
+public import CertiLean.Simulation.Concrete.Data.Release
+public import CertiLean.Simulation.Concrete.Heap.Counted
 
 /-!
 # The body of `firstExport` after its projection
@@ -24,6 +27,8 @@ the recursive simulation of the part of its body after `let fst := p.0`:
   block (`FactLocatedRecursive.of_countedLocatedRecursiveWith`), `decReleasePairRecursive` and
   `LocatedRecursiveWith.returnLocal`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FirstExport
 

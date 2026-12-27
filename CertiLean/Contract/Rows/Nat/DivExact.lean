@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Nat.DivExact
-import CertiLean.Runtime.Header.Inline.DivExactDefinitions
-import CertiLean.Contract.Rows.Nat.ArithRun
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Base.Kernel.Evaluation
+public import CertiLean.Contract.Nat.DivExact
+public import CertiLean.Contract.Rows.Nat.ArithRun
+public import CertiLean.Runtime.Header.Inline.DivExactDefinitions
 
 /-!
 # `lean_nat_div_exact`: the call under the contract of `lean_nat_big_div_exact`
@@ -44,6 +46,8 @@ assumes `a1 % a2 = 0`).
 These cover all programs with these call targets and every such pair, not one example. On a pair
 with `¬ b ∣ a` nothing is stated.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatDivExact
 

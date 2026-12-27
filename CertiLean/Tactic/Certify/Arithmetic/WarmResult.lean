@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Arithmetic.Scale
-import CertiLean.Source.Claim.FixedCall
-import CertiLean.EndToEnd.Contract.TablesCellInitial
-import CertiLean.EndToEnd.Claim.ImmediateCall
+
+module
+
+public import CertiLean.EndToEnd.Claim.ImmediateCall
+public import CertiLean.EndToEnd.Contract.TablesCellInitial
+public import CertiLean.Source.Claim.FixedCall
+public import CertiLean.Tactic.Certify.Arithmetic.Scale
 
 /-!
 # Warm runs of the `Int` scaling wrappers
@@ -23,6 +26,8 @@ run of the body with warm reads (`Scale.SourceRun`) and the typing and cast prem
 parameters; `Scale.readTag` reads a tagged value from a warm
 cell and `Scale.argument` relates an input to its word.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.Scale
 open Lean Lean.Compiler.LCNF

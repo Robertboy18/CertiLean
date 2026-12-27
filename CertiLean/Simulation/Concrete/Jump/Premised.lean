@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
-import CertiLean.Simulation.Concrete.Call.Callee
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
-import CertiLean.Simulation.Concrete.Jump.Framed
-import CertiLean.Simulation.Concrete.Jump.Returning
+module
+
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+public import CertiLean.Simulation.Concrete.Jump.Framed
+public import CertiLean.Simulation.Concrete.Jump.Returning
 
 /-!
 # The `jmp` step under entry premises
@@ -38,6 +40,8 @@ They hold for every program, callee, join declaration, jump, continuation and li
 premises. The literal `let`s under the same premises are `LocatedRecursiveWith.premisedLet` and its
 scalar literal instance `premisedScalarLet` (`Data/PremisedLet.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

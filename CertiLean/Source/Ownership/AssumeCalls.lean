@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Assume
-import CertiLean.Source.Ownership.TreeFacts
+
+module
+
+public import CertiLean.Source.Ownership.Assume
+public import CertiLean.Source.Ownership.TreeFacts
 
 /-!
 # Assumed constructors at the calls of a program
@@ -56,6 +59,8 @@ gives `CtorsFit`. Not proved: `CtorsAt` at the calls that the checker does not w
 of a partial application of a declaration, a call from outside `P`); these stay in the call
 condition of those theorems.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

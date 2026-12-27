@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.ReadKeeping
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.ReadKeeping
 
 /-!
 # A module of persistent reads and its calls
@@ -30,6 +32,8 @@ needs the tables persistent at its entry.
 
 These hold for every program, module, table and run.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

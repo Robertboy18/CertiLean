@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Static.Filled
-import CertiLean.EndToEnd.Closing.Route.CellState
-import CertiLean.EndToEnd.Closing.Route.RunConstants
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellState
+public import CertiLean.EndToEnd.Closing.Route.RunConstants
+public import CertiLean.EndToEnd.Closing.Static.Filled
 
 /-! # Replay at the concrete source state of a checked static plan -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

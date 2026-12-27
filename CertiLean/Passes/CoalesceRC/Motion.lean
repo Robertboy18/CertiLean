@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Passes.CoalesceRC.Increments
-import CertiLean.Passes.CoalesceRC.Headroom
+
+module
+
+public import CertiLean.Passes.CoalesceRC.Headroom
+public import CertiLean.Passes.CoalesceRC.Increments
 
 /-!
 # Moving a later increment to the front of a block
@@ -11,6 +14,8 @@ Search stops at operations that might observe a reference count, including
 arbitrary calls. At a release the proof needs headroom just before that
 release, allowing intervening increments to refer to the same object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CoalesceRC
 open Lean Lean.Compiler.LCNF CertiLean.Runtime

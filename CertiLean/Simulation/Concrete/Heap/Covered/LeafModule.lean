@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ApplicationLet
-import CertiLean.Simulation.Concrete.Heap.Covered.LeafContract
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ApplicationLet
+public import CertiLean.Simulation.Concrete.Heap.Covered.LeafContract
 
 /-!
 # The closed calls of a covered module with big-number leaves
@@ -32,6 +35,8 @@ and the memory, for all programs:
   its heap (`CoveredLeafModule.leafCalls`, `CountedClightCallReturnAbove.callRun`). Its instance
   at a covered module is `CoveredModule.leafCallRunsAbove`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

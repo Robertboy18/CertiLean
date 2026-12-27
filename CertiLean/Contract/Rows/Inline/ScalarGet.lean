@@ -4,7 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.ScalarArrays
+module
+
+public meta import CertiLean.Contract.Rows.Inline.ScalarArrays
+
+public import CertiLean.Contract.Rows.Inline.ScalarArrays
+
+import all Init.Data.FloatArray.Basic
 
 /-!
 # The claims of the checked reads of scalar arrays
@@ -17,6 +23,8 @@ with the size of the array and calls the unchecked read.
 * `refines`: it implements the read with the default 0 (`GetOrZero`), at every array of fewer than
   `2 ^ 63` elements and every natural number. A big number is not an index of such an array.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.ScalarGet
 

@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.CompCert.V318.Concrete.Value
 
-@[expose] public section
+public import CertiLean.CompCert.V318.Concrete.Value
 
 /-!
 # The order of unpacked floats and their truncation, for every format
@@ -42,6 +41,8 @@ by shifting (`UnpackedFloat.roundToInt`). This module states both in terms of th
   `(-Nl, Nh)` and is the result of `floatToIntInRange` at every range containing it);
 * `scaled_two_pow`: the integral value of a bound `2 ^ i * 2 ^ e`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.FloatOrder
 

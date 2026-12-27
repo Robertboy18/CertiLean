@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.EmittedNames
-import CertiLean.ToClight.Call.Closure
+module
+
+public import CertiLean.ToClight.Call.Closure
+public import CertiLean.ToClight.EmittedNames
 
 /-!
 # Runtime names are never shadowed
@@ -14,6 +16,8 @@ For each runtime helper a generated call uses, whole-function separation: no
 generated local of the calling function has the helper's identifier, so the call
 resolves to the global. One section per helper family.
 -/
+
+@[expose] public section
 
 /-!
 ## Whole-function name separation for ownership calls

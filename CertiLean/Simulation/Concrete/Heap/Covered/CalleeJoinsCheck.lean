@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoins
-import CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck
-import CertiLean.Simulation.Concrete.Body.Covered.Check
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Check
+public import CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck
+public import CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoins
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The Boolean check of covered bodies with join points
@@ -36,6 +40,8 @@ So one evaluation of the check at the rooms the code takes gives the code at eve
 them. They hold for every program, frame, map of owned locals, map of rooms, final headroom, offset,
 call check, contract check and code.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

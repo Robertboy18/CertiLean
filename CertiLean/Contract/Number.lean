@@ -1,10 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.IntArith
-import CertiLean.Contract.Nat.Arith
-import CertiLean.Contract.Of.Nat
-import CertiLean.Source.Claim.NumberCall
+
+module
+
+public import CertiLean.Contract.IntArith
+public import CertiLean.Contract.Nat.Arith
+public import CertiLean.Contract.Of.Nat
+public import CertiLean.Source.Claim.NumberCall
+
+import all CertiLean.Contract.IntArith
+import all CertiLean.Simulation.Contract
 
 /-!
 # Runtime contracts for unary integer operations
@@ -14,6 +20,8 @@ The consuming negative successor and the borrowed trailing-zero counters of
 bodies. They use the usual signed arithmetic contracts, unbox, and at the two
 kinds of 64 bits (`wideKinds`) a read of a heap natural (`bigNat`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.Number
 

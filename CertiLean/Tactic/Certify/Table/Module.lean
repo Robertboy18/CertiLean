@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Array.Module
-import CertiLean.Tactic.Certify.Scalar.Index
-import CertiLean.Tactic.Certify.Join.Contract
-import CertiLean.Tactic.Certify.Table.Route
+
+module
+
+public import CertiLean.Tactic.Certify.Array.Module
+public import CertiLean.Tactic.Certify.Join.Contract
+public import CertiLean.Tactic.Certify.Scalar.Index
+public import CertiLean.Tactic.Certify.Table.Route
 
 /-!
 # Certifying functions that call local helpers with external contracts
@@ -13,6 +16,8 @@ Check the reachable declarations together. A helper can use a scalar array
 or number operation even if the exported wrapper calls only the helper.
 This route handles the straight-line fragment with the linked header rows.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.TableModule
 

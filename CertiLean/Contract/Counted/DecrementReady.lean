@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.Counted
+module
+
+public import CertiLean.Simulation.Contract.Counted
 
 /-!
 # Dropped locals that are ready for the runtime header's decrement
@@ -25,6 +27,8 @@ header's decrement:
 
 Both hold for every program, state and object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

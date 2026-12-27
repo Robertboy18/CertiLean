@@ -4,15 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.ModuleMembers
-import CertiLean.EndToEnd.Closing.HeaderModule
-import CertiLean.EndToEnd.Closing.Route.Names
-import CertiLean.EndToEnd.Closing.Shaped.Self
-import CertiLean.EndToEnd.Closing.Words
-import CertiLean.Contract.FilteredInput
-import CertiLean.Base.Dropped
-import CertiLean.EndToEnd.Certify.CodeName
-import CertiLean.Tactic.Certify.Place
+module
+
+public import CertiLean.Base.Dropped
+public import CertiLean.Contract.FilteredInput
+public import CertiLean.EndToEnd.Certify.CodeName
+public import CertiLean.EndToEnd.Closing.Counted.ModuleMembers
+public import CertiLean.EndToEnd.Closing.HeaderModule
+public import CertiLean.EndToEnd.Closing.Route.Names
+public import CertiLean.EndToEnd.Closing.Shaped.Self
+public import CertiLean.EndToEnd.Closing.Words
+public import CertiLean.Tactic.Certify.Place
 
 /-!
 # The module route of `certilean`
@@ -39,6 +41,8 @@ on a parameter (`ShapedMember`) is certified instead by one kernel evaluation of
 `BodyModule.validateShaped` at its shape context in the signature `f.certified.signature`, for
 `Closing.Input.shapedModuleCallRefines_of_members`.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify
 

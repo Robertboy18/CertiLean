@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.IsSharedClight1
-import CertiLean.Simulation.Concrete.Data.GetRc
+module
+
+public import CertiLean.Runtime.Header.IsSharedClight1
+public import CertiLean.Simulation.Concrete.Data.GetRc
 
 /-!
 # The Clight1 exclusivity helpers on the concrete model
@@ -21,6 +23,8 @@ call of the Clight1 body `DataRuntimeHeaderClight.isExclusiveFunction`, which re
 result as `RefCount.isExclusive` when the field encodes a logical count. Each final memory
 preserves every block of the memory the call was entered from.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IsExclusive
 

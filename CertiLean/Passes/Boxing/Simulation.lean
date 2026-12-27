@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Fields
+module
+
+public import CertiLean.Passes.Boxing.Fields
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Simulation certificates for explicit boxing
@@ -33,6 +37,8 @@ are unreachable, and in either case the final states satisfy `ExplicitStateRelat
 `Passes.Boxing.Preservation` builds these certificates, and `Passes.ElimDead.Trace` states
 its refinement for dead-local elimination in terms of `ExplicitExecResultsRelated`.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

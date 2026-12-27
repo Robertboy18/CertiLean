@@ -4,19 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Big.Word
-import CertiLean.Contract.Byte.Array
-import CertiLean.Contract.Byte.Slice
-import CertiLean.Contract.ColdTests
-import CertiLean.Contract.Exact.Counts
-import CertiLean.Contract.MixHash
-import CertiLean.Contract.Number
-import CertiLean.Contract.Platform
-import CertiLean.Contract.Scalar.Array
-import CertiLean.Contract.Scalar.Empty
-import CertiLean.Contract.Scalar.Export
-import CertiLean.Contract.Scalar.Reads
-import CertiLean.Contract.Scalar.Unbox
+module
+
+public import CertiLean.Contract.Big.Word
+public import CertiLean.Contract.Byte.Array
+public import CertiLean.Contract.Byte.Slice
+public import CertiLean.Contract.ColdTests
+public import CertiLean.Contract.Exact.Counts
+public import CertiLean.Contract.MixHash
+public import CertiLean.Contract.Number
+public import CertiLean.Contract.Platform
+public import CertiLean.Contract.Scalar.Array
+public import CertiLean.Contract.Scalar.Empty
+public import CertiLean.Contract.Scalar.Export
+public import CertiLean.Contract.Scalar.Reads
+public import CertiLean.Contract.Scalar.Unbox
 
 /-!
 # The contracts on scalars, numbers and scalar arrays have one outcome
@@ -25,6 +27,8 @@ The words of the arguments tell the source values (`scalarValue_injective`, `row
 representation of a byte array holds of one array in a memory (`MemRep.functional`). None of these calls changes the
 memory but the allocation of an empty double array, whose stores leave one memory (`ScalarReserve.Stores.functional`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Call.Run
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Call.Run
 
 /-!
 # The counted call runs of a counted module
@@ -29,6 +32,8 @@ call the counted declarations of the module, themselves included. Its closed cal
 Compiler IR → C refinement: the source calls are the closed calls of `Source.closedCall` over
 `Runtime.model primitives`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

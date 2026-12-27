@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.ColdTests
-import CertiLean.Source.Claim.StringTests
-import CertiLean.Contract.String.Memcmp
+
+module
+
+public import CertiLean.Contract.ColdTests
+public import CertiLean.Contract.String.Memcmp
+public import CertiLean.Source.Claim.StringTests
 
 /-! # Runtime tests on borrowed strings and byte positions -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringTests
 

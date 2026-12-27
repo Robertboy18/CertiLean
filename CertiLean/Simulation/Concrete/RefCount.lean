@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Inline
+module
+
+public import CertiLean.Simulation.Concrete.Inline
 
 /-!
 # Concrete reference counting
@@ -13,6 +15,8 @@ The `m_rc` field of a concrete object (`DecRef.CountAt`) with its store and read
 `lean_is_exclusive` executed on the concrete model refining the runtime's machine
 reference-count model.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.DecRef
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Block.Function
+module
+
+public import CertiLean.Simulation.Block.Function
 
 /-!
 # Generated stack locals across statement prefixes
@@ -25,6 +27,8 @@ statements, code declarations and `declareVariables` output, and through scalar 
 assignments and void or result-storing external calls, each in a preserving and an
 updating form where both apply.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 
@@ -61,7 +65,7 @@ Construct a generated-local certificate from its exact checked binding facts.
 This keeps the structure constructor private while allowing later
 placement modules to package already proved lowering equalities.
 -/
-def GeneratedLocalBindingCertificate.ofResolution
+@[no_expose] def GeneratedLocalBindingCertificate.ofResolution
     {clightContext : ToClight.Context}
     {initialLoweringState : ToClight.State}
     {surfaceType : Surface.CType}
@@ -85,7 +89,7 @@ Construct a generated-local certificate directly from the checked lowering of
 one automatic declaration. The certificate is indexed by the exact lowering
 state returned after the initializer has been lowered.
 -/
-def GeneratedLocalBindingCertificate.ofDeclarationLowering
+@[no_expose] def GeneratedLocalBindingCertificate.ofDeclarationLowering
     {clightContext : ToClight.Context}
     {initialLoweringState finalLoweringState : ToClight.State}
     {surfaceType completeType : Surface.CType}
@@ -475,7 +479,7 @@ variable {label : Clight.Ident}
 Construct a generated-local certificate from an actual named function
 parameter and the complete generated-prefix placement.
 -/
-def GeneratedFunctionJoinPlacement.parameterLocalBindingCertificate
+@[no_expose] def GeneratedFunctionJoinPlacement.parameterLocalBindingCertificate
     (placement :
       GeneratedFunctionJoinPlacement generated label)
     {parameter : Surface.Parameter}

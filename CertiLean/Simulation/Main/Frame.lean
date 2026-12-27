@@ -4,13 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Main.RunMain
+module
+
+public import CertiLean.Simulation.Main.RunMain
 
 /-!
 # Generated-main frame
 
 Preservation of `argc`, `argv` and the `res` local while generated `main` runs.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated-main argument preservation

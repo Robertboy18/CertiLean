@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.PromiseCall
-import CertiLean.Source.Claim.WaitCall
+
+module
+
+public import CertiLean.Contract.PromiseCall
+public import CertiLean.Source.Claim.WaitCall
 
 /-!
 # The value of a task that the caller waits for, on LP64
@@ -16,6 +19,8 @@ The contracts of `lean_task_get_own` (Lean 4.37.0 lean.h:1637, with `lean_task_g
 A contract is about the moment when the value is there. When a call begins earlier, the first three functions sleep on
 the condition variable of the task manager, and other threads act (`Entry.beside`). The last one never returns at `none`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.WaitCall
 

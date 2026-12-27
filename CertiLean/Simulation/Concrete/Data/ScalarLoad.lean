@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ScalarAlloc
-import CertiLean.Simulation.Concrete.Data.ScalarSetCall
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarAlloc
+public import CertiLean.Simulation.Concrete.Data.ScalarSetCall
 
 /-!
 # Typed loads from the scalar area of a constructor block
@@ -51,6 +53,8 @@ heap relation of the simulation (`EmbeddedConstructorBlockRelation`) does not re
 area; these loads take the scalar heap relation as a premise. The offset of a scalar load is a
 multiple of its width (CompCert's alignment of the chunk) by premise.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

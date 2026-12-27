@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Tagged.RunClosed
-import CertiLean.EndToEnd.Body.CoveredReadProfile
-import CertiLean.Tactic.Certify.RunCheck
+
+module
+
+public import CertiLean.EndToEnd.Body.CoveredReadProfile
+public import CertiLean.EndToEnd.Closing.Tagged.RunClosed
+public import CertiLean.Tactic.Certify.RunCheck
 
 /-!
 # The tagged call route: a call of a member that begins with object `cases`
@@ -28,6 +31,8 @@ bodies):
   either body reads; the claim is `TaggedStaticsCountedRefines` at every value of the statics, from
   `BodyProfile.checkRunTaggedCall_closedCases`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -115,6 +120,10 @@ theorem StaticValues.unstored_of_names {statics : StaticValues} {cells : OnceSta
     StaticValues.storedWithCells_eq_none (names declaration member).1 (names declaration member).2
 
 end CertiLean.CompCert.V318.Concrete.Runtime
+
+end
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.TaggedCall
 

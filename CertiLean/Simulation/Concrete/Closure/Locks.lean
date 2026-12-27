@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.NestedCalls
-import Std.Sync.Mutex
-import Std.Sync.RecursiveMutex
-import Std.Sync.SharedMutex
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.NestedCalls
+public import Std.Sync.Mutex
+public import Std.Sync.RecursiveMutex
+public import Std.Sync.SharedMutex
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The locks that a thread holds
@@ -31,6 +36,8 @@ of these calls cannot ask for this. It is a condition on the run, and this file 
 * `Exec.follows`, `keepsLocks_of_check`, `keepsLocksDeep_of_check`: the check is sound, for all primitives and every
   module.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

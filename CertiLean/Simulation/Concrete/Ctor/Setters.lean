@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Ctor.Alloc
-import CertiLean.Simulation.Let.CtorLowering
-import CertiLean.Simulation.Concrete.Ctor.Set
-import CertiLean.Simulation.Let.Ctor
+module
+
+public import CertiLean.Simulation.Concrete.Ctor.Alloc
+public import CertiLean.Simulation.Concrete.Ctor.Set
+public import CertiLean.Simulation.Let.Ctor
+public import CertiLean.Simulation.Let.CtorLowering
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Concrete setter sequences
@@ -16,6 +20,8 @@ The complete setter suffix of a reference constructor, driven by the source
 argument list and the emission lists: initial resources, the head setter, and the
 sequence.
 -/
+
+@[expose] public section
 
 /-!
 ## Resources for world-indexed constructor setters

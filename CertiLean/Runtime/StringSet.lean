@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Literal
 
-@[expose] public section
+public import CertiLean.Runtime.Literal
 
 /-!
 # `String.Pos.Raw.set` on the bytes of a string
@@ -27,6 +26,8 @@ The lemmas on lists of characters under them are `utf8SetAux_flatMap` and `utf8S
 `lt_of_getElem_utf8EncodeChar` says that a byte below 128 of the encoding of a character is its
 first byte and the character is below 128.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.StringSet
 

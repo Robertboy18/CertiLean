@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Contains
-import CertiLean.EndToEnd.Evaluation.Globals
-import CertiLean.EndToEnd.DefinedHeader.Transport
-import CertiLean.EndToEnd.Fragment
-import CertiLean.EndToEnd.InitialMemory
-import CertiLean.EndToEnd.ParameterEntry
-import CertiLean.Simulation.Concrete.Root.Section
+module
+
+public import CertiLean.EndToEnd.Contains
+public import CertiLean.EndToEnd.DefinedHeader.Transport
+public import CertiLean.EndToEnd.Evaluation.Globals
+public import CertiLean.EndToEnd.Fragment
+public import CertiLean.EndToEnd.InitialMemory
+public import CertiLean.EndToEnd.ParameterEntry
+public import CertiLean.Simulation.Concrete.Root.Section
 
 /-!
 # The closing theorem for return, straight-line and cases bodies
@@ -42,6 +44,8 @@ sense of `Refines`, for every primitive set that meets the contract of the
 fragment. `returns` derives `Returns` from it and a run of the body under
 `literalPrimitives` computed by `run`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

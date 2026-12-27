@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Deterministic
-import CertiLean.Simulation.Concrete.Closure.LetStep
+module
+
+public import CertiLean.CompCert.V318.Semantics.Deterministic
+public import CertiLean.Simulation.Concrete.Closure.LetStep
 
 /-!
 # The partial-application let with variable arguments at every function entry
@@ -27,6 +29,8 @@ the memory unchanged (`PapSetterRuns.withoutSetup`, by `ClightSemantics.Steps.eq
   statements `PapLetRun.targetSteps` and `PapLetRun.nonempty_resources` had at every function entry
   before erased arguments were taken, for a run whose fixed arguments are not erased.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

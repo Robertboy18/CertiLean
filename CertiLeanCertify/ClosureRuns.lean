@@ -3,13 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Everywhere
-import CertiLean.EndToEnd.Closing.FilledClosures
-import CertiLean.EndToEnd.Body.Search
-import CertiLean.Tactic.Certify.Built.Cells
-import CertiLean.Base.Dropped
-import CertiLean.Tactic.Certify.Route.Closures
-import CertiLeanCertify.Template
+
+module
+
+public import CertiLean.Base.Dropped
+public import CertiLean.EndToEnd.Body.Search
+public import CertiLean.EndToEnd.Closing.Closure.Everywhere
+public import CertiLean.EndToEnd.Closing.FilledClosures
+public import CertiLean.Tactic.Certify.Built.Cells
+public import CertiLean.Tactic.Certify.Route.Closures
+public import CertiLeanCertify.Template
 
 /-!
 # The runs of closures that a claim assumes
@@ -23,6 +26,8 @@ those that the bodies of the module partially apply themselves. The report has i
 
 This is code of the report: it states no theorem.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

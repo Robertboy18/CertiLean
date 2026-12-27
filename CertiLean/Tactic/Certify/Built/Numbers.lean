@@ -1,10 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Built.Cells
-import CertiLean.Tactic.Certify.Route.Numbers.Runs
+
+module
+
+public import CertiLean.Tactic.Certify.Built.Cells
+public import CertiLean.Tactic.Certify.Route.Numbers.Runs
 
 /-! # Caller graphs over a checked numeric initialization -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

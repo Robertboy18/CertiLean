@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Impure.Semantics
+
+module
+
+public import CertiLean.Impure.Semantics
 
 /-!
 # Data-valued transfer to the selected case alternative
@@ -17,6 +20,8 @@ families the transfer is a definition by recursion on the list: `findCtorBody?_r
 projections of `A` at a constructor arm and at a default arm, and return the value of the code family
 `P` at the selected body. One definition serves every such family and every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 
@@ -44,10 +49,10 @@ def findCtorBody?_rec
         have codeEqual : code = body := by simpa [findCtorBody?, hit] using selection
         codeEqual ▸ ctorAlt (head ready)
       else
-        findCtorBody?_rec head tail ctorAlt (tail ready)
+        findCtorBody?_rec head tail ctorAlt (tag := tag) (tail ready)
           (by simpa [findCtorBody?, hit] using selection)
   | .default _ :: _, ready, selection =>
-      findCtorBody?_rec head tail ctorAlt (tail ready) (by simpa [findCtorBody?] using selection)
+      findCtorBody?_rec head tail ctorAlt (tag := tag) (tail ready) (by simpa [findCtorBody?] using selection)
 
 /-- The value of `P` at the default arm `findDefaultBody?` selects, from a value of the list family
 `L` at the alternatives. -/

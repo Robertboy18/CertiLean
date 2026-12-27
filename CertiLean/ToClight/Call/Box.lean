@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Clight1
-import CertiLean.ToClight.Call.RefCount
+module
+
+public import CertiLean.Runtime.Header.Clight1
+public import CertiLean.ToClight.Call.RefCount
 
 /-!
 # Lowering of boxing calls
@@ -13,6 +15,8 @@ import CertiLean.ToClight.Call.RefCount
 The exact lowered calls to the internal `lean_box`, against the post-`SimplLocals`
 and the source-stage header, and to the scalar boxing and unboxing helpers.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated calls to the internal boxing helper

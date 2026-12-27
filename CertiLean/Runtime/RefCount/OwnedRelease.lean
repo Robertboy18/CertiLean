@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import CertiLean.Runtime.RefCount.ReleaseReady
 public import CertiLean.Runtime.TreeSize
-
-@[expose] public section
 
 /-!
 # The release cascade is framed by the owned objects
@@ -28,6 +27,8 @@ at every count and every object kind, with no readiness premise.
 * `OwnedReach.within` bounds the owned addresses by every set closed under the children, and
   `ReachesWith.ownedReach`: every address that a `ReleaseReady` worklist reaches is owned.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

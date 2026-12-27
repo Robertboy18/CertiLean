@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.Ground
-import CertiLean.Simulation.Concrete.Body.GroundPersistent
-import CertiLean.Simulation.Concrete.Main.DecRef
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Ground
+public import CertiLean.Simulation.Concrete.Body.GroundPersistent
+public import CertiLean.Simulation.Concrete.Main.DecRef
 
 /-!
 # Constructor statics: their source objects at the initial memory
@@ -54,6 +57,8 @@ fields are all boxed scalars:
 * `Global.getElem?_of_mapM_eq_some`: an element of the result of a `mapM` in `Option` is the image
   of the element at its index.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Global
 

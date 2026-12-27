@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.Check
-import CertiLean.Simulation.Concrete.Body.RunValidate
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Check
+public import CertiLean.Simulation.Concrete.Body.RunValidate
 
 /-!
 # The call check of a covered body at an emitter context and a generated function
@@ -30,6 +32,8 @@ whose body has join points) can call the members of their module. `BodyModule.co
   that `costs` gives its name (`costs_eq`), the call check is `CoveredCallsChecked` at
   `directContext`, `caller` and `signatures`, for all programs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

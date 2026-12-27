@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Join.ShapedCalls
-import CertiLean.EndToEnd.Closing.Scalar.Prefix
-import CertiLean.EndToEnd.Closing.Scalar.Shaped
-import CertiLean.Contract.Concrete.Jump.ShapedReads
+
+module
+
+public import CertiLean.Contract.Concrete.Jump.ShapedReads
+public import CertiLean.EndToEnd.Closing.Join.ShapedCalls
+public import CertiLean.EndToEnd.Closing.Scalar.Prefix
+public import CertiLean.EndToEnd.Closing.Scalar.Shaped
 
 /-!
 # The closing theorem of a body with join points, object `cases`, calls and field reads
@@ -23,6 +26,8 @@ closed calls of `Closing.Input.closedCallsRefineAt_links` and the shaped primiti
 `let` check and body that the premises accept; `CalleeEntryReady.joinShapedReadsRefines_header` is
 it at the `let` check of the tactic, `joinStepCheck` or `ScalarPrefix.readCheck`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

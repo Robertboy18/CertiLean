@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.CodePointers
-import CertiLean.EndToEnd.EntryCheck
+module
+
+public import CertiLean.Contract.CodePointers
+public import CertiLean.EndToEnd.EntryCheck
 
 /-!
 # Several C files in one program
@@ -43,6 +45,8 @@ in the names of the local variables. Lean numbers these over all functions of a 
 share a function disagree when other variables stand before it in one of them. No program contains
 both files as they are then, but one can contain both up to these names.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318
 

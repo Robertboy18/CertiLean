@@ -1,8 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Static.World
-import CertiLean.EmitC.KeyTrie
+
+module
+
+public import CertiLean.EmitC.KeyTrie
+public import CertiLean.EndToEnd.Closing.Static.Runs
+public import CertiLean.EndToEnd.Closing.Static.World
 
 /-! # Sharing static table reads during initializer replay
 
@@ -10,6 +14,8 @@ Replay follows many source pointers into a single translation unit.
 Selecting the same list suffix once per group of positions avoids a
 full prefix scan for every read. The source state is unchanged.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.StaticPlan
 
@@ -66,7 +72,7 @@ private def objectAt (plan : StaticPlan) (source : Nat) : HeapObject :=
   | none => .groundString ""
 
 /-- Start the replay at the decoded objects in source address order. -/
-def replayState (plan : StaticPlan) : State :=
+@[no_expose] def replayState (plan : StaticPlan) : State :=
   GroundStatics.initialSourceOf plan.positions.length (objectAt plan)
 
 /-- The indexed heap has exactly the original locals, objects and allocation frontier. -/
@@ -76,5 +82,24 @@ theorem replayState_eq (plan : StaticPlan) : plan.replayState = plan.state := by
   funext a
   simp only [objectAt, atIndex_eq, addressAt_eq]
   rfl
+
+open Lean CertiLean.EmitC.ToClight
+
+/-- Use the same address index as the heap, and share the table of source
+names between reads of static values. A missing pointer still gives zero. -/
+@[no_expose] def replayValue (plan : StaticPlan) (items : List Surface.ExternalItem)
+    (names : List (Name × String)) : Name → Value :=
+  let table := NameTable.ofList (NameTable.depthFor names.length) names
+  fun name => .heap (((table.find name).bind (pointerPosition? items)).elim 0
+    (addressAt plan.positions))
+
+/-- Both indices return the first matching entry, preserving repeated names
+and overlapping pointer positions even before the plan is checked. -/
+theorem replayValue_eq (plan : StaticPlan) (items : List Surface.ExternalItem)
+    (names : List (Name × String)) : plan.replayValue items names = plan.value items names := by
+  funext n
+  unfold replayValue value statics
+  dsimp only
+  rw [Utf8.Name.bytesBEq_eq, NameTable.find_ofList, addressAt_eq]
 
 end CertiLean.EndToEnd.StaticPlan

@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.ReplayHeap
-import CertiLean.Contract.Byte.ArrayPush
+
+module
+
+public import CertiLean.Contract.Byte.ArrayPush
+public import CertiLean.Contract.ReplayHeap
 
 /-!
 # Checked byte-array storage
@@ -12,6 +15,8 @@ A push can reuse an exclusive buffer with room. Other pushes copy the live
 bytes to fresh storage and release one reference to the original before
 performing the same checked in-place push.
 -/
+
+public section
 
 namespace CertiLean.EndToEnd.Replay.ByteBuffer
 

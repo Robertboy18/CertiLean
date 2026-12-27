@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.CellFields
-import CertiLean.EndToEnd.Closing.Route.CellHeap
-import CertiLean.EndToEnd.Closing.Route.CellTable
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellFields
+public import CertiLean.EndToEnd.Closing.Route.CellHeap
+public import CertiLean.EndToEnd.Closing.Route.CellTable
 
 /-! # Jumps and object updates in source initializer runs
 
@@ -11,18 +14,17 @@ The local state operations are independent of the handler for external calls.
 A jump reads every argument before binding any parameter, as required by `Exec.jump`.
 -/
 
+@[expose] public section
+
 namespace CertiLean.EndToEnd.CellReplay
 
 open Lean Lean.Compiler.LCNF CertiLean.Runtime
 open CertiLean.Source Readback
 open Stored
 
-/-- Evaluate a local or an erased argument with the ordinary source rules. -/
-private abbrev locals := model Model.prims
-
 /-- Changing the available primitive calls does not change local argument reads. -/
 private theorem localArg {p : Primitives} {s : State} {a : Arg .impure} {v : Value}
-    (h : evalArg? locals s a = some v) : EvalArg (model p) s a v := by
+    (h : evalArg? (model Model.prims) s a = some v) : EvalArg (model p) s a v := by
   cases a with
   | erased => cases h; exact .erased
   | fvar => exact .fvar h
@@ -30,7 +32,7 @@ private theorem localArg {p : Primitives} {s : State} {a : Arg .impure} {v : Val
 
 /-- Local arguments have the same values for every initializer machine. -/
 private theorem localArgs {p : Primitives} {s : State} {as : List (Arg .impure)}
-    {vs : List Value} (h : evalArgs? locals s as = some vs) :
+    {vs : List Value} (h : evalArgs? (model Model.prims) s as = some vs) :
     EvalArgs (model p) s as vs := by
   induction as generalizing vs with
   | nil => cases h; exact .nil
@@ -69,7 +71,7 @@ theorem bind_sound {p : Primitives} {ps : List (Param .impure)} {vs : List Value
 def jump (joins : JoinEnv) (s : σ) (x : FVarId) (args : Array (Arg .impure)) :
     Option (σ × Code .impure) := do
   let target ← joins x
-  let vs ← evalArgs? locals (view s) args.toList
+  let vs ← evalArgs? (model Model.prims) (view s) args.toList
   let t ← bind target.params.toList vs s
   return (t, target.value)
 
@@ -89,7 +91,7 @@ def putField (s : State) (x : FVarId) (i : Nat) (a : Arg .impure) : Option State
   let .heap ptr ← s.read x | none
   let o ← s.heap ptr
   let .constructor vs _ _ := o.payload | none
-  let v ← evalArg? locals s a
+  let v ← evalArg? (model Model.prims) s a
   if i < vs.length ∧ objectSlot v = true then
     some (s.replaceObject ptr (o.withObjectField i v))
   else none

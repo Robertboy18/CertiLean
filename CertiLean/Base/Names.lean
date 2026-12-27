@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean.Elab.SyntheticMVars
 
-@[expose] public section
+public import Lean.Elab.SyntheticMVars
 
 /-!
 # The constant that an identifier names, private declarations of imported modules included
@@ -18,6 +17,8 @@ resolution has no candidate, the private declaration of the one imported module 
 name of `id` `private` (`privateConst? n`). The private declaration `f` of a module `M` is the
 constant `mkPrivateNameCore M f`, which no identifier written in another module resolves to.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic
 

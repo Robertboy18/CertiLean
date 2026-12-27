@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Bool
+module
+
+public import CertiLean.Runtime.Header.Inline.Bool
 
 /-!
 # The Clight of the conversions between the signed integer types of `lean.h`
@@ -23,6 +25,8 @@ and the same for the other eight pairs. `conversion` is this body in Clight1, wi
 identifier `first`, as in `Runtime.Header.Inline.UInt`: `int8_t`, `int16_t` and `int32_t` are the
 signed `char`, `short` and `int`, and `int64_t` is the signed `long` of the LP64 targets.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SignedHeaderClight
 

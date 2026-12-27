@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.StepsTo
-import CertiLean.Contract.ThunkGet
-import CertiLean.Contract.Certify.ThunkTie
-import CertiLean.Contract.Exact.Objects
+
+module
+
+public import CertiLean.Contract.Certify.ThunkTie
+public import CertiLean.Contract.Exact.Objects
+public import CertiLean.Contract.StepsTo
+public import CertiLean.Contract.ThunkGet
 
 /-!
 # The external call step of `Thunk.get`
@@ -19,6 +22,8 @@ word is related to the value of the thunk, so the call refines the source step
 * `thunkGetExternal_callRunAt`: that call step, under the counts and every tie that gives the thunk
   tie and survives an increment, at every runtime that includes the contract.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ThunkCall
 

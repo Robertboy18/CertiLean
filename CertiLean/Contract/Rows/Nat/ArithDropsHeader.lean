@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.RunValidate
-import CertiLean.Contract.Rows.Nat.ArithClosing
-import CertiLean.Contract.Rows.Nat.ArithDropsModule
+
+module
+
+public import CertiLean.Contract.Rows.Nat.ArithClosing
+public import CertiLean.Contract.Rows.Nat.ArithDropsModule
+public import CertiLean.Simulation.Concrete.Body.RunValidate
 
 /-!
 # The contract module route with checked drops and the Nat arithmetic at the inline-closure header
@@ -29,6 +32,8 @@ generated-main projection identifiers, the runtime of the header claims of the N
 `EndToEnd.headerNatArith_isScalar`, at the names `bigResultNames` of the module
 (`bigResultMembers_sound`, `bigResultNames_members`), for every module and every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

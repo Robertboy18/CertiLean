@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.NatCall
+module
+
+public import CertiLean.Source.Claim.NatCall
+
+import all CertiLean.Source.Extern
 
 /-!
 # The exact quotients as a table of calls
@@ -30,6 +34,8 @@ parameter.
   with the `Array` calls and the `Nat` calls is a call of `p`.
 * `ExactOp.table`: the `CallTable` of the two operations.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

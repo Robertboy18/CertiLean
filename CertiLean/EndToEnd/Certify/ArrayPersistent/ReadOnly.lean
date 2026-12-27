@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Certify.ArrayPersistent.PushImage
-import CertiLean.Simulation.Concrete.Body.GroundFrame
-import CertiLean.Program.Ground.Represents
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.PushImage
+public import CertiLean.Program.Ground.Represents
+public import CertiLean.Simulation.Concrete.Body.GroundFrame
 
 /-! # Preserving an image whose backing object is a static constant -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 
@@ -26,7 +31,7 @@ private def immutable (items : List Surface.ExternalItem) (name : String) : Bool
 
 /-- Follow a static pointer to its target. Constness of the pointer slot alone
 would give no protection against writes to the array's fields. -/
-def immutableTarget (items : List Surface.ExternalItem) (name : String) : Bool :=
+@[no_expose] def immutableTarget (items : List Surface.ExternalItem) (name : String) : Bool :=
   match ToClight.findGlobalDefinition? items name with
   | some pointer =>
     match pointer.type, pointer.initializer with

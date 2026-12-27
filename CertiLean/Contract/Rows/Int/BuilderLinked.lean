@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Int.ArithDropsTables
-import CertiLean.Contract.Concrete.Heap.IntBuilderRun
-import CertiLean.Contract.Closing.WarmEntries
+
+module
+
+public import CertiLean.Contract.Closing.WarmEntries
+public import CertiLean.Contract.Concrete.Heap.IntBuilderRun
+public import CertiLean.Contract.Rows.Int.ArithDropsTables
 
 /-!
 # Calling an `Int` builder of a helper module
@@ -29,6 +32,8 @@ these premises.
 * The extern links are `Header.ExternLink`s, the base runtime includes `IsScalarRuntimeLayer`,
   and the selected runtime slices are in the program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

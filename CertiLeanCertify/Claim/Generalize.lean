@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Declaration
+
+module
+
+public import CertiLean.Tactic.Certify.Declaration
 
 /-!
 # Refinement for every argument predicate
@@ -11,6 +14,8 @@ for all inputs. Keep every generated name and all the caller's binders. Replace
 the restricted corollary by a theorem quantified over *any* predicate, and
 check its specialization at the original type before publishing the change.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

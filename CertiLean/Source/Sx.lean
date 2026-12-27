@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Model
-import CertiLean.Source.WP
+module
+
+public meta import Lean.Elab.Tactic.ElabTerm
+
+public import CertiLean.Source.Model
+public import CertiLean.Source.WP
 
 /-!
 # `sx_read`: reading locals through a symbolic execution
@@ -37,6 +41,8 @@ locals, `UInt32` literals, returns), as left by `Model.uint32_step`.
 `sx_root_step` proves the `Step` of a compiled root (`fun _ : Unit => f ()` after `_redArg`
 extraction: one call of `f` with an erased argument, then a return of its result).
 -/
+
+@[expose] public meta section
 
 open Lean Meta Elab Tactic
 

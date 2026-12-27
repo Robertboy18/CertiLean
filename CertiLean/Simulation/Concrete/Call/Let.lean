@@ -4,9 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.ErasedExtern
-import CertiLean.Simulation.Concrete.Call.Ordinary
-import CertiLean.Simulation.Concrete.Call.Types
+module
+
+public import CertiLean.Simulation.Concrete.Call.ErasedExtern
+public import CertiLean.Simulation.Concrete.Call.Ordinary
+public import CertiLean.Simulation.Concrete.Call.Types
+
+import all CertiLean.Simulation.Block.Locals
+import all CertiLean.Simulation.Locals.Declared
 
 /-!
 # The generated statement of a call of a module function
@@ -67,6 +72,8 @@ The call keeps the reserved blocks of the frame, which the caller's world avoids
 `moduleCallAssignment_after_of_avoids`). The step takes the `LetCall` of the `let` from its
 located entry (`LocatedEntryRelation.exists_presentLetCall`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

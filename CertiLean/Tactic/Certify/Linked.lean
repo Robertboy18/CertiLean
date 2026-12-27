@@ -4,14 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Certify
-import CertiLean.Tactic.Decide.Link
+module
+
+public import CertiLean.Tactic.Certify.Certify
+public import CertiLean.Tactic.Decide.Link
 
 /-! # Certifying a caller with recompiled imports
 
 `certilean f with_imports` records the C file with the imported bodies that Lean can
 recompile from stored mono declarations. It makes no claim about separately compiled
 objects. Only the certificates survive the command, as in `certified_decide`. -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

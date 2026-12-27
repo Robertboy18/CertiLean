@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Increment
-import CertiLean.Runtime.DecrementRefinement
-import CertiLean.EndToEnd.Concrete.Closure.OwnedPapCases
+
+module
+
+public import CertiLean.EndToEnd.Concrete.Closure.OwnedPapCases
+public import CertiLean.Runtime.DecrementRefinement
+public import CertiLean.Simulation.Contract.Increment
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Owned calls of callees that inspect object parameters on every path
@@ -42,6 +47,8 @@ every path of the body, from the callee's own source run:
 All results hold for every program, runtime, module, callee, state and body.
 Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

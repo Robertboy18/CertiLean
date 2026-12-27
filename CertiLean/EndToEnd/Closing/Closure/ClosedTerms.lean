@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.EveryWorld
-import CertiLean.EndToEnd.Closing.Route.Cells
-import CertiLean.EndToEnd.Closing.Static.Runs
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.EveryWorld
+public import CertiLean.EndToEnd.Closing.Route.Cells
+public import CertiLean.EndToEnd.Closing.Static.Runs
 
 /-!
 # Closed terms that hold what the program computes
@@ -39,6 +42,8 @@ An initializer that applies a closure has no run in the source model of these ru
 `Computed` does not hold for a program with one, and certify does not add this claim then. All results
 are for every program and every closed world (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

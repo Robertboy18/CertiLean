@@ -4,7 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.Extent
+module
+
+public import CertiLean.Simulation.Contract.Extent
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
 
 /-!
 # The `Nat` arithmetic of `lean.h` under the contracts of its runtime calls
@@ -63,6 +68,8 @@ contracts at `ofExtent` (`Family.includes_ofExtent`, `Family.ofExtent_admits`). 
 `Contract.Rows.Nat` use the slow-path contracts for arithmetic, division, remainder,
 bit operations and right shift.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

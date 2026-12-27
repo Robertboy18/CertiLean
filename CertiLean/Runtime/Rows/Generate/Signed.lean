@@ -5,9 +5,10 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Rows.Generate
 
-@[expose] public meta section
+public meta import CertiLean.Runtime.Rows.Generate
+
+public import CertiLean.Runtime.Rows.Generate
 
 /-!
 # The signed header rows, generated from the signed types and the operations
@@ -69,6 +70,8 @@ table).
 The module imports only `CertiLean.Runtime.Rows.Generate` (and so `Lean`): the generated declarations
 name their constants by their full names, which the modules that run the commands import.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Header.Generate
 
@@ -451,11 +454,6 @@ def Signed.wide (s : Signed) : Option Signed :=
 def signedBitwiseRows : List (Signed × Operation) :=
   Signed.compared.flatMap (fun s => signedBitwiseOperations.map (s, ·)) ++ signedShiftRows ++
     signedAbsRows ++ signedDivisionRows
-
-/-- The C name of the temporary of the compiler: of the conditional of `abs`, of the `&&` of `div`
-and `mod` at `int64_t` and `ptrdiff_t`, and (as `UIntHeaderClight.temporaryName`) of the
-conditional of the unsigned `div` and `mod` and of the calls of the unsigned `toNat`. -/
-def compilerTemporary : String := "lean_header_temporary"
 
 /-- The C names of the parameters and temporaries of the `lean.h` body of the bitwise operation
 or shift `op`: `a1`, `a2`, `lhs` and `rhs` for `land`, `lor`, `xor` and `shiftRight`, `a1`, `a2`

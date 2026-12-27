@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Cell.Entry
-import CertiLean.Simulation.Concrete.Heap.Covered.ResetEntry
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Cell.Entry
+public import CertiLean.Simulation.Concrete.Heap.Covered.ResetEntry
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
 
 /-!
 # The entry fact of a reuse join point after call `let`s
@@ -40,6 +42,8 @@ the field locals `masked` but owns another list of locals (`ResetReuseEntryHeld`
 It holds for every program, runtime, context, frame, list of locals, list of indices, size, token,
 flag, call relation, cell and state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

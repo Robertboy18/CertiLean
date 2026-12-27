@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Layers.RefCount
-import CertiLean.Runtime.RefCount.Encoding
+
+module
+
+public import CertiLean.Runtime.RefCount.Encoding
+public import CertiLean.Simulation.Concrete.Layers.RefCount
 
 /-!
 # Increments that write only counted objects
@@ -23,6 +26,8 @@ writable whenever the object is counted.
 
 Both hold for every memory, block, count and increment.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
 

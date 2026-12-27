@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.InitMem
-import CertiLean.Program.InitMem.Preserved
+module
+
+public import CertiLean.Program.InitMem
+public import CertiLean.Program.InitMem.Preserved
 
 /-!
 # Ground statics in the initial memory of a certified program
@@ -24,6 +26,8 @@ bytes of its string object (`Certificate.groundStringPointer_bytesReadback`). Th
 reading of the object (`Runtime.GroundStaticRead`) is not connected here: the concrete heap
 relation has no byte layout for string objects.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Global
 

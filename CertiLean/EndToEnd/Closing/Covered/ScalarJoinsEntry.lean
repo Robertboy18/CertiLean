@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.JoinsEntry
-import CertiLean.EndToEnd.Closing.Covered.ScalarJoins
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.JoinsEntry
+public import CertiLean.EndToEnd.Closing.Covered.ScalarJoins
 
 /-!
 # The covered claim of a call-free body with scalar field reads before its join points
@@ -38,6 +40,8 @@ import CertiLean.EndToEnd.Closing.Covered.ScalarJoins
 * `Closing.Input.coveredJoinsEntryRefines_of_scalarJoins`: the claim `CoveredJoinsEntryRefines`
   itself for the bodies of `coveredScalarJoinsEntryRefines`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

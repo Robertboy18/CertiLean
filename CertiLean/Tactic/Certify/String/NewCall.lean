@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.StepsTo
-import CertiLean.Contract.String.Extract
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Simulation.Claim.StringData
-import CertiLean.Tactic.Certify.Array.WriteCall
-import CertiLean.Contract.Certify.StringCall
+module
+
+public import CertiLean.Contract.Certify.StringCall
+public import CertiLean.Contract.StepsTo
+public import CertiLean.Contract.String.Extract
+public import CertiLean.Simulation.Claim.StringData
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Tactic.Certify.Array.WriteCall
 
 /-!
 # The calls that make a string
@@ -25,6 +27,8 @@ allocation, at every tie that has the laws of strings (`StringLaws`).
 
 All results hold for every world, state, memory, tie, string and pair of positions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

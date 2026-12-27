@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EmitC.KeyTrie
-import CertiLean.EmitC.NameBytes
+
+module
+
+public import CertiLean.EmitC.KeyTrie
+public import CertiLean.EmitC.NameBytes
 
 /-!
 # Values by name in an index that grows
@@ -18,6 +21,8 @@ value (`NameTable.add`) extends the index and does not build it again.
 
 Both hold for every list, every depth of the index and names with equal last components.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC
 
@@ -39,17 +44,17 @@ private def key : Name → Nat
 
 attribute [local instance high] Utf8.Name.bytesBEq in
 /-- The newest value of a name. -/
-def find (table : NameTable α) (n : Name) : Option α := (table.bucket (key n)).lookup n
+@[no_expose] def find (table : NameTable α) (n : Name) : Option α := (table.bucket (key n)).lookup n
 
 /-- Put a value in front of the older values of its name. -/
-def add (table : NameTable α) (n : Name) (a : α) : NameTable α := table.insert (key n) (n, a)
+@[no_expose] def add (table : NameTable α) (n : Name) (a : α) : NameTable α := table.insert (key n) (n, a)
 
 /-- The depth of an index for `count` values. Fewer than eight values stay in one leaf, where a lookup compares the
 names themselves: the number of a name costs more than these comparisons. -/
 def depthFor (count : Nat) : Nat := if count < 8 then 0 else KeyTrie.depthFor count
 
 /-- The table of a list, with an index of the given depth. A leaf keeps the order of the list. -/
-def ofList (depth : Nat) (entries : List (Name × α)) : NameTable α := KeyTrie.ofList key depth entries
+@[no_expose] def ofList (depth : Nat) (entries : List (Name × α)) : NameTable α := KeyTrie.ofList key depth entries
 
 /-- A value that is added hides the older values of its name and no other value. -/
 theorem find_add (table : NameTable α) (n m : Name) (a : α) :

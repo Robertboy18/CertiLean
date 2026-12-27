@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Record
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Tactic.Certify.Record
+public import CertiLean.Base.Kernel
 
 /-!
 # A two-declaration module whose callee allocates: `wrap` and `wrapOf := wrap x`
@@ -39,6 +41,8 @@ the build unless they compute the recorded declarations, environment answers,
 closure-arity limit and C text. The kernel-checked certificates in
 `CertiLeanExamples.WrapOf.Certificate` are stated over `recording`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.WrapOf
 

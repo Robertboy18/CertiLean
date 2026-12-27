@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Init.Calls
-import CertiLean.Simulation.Main.Entry
+module
+
+public import CertiLean.Simulation.Init.Calls
+public import CertiLean.Simulation.Main.Entry
 
 /-!
 # Execution of the module-initializer prefix
@@ -26,6 +28,8 @@ initializer rather than in `main`: its traces and steps, the resolution of the
 initializer and of the runtime initializer in the final adapted program, and the
 construction of the call resources from the retained external declaration.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.InitializationSimulation
 

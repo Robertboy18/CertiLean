@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Callee
-import CertiLean.Simulation.Concrete.Call.Let
+module
+
+public import CertiLean.Simulation.Concrete.Call.Callee
+public import CertiLean.Simulation.Concrete.Call.Let
 
 /-!
 # The setup of the arguments of a call in a generated function
@@ -15,6 +17,8 @@ An erased argument is `lean_box(0)` in the emitted C: a call before the call tha
 body of a generated function (`CallArgumentsSetups`). Only an erased argument asks for the header
 with `lean_box`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

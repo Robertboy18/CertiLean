@@ -4,18 +4,20 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.Evaluation
-import CertiLean.Tactic.Certify.Verdict.Kept
-import CertiLean.Tactic.Certify.Verdict.Selection
-import CertiLean.Tactic.Certify.Verdict.Instantiation
-import CertiLean.Tactic.Certify.Verdict.Attempts
-import CertiLean.Tactic.Certify.Verdict.Body
-import CertiLean.Tactic.Certify.Verdict.BodyClaim
-import CertiLean.Tactic.Certify.Verdict.JoinCalls
-import CertiLean.Tactic.Certify.Verdict.FragmentClaims
-import CertiLean.Tactic.Certify.Verdict.Totals
-import CertiLean.Tactic.Certify.Verdict.Principal
-import CertiLean.Tactic.Certify.Verdict.Word
+module
+
+public import CertiLean.Tactic.Certify.Verdict.Attempts
+public import CertiLean.Tactic.Certify.Verdict.Body
+public import CertiLean.Tactic.Certify.Verdict.BodyClaim
+public import CertiLean.Tactic.Certify.Verdict.Evaluation
+public import CertiLean.Tactic.Certify.Verdict.FragmentClaims
+public import CertiLean.Tactic.Certify.Verdict.Instantiation
+public import CertiLean.Tactic.Certify.Verdict.JoinCalls
+public import CertiLean.Tactic.Certify.Verdict.Kept
+public import CertiLean.Tactic.Certify.Verdict.Principal
+public import CertiLean.Tactic.Certify.Verdict.Selection
+public import CertiLean.Tactic.Certify.Verdict.Totals
+public import CertiLean.Tactic.Certify.Verdict.Word
 
 /-!
 # The certification decision for one declaration
@@ -223,6 +225,8 @@ of the input cites and the readiness theorem of phase S of the selected body are
 `Tactic.Certify.Verdict.inputClosing` and `Tactic.Certify.Verdict.readyClaim`
 (`Tactic.Certify.Verdict.Ready`).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

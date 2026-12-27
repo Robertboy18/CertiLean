@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.Claim.Roles
+module
+
+public import CertiLeanCertify.Claim.Roles
 
 /-!
 # The claims of certified functions, as certify reports them
@@ -51,6 +53,8 @@ fragment or a route's name:
 
 These functions are text: they prove nothing, and no verdict reads them.
 -/
+
+public meta section
 
 open Lean Elab Meta
 open CertiLean.EndToEnd

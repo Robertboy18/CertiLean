@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Counted.Join
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
-import CertiLean.Simulation.Concrete.Heap.Run
-import CertiLean.Simulation.Concrete.Jump.Bodies
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.Join
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+public import CertiLean.Simulation.Concrete.Heap.Run
+public import CertiLean.Simulation.Concrete.Jump.Bodies
 
 /-!
 # Join bodies of the counted simulations to a return
@@ -42,6 +44,8 @@ simulations of certified callee bodies do (`CalleeBodyReadyWith.countedReturnRec
 They hold for every program, join environment, jump, continuation, headroom, source result and
 lexical root.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

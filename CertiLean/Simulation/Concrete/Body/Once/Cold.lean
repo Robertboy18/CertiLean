@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Once.Mark
-import CertiLean.Simulation.Concrete.Body.Once.ReadLet
+module
+
+public import CertiLean.Simulation.Concrete.Body.Once.Mark
+public import CertiLean.Simulation.Concrete.Body.Once.ReadLet
 
 /-!
 # The cold path of a once cell: the contract of `lean_obj_once_cold`
@@ -155,6 +157,8 @@ The relation of the memory after the walk to the source state after `MarkPersist
 `MarkPersistentRun.memoryRun` and `AllocationStateRelation.coldStores` (`Once/Mark.lean`); it passes
 the stores into the lock word by `AllocationStateRelation.storeReserved`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OnceExecution
 

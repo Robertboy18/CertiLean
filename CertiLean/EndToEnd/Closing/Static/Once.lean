@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Once
+
+module
+
+public import CertiLean.EndToEnd.Closing.Once
 
 /-!
 # The claim of a body that reads ground statics and once cells
@@ -29,6 +32,8 @@ list of header links (`Header.ExternLink`), with no names when the list is empty
   names the context gives only object signatures, under `StaticValues.Placed`;
   `Closing.Input.CalleeEntryReady.staticOnceCellsCallRefines` is its instance with no link.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

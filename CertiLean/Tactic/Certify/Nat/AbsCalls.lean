@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Contract.Nodes
-import CertiLean.Tactic.Certify.Calls.IntArith
-import CertiLean.Contract.Rows.Nat.AbsClosing
+module
+
+public meta import CertiLean.Contract.Nat.Abs
+
+public import CertiLean.Contract.Rows.Nat.AbsClosing
+public import CertiLean.Tactic.Certify.Calls.IntArith
+public import CertiLean.Tactic.Certify.Contract.Nodes
 
 /-!
 # The `Int.natAbs` calls of the contract route
@@ -25,6 +29,8 @@ lowered functions, the slice of the `Int` order of the selection and the slice o
 and `NatAbsNode.targets` gives its call targets at every name whose C function is `lean_nat_abs`
 (`natAbsNames`).
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Calls
 

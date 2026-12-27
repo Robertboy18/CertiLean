@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Counted.Route
+
+module
+
+public import CertiLean.Tactic.Certify.Counted.Route
 
 /-!
 # The functions of the closures in the closed terms of a module
@@ -24,6 +27,8 @@ which module of the counted route has them:
 
 It computes data only and states no theorem.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.RouteClosedTerms
 

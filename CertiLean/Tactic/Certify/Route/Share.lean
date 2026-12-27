@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.SharedFields
-import CertiLean.Tactic.Certify.Route.Mark
+
+module
+
+public import CertiLean.Contract.SharedFields
+public import CertiLean.Tactic.Certify.Route.Mark
 
 /-!
 # Sharing values with other threads under the tie of a counted body
@@ -22,6 +25,8 @@ The result holds for every program and code map, for every tie with `drops` and 
 list of values. It says nothing about a run that shares an object whose count overflowed: `ShareRun`
 has no step there.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

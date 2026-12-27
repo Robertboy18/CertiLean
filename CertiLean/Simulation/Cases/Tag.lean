@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Entry.Exec
+module
+
+public import CertiLean.Simulation.Entry.Exec
 
 /-!
 # Tag reads for case dispatch
@@ -15,6 +17,8 @@ Two lemmas used by the concrete `cases` simulations
 `lowerObjectTagCall` gives the checked lowering of the `lean_obj_tag` call that
 `Direct.emitTag` emits for an object discriminant.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 

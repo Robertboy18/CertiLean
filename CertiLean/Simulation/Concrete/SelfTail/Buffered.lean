@@ -4,7 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Jump.Args
+module
+
+public import CertiLean.Simulation.Concrete.Jump.Args
+
+import all CertiLean.Simulation.Block.Locals
+import all CertiLean.Simulation.Concrete.Jump.Erased
 
 /-!
 # Concrete buffered self tail calls: the temporaries
@@ -38,6 +43,8 @@ every program:
   the emitted copy pass (`BufferedTemporaries` gives the temporaries it reads), reach the source
   state that binds the copied parameters (`bufferedParameters`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 
@@ -314,7 +321,7 @@ block, which preserves the state relation without a source write (the argument a
 its value), keeps every lexical read (the temporary's block differs from every source local's
 block), and leaves the temporary readable with the argument's value.
 -/
-noncomputable def AllocationCapturedLocalRead.bufferedDeclaration
+@[no_expose] noncomputable def AllocationCapturedLocalRead.bufferedDeclaration
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -659,7 +666,7 @@ noncomputable def ofDistinctBlockAssignment
                 different assignment before) }
 
 /-- A lowering step that keeps the temporary's binding keeps the temporary's read. -/
-def rebaseLoweringState
+@[no_expose] def rebaseLoweringState
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {loweringState finalLoweringState : ToClight.State}

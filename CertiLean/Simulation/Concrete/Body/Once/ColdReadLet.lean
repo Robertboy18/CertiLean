@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Once.ColdRun
-import CertiLean.Simulation.Concrete.Call.Warm
+module
+
+public import CertiLean.Simulation.Concrete.Body.Once.ColdRun
+public import CertiLean.Simulation.Concrete.Call.Warm
 
 /-!
 # The once read of a cold or warm cell: `x = once(&c, &c_once, _init_c);`
@@ -51,6 +53,8 @@ The initializer's refinement (`initRefines`: the call of `_init_c` refines, at e
 a run that leaves the state unchanged and returns the stored value) and its silence
 (`InitSilent`) are premises: no route proves them for the `_init_c` of a closed term yet.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

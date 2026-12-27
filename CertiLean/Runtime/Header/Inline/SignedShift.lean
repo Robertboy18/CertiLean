@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.SignedBitwise
+module
+
+public import CertiLean.Runtime.Header.Inline.SignedBitwise
 
 /-!
 # The Clight of the shifts of the signed integer types of `lean.h`
@@ -39,6 +41,8 @@ whose bodies take `sizeof(ptrdiff_t) * 8` and `sizeof(size_t) * 8`, an expressio
 they are the bodies of `Runtime.Header.Inline.SizeShift`, which the header checker
 `Runtime.Header.Inline.evalExpr?` evaluates at the `sizeof` of the composite environment.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SignedHeaderClight
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Leaf
-import CertiLean.Simulation.Root
-import CertiLean.Simulation.Entry.Params
+module
+
+public import CertiLean.Simulation.Concrete.Leaf
+public import CertiLean.Simulation.Entry.Params
+public import CertiLean.Simulation.Root
 
 /-!
 # Concrete root assembly
@@ -15,6 +17,8 @@ Entering a generated function on the concrete model: declaration-free lowering, 
 root invariant and relation, root assembly, and the closed bodies whose only
 statement is a `return`.
 -/
+
+@[expose] public section
 
 /-!
 ## Declaration-free lowering

@@ -4,11 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.LoopParameters
-import CertiLeanExamples.FlipLoop.Certificate
-import CertiLean.Simulation.Concrete.SelfTail.Let
-import CertiLean.EndToEnd.Target
-import CertiLean.Simulation.Concrete.Body.SelfTailCheck
+module
+
+import all Lean.Compiler.LCNF.Types
+import all CertiLeanExamples.FlipLoop.Certificate
+import all CertiLeanExamples.LoopParameters
+public import CertiLeanExamples.LoopParameters
+public import CertiLeanExamples.FlipLoop.Certificate
+public import CertiLean.Simulation.Concrete.SelfTail.Let
+public import CertiLean.EndToEnd.Target
+public import CertiLean.Simulation.Concrete.Body.SelfTailCheck
 
 /-!
 # The emitted placement of `flipLoop` and its self tail call
@@ -29,6 +34,8 @@ cases b : UInt8
   temporaries. `SelfTailSite.ofCheck` builds it from `selfTailCheck`, which the kernel decides.
 * `programEnvironment` is the complete-program environment of the generated function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FlipLoop
 

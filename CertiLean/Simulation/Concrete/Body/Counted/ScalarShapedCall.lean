@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.Counted.ScalarShaped
-import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
-import CertiLean.Simulation.Concrete.Heap.StaticsCall
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Counted.ScalarShaped
+public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
+public import CertiLean.Simulation.Concrete.Heap.StaticsCall
 
 /-!
 # Calls of counted bodies with object `cases` and scalar field reads
@@ -32,6 +35,8 @@ whose memory relates the scalar and `size_t` areas of every constructor object o
 
 It holds for every program, generated callee, shape context and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
 
 /-!
 # Counted bodies at the zero floor
@@ -32,6 +34,8 @@ The runs of a body with nonpersistent increments from callers whose memory has t
   are not void (`nonvoidEntries`): the counts of the caller's memory reach the callee's entry and
   `CountsReady 0` holds again after the return.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

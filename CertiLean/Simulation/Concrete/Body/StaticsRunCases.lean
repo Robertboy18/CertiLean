@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.RunCases
-import CertiLean.Simulation.Concrete.Body.StaticsRun
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.RunCases
+public import CertiLean.Simulation.Concrete.Body.StaticsRun
 
 /-!
 # Run bodies after object `cases` beside statics and once cells
@@ -29,6 +32,8 @@ body the check accepts:
 
 Every program, function, table of statics and list of once targets.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

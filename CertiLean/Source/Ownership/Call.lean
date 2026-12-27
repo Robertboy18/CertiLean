@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Jump
+module
+
+public import CertiLean.Source.Ownership.Jump
 
 /-!
 # One accepted call step under the callee's ownership contract
@@ -38,6 +40,8 @@ every argument list.
   arguments, the counted call has an outcome and `Tracks` holds after it for the state with which
   the checker continues.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

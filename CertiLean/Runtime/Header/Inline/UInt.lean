@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Lowering.Scalar
+module
+
+public import CertiLean.Runtime.Lowering.Scalar
 
 /-!
 # The Clight of the unsigned-integer functions of `lean.h`
@@ -49,6 +51,8 @@ the temporary `temporary` of the type of the conditional, assigns it in the two 
 `if` and returns it (`div`, `mod`): this transcription of the `SimplExpr` translation of
 `Econdition` is trusted, as are the other transcriptions of `lean.h` into Clight.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.UIntHeaderClight
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Nat.ArithRun
+module
+
+public import CertiLean.Contract.Rows.Nat.ArithRun
 
 /-!
 # The calls of a selection of the Nat arithmetic of `lean.h` on the contract route
@@ -30,6 +32,8 @@ of such a selection, for every list of kinds:
   `clightCallRunAt` at `Slice.returnsApply` for each kind, joined by `callsRefineAt_selectedMap`.
 * `callsRefineAt_selected`: the same under the route invariant alone (`other` is `True`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatArithRun
 

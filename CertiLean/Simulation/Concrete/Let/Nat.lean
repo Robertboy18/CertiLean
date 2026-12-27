@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Inline
-import CertiLean.Simulation.Concrete.Lexical
-import CertiLean.Simulation.Let.Nat
+module
+
+public import CertiLean.Simulation.Concrete.Inline
+public import CertiLean.Simulation.Concrete.Lexical
+public import CertiLean.Simulation.Let.Nat
+
+import all CertiLean.Simulation.Locals.Declared
 
 /-!
 # Concrete small naturals
@@ -14,6 +18,8 @@ import CertiLean.Simulation.Let.Nat
 The source-stage `lean_unsigned_to_nat` assignment, the exact execution of a small
 natural literal, and the recursive entry after it.
 -/
+
+@[expose] public section
 
 /-!
 ## World-indexed source-stage natural assignments
@@ -532,7 +538,7 @@ namespace TaggedLocalAssignment
 After the assignment, the newly bound tagged `value` is readable through the generated Clight
 local of `destination`.
 -/
-noncomputable def capturedRead
+@[no_expose] noncomputable def capturedRead
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}

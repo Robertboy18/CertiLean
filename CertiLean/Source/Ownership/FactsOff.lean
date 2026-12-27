@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.ForgetCell
-import CertiLean.Source.Ownership.RenameLaws
+
+module
+
+public import CertiLean.Source.Ownership.ForgetCell
+public import CertiLean.Source.Ownership.RenameLaws
 
 /-!
 # No record claims a fact about the reused cell
@@ -24,6 +27,8 @@ across the stores of the fast arm of a reuse switch. This module proves, for eve
   other than `cell`;
 * `Tracks.factsOff_slow`: `FactsOff` at the checker state after the allocation of the slow arm.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

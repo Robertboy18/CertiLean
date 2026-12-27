@@ -3,7 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Int.OfNatCounted
+
+module
+
+public import CertiLean.Contract.Rows.Int.OfNatCounted
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract routes with count steps and `Int.ofNat`
@@ -23,6 +30,8 @@ import CertiLean.Contract.Rows.Int.OfNatCounted
 It holds for every program with the slice of `lean_nat_to_int` when `Int.ofNat` is selected,
 every entry world and entry heap.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Reads
-import CertiLean.Simulation.Relation
-import CertiLean.Simulation.Lexical.Spine
+module
+
+public import CertiLean.Simulation.Concrete.Reads
+public import CertiLean.Simulation.Lexical.Spine
+public import CertiLean.Simulation.Relation
 
 /-!
 # Concrete lexical layer
@@ -15,6 +17,8 @@ Lexical entries of the concrete proof, the joins selected at runtime, return and
 scalar-boxing readiness of lexical joins, the function-result relation, and the
 source typing of world-indexed states.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated function-result relation

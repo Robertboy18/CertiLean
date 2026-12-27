@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.Ground
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Ground
 
 /-!
 # The stored values of the tables of statics and once cells
@@ -19,6 +22,8 @@ values and proves where they come from:
   cells, with `StaticValues.storedWithCells_of_static`, `StaticValues.storedWithCells_of_cell` and
   `StaticValues.exists_mem_of_storedWithCells`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

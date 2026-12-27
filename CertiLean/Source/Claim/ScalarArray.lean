@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ExactCall
-import CertiLean.CompCert.V318.Concrete.Memory.Basic
+
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Basic
+public import CertiLean.Source.Claim.ExactCall
 
 /-!
 # Reading scalar arrays
@@ -11,6 +14,8 @@ A scalar array stores bytes and counts elements. The byte and binary64 instances
 use the same size and indexed read steps. A size and an index are either a tagged
 natural or an unsigned machine word. Only the bound proof is erased.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

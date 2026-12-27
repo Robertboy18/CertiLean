@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.Simulation.Concrete.SelfTail.Bind
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground
+public import CertiLean.Simulation.Concrete.SelfTail.Bind
 
 /-!
 # Runs of read-and-return bodies over the ground statics
@@ -34,6 +37,9 @@ and returns it, this module proves the run:
   and `GroundCallRefinesFrom.groundReturnAt_cases` (a cases body of `casesReturn?`) are its
   instances.
 -/
+
+@[expose] public section
+
 namespace CertiLean.EndToEnd
 
 open Lean

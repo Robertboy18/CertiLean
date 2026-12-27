@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ObjTagFacts
-import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
-import CertiLean.Simulation.Concrete.Closure.OwnedBody
-import CertiLean.Simulation.Concrete.Closure.Projection
-import CertiLean.Simulation.Concrete.Closure.RefCountWith
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ObjTagFacts
+public import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
+public import CertiLean.Simulation.Concrete.Closure.OwnedBody
+public import CertiLean.Simulation.Concrete.Closure.Projection
+public import CertiLean.Simulation.Concrete.Closure.RefCountWith
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # A big number held across object `cases` in front of the closure application that consumes it
@@ -36,6 +41,8 @@ the shape of the splitters of `match n, l with | 0, _ | _ + 1, [] | n + 1, _ :: 
 
 All results hold for every program, runtime, module, primitives, code map and certificate.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

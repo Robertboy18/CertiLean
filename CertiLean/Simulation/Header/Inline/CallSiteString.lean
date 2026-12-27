@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Claim.StringData
-import CertiLean.Simulation.Header.Inline.CallSiteRelease
+module
+
+public import CertiLean.Simulation.Claim.StringData
+public import CertiLean.Simulation.Header.Inline.CallSiteRelease
 
 /-!
 # The calls of `lean_mk_string_unchecked` and `lean_string_data` as owned-call steps
@@ -47,6 +49,8 @@ right after the call, or about the machine code of `lean_mk_string_unchecked` or
 `CertiLean/Simulation/Concrete/Layers/StringAllocation.lean`) and the `lean_string_data`
 model layer (`StringDataRuntimeLayer.Call`, `CertiLean/Simulation/Claim/StringData.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.StringRuntimeLayer
 

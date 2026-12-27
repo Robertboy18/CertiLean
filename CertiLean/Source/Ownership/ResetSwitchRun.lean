@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.DecrementRefinement
-import CertiLean.Source.Ownership.ReuseRun
+module
+
+public import CertiLean.Runtime.DecrementRefinement
+public import CertiLean.Source.Ownership.ReuseRun
 
 /-!
 # Runs of the `isShared` switch in every refining model
@@ -27,6 +29,8 @@ step of the arms.
 Every primitive set after `Primitives.withConcreteReferenceEffects` refines its decrements
 (`withConcreteReferenceEffects_refines`), so these runs cover the counted model as well.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

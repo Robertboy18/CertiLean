@@ -26,6 +26,9 @@ negation. The others compute with `partial` or opaque definitions, for which Lea
 equation, so we know of no proof. The results list all of them with the reason. We found fourteen of
 them only after a first run, when we looked at the goals that it did not prove.
 
+The [Lean 4.37 JSON experiment](lean-4.37-json/README.md) tries eight of the controls
+with patched Lean sources. Its results are separate from the benchmark on stock Lean.
+
 ## How a goal is measured
 
 Each goal runs in a Lean process of its own. A public goal stays in its source file, where
@@ -36,8 +39,11 @@ own with Lean's default options.
 A goal is proved when Lean's kernel accepts the proof as a theorem and its axioms are among
 `propext`, `Classical.choice` and `Quot.sound`. For `native_decide` and `certified_decide +native`, exactly one extra axiom is required.
 It must be new in that run and state that the goal’s decision is true or that the run’s
-program exits with the recorded success status, respectively. The saved measurements
-predate this freshness and type check. Use a fresh output directory to repeat them. A run is stopped after 600 s of CPU time or 2,400 s of wall time. It has 16 GiB of memory. When
+program exits with the recorded success status, respectively. The [paired trial](native/paired.md) checks this condition. The historical full-corpus
+JSON files predate that check. The current `run.py check` rejects those native rows and
+reports any results measured on different code. Use a fresh output directory to repeat them.
+
+A run is stopped after 600 s of CPU time or 2,400 s of wall time. It has 16 GiB of memory. When
 it reaches that, the goal runs again with 36 GiB. Four goals have 36 GiB from the start (`memory` in
 [`goals.json`](native/goals.json)).
 
@@ -68,7 +74,7 @@ A run that the results file already has is kept, so an interrupted measurement c
 stopped. `--force` repeats runs, `--only TEXT` takes the goals with `TEXT` in their name, `--first N`
 takes the first `N` of the order, and `--jobs` sets how many run at once, at most four. With
 `--out DIR` the results files and `results.md` are in `DIR`, so your runs do not replace ours.
-`certified_decide +native` needs the package [`Asm`](../../Asm), built in the same checkout.
+`certified_decide +native` needs the package [`Asm`](../../packages/Asm), built in the same checkout.
 
 Lean processes start in `systemd` scopes with these limits, and only while the machine has 400 GB of
 free memory and 15% of idle CPU. `AUDIT_SLICE` can name a slice for them. On a cluster use `--plain`. The scheduler then limits the memory,

@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.ArrayPersistent.Sequence
+
+module
+
+public import CertiLean.Tactic.Certify.ArrayPersistent.Sequence
 
 /-! # Replicating a boxed scalar for a direct reader -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Replicated
 

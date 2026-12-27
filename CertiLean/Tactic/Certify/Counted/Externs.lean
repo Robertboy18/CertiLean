@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.ContractModule.Profile
-import CertiLean.Tactic.Certify.Counted.Index
-import CertiLean.Tactic.Certify.Module
-import CertiLean.Tactic.Certify.Route.Claim
-import CertiLean.Tactic.Certify.Verdict.Steps
+
+module
+
+public meta import CertiLean.Tactic.Certify.Counted.Index
+
+public import CertiLean.Tactic.Certify.ContractModule.Profile
+public import CertiLean.Tactic.Certify.Counted.Index
+public import CertiLean.Tactic.Certify.Module
+public import CertiLean.Tactic.Certify.Route.Claim
+public import CertiLean.Tactic.Certify.Verdict.Steps
 
 /-!
 # The calls of the tables of standard externs, for the driver of the counted route
@@ -25,6 +30,8 @@ A module on the counted route may call the operations of the tables of standard 
   reuses it when two claims about one program need different sets of operations.
 -/
 
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- The definitions in a program are independent of the caller's memory
@@ -38,6 +45,10 @@ theorem TablesDefined.restrict {need : RouteConfig} {program : CheckedProgram}
   ⟨checked.nodup, checked.arrays, checked.nats, checked.exacts, checked.runtimeCalls, missing⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime
+
+end
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CountedRoute
 

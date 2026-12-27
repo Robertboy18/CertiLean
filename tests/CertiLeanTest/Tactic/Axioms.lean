@@ -130,16 +130,23 @@ run_cmd Lean.Elab.Command.liftCoreM do
     unless (← Axioms.offenders order.toArray Axioms.defaultAllowed).map (·.1) == order.toArray do
       throwError "missed one of {order}"
 
--- A constant of this file with the same name in two environments has two answers.
+-- File-local declarations must be audited again after restoring the environment.
+-- Exercise both a fresh name and one that has only compiler data in an import.
 run_cmd Lean.Elab.Command.liftCoreM do
   let saved ← Lean.getEnv
-  let name := `CertiLean.Tactic.AxiomsTests.twice
+  let some other := saved.header.moduleData.findSome? (fun m =>
+      m.extraConstNames.find? fun n => !saved.contains n && (saved.getModuleIdxFor? n).isSome)
+    | throwError "expected an imported compiler name without a kernel declaration"
   let zero := (Lean.mkNatLit 0, #[])
-  for (value, axioms) in [zero, (Lean.mkConst ``AxiomCycles.extra, #[``AxiomCycles.extra]), zero] do
-    Lean.addDecl <| .defnDecl {
-      name, levelParams := [], type := Lean.mkConst ``Nat, value, hints := .abbrev, safety := .safe }
-    let found ← Axioms.of name
-    unless found == axioms do throwError "incorrect axioms of {name}: {found} in place of {axioms}"
-    Lean.setEnv saved
+  let extra := (Lean.mkConst ``AxiomCycles.extra, #[``AxiomCycles.extra])
+  for name in [`CertiLean.Tactic.AxiomsTests.twice, other] do
+    for (value, axioms) in [zero, extra, zero] do
+      Lean.addDecl <| .defnDecl {
+        name, levelParams := [], type := Lean.mkConst ``Nat, value, hints := .abbrev, safety := .safe }
+      let ok ← Axioms.standardOnly #[name]
+      let found ← Axioms.of name
+      unless found == axioms && ok == axioms.isEmpty do
+        throwError "incorrect audit of {name} (accepted {ok}, found {found}, expected {axioms})"
+      Lean.setEnv saved
 
 end CertiLean.Tactic.AxiomsTests

@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Runtime.Header.OfNat
+
+module
+
+public import CertiLean.Runtime.Header.OfNat
 
 /-!
 # Heap branch of the unsigned conversions
@@ -9,6 +12,8 @@ import CertiLean.Runtime.Header.OfNat
 The header tests the argument, calls the big-number helper, casts its result
 to the conditional expression's type and then to the unsigned return type.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OfNatClight
 

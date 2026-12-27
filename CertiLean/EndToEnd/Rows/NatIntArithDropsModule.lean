@@ -3,8 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Rows.DropsInitial
-import CertiLean.Contract.Rows.Nat.IntArithTables
+
+module
+
+public import CertiLean.Contract.Rows.Nat.IntArithTables
+public import CertiLean.EndToEnd.Rows.DropsInitial
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract module route with checked drops, the Nat and the `Int` arithmetic
@@ -44,6 +51,8 @@ ground statics.
 
 Every result holds for every program and every module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

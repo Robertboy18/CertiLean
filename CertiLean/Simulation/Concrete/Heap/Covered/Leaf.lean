@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Prim
-import CertiLean.Simulation.Contract.OwnedBigRun
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Prim
+public import CertiLean.Simulation.Contract.OwnedBigRun
 
 /-!
 # Covered steps with big-number leaves
@@ -64,6 +66,8 @@ The call `let` at `LeafCovered` is `LocatedEntryRelation.coveredKindCallLetRecur
 `LeafCovered`, by definition. Not proved here: the switch of `CoveredFact` to
 `State.LeafCascade`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
 
 /-!
 # The check of a closure application
@@ -16,6 +19,8 @@ alone, for every program, when the runtime header declares `lean_apply_n` at eve
 * `checkApply_sound`: hence such a `let`, followed by a certified body, is certified by the node
   `BodyReadyWith.apply` of the body validator (`Body/Validate.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

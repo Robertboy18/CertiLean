@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.CodePointers
-import CertiLean.Contract.Counted.Run
-import CertiLean.Contract.Route.ProjectionType
-import CertiLean.Contract.Route.Steps
-import CertiLean.Simulation.Concrete.Closure.ApplyNode
+
+module
+
+public import CertiLean.Contract.CodePointers
+public import CertiLean.Contract.Counted.Run
+public import CertiLean.Contract.Route.ProjectionType
+public import CertiLean.Contract.Route.Steps
+public import CertiLean.Simulation.Concrete.Closure.ApplyNode
 
 /-!
 # The steps of the counted route at the nodes that build and apply closures
@@ -34,6 +37,8 @@ more arguments has no source run there, so a claim over them is silent on such a
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

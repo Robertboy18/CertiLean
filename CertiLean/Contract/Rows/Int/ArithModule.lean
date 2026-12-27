@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Int.ArithClosing
-import CertiLean.Contract.Rows.Nat.ArithModule
+module
+
+public import CertiLean.Contract.Rows.Int.ArithClosing
+public import CertiLean.Contract.Rows.Nat.ArithModule
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract module route with the `Int` arithmetic of `lean.h`
@@ -33,6 +39,8 @@ one declaration. This file joins them, for every module and every selection of k
   (`ContractModuleCallRefinesOver (IntArithRun.extend base)`); `intArithModuleCallRefines_linked`
   is it at `dispatcher`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

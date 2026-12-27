@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Call.Run
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Call.Run
 
 /-!
 # Call-free counted callees as a counted module
@@ -15,6 +17,8 @@ a counted module (`CountedModule`) at the signatures of the callees (`CountedCal
 (`CountedCallRunReady.ofCountedRunReady`). The results on `CountedModule`
 (`Heap/ModuleBoundary.lean`) therefore hold of `CountedCallees` at these signatures.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

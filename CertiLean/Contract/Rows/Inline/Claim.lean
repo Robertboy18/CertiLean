@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Assemble
-import CertiLean.Contract.Certify.ArrayCall
-import CertiLean.Tactic.Certify.Table.Closing
-import CertiLean.Contract.Rows.Inline.Callees
+module
+
+public import CertiLean.Contract.Certify.ArrayCall
+public import CertiLean.Contract.Rows.Inline.Callees
+public import CertiLean.Program.Assemble
+public import CertiLean.Tactic.Certify.Table.Closing
 
 /-!
 # The claim of an extern whose C function is `static inline` in `lean.h`
@@ -34,6 +36,8 @@ such a body implements the extern:
 The claim is compiler IR → C refinement: the C call has a run with the result of the source step. The rows are
 registered by the attributes of `CertiLean.Tactic.Header.Inline.Row`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

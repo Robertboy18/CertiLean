@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.InitMem
-import CertiLean.Simulation.Concrete.State
+module
+
+public import CertiLean.CompCert.V318.Concrete.InitMem
+public import CertiLean.Simulation.Concrete.State
 
 /-!
 # No counted constructor object at the initial memory
@@ -33,6 +35,8 @@ a source state related to the initial memory is uncounted, with persistent stora
 * `AllocationStateRelation.payload_ne_constructor_of_initialMemory`: a source state related to the
   initial memory holds no counted constructor object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Global
 

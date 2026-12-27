@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.DecRefClight1
-import CertiLean.Simulation.Concrete.Data.RefCount
-import CertiLean.Simulation.Concrete.Main.Inline
+module
+
+public import CertiLean.Runtime.Header.DecRefClight1
+public import CertiLean.Simulation.Concrete.Data.RefCount
+public import CertiLean.Simulation.Concrete.Main.Inline
 
 /-!
 # The Clight1 count helpers on the concrete model
@@ -32,6 +34,8 @@ count is 0, a persistent object: both calls of `lean_internal_get_rc` return 0, 
 `count > 1` and the `count != 0` tests fail and the call returns; its final memory preserves
 every block of the memory it was entered from.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.DecRef
 

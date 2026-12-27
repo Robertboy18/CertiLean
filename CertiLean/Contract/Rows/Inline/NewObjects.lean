@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Allocate
-import CertiLean.Contract.Rows.Inline.ColdTests
+module
+
+public import CertiLean.Contract.Allocate
+public import CertiLean.Contract.Rows.Inline.ColdTests
 
 /-!
 # The functions of `lean.h` that make objects
@@ -30,6 +32,8 @@ them (`headerWord_allocated`). `allocSmall_returned` is about the sizes up to 10
 about the branch that calls `mi_malloc`. CompCert does not define `__GNUC__`, so the checked
 operations are those of the `#else` branches.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

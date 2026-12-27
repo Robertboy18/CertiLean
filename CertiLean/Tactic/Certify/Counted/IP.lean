@@ -1,14 +1,19 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.IP.Closing
-import CertiLean.Tactic.Certify.Fresh.Foreign
+
+module
+
+public import CertiLean.Tactic.Certify.Fresh.Foreign
+public import CertiLean.Tactic.Certify.IP.Closing
 
 /-! # Counted calls of the IPv4 and IPv6 conversions
 
 A conversion reads its argument and returns the object of `Contract.IP.answer`. Every outcome that the contract
 admits refines the source step (`ForeignCalls.eachOf`), so the runtime chooses the blocks and the buffers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.CountedIP
 

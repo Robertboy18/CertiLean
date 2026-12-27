@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.SameCalls
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.SameCalls
 
 /-!
 # Worlds of certified functions
@@ -41,6 +44,8 @@ member assumes that the closed terms of all functions of the world are in place 
 (`World.Tables`). The code map gives every function that a member may partially apply its C function
 (`CodePointers`). All results are for every program and every set of functions (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

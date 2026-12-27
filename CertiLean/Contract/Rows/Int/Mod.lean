@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Int.Emod
+module
+
+public import CertiLean.Contract.Rows.Int.Emod
 
 /-!
 # `lean_int_mod` on small `Int`s: its word arithmetic
@@ -31,6 +33,8 @@ It is the fast path of `lean_int_emod` without the correction, so it reuses that
 The header row of `lean_int_mod`, with those of the other three division functions of lean.h, is
 `computes_intDivision_small` (`Contract.Rows.Int.Division`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntArith
 

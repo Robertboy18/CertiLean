@@ -4,15 +4,19 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Exact.Counts
-import CertiLean.Contract.Panic
-import CertiLean.Contract.ThunkGet
+module
+
+public import CertiLean.Contract.Exact.Counts
+public import CertiLean.Contract.Panic
+public import CertiLean.Contract.ThunkGet
 
 /-!
 # The contracts of panics and thunks have one outcome
 
 `lean_panic_fn` and `lean_thunk_get_own`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

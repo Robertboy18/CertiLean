@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Certify
+module
+
+public import CertiLean.Tactic.Certify.Certify
 
 /-!
 # The blockers of the module route, for `certify --blockers`
@@ -65,6 +67,8 @@ every alternative of a `cases` block. The functions of the header table are appr
 rows and the narrow conversions (`headerRowFunctions`), without the evaluation of the C file that
 `Calls.lineHeaders` reads.
 -/
+
+public meta section
 
 namespace CertiLeanCertify.Blockers
 

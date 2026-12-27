@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Parameters
+module
+
+public import CertiLean.ToClight.Parameters
 
 /-!
 # Lowering one function body
@@ -12,6 +14,8 @@ import CertiLean.ToClight.Parameters
 The parameter list and body are lowered in the same state. The enclosing translation unit
 threads the resulting string table through subsequent definitions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

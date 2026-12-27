@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Claim.Retained.Binding
+
+module
+
+public import CertiLean.EndToEnd.Claim.Retained.Binding
 
 /-!
 # Source runs of bodies that return a projection of an argument
@@ -19,6 +22,8 @@ in `state`, and `bindParams` binds `params` to `args` in `Model.enter state` wit
 `entry`, then `code` has a run from `entry` under `model primitives` with no joins that returns a
 value representing `b` (`Represent.image encoding`) in `Model.leave state bodyState`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 
@@ -124,7 +129,7 @@ private theorem follow_exec {primitives : Primitives} {state entry : State}
 termination_by code
 
 /-- Compute the returned image by starting from a bound parameter. -/
-def retainedResult? (params : List (Param .impure)) (images : List Image) :=
+@[no_expose] def retainedResult? (params : List (Param .impure)) (images : List Image) :=
   follow fun x => do images[← parameterSlot x params]?
 
 /-- A successful equation on input images proves source termination and result

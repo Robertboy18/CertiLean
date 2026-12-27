@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ByteTagReturns
-import CertiLean.EndToEnd.Evaluation.Assembly
-import CertiLean.Program.Certificate.FunctionMember
+module
+
+public import CertiLean.EndToEnd.ByteTagReturns
+public import CertiLean.EndToEnd.Evaluation.Assembly
+public import CertiLean.Program.Certificate.FunctionMember
 
 /-! # Byte-index callers selected from an evaluated recording
 
@@ -21,6 +23,8 @@ encoding of any value. `Prepared` bundles a recording whose first requested name
 evaluation and link with the `lp64OriginalImmediate` configuration, and the candidate;
 `Prepared.entryReturns` restates the return claim for it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ByteIndex
 

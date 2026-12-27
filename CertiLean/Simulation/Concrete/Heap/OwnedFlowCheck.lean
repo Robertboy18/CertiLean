@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.LeafCheck
-import CertiLean.Simulation.Concrete.Heap.OwnedFlow
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.LeafCheck
+public import CertiLean.Simulation.Concrete.Heap.OwnedFlow
 
 /-!
 # The check of the owned locals along the code
@@ -25,6 +27,8 @@ import CertiLean.Simulation.Concrete.Heap.OwnedFlow
   signature, fuel, list of owned locals and code; `OwnedFlow.Holds.of_check` gives `Holds` at a
   state with the covered fact and room for that headroom.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

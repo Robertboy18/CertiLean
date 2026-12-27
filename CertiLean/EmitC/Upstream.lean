@@ -4,567 +4,68 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Compiler.LCNF.EmitC
-import Lean.Elab.Command
-import CertiLean.EmitC.NameBytes
+module
+
+public import CertiLean.EmitC.Envelope
+public import CertiLean.EmitC.Upstream.Actions
+public import CertiLean.Program.Pipeline
+public import Lean.Elab.Command
+
+import all CertiLean.EmitC.Upstream.Actions
+import all CertiLean.EmitC.Upstream.Pinned
+import all Lean.Compiler.LCNF.EmitC
 
 /-!
 # Pinned access to Lean's emitter
 
-Lean 4.37 exports `emitCForDecls` but keeps its emitter state and stage actions
-private. This module names those private stages through pinned aliases, restates
-the public entry point through them, and gives the deterministic header and footer
-text that surrounds the emitted declarations.
+Lean 4.37 exports `emitCForDecls` but keeps the stages private. Unfolding the package of
+pinned stages here checks the reconstructed actions and their composition by reflexivity.
+The recorded run and verified stage trace use the same composition.
 -/
 
-/-!
-## Deterministic text surrounding Lean's emitted C declarations
-
-The pinned emitter's file header depends only on the requested module name and
-the import array in the environment used by the emitter. The file footer is
-fixed. This module gives transparent text specifications for those two stages.
-
-Initialization functions and the optional executable `main` occur between the
-verified function section and this footer and are modeled separately.
--/
-
-namespace CertiLean.EmitC.Envelope
-
-open Lean
-
-/-- The concatenation of the lines, each followed by a newline. -/
-def renderLines : List String → String
-  | [] =>
-      ""
-  | line :: lines =>
-      line ++ "\n" ++ renderLines lines
-
-section ByteComparisons
-
-attribute [local instance high] Utf8.Name.bytesToString Utf8.Import.bytesToString
-
-/-- The import list of the file header: each import rendered with `toString` (by `Utf8.Import.bytesToString`, Lean's
-text of the import with the comparisons of its escape flag by UTF-8 bytes) and preceded by one space. -/
-def renderImports (imports : Array Import) : String :=
-  String.join <|
-    imports.toList.map fun imported =>
-      " " ++ toString imported
-
-/-- The pinned emitter's file header text for module `moduleName` and imports `imports`: the module and import
-comments (the module name printed by `Utf8.Name.bytesToString`, Lean's text of the name with the comparisons of its
-escape flag by UTF-8 bytes), the `lean/lean.h` include, the warning pragmas and the opening `extern "C"` block. -/
-def fileHeaderText
-    (moduleName : Name)
-    (imports : Array Import) : String :=
-  renderLines [
-    "// Lean compiler output",
-    s!"// Module: {moduleName}"
-  ] ++
-  "// Imports:" ++ renderImports imports ++ "\n" ++
-  renderLines [
-    "#include <lean/lean.h>",
-    "#if defined(__clang__)",
-    "#pragma clang diagnostic ignored \"-Wunused-parameter\"",
-    "#pragma clang diagnostic ignored \"-Wunused-label\"",
-    "#elif defined(__GNUC__) && !defined(__CLANG__)",
-    "#pragma GCC diagnostic ignored \"-Wunused-parameter\"",
-    "#pragma GCC diagnostic ignored \"-Wunused-label\"",
-    "#pragma GCC diagnostic ignored \"-Wunused-but-set-variable\"",
-    "#endif",
-    "#ifdef __cplusplus",
-    "extern \"C\" {",
-    "#endif"
-  ]
-
-/-- The generated header includes the pinned runtime before any declaration in the function section. -/
-theorem fileHeaderText_runtimeInclude (moduleName : Name) (imports : Array Import) :
-    ∃ before after, fileHeaderText moduleName imports = before ++ "#include <lean/lean.h>\n" ++ after := by
-  have included (preamble : String) (lines : List String) :
-      ∃ before after, preamble ++ renderLines ("#include <lean/lean.h>" :: lines) =
-        before ++ "#include <lean/lean.h>\n" ++ after := by
-    exact ⟨preamble, renderLines lines, by simp [renderLines, String.append_assoc]⟩
-  unfold fileHeaderText
-  simpa only [String.append_assoc] using included
-    (renderLines ["// Lean compiler output", s!"// Module: {moduleName}"] ++
-      "// Imports:" ++ renderImports imports ++ "\n") _
-
-end ByteComparisons
-
-/-- The fixed file footer text of the pinned emitter, which closes the `extern "C"` block under `__cplusplus`. -/
-def fileFooterText : String :=
-  renderLines [
-    "#ifdef __cplusplus",
-    "}",
-    "#endif"
-  ]
-
-end CertiLean.EmitC.Envelope
-
-/-!
-## Pinned access to Lean's internal C-emission stages
-
-Lean 4.37.0 exports `emitCForDecls`, but its emitter context, state, and stage
-actions are private to `Lean.Compiler.LCNF.EmitC`. The declarations still occur
-in the kernel environment because the public entry point refers to them.
-
-The command below creates ordinary, kernel-checked aliases to the exact private
-constants of the pinned Lean revision. Missing or renamed
-upstream declarations make this module fail to elaborate. No axiom or unsafe
-definition is introduced.
--/
+public section
 
 namespace CertiLean.EmitC.UpstreamBridge
-
-open Lean
-open Lean.Elab.Command
-
-syntax "expose_pinned_emitc_stages" : command
-
-elab_rules : command
-  | `(expose_pinned_emitc_stages) => do
-      let aliases : Array (Name × Name) := #[
-        (`Lean.Compiler.LCNF.Context,
-          `CertiLean.EmitC.UpstreamBridge.Context),
-        (`Lean.Compiler.LCNF.Context.mk,
-          `CertiLean.EmitC.UpstreamBridge.Context.mk),
-        (`Lean.Compiler.LCNF.State,
-          `CertiLean.EmitC.UpstreamBridge.State),
-        (`Lean.Compiler.LCNF.State.mk,
-          `CertiLean.EmitC.UpstreamBridge.State.mk),
-        (`Lean.Compiler.LCNF.State.buf,
-          `CertiLean.EmitC.UpstreamBridge.State.buf),
-        (`Lean.Compiler.LCNF.leanMainFn,
-          `CertiLean.EmitC.UpstreamBridge.leanMainFn),
-        (`Lean.Compiler.LCNF.getModName,
-          `CertiLean.EmitC.UpstreamBridge.getModName),
-        (`Lean.Compiler.LCNF.getModInitFn,
-          `CertiLean.EmitC.UpstreamBridge.getModInitFn),
-        (`Lean.Compiler.LCNF.getLocalDecls,
-          `CertiLean.EmitC.UpstreamBridge.getLocalDecls),
-        (`Lean.Compiler.LCNF.emit,
-          `CertiLean.EmitC.UpstreamBridge.emit),
-        (`Lean.Compiler.LCNF.emitLn,
-          `CertiLean.EmitC.UpstreamBridge.emitLn),
-        (`Lean.Compiler.LCNF.emitLns,
-          `CertiLean.EmitC.UpstreamBridge.emitLns),
-        (`Lean.Compiler.LCNF.emitCApp1,
-          `CertiLean.EmitC.UpstreamBridge.emitCApp1),
-        (`Lean.Compiler.LCNF.toCName,
-          `CertiLean.EmitC.UpstreamBridge.toCName),
-        (`Lean.Compiler.LCNF.emitCName,
-          `CertiLean.EmitC.UpstreamBridge.emitCName),
-        (`Lean.Compiler.LCNF.emitCInitName,
-          `CertiLean.EmitC.UpstreamBridge.emitCInitName),
-        (`Lean.Compiler.LCNF.ImpureType.Lean.Expr.unboxOpName,
-          `CertiLean.EmitC.UpstreamBridge.unboxOpName),
-        (`Lean.Compiler.LCNF.withErrRet,
-          `CertiLean.EmitC.UpstreamBridge.withErrRet),
-        (`Lean.Compiler.LCNF.emitMarkPersistent,
-          `CertiLean.EmitC.UpstreamBridge.emitMarkPersistent),
-        (`Lean.Compiler.LCNF.emitDeclInit,
-          `CertiLean.EmitC.UpstreamBridge.emitDeclInit),
-        (`Lean.Compiler.LCNF.emitFileHeader,
-          `CertiLean.EmitC.UpstreamBridge.emitFileHeader),
-        (`Lean.Compiler.LCNF.emitFnDecls,
-          `CertiLean.EmitC.UpstreamBridge.emitFnDecls),
-        (`Lean.Compiler.LCNF.emitFns,
-          `CertiLean.EmitC.UpstreamBridge.emitFns),
-        (`Lean.Compiler.LCNF.emitInitFn,
-          `CertiLean.EmitC.UpstreamBridge.emitInitFn),
-        (`Lean.Compiler.LCNF.emitLegacyInitFn,
-          `CertiLean.EmitC.UpstreamBridge.emitLegacyInitFn),
-        (`Lean.Compiler.LCNF.emitMainFnIfNeeded,
-          `CertiLean.EmitC.UpstreamBridge.emitMainFnIfNeeded),
-        (`Lean.Compiler.LCNF.emitFileFooter,
-          `CertiLean.EmitC.UpstreamBridge.emitFileFooter),
-        (`Lean.Compiler.LCNF.main,
-          `CertiLean.EmitC.UpstreamBridge.main)
-      ]
-      for (userName, aliasName) in aliases do
-        let source :=
-          mkPrivateNameCore `Lean.Compiler.LCNF.EmitC userName
-        let some information := (← getEnv).find? source
-          | throwError
-              "pinned EmitC declaration is unavailable: {userName}"
-        let levels := information.levelParams.map Level.param
-        liftCoreM <| addAndCompile <| .defnDecl {
-          name := aliasName
-          levelParams := information.levelParams
-          type := information.type
-          value := .const source levels
-          hints := .abbrev
-          safety := .safe
-        }
-
-expose_pinned_emitc_stages
-
-open Lean.Compiler.LCNF
-open Lean.Compiler.LCNF.ImpureType
-
-/--
-A source-level spelling of Lean's private emitter monad
-`Lean.Compiler.LCNF.EmitM`, over the pinned `Context` and `State` aliases.
--/
-abbrev PublicEmitM :=
-  ReaderT Context (StateRefT State CompilerM)
-
-/-- The pinned emitter `Context` for the given local declarations, other-module signatures and module name, with its
-remaining two fields set to `default` and `#[]`. -/
-def Context.create
-    (localDeclarations : Array (Decl .impure))
-    (otherModuleDeclarations : Array (Signature .impure))
-    (moduleName : Name) : Context :=
-  Context.mk
-    localDeclarations otherModuleDeclarations moduleName default #[]
-
-/-- The initial pinned emitter `State`: an empty output buffer and the other three fields empty. -/
-def State.empty : State :=
-  State.mk "" {} {} {}
-
-/--
-The exact pinned `emitFileHeader` body, restated with exposed names.
--/
-def reconstructedFileHeader : PublicEmitM Unit := do
-  let environment ← getEnv
-  let moduleName ← getModName
-  emitLn "// Lean compiler output"
-  emitLn s!"// Module: {moduleName}"
-  emit "// Imports:"
-  environment.imports.forM fun imported =>
-    emit (" " ++ toString imported)
-  emitLn ""
-  emitLn "#include <lean/lean.h>"
-  emitLns [
-    "#if defined(__clang__)",
-    "#pragma clang diagnostic ignored \"-Wunused-parameter\"",
-    "#pragma clang diagnostic ignored \"-Wunused-label\"",
-    "#elif defined(__GNUC__) && !defined(__CLANG__)",
-    "#pragma GCC diagnostic ignored \"-Wunused-parameter\"",
-    "#pragma GCC diagnostic ignored \"-Wunused-label\"",
-    "#pragma GCC diagnostic ignored \"-Wunused-but-set-variable\"",
-    "#endif",
-    "#ifdef __cplusplus",
-    "extern \"C\" {",
-    "#endif"
-  ]
 
 /-- `reconstructedFileHeader` is definitionally equal to the pinned `emitFileHeader`. -/
 theorem reconstructedFileHeader_eq_upstream :
     reconstructedFileHeader = emitFileHeader := by
   rfl
 
-/--
-The exact pinned `emitFileFooter` body, restated with exposed names.
--/
-def reconstructedFileFooter : PublicEmitM Unit :=
-  emitLns [
-    "#ifdef __cplusplus",
-    "}",
-    "#endif"
-  ]
-
 /-- `reconstructedFileFooter` is definitionally equal to the pinned `emitFileFooter`. -/
 theorem reconstructedFileFooter_eq_upstream :
     reconstructedFileFooter = emitFileFooter := by
   rfl
-
-/--
-The exact pinned error-propagating call wrapper.
--/
-def reconstructedWithErrRet
-    (emitIOResult : PublicEmitM Unit) : PublicEmitM Unit := do
-  emit "res = "
-  emitIOResult
-  emitLn ";"
-  emitLn "if (lean_io_result_is_error(res)) return res;"
 
 /-- `reconstructedWithErrRet` is definitionally equal to the pinned `withErrRet`. -/
 theorem reconstructedWithErrRet_eq_upstream :
     reconstructedWithErrRet = withErrRet := by
   rfl
 
-/--
-The exact pinned persistent-object marking helper.
--/
-def reconstructedEmitMarkPersistent
-    (declaration : Decl .impure) : PublicEmitM Unit := do
-  if declaration.type.isObj then
-    emitCApp1
-      "lean_mark_persistent"
-      (← toCName declaration.name)
-    emitLn ";"
-
 /-- `reconstructedEmitMarkPersistent` is definitionally equal to the pinned `emitMarkPersistent`. -/
 theorem reconstructedEmitMarkPersistent_eq_upstream :
     reconstructedEmitMarkPersistent = emitMarkPersistent := by
   rfl
-
-/--
-The exact pinned per-declaration initialization decision tree.
--/
-def reconstructedEmitDeclInit
-    (declaration : Decl .impure)
-    (isBuiltin : Bool) : PublicEmitM Unit := do
-  let environment ← getEnv
-  if
-      (isBuiltin &&
-          isIOUnitBuiltinInitFn environment declaration.name) ||
-        isIOUnitInitFn environment declaration.name then
-    withErrRet do
-      emitCName declaration.name
-      emit "()"
-    emitLn "lean_dec_ref(res);"
-  else if declaration.params.isEmpty then
-    if let some initializer :=
-        (guard isBuiltin *>
-          getBuiltinInitFnNameFor?
-            environment declaration.name) <|>
-        getInitFnNameFor? environment declaration.name then
-      withErrRet do
-        emitCName initializer
-        emit "()"
-      emitCName declaration.name
-      if declaration.type.isScalar then
-        emitLn <|
-          " = " ++ unboxOpName declaration.type ++
-            "(lean_io_result_get_value(res));"
-      else
-        emitLn " = lean_io_result_get_value(res);"
-        emitMarkPersistent declaration
-      emitLn "lean_dec_ref(res);"
-    else if
-        !(isClosedTermName environment declaration.name ||
-          isSimpleGroundDecl environment declaration.name) then
-      emitCName declaration.name
-      emit " = "
-      emitCInitName declaration.name
-      emitLn "();"
-      emitMarkPersistent declaration
 
 /-- `reconstructedEmitDeclInit` is definitionally equal to the pinned `emitDeclInit`. -/
 theorem reconstructedEmitDeclInit_eq_upstream :
     reconstructedEmitDeclInit = emitDeclInit := by
   rfl
 
-/--
-The exact pinned phase-specific module-initialization emitter.
--/
-def reconstructedEmitInitFn
-    (phases : IRPhases) : PublicEmitM Unit := do
-  let environment ← getEnv
-  let importedInitializationFunctions ←
-    environment.imports.filterMapM fun imported => do
-      if
-          phases != .all &&
-            imported.isMeta != (phases == .comptime) then
-        return none
-      let some moduleIndex :=
-          environment.getModuleIdx? imported.module
-        | throwError "(internal) import without module index"
-      let package? :=
-        environment.getModulePackageByIdx? moduleIndex
-      let functionName :=
-        mkModuleInitializationFunctionName
-          (phases :=
-            if phases == .all then
-              .all
-            else if imported.isMeta then
-              .runtime
-            else
-              phases)
-          imported.module package?
-      emitLn s!"lean_object* {functionName}(uint8_t builtin);"
-      return some functionName
-  let moduleName ← getModName
-  let runtimeInitialization? :=
-    if phases == .comptime then
-      none
-    else if
-        usesModuleFrom environment `Lean &&
-          !(`Lean).isPrefixOf moduleName then
-      some "lean_initialize"
-    else
-      some "lean_initialize_runtime_module"
-  if let some function := runtimeInitialization? then
-    emitLn s!"void {function}();"
-  let initialized :=
-    s!"_G_{mkModuleInitializationPrefix phases}initialized"
-  emitLns [
-    s!"static bool {initialized} = false;",
-    s!"LEAN_EXPORT lean_object* {← getModInitFn (phases := phases)}(uint8_t builtin) \{",
-    "lean_object * res;",
-    s!"if ({initialized}) return lean_io_result_mk_ok(lean_box(0));",
-    s!"{initialized} = true;"
-  ]
-  if let some function := runtimeInitialization? then
-    emitLn s!"{function}();"
-  importedInitializationFunctions.forM fun functionName => do
-    withErrRet do
-      emit s!"{functionName}(builtin)"
-    emitLn "lean_dec_ref(res);"
-  for declaration in (← getLocalDecls) do
-    if
-        phases == .all ||
-          (phases == .comptime) ==
-            isMarkedMeta environment declaration.name then
-      emitDeclInit declaration (isBuiltin := phases != .comptime)
-  emitLn "return lean_io_result_mk_ok(lean_box(0));"
-  emitLn "}"
-
 /-- `reconstructedEmitInitFn` is definitionally equal to the pinned `emitInitFn`. -/
 theorem reconstructedEmitInitFn_eq_upstream :
     reconstructedEmitInitFn = emitInitFn := by
   rfl
-
-/--
-The exact pinned compatibility initializer used beside split module phases.
--/
-def reconstructedEmitLegacyInitFn : PublicEmitM Unit := do
-  let environment ← getEnv
-  let importedInitializationFunctions ←
-    environment.imports.filterMapM fun imported => do
-      let some moduleIndex :=
-          environment.getModuleIdx? imported.module
-        | throwError "(internal) import without module index"
-      let package? :=
-        environment.getModulePackageByIdx? moduleIndex
-      let functionName :=
-        mkModuleInitializationFunctionName
-          imported.module package?
-      emitLn s!"lean_object* {functionName}(uint8_t builtin);"
-      return some functionName
-  let initialized := s!"_G_initialized"
-  emitLns [
-    s!"static bool {initialized} = false;",
-    s!"LEAN_EXPORT lean_object* {← getModInitFn (phases := .all)}(uint8_t builtin) \{",
-    "lean_object * res;",
-    s!"if ({initialized}) return lean_io_result_mk_ok(lean_box(0));",
-    s!"{initialized} = true;"
-  ]
-  importedInitializationFunctions.forM fun functionName => do
-    withErrRet do
-      emit s!"{functionName}(builtin)"
-    emitLn "lean_dec_ref(res);"
-  withErrRet do
-    emit s!"{← getModInitFn (phases := .runtime)}(builtin)"
-  emitLn "lean_dec_ref(res);"
-  withErrRet do
-    emit s!"{← getModInitFn (phases := .comptime)}(builtin)"
-  emitLn "lean_dec_ref(res);"
-  emitLn s!"return {← getModInitFn (phases := .all)}(builtin);"
-  emitLn "}"
 
 /-- `reconstructedEmitLegacyInitFn` is definitionally equal to the pinned `emitLegacyInitFn`. -/
 theorem reconstructedEmitLegacyInitFn_eq_upstream :
     reconstructedEmitLegacyInitFn = emitLegacyInitFn := by
   rfl
 
-/--
-The exact pinned optional executable-entry-point emitter.
--/
-def reconstructedEmitMainFnIfNeeded : PublicEmitM Unit := do
-  if let some mainFunction ← hasMainFn then
-    emitMainFn mainFunction
-where
-  hasMainFn : PublicEmitM (Option (Decl .impure)) := do
-    return (← getLocalDecls).find? (·.name == `main)
-
-  emitMainFn (declaration : Decl .impure) : PublicEmitM Unit := do
-    let .code .. := declaration.value
-      | throwError "Expected Lean function declaration as `main`"
-    let parameters := declaration.params
-    if parameters.size != 1 && parameters.size != 2 then
-      throwError
-        "invalid main function, incorrect arity when generating code"
-    let environment ← getEnv
-    emitLns [
-      "char ** lean_setup_args(int argc, char ** argv);",
-      "#if defined(WIN32) || defined(_WIN32)",
-      "#include <windows.h>",
-      "#endif",
-      "lean_object* run_main(int argc, char ** argv) {"
-    ]
-    if parameters.size == 2 then
-      emitLns [
-        "    lean_object* in = lean_box(0);",
-        "    int i = argc;",
-        "    while (i > 1) {",
-        "      lean_object* n;",
-        "      i--;",
-        "      n = lean_alloc_ctor(1,2,0); lean_ctor_set(n, 0, lean_mk_string(argv[i])); lean_ctor_set(n, 1, in);",
-        "      in = n;",
-        "    }"
-      ]
-      emitLn <| "    return " ++ leanMainFn ++ "(in);"
-    else
-      emitLn <| "    return " ++ leanMainFn ++ "();"
-    emitLns [
-      "}",
-      "int main(int argc, char ** argv) {",
-      "#if defined(WIN32) || defined(_WIN32)",
-      "  SetErrorMode(SEM_FAILCRITICALERRORS);",
-      "  SetConsoleOutputCP(CP_UTF8);",
-      "#endif",
-      "  lean_object* res;",
-      "  argv = lean_setup_args(argc, argv);",
-      s!"  res = {← getModInitFn
-        (phases :=
-          if environment.header.isModule then
-            .runtime
-          else
-            .all)}(1 /* builtin */);",
-      "  lean_io_mark_end_initialization();",
-      "  if (lean_io_result_is_ok(res)) {",
-      "    lean_dec_ref(res);",
-      "    lean_init_task_manager();",
-      "    res = lean_run_main(&run_main, argc, argv);",
-      "  }"
-    ]
-    let returnType :=
-      environment.find? `main |>.get! |>.type |>.getForallBody
-    let returnType := returnType.appArg!
-    let hasExitCode :=
-      returnType.isConstOf ``UInt32
-    emitLns [
-      "  lean_finalize_task_manager();",
-      "  if (lean_io_result_is_ok(res)) {",
-      "    int ret = " ++
-        if hasExitCode then
-          "lean_unbox_uint32(lean_io_result_get_value(res));"
-        else
-          "0;",
-      "    lean_dec_ref(res);",
-      "    return ret;",
-      "  } else {",
-      "    lean_io_result_show_error(res);",
-      "    lean_dec_ref(res);",
-      "    return 1;",
-      "  }"
-    ]
-    emitLn "}"
-
 /-- `reconstructedEmitMainFnIfNeeded` is definitionally equal to the pinned `emitMainFnIfNeeded`. -/
 theorem reconstructedEmitMainFnIfNeeded_eq_upstream :
     reconstructedEmitMainFnIfNeeded = emitMainFnIfNeeded := by
   rfl
-
-/--
-The exact private `main` body, restated with public names. Reflexivity proves
-that the bridge refers to the pinned implementation rather than a behavioral
-approximation.
--/
-def reconstructedMain : PublicEmitM Unit := do
-  emitFileHeader
-  emitFnDecls
-  emitFns
-  if (← getEnv).header.isModule then
-    emitInitFn (phases := .runtime)
-    emitInitFn (phases := .comptime)
-    emitLegacyInitFn
-  else
-    emitInitFn (phases := .all)
-  emitMainFnIfNeeded
-  emitFileFooter
 
 /-- `reconstructedMain` is definitionally equal to the pinned private emitter `main`. -/
 theorem reconstructedMain_eq_upstream :
@@ -573,45 +74,9 @@ theorem reconstructedMain_eq_upstream :
 
 end CertiLean.EmitC.UpstreamBridge
 
-/-!
-## Public EmitC composition
-
-This module restates Lean 4.37.0's public `emitCForDecls` entry point through
-the pinned aliases in `UpstreamBridge`. The equality theorem is
-definitionally exact: it checks the declaration collection, source-order sort,
-impure compiler phase, emitter context, initial state, and final buffer
-projection used by the upstream implementation.
--/
-
 namespace CertiLean.EmitC.OutputComposition
 
-open Lean
-open Lean.Compiler.LCNF
-open UpstreamBridge
-
-/-- Lean's `emitCForDecls` restated through the pinned aliases: collect the used declarations, sort the local ones by
-their impure declaration index, run `reconstructedMain` from `Context.create` and `State.empty` in the impure phase,
-and return the output buffer. -/
-def emitCForDeclsViaBridge
-    (moduleName : Name)
-    (declarationNames : Array Name) :
-    CoreM String := do
-  let (localDeclarations, otherModuleDeclarations) ←
-    collectUsedDecls declarationNames
-  let environment ← getEnv
-  let indexMap :=
-    getImpureDeclIndices environment declarationNames
-  let localDeclarations :=
-    localDeclarations.qsort fun left right =>
-      indexMap[left.name]! < indexMap[right.name]!
-  let (_, finalState) ←
-    reconstructedMain
-      |>.run
-          (Context.create
-            localDeclarations otherModuleDeclarations moduleName)
-      |>.run State.empty
-      |>.run (phase := .impure)
-  return State.buf finalState
+open Lean Lean.Compiler.LCNF UpstreamBridge
 
 /--
 The public emitter is exactly the bridged private-stage composition, not a
@@ -625,3 +90,73 @@ theorem emitCForDeclsViaBridge_eq :
   rfl
 
 end CertiLean.EmitC.OutputComposition
+
+namespace CertiLean.EmitC.Public
+
+open Lean
+open Lean.Compiler.LCNF
+
+/-- The execution recorded by an `EmitCForDeclsRun` is also an execution of the bridged composition
+`OutputComposition.emitCForDeclsViaBridge`, from the same initial states and with the same output and final states. -/
+theorem EmitCForDeclsRun.bridge_run_eq
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    (run :
+      EmitCForDeclsRun moduleName declarationNames output) :
+    (OutputComposition.emitCForDeclsViaBridge
+          moduleName declarationNames
+        |>.run run.coreContext run.coreState) run.ioState =
+      EST.Out.ok
+        (output, run.finalCoreState)
+        run.finalIOState := by
+  simpa only
+      [OutputComposition.emitCForDeclsViaBridge_eq] using
+    run.run_eq
+
+end CertiLean.EmitC.Public
+
+namespace CertiLean.EmitC.StageTrace
+
+open Lean
+
+/--
+The trace interface implies the same exact public-run, initialization,
+Clight-lowering, and complete generated-C equation as the search-based
+certificate path.
+-/
+theorem VerifiedStageTrace.sound
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtime : Resolve.RuntimeBoundary}
+    {clightContext : ToClight.Context}
+    (trace :
+      VerifiedStageTrace
+        moduleName declarationNames output resolved
+        runtime clightContext) :
+    (OutputComposition.emitCForDeclsViaBridge
+          moduleName declarationNames
+        |>.run trace.run.coreContext trace.run.coreState)
+        trace.run.emitIOState =
+      EST.Out.ok
+        (output, trace.run.emitFinalCoreState)
+        trace.run.emitFinalIOState ∧
+    Initialization.initializationAndMainText
+        moduleName resolved.environment
+        resolved.localDeclarations =
+      .ok trace.trace.initializationAndMain ∧
+    ToClight.lowerTranslationUnit
+        clightContext trace.unit =
+      .ok trace.lowered ∧
+    output =
+      Envelope.fileHeaderText
+          moduleName resolved.environment.imports ++
+        trace.unit.render ++
+        trace.trace.initializationAndMain ++
+        Envelope.fileFooterText :=
+  ⟨(Pipeline.Public.ResolvedEmitCForDeclsRun.toEmitterBridge trace.run).bridge_run_eq,
+    trace.toGeneratedCTranslationUnitCertificate.sound⟩
+
+end CertiLean.EmitC.StageTrace

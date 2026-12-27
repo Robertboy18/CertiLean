@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Closure.Everywhere
-import CertiLean.EndToEnd.Closing.Route.Context
-import CertiLean.Tactic.Certify.Answers
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Everywhere
+public import CertiLean.EndToEnd.Closing.Route.Context
+public import CertiLean.Tactic.Certify.Answers
 
 /-!
 # Replaying a reader at the initialized heap
@@ -15,6 +17,8 @@ The recording and ordered member indices of the reader stay fixed when its
 runtime switches change. Reuse the checked entry conjunction at the new input
 names. Body proofs are reusable only when their full statements still agree.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CountedRoute
 

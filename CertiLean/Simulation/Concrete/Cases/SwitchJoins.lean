@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.Switch
+module
+
+public import CertiLean.Simulation.Concrete.Cases.Switch
 
 /-!
 # A `switch` on a byte with arms that declare join points, before any Clight tail
@@ -24,6 +26,8 @@ invariant, result relation, Clight tail, lexical root and list of entry premises
 run followed by the join points that their lowering declares and that may use the byte that selects
 them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation
 

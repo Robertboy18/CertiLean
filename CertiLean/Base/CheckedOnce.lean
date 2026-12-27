@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.Heartbeats.Basic
+module
+
+public import CertiLean.Base.Heartbeats.Basic
 
 /-!
 # One kernel check per declaration and constants
@@ -44,6 +46,8 @@ call nothing is kept, and every check is made.
 Pointer equality says that a map of constants is the one of an entry because the memo keeps the maps it
 holds alive, so no other object can have their addresses.
 -/
+
+public section
 
 namespace CertiLean.Tactic.Certify
 

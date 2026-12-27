@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Layout
-import CertiLean.Runtime.Lowering.Scalar
+module
+
+public import CertiLean.CompCert.V318.Concrete.Layout
+public import CertiLean.Runtime.Lowering.Scalar
 
 /-!
 # The `lean.h` object structures as Clight composites
@@ -31,6 +33,8 @@ the size of a composite in that environment and `memberOffset?` the offset of a 
 `LP64ClightContext.objectCompositeSizes` and `LP64ClightContext.objectMemberOffsets` record them
 for the LP64 identifiers.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight.Objects
 

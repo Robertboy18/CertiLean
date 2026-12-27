@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.CheckedDecl
+module
+
+public import CertiLean.Tactic.Certify.CheckedDecl
 
 /-!
 # Checking stored constants again, with a ceiling for each check
@@ -18,6 +20,8 @@ the constructors and recursors are compared with those that the kernel makes for
 
 certify rejects a function when a check fails here, so a verdict rests on this module too.
 -/
+
+public meta section
 
 open Lean
 

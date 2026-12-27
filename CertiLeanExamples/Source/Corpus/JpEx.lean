@@ -4,10 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.Source.Corpus.Recorded
-import CertiLeanExamples.Source.Corpus.Rank
-import CertiLeanExamples.Source.Joins
-import CertiLean.Source.Sx
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+import all CertiLeanExamples.Source.Corpus.Recorded
+import all Lean.Compiler.LCNF.Types
+import all CertiLeanExamples.Source.Joins
+public import CertiLeanExamples.Source.Corpus.Recorded
+public import CertiLeanExamples.Source.Corpus.Rank
+public import CertiLeanExamples.Source.Joins
+public import CertiLean.Source.Sx
 
 /-!
 # Top-half check for `jpEx 7 = 3`: one join point
@@ -28,6 +34,8 @@ and nothing here is about the emitted C. `certificateJpEx7` is a `Model.Certific
 pinned frame, primitives and ABI of `CertiLean.Source.Model`; the statement of
 `certificateJpEx7.topHalf` is an example in `CertiLeanTest.Source.HeapChanges`.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.Runtime
 
@@ -180,9 +188,9 @@ noncomputable def certificateJpEx7 : Certificate programJpEx7 rootJpEx7.impure (
   check :=
     { guard := programJpEx7_guard
       root_mem := by simp [programJpEx7]
-      root_sig := ⟨rfl, rfl⟩
+      root_sig := by exact ⟨rfl, rfl⟩
       S := specs
-      root_spec := rfl
+      root_spec := by rfl
       rank := rankRel.rel
       rank_wf := rankRel.wf
       steps := by

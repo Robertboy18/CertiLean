@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Covered.LeafCheck
-import CertiLean.Contract.Rows.Nat.ArithClosure
-import CertiLean.EndToEnd.Body.CoveredProfile
+
+module
+
+public import CertiLean.Contract.Rows.Nat.ArithClosure
+public import CertiLean.EndToEnd.Body.CoveredProfile
+public import CertiLean.Simulation.Concrete.Heap.Covered.LeafCheck
 
 /-!
 # The calls of the Nat arithmetic of `lean.h` under the covered fact with big-number leaves
@@ -56,6 +59,8 @@ It holds for every program, every operation with a source step, every function t
 number of the operation and every module that does not declare the operation's name, and, for the
 extern check, every map of such operations.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

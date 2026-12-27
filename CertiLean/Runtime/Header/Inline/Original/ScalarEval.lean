@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Original.Scalar
-import CertiLean.Runtime.Header.Inline.UnaryReturn
+module
+
+public import CertiLean.Runtime.Header.Inline.Original.Scalar
+public import CertiLean.Runtime.Header.Inline.UnaryReturn
 
 /-!
 # Evaluating the Clight1 `lean_is_scalar`
@@ -22,6 +24,8 @@ header, in the CompCert 3.18 Clight model of every program and runtime interface
 
 So this body decides only integer words; it does not give the test on a heap object.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OriginalScalarClight
 

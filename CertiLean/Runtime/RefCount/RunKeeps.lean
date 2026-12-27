@@ -5,11 +5,11 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.RefCount.LastReference
-public import CertiLean.Runtime.Closed
-import all Lean.Compiler.LCNF.Basic
 
-@[expose] public section
+public import CertiLean.Runtime.Closed
+public import CertiLean.Runtime.RefCount.LastReference
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Runs keep uncounted objects
@@ -28,6 +28,8 @@ their heap frontier that keep the uncounted objects of its first state (`Exec.ke
 every persistent value of its first state is persistent in its last one (`Exec.persistent`). A
 `del` frees its object whatever its count, so `del` is left out.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

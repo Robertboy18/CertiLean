@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Joined.Callee
-import CertiLean.Simulation.Concrete.Jump.ScalarPrefix
+module
+
+public import CertiLean.EndToEnd.Closing.Joined.Callee
+public import CertiLean.Simulation.Concrete.Jump.ScalarPrefix
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The bodies that `ScalarPrefix.check` accepts, as bodies of the join route
@@ -34,6 +38,8 @@ They hold for every body. On the closing side:
 * `Closing.Input.CalleeEntryReady.scalarPrefixCallee`: the callee of such a body, in every checked
   program with the input of the declaration's program and every runtime.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

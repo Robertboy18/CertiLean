@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.OneResult
-import CertiLean.Simulation.Contract
-import CertiLean.Contract.MallocGhost
+module
+
+public import CertiLean.Contract.MallocGhost
+public import CertiLean.Simulation.Concrete.Data.OneResult
+public import CertiLean.Simulation.Contract
 
 /-!
 # A runtime with one result per call that meets the contracts
@@ -22,6 +24,8 @@ leaves the outcome open:
   each has one part or one outcome (`Contract.Entry.Single`). For a contract with one part nothing has to be known about
   its rule.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

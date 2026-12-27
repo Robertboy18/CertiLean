@@ -4,9 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.IntArith
-import CertiLean.Contract.Rows.Inline.Step
-import CertiLean.Contract.Rows.ToIntRoute
+module
+
+public meta import CertiLean.Contract.Rows.Inline.Calls
+public meta import CertiLean.Contract.Rows.Inline.IntArith
+public meta import CertiLean.Contract.Rows.ToIntRoute
+
+public import CertiLean.Contract.Rows.Inline.IntArith
+public import CertiLean.Contract.Rows.Inline.Step
+public import CertiLean.Contract.Rows.ToIntRoute
 
 /-!
 # The conversions of signed words to integers
@@ -21,6 +27,8 @@ their runs are those of the calls in compiled code (`NumberExternal.toIntFunctio
 `ISize.toInt` has the premise `System.Platform.numBits = 64` of the 64-bit targets: the sign bit of
 an `ISize` is bit 63 there.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.ToInt
 

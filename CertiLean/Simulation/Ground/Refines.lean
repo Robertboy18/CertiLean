@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Program.Ground.Represents
-import CertiLean.Simulation.Ground.SourceCalls
+
+module
+
+public import CertiLean.Program.Ground.Represents
+public import CertiLean.Simulation.Ground.SourceCalls
 
 /-!
 # The pointer global of a ground declaration refines its body
@@ -23,6 +26,8 @@ function; it is `fun _ => none` (the default) when no value of `V` is a closure.
 
 It holds for every program, pointer global, declaration list and name.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

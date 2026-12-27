@@ -4,10 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.Call
-import CertiLean.Runtime.Header.NatCompare
-import CertiLean.Simulation.Concrete.Main.Inline
-import CertiLean.Contract.Rows.Unbox
+module
+
+public import CertiLean.Contract.Rows.Unbox
+public import CertiLean.Runtime.Header.NatCompare
+public import CertiLean.Simulation.Concrete.Main.Inline
+public import CertiLean.Simulation.Contract.Call
+
+import all CertiLean.CompCert.V318.Concrete.Laws
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The comparisons on the concrete model under the contract
@@ -50,6 +57,8 @@ These are compiler IR → C refinement results (operational refinement): some ru
 result. They hold under the contracts of the slow paths, which the registry
 (`Simulation/Contract.lean`) states.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison
 

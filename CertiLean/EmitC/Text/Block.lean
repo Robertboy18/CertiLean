@@ -4,9 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Text.Let
-import CertiLean.EmitC.Direct.SwitchArms
-import CertiLean.EmitC.TailCall
+module
+
+public import CertiLean.EmitC.Direct.SwitchArms
+public import CertiLean.EmitC.TailCall
+public import CertiLean.EmitC.Text.Let
+
+import all CertiLean.EmitC.Surface
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Rendered text of basic blocks
@@ -27,6 +32,8 @@ the in-place updates, cases, jumps, `return` and `unreachable` combine into
 `emitBasicBlock_text`: a successful `Direct.emitBasicBlock` renders exactly to
 `basicBlock?`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ConstructorCorrespondence
 

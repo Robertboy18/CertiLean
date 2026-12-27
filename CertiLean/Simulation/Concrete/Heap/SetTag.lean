@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Field
-import CertiLean.Simulation.Concrete.Data.ScalarHeap
-import CertiLean.Simulation.Concrete.Heap.Delete
-import CertiLean.Simulation.Concrete.IsScalar
-import CertiLean.Simulation.Concrete.Let.Edge
-import CertiLean.Simulation.Concrete.Main.DecRef
+module
+
+public import CertiLean.Simulation.Call.Field
+public import CertiLean.Simulation.Concrete.Data.ScalarHeap
+public import CertiLean.Simulation.Concrete.Heap.Delete
+public import CertiLean.Simulation.Concrete.IsScalar
+public import CertiLean.Simulation.Concrete.Let.Edge
+public import CertiLean.Simulation.Concrete.Main.DecRef
 
 /-!
 # `lean_ctor_set_tag` calls of the scalar-setter layer
@@ -47,6 +49,8 @@ byte 4 of the object's block:
 
 All results are operational refinement statements for every program (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

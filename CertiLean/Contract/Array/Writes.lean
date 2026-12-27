@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.PushCopy
-import CertiLean.Contract.Array.SwapIfInBounds
-import CertiLean.Contract.Array.Written
+module
+
+public import CertiLean.Contract.Array.PushCopy
+public import CertiLean.Contract.Array.SwapIfInBounds
+public import CertiLean.Contract.Array.Written
 
 /-!
 # The contracts of the functions that write an array with any number of references
@@ -48,6 +50,8 @@ copies only for a swap in bounds.
 An array that `markLinear` has marked is outside these contracts, and so is an array shared between
 threads whose last reference is given up.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

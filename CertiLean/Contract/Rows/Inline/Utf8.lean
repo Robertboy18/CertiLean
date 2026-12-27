@@ -4,10 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Exact.String
-import CertiLean.Contract.String.Cold
-import CertiLean.Contract.Rows.Inline.ColdTests
-import CertiLean.Contract.Rows.Inline.Strings
+module
+
+public meta import CertiLean.Contract.Rows.Inline.Strings
+
+public import CertiLean.Contract.Exact.String
+public import CertiLean.Contract.Rows.Inline.ColdTests
+public import CertiLean.Contract.Rows.Inline.Strings
+public import CertiLean.Contract.String.Cold
+
+meta import CertiLean.Contract.Rows.Inline.ColdTests
 
 /-!
 # The claims of the fast UTF-8 reads
@@ -26,6 +32,8 @@ position. Otherwise it calls a function of the runtime library.
   (`Contract.stringDecodeCharEntry`, `Contract.stringNextFastEntry`) are proved, not trusted.
 * The deprecated `String.get'` and `String.next'` have the same C functions and the same values.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

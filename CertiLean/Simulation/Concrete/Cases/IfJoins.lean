@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.If
+module
+
+public import CertiLean.Simulation.Concrete.Cases.If
 
 /-!
 # Optimized `if` on a `uint8` discriminant, with arms that declare join points
@@ -18,6 +20,8 @@ join points (a reset block in each arm of a `cases` on a `Bool` field, for examp
 `LocatedRecursiveWith.scalarIfJoinsSelected` the same step whose arms may use the byte that selects
 them. At arms without join points it is `LocatedRecursiveWith.scalarIf`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

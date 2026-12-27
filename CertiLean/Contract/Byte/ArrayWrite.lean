@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Byte.ArraySpace
-import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
+
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
+public import CertiLean.Contract.Byte.ArraySpace
 
 /-!
 # Writable byte arrays
@@ -11,6 +14,8 @@ An in-place scalar-array write requires a single reference, a writable size fiel
 payload bytes up to the declared capacity. Each store performed by a push or slice preserves
 those permissions and the header fields used to decide whether the next write can stay in place.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.ByteWrite
 

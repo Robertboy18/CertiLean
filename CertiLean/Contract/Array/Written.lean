@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Copy
-import CertiLean.Contract.Array.Pop
-import CertiLean.Contract.Array.Set
-import CertiLean.Contract.Array.Swap
+module
+
+public import CertiLean.Contract.Array.Copy
+public import CertiLean.Contract.Array.Pop
+public import CertiLean.Contract.Array.Set
+public import CertiLean.Contract.Array.Swap
 
 /-!
 # What a write into an array in place leaves
@@ -32,6 +34,8 @@ size at byte 8 and slots from byte 24 on.
 
 All results hold for every memory, block, capacity and list of values.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

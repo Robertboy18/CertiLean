@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.ByteHash
 
-@[expose] public section
+public import CertiLean.Runtime.ByteHash
 
 /-!
 # A model of the hash of a `Name`
@@ -28,6 +27,8 @@ The equations `mixHash a b = mixHash64 a b` and `s.hash = stringHash s` are abou
 so no theorem here states them. The test `CertiLeanTest.Program.NameHash` compares the
 definitions with the externs in the interpreter, and checks some of their values in the kernel.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

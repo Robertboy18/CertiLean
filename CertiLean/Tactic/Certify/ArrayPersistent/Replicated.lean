@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Tagged.Publication
-import CertiLean.Source.Claim.ArrayCall
+
+module
+
+public import CertiLean.EndToEnd.Closing.Tagged.Publication
+public import CertiLean.Source.Claim.ArrayCall
 
 /-!
 # Source execution that builds a replicated array
@@ -13,6 +16,8 @@ positive count (`literal`), and `lean_mark_persistent` of it gives the state in 
 execution starts (`markArray`, `arrayPersistent`). The second execution, which builds a record
 containing the array, is in `CertiLean.Tactic.Certify.ArrayPersistent.Wrapped`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Replicated
 

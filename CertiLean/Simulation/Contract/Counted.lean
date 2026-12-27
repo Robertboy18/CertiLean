@@ -3,7 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Run
+
+module
+
+public import CertiLean.Contract.Counted.Run
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The bodies of the contract route with count steps
@@ -41,6 +46,8 @@ to the memory-reading invariant `good` of the route. Their nodes and steps are i
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+module
+
 /-!
 # Which linked publication retries of a module run
 
@@ -20,6 +22,8 @@ the same allowances, as without the reserve. The number of declarations is a heu
 it decides which retries run, never a verdict. This module is about a finite budget: without one
 (`--publication-budget 0`), certify runs every retry and does not ask it.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 
@@ -62,6 +66,13 @@ def limit? (retries : Retries) (budget size step : Nat) : Option Nat := do
   if budget == 0 then return step
   let left ← retries.allowance? budget size
   return if step == 0 then left else min left step
+
+/-- Can the initializer proof run with more heartbeats than the interrupted publication?
+A zero limit means unlimited. The two attempts draw on separate module budgets, with the same
+per-retry limit. -/
+def canResume (retries : Retries) (budget size step previous : Nat) : Bool :=
+  previous != 0 && (retries.limit? budget size (retryLimit step)).any fun limit =>
+    limit == 0 || previous < limit
 
 /-- `retries` after one more, of a function that reads `size` declarations, which spent
 `heartbeats` and published the function or not. -/

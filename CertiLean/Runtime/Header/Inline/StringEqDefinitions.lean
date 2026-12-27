@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
 
 /-!
 # The Clight bodies of `lean_string_eq` and `lean_string_dec_eq`
@@ -37,6 +39,8 @@ This module holds definitions only; `CertiLean.Contract.Rows.StringEq` states th
   path (`coldStatement`);
 * `decEqFunction`: `lean_string_dec_eq`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.StringEqClight
 

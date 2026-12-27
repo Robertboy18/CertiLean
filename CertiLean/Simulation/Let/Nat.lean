@@ -4,13 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Let.String
+module
+
+public import CertiLean.Simulation.Let.String
 
 /-!
 # Natural-literal lets
 
 The source-stage lowering of unsigned natural-literal lets.
 -/
+
+@[expose] public section
 
 /-!
 ## Source-stage lowering of natural lets

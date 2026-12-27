@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.NameBytes
-import CertiLean.Simulation.Concrete.Body.Check
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
+module
+
+public import CertiLean.EmitC.NameBytes
+public import CertiLean.Simulation.Concrete.Body.Check
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The owned locals left after a node of a covered body
@@ -49,6 +53,8 @@ kept)`. This module computes `kept` by construction, so a checker needs no permu
   function declaration of the direct context, and every final headroom `finalHeadroom`, the body
   is `CoveredRunReady` on `owned` from `finalHeadroom + budget` to `finalHeadroom`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

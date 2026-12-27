@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Closure.Accumulator
+
+module
+
+public import CertiLean.Tactic.Certify.Closure.Accumulator
 
 /-!
 # Branching on the result of the forwarded call
@@ -17,6 +20,8 @@ each listed once. The call is checked by the ordinary call validator and the bra
 counted tails proof (`Counted.tailsReady`) without the premise that closure applications return
 constructors; the result goes to `proveAccumulator`.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Forward
 

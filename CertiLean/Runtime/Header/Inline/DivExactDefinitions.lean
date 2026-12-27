@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.IntDivDefinitions
-import CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.IntDivDefinitions
+public import CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions
 
 /-!
 # The definitions of the exact quotients of `lean.h` in a lowered unit
@@ -24,6 +26,8 @@ body over the identifiers of its C names in the context. The bodies also call `l
 these functions that no earlier part of the unit defines (by its flags); `lean_unbox` and
 `lean_box` come from the header.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.DivExactClight
 

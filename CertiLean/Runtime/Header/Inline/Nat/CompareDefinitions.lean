@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.UIntDefinitions
-import CertiLean.Runtime.Header.IsScalar
+module
+
+public import CertiLean.Runtime.Header.Inline.UIntDefinitions
+public import CertiLean.Runtime.Header.IsScalar
 
 /-!
 # The Clight bodies of the `Nat` comparisons and of the `Int` comparisons
@@ -50,6 +52,8 @@ comparison the external slow path, the comparison and its `dec` wrapper, over th
 identifiers that `context` gives the names of `lean.h` (`identifiersIn`). The unit does not
 define or declare `lean_unbox`: `lean_scalar_to_int` calls the header's.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatCompareClight
 

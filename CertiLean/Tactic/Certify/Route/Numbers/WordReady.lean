@@ -2,9 +2,13 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 
-import CertiLean.Tactic.Certify.Route.Numbers.WordCall
+module
+
+public import CertiLean.Tactic.Certify.Route.Numbers.WordCall
 
 /-! # A word literal as one initializer in the dependency order -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit.Literal
 

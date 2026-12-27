@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ApplicationLet
-import CertiLean.Simulation.Concrete.Heap.Decrement.Call
-import CertiLean.Simulation.Concrete.Heap.Decrement.Known
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ApplicationLet
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Call
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Known
 
 /-!
 # Reference-count steps in the closure simulations at further entry premises
@@ -38,6 +41,8 @@ same `extra`, when every member of `extra` has the laws of the step's classes. A
 program, runtime with the reference-count layer, primitives, continuation, closure code, fact
 and list `extra` with those laws; they are operational refinement statements (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

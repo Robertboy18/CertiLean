@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Of.Nat
-import CertiLean.Simulation.Concrete.Data.Decrement
+module
+
+public import CertiLean.Contract.Of.Nat
+public import CertiLean.Simulation.Concrete.Data.Decrement
 
 /-!
 # `lean_uintN_of_nat_mk` on the concrete model under the contract
@@ -51,6 +53,8 @@ on a natural number of `2 ^ 63` or more passes an MPZ object: `lean_uintN_of_nat
 nothing is claimed for that branch. These are compiler IR → C refinement results (operational
 refinement): some run of the call returns the related result, under the contract of `lean_unbox`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OfNatClight
 

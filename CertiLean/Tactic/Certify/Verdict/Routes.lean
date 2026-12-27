@@ -4,46 +4,51 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ForwardStatic
-import CertiLean.Tactic.Certify.Array.Module
-import CertiLean.Tactic.Certify.Table.Module
-import CertiLean.Tactic.Certify.Contract.Module
-import CertiLean.Tactic.Certify.Contract.Once
-import CertiLean.Tactic.Certify.Nat.ArithCalls
-import CertiLean.Tactic.Certify.Calls.IntArith
-import CertiLean.Tactic.Certify.Counted
-import CertiLean.Tactic.Certify.Paths.Tails
-import CertiLean.Tactic.Certify.RunCheck
-import CertiLean.Tactic.Certify.Tagged.Call
-import CertiLean.Tactic.Certify.Wrapper
-import CertiLean.Tactic.Certify.Wrapper.TopCalls
-import CertiLean.EmitC.Calls
-import CertiLean.Tactic.Certify.Calls.OfBitVec
-import CertiLean.Tactic.Certify.Total.Option
-import CertiLean.Tactic.Certify.Total.Values
-import CertiLean.Tactic.Certify.Closure.Route
-import CertiLean.Tactic.Certify.SelfTail
-import CertiLean.EndToEnd.Certify.ArrayClosing
-import CertiLean.EndToEnd.Certify.ArrayCounted
-import CertiLean.Tactic.Certify.Covered.Route
-import CertiLean.Tactic.Certify.Covered.ReadRoute
-import CertiLean.Tactic.Certify.Covered.JoinsWrapperRoute
-import CertiLean.Tactic.Certify.Warm.Module
-import CertiLean.Tactic.Certify.Counted.Read
-import CertiLean.Tactic.Certify.Covered.Contract
-import CertiLean.Tactic.Certify.Contract.Shaped
-import CertiLean.Tactic.Certify.JoinedModule
-import CertiLean.Tactic.Certify.Join.Data
-import CertiLean.Tactic.Certify.Join.Shaped
-import CertiLean.Tactic.Certify.Join.Contract
-import CertiLean.Tactic.Certify.Join.Fields
-import CertiLean.Tactic.Certify.Array.Header
-import CertiLean.Tactic.Certify.Scalar.Prefix
-import CertiLean.Tactic.Certify.Counted.Members
-import CertiLean.Tactic.Certify.Covered.JoinsRoute
-import CertiLean.Tactic.Certify.Verdict.JoinContractModule
-import CertiLean.Tactic.Certify.Counted.Joins
-import CertiLean.EndToEnd.Closing.ClosedIntInit
+module
+
+public meta import CertiLean.EndToEnd.Closing.ForwardStatic
+public meta import CertiLean.Simulation.Concrete.Heap.ReleaseShapeCheck
+
+public import CertiLean.EmitC.Calls
+public import CertiLean.EndToEnd.Certify.ArrayClosing
+public import CertiLean.EndToEnd.Certify.ArrayCounted
+public import CertiLean.EndToEnd.Closing.ClosedIntInit
+public import CertiLean.EndToEnd.Closing.ForwardStatic
+public import CertiLean.Tactic.Certify.Array.Header
+public import CertiLean.Tactic.Certify.Array.Module
+public import CertiLean.Tactic.Certify.Calls.IntArith
+public import CertiLean.Tactic.Certify.Calls.OfBitVec
+public import CertiLean.Tactic.Certify.Closure.Route
+public import CertiLean.Tactic.Certify.Contract.Module
+public import CertiLean.Tactic.Certify.Contract.Once
+public import CertiLean.Tactic.Certify.Contract.Shaped
+public import CertiLean.Tactic.Certify.Counted
+public import CertiLean.Tactic.Certify.Counted.Joins
+public import CertiLean.Tactic.Certify.Counted.Members
+public import CertiLean.Tactic.Certify.Counted.Read
+public import CertiLean.Tactic.Certify.Covered.Contract
+public import CertiLean.Tactic.Certify.Covered.JoinsRoute
+public import CertiLean.Tactic.Certify.Covered.JoinsWrapperRoute
+public import CertiLean.Tactic.Certify.Covered.ReadRoute
+public import CertiLean.Tactic.Certify.Covered.Route
+public import CertiLean.Tactic.Certify.Join.Contract
+public import CertiLean.Tactic.Certify.Join.Data
+public import CertiLean.Tactic.Certify.Join.Fields
+public import CertiLean.Tactic.Certify.Join.Shaped
+public import CertiLean.Tactic.Certify.JoinedModule
+public import CertiLean.Tactic.Certify.Nat.ArithCalls
+public import CertiLean.Tactic.Certify.Paths.Tails
+public import CertiLean.Tactic.Certify.RunCheck
+public import CertiLean.Tactic.Certify.Scalar.Prefix
+public import CertiLean.Tactic.Certify.SelfTail
+public import CertiLean.Tactic.Certify.Table.Module
+public import CertiLean.Tactic.Certify.Tagged.Call
+public import CertiLean.Tactic.Certify.Total.Option
+public import CertiLean.Tactic.Certify.Total.Values
+public import CertiLean.Tactic.Certify.Verdict.JoinContractModule
+public import CertiLean.Tactic.Certify.Warm.Module
+public import CertiLean.Tactic.Certify.Wrapper
+public import CertiLean.Tactic.Certify.Wrapper.TopCalls
 
 /-!
 # The routes of the certification decision
@@ -58,6 +63,8 @@ the call route (`callCandidate?`), whether the line route may take a body (`line
 S on the compiled evaluation before the kernel steps (`selectCompiled`) are blocks of the decision
 too.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Runtime.CallFree
-import CertiLean.Simulation.Concrete.InternalRun
+
+module
+
+public import CertiLean.EndToEnd.Runtime.CallFree
+public import CertiLean.Simulation.Concrete.InternalRun
 
 /-!
 # A run without external calls is a run at every runtime
@@ -19,6 +22,8 @@ the type of its traces. So a run that calls no external function is one at every
   each other and functions whose calls return internally.
 * `EndToEnd.CallsInternally.steps`: such a run is one at every other runtime.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.ObjectIndexSource
-import CertiLean.EndToEnd.Evaluation.ObjectIndexLink
-import CertiLean.EndToEnd.Closing.Shaped.Module
+module
+
+public import CertiLean.EndToEnd.Closing.Shaped.Module
+public import CertiLean.EndToEnd.Evaluation.ObjectIndexLink
+public import CertiLean.EndToEnd.Evaluation.ObjectIndexSource
 
 /-! # Object-index callers selected from an evaluated recording
 
@@ -19,6 +21,8 @@ and the selected row; `Prepared.runtime` is the `DataRuntime` over the linked pr
 the source state unchanged, and `Prepared.refines` proves `ShapedModuleCallRefines` for the
 selected function at the default primitives and the empty module, for every shape context.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ObjectIndex
 

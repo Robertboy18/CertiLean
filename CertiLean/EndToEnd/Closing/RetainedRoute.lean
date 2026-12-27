@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.RetainedTotal
-import CertiLean.EndToEnd.Claim.Retained.Bounds
-import CertiLean.Simulation.Dispatcher
-import CertiLean.Contract.Runtime.CalledExternalsKey
+
+module
+
+public import CertiLean.Contract.Runtime.CalledExternalsKey
+public import CertiLean.EndToEnd.Claim.Retained.Bounds
+public import CertiLean.EndToEnd.Closing.RetainedTotal
+public import CertiLean.Simulation.Dispatcher
 
 /-! # Unary retained results at the generated runtime
 
@@ -20,6 +23,8 @@ header program to the checked program, and `retainedUnary` proves `TotalCorrect`
 of the parameters (`treeParameters`), the lookup of the function's definition in the program, the
 call graph checks, the arity and the equation computed by `retainedResult?`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Input
 

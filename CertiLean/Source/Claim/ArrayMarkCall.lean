@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ArrayCall
+
+module
+
+public import CertiLean.Source.Claim.ArrayCall
 
 /-!
 # The identity action of array mark propagation
@@ -10,6 +13,8 @@ At the array table's clear memory layout, `Array.propagateMark` borrows the firs
 array and returns the second. The abstract source header need not encode the
 concrete mark. The counted refinement obtains that byte from the read tie.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

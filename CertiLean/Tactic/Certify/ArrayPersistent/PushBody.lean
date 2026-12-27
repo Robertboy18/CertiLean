@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.ArrayPersistent.PushCall
-import CertiLean.Simulation.Concrete.Body.Validate
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Tactic.Certify.ArrayPersistent.PushCall
 
 /-!
 # Checking a copying push initializer
@@ -11,6 +14,8 @@ The checks are the standard body validator's object read, once read and erased e
 call checks. This proof supplies the copying contract at the call site. In particular no
 source step for an exclusive array is used to justify the copied result.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 open Lean

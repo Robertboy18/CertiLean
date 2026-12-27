@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Entries
-import CertiLean.Simulation.Concrete.Call.WarmLet
+module
+
+public import CertiLean.Simulation.Concrete.Call.Entries
+public import CertiLean.Simulation.Concrete.Call.WarmLet
 
 /-!
 # The ordinary call of a module member at its void parameters
@@ -31,6 +33,8 @@ calls its C function on the arguments at the parameters that are not void (`Ordi
 They hold for every program, every module and every such call; a callee without a void parameter
 is the case where the non-void entries are all the arguments.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

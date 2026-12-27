@@ -3,13 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Route.CellHeap
-import CertiLean.Runtime.RefCount.KeptFields
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellHeap
+public import CertiLean.Runtime.RefCount.KeptFields
 
 /-! # Reference operations during initializer replay
 
 A release visits one object at a time. It runs on any representation of the state (`Stored`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 open CertiLean.Runtime Stored

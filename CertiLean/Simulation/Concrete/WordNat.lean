@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.WordBoundary
-import CertiLean.Runtime.Concrete.Alloc
-import CertiLean.Simulation.Concrete.Layers.Union
-import CertiLean.Runtime.Lowering.LP64
+module
+
+public import CertiLean.Program.WordBoundary
+public import CertiLean.Runtime.Concrete.Alloc
+public import CertiLean.Runtime.Lowering.LP64
+public import CertiLean.Simulation.Concrete.Layers.Union
 
 /-!
 # The external call `lean_big_uint64_to_nat` on LP64
@@ -25,6 +27,8 @@ constrained. `extend base` adds these calls to the interface `base` (`externalUn
 includes them, and `other_iff`: at every other external function, `extend base` has the calls of
 `base`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.WordNatRuntimeLayer
 

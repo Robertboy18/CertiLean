@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.Application
-import CertiLean.Simulation.Concrete.Closure.OwnedBody
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.Application
+public import CertiLean.Simulation.Concrete.Closure.OwnedBody
 
 /-!
 # Applications that keep owned locals ready
@@ -30,6 +33,9 @@ application are in their range (`CountsFit 0`) by the C relation of its final st
 `Closure/OwnedApplyCalls.lean` proves both premises at the matched applications of every call
 relation from premises on its calls.
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- Erasing an object keeps `CountsFit`: every lookup in the erased state is a lookup in the state

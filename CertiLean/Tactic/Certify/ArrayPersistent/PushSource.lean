@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.ArrayPersistent.PushCall
+
+module
+
+public import CertiLean.Tactic.Certify.ArrayPersistent.PushCall
 
 /-! # A two-read persistent array builder at the source machine -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 open Lean

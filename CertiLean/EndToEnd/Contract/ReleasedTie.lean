@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.ObjectsTie
-import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
-import CertiLean.Contract.StepsTo
-import CertiLean.Simulation.Concrete.Closure.Counts
-import CertiLean.Simulation.Concrete.Closure.Return
-import CertiLean.Simulation.Concrete.Jump.Frontier
+
+module
+
+public import CertiLean.Contract.ObjectsTie
+public import CertiLean.Contract.StepsTo
+public import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
+public import CertiLean.Simulation.Concrete.Closure.Counts
+public import CertiLean.Simulation.Concrete.Closure.Return
+public import CertiLean.Simulation.Concrete.Jump.Frontier
 
 /-!
 # The tie of the release of an owned object of any kind
@@ -54,6 +57,8 @@ thread-shared objects among them. Two facts bound what a claim under `ReleasedTi
 
 All results hold for every program, world, state and memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Main.Body
+module
+
+public import CertiLean.Simulation.Main.Body
 
 /-!
 # Lowering of the selected module initializer
@@ -25,6 +27,8 @@ IR actions and the final return. Each imported call is a three-statement group
 (`ImportedCallLoweringData`, recursively `ImportedCallsLoweringData`) that preserves
 both local bindings, and `FinalReturnLoweringData` inverts the terminal return.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.InitializationSimulation
 

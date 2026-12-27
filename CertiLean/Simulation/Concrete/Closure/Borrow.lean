@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.SpineLive
-import CertiLean.Simulation.Concrete.Closure.OwnedSteps
-import CertiLean.Runtime.RefCount.ReleaseFootprint
+
+module
+
+public import CertiLean.Runtime.RefCount.ReleaseFootprint
+public import CertiLean.Simulation.Concrete.Closure.OwnedSteps
+public import CertiLean.Simulation.Concrete.Closure.SpineLive
 
 /-!
 # Borrowing across releases and closure applications
@@ -13,6 +16,8 @@ import CertiLean.Runtime.RefCount.ReleaseFootprint
 A pair records a borrowed local and a root that must survive. Tracking the root separately
 lets the caller discard other owned locals without invalidating every borrowed projection.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

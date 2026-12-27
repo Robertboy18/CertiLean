@@ -1,14 +1,19 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.ByteWrite
-import CertiLean.Simulation.Concrete.Body.ByteArrayCheck
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ByteArrayCheck
+public import CertiLean.Source.Claim.ByteWrite
 
 /-!
 # Result types of byte writes
 
 Both the original destination and a fresh copy are object pointers. Reads use their existing types.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model.ByteWriteOp
 

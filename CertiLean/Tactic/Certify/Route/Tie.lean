@@ -3,13 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Byte.Area
-import CertiLean.Contract.ExternalPart
-import CertiLean.Contract.String.Area
-import CertiLean.Contract.Route.Parts
-import CertiLean.Contract.TaskPart
-import CertiLean.Tactic.Certify.Byte.ArrayCall
-import CertiLean.EndToEnd.Certify.ContractArrayModule
+
+module
+
+public import CertiLean.Contract.Byte.Area
+public import CertiLean.Contract.ExternalPart
+public import CertiLean.Contract.Route.Parts
+public import CertiLean.Contract.String.Area
+public import CertiLean.Contract.TaskPart
+public import CertiLean.EndToEnd.Certify.ContractArrayModule
+public import CertiLean.Tactic.Certify.Byte.ArrayCall
 
 /-!
 # The tie of a counted body with one switch per kind of node
@@ -50,6 +53,8 @@ each further part only when the switch of its nodes is set in `need : RouteConfi
 The code map is a parameter, not an existential: an application must read the map that the partial
 application wrote. All results hold for every program, world, memory, framed ghost and code map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 

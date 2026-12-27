@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.InitMem.Readback
+module
+
+public import CertiLean.Program.InitMem.Readback
 
 /-!
 # Preserved initial memory of the generated program
@@ -18,6 +20,8 @@ and `ProgramLocalFrameBaseline` adds that every automatic local of the current f
 allocated after the global blocks, so allocations and assignments to generated locals preserve
 the baseline.
 -/
+
+@[expose] public section
 
 /-!
 ## Preserved complete-program initial memory

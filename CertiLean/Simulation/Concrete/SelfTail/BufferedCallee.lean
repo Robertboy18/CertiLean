@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.SelfTail.BufferedLet
-import CertiLean.Simulation.Concrete.SelfTail.Callee
+module
+
+public import CertiLean.Simulation.Concrete.SelfTail.BufferedLet
+public import CertiLean.Simulation.Concrete.SelfTail.Callee
 
 /-!
 # The buffered self tail call of a generated function
@@ -18,6 +20,8 @@ callee's own placement, so the step needs only the buffered self tail site
 `JoinedCallee.selfTailBufferedFramed` is its framed form, from the restarts of the self tail
 calls (`SelfTailRestart`) at every continuation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

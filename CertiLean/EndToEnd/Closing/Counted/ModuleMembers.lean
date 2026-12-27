@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.ShapedMembers
-import CertiLean.Simulation.Concrete.Heap.Header.Calls
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.ShapedMembers
+public import CertiLean.Simulation.Concrete.Heap.Header.Calls
 
 /-!
 # Modules whose members are counted bodies with object `cases`
@@ -34,6 +36,8 @@ shaped arguments.
 
 It holds for every program, module and signature of this form.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

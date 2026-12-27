@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.Log2
+module
+
+public import CertiLean.Simulation.Rows.Log2
 
 /-!
 # The `uint64_t` functions of `lean.h` compute their Lean definitions
@@ -35,6 +37,8 @@ words of the concrete model to the `UInt64` operations are in `Simulation.Rows.W
 The theorems and their attributes `@[header_row]` are generated from the widths and the
 operations by `unsigned_header_theorems UInt64` (`Tactic.Header.Generate`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.UInt64
 

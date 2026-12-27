@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Once.Mark
-import CertiLean.Simulation.Claim.ImageList
+module
+
+public import CertiLean.Simulation.Claim.ImageList
+public import CertiLean.Simulation.Concrete.Body.Once.Mark
 
 /-!
 # Images under the count words
@@ -29,6 +31,8 @@ stores only 0 at count words, so it keeps these images too:
 
 Proof scope: none by itself; frame facts of an output representation of total correctness.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

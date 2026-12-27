@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Returns
-import CertiLean.Runtime.Concrete.Value
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Base.Kernel.Evaluation
+public import CertiLean.EndToEnd.Returns
+public import CertiLean.Runtime.Concrete.Value
 
 /-!
 # Scalar rows of generated C parameters
@@ -28,6 +30,8 @@ the function entry needs about a row: the emitter and Clight types of the row
 `byValueType`), and that the value of every scalar of the row is canonical
 for its Clight type (`canonical`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

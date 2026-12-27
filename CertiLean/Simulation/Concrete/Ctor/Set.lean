@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Frame
-import CertiLean.Simulation.Concrete.Ctor.PendingScalar
-import CertiLean.Simulation.Concrete.Inline
+module
+
+public import CertiLean.Simulation.Concrete.Call.Frame
+public import CertiLean.Simulation.Concrete.Ctor.PendingScalar
+public import CertiLean.Simulation.Concrete.Inline
 
 /-!
 # Concrete constructor setters
@@ -15,6 +17,8 @@ The Clight1 executions of `lean_ctor_set` for captured and erased fields, the
 resolution of their targets, and the evolving cursor that runs one setter at a
 time.
 -/
+
+@[expose] public section
 
 /-!
 ## Resolving source-stage object-set call targets

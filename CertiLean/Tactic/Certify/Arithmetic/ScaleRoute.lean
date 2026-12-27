@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Arithmetic.WarmResult
-import CertiLean.Tactic.Certify.Once.InitNested
-import CertiLean.Tactic.Certify.Call.Route
+
+module
+
+public import CertiLean.Tactic.Certify.Arithmetic.WarmResult
+public import CertiLean.Tactic.Certify.Call.Route
+public import CertiLean.Tactic.Certify.Once.InitNested
 
 /-!
 # The warm-return theorem of the `Int` scaling route
@@ -20,6 +23,8 @@ with the source run of the body checked by `rfl`. It returns `none` when the sha
 of `name` or the source equation do not match, and throws an error when the proof of a body of that
 shape fails. `Tactic.Certify.ContractCells` adds the result as `f.certified.returns_warm`.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 open Lean Meta Elab

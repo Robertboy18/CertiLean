@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Check
-import CertiLean.Simulation.Concrete.Jump.Ready
+module
+
+public import CertiLean.Simulation.Concrete.Body.Check
+public import CertiLean.Simulation.Concrete.Jump.Ready
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # A Boolean check of bodies with join points and jumps
@@ -28,6 +32,8 @@ object `cases`), and `JoinBodyReady.check_sound` its soundness at `fun _ => True
 lookups compare variables with `==` on `FVarId`, once per join in scope, as `JoinEnv.insert`
 does.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

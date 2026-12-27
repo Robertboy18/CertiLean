@@ -1,14 +1,19 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Route.Numbers.Stages
-import CertiLean.Tactic.Certify.Route.Decimal
+
+module
+
+public import CertiLean.Tactic.Certify.Route.Decimal
+public import CertiLean.Tactic.Certify.Route.Numbers.Stages
 
 /-! # A decimal constant followed by numeric initializers
 
 Only the first call may use the initial string bytes. Its result is
 published before the numeric stages use the heap or the cell it wrote.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit
 

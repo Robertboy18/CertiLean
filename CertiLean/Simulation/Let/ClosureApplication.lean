@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Closure
-import CertiLean.Simulation.Locals.Declared
+module
+
+public import CertiLean.Simulation.Call.Closure
+public import CertiLean.Simulation.Locals.Declared
 
 /-!
 # Execution of the statement of a closure-application let
@@ -24,6 +26,8 @@ by the store of the temporary into the destination local
 * `ClosureApplicationLetExecution.steps`: the run takes the statement to `skip` in eight steps
   whose only non-empty trace is the trace of the external call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

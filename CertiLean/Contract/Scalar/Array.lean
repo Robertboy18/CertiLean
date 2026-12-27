@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
-import CertiLean.Simulation.Contract
-import CertiLean.Source.Claim.ArrayRep
-import CertiLean.Source.Claim.ScalarArray
+
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
+public import CertiLean.Simulation.Contract
+public import CertiLean.Source.Claim.ArrayRep
+public import CertiLean.Source.Claim.ScalarArray
 
 /-!
 # LP64 scalar array reads
@@ -15,6 +18,8 @@ start at offset 24. `lean_byte_array_uget` loads an unsigned byte and
 unboxes the index and delegates to `uget`. The single read model below proves
 the rules of both layouts and both ways of passing the index.
 -/
+
+@[expose] public section
 
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete

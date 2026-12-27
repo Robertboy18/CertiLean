@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Laws
-import CertiLean.Runtime.Concrete.Value
+module
+
+public import CertiLean.CompCert.V318.Concrete.Laws
+public import CertiLean.Runtime.Concrete.Value
 
 /-! # Obligations for a one-byte function returning a small natural
 
@@ -18,6 +20,8 @@ memory and continuation, the Clight call on the byte as an `int` returns the tag
 `payload byte` and preserves existing blocks. `FramedByteRuns.refines` (in
 `EndToEnd.FramedByteRefinement`) derives `Refines` from these facts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

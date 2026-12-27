@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Claim.Fresh
+
+module
+
+public import CertiLean.Simulation.Claim.Fresh
+public import CertiLean.Simulation.Contract
 
 /-!
 # The contracts of `lean_string_utf8_byte_size` and `lean_string_length`
@@ -35,6 +38,8 @@ states what the calls do as one family of contracts, in the style of `Contract.E
 A string whose measure is `2 ^ 63` or more, which has no scalar object, is outside the contract:
 the rule admits no call on it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

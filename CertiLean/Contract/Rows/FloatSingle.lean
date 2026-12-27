@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Contract.Rows.FloatOrder
 
-@[expose] public section
+public import CertiLean.Contract.Rows.FloatOrder
 
 /-!
 # The conversion of a `float` to `double` is exact
@@ -43,6 +42,8 @@ comparisons of a converted single with a `double` bound by the truncation of the
 * `neg_less_ofSingle_iff`: a canonical negative `double` bound of integral value `-N` is below a
   negative single exactly when the truncation of its magnitude is below `N`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.FloatSingle
 

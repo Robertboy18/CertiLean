@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.WordAllocator
-import CertiLean.Simulation.Concrete.WordNat
+module
+
+public import CertiLean.EndToEnd.Evaluation.WordAllocator
+public import CertiLean.Simulation.Concrete.WordNat
 
 /-! # The allocating branch of the word wrapper
 
@@ -17,6 +19,8 @@ satisfy `LocalAllocationInvariant` and have no local named `lean_uint64_to_nat`,
 `largeWordStore` runs the call and the store of its result into an object-pointer local in 15
 steps with the effects of `WordProgramBoundary.WordStoreEffect`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Config.WordLinked
 

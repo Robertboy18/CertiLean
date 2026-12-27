@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.Root
+module
+
+public import CertiLean.Simulation.Concrete.Data.Root
 
 /-!
 # Located entries across the generated `sset` and `uset` calls
@@ -22,6 +24,8 @@ partial-application readiness, and the declared locals to `next`. The callers
 in `Data.ScalarSet` and `Data.ScalarSetInternal` pass the restrictions of
 `sset` and `uset`. The lowering state and temporaries are unchanged.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

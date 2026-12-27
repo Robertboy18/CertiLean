@@ -2,12 +2,17 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Exact.StringWrites
-import CertiLean.Tactic.Certify.String.PushCall
-import CertiLean.Tactic.Certify.String.SetCall
-import CertiLean.Tactic.Certify.Table.Closing
+
+module
+
+public import CertiLean.Contract.Exact.StringWrites
+public import CertiLean.Tactic.Certify.String.PushCall
+public import CertiLean.Tactic.Certify.String.SetCall
+public import CertiLean.Tactic.Certify.Table.Closing
 
 /-! # Refinement of calls that update a string -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

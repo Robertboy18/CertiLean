@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Shaped.Module
+module
+
+public import CertiLean.EndToEnd.Closing.Shaped.Module
 
 /-!
 # The wrapper route: a body that calls a shaped body and then returns a local value
@@ -33,6 +35,8 @@ This file closes the wrapper by restricting the closed calls of `[g]` to shaped 
 * `Closing.Input.wrapperCallRefines`: the same claim for an input evaluated with the
   inline-closure header, from the claim of the input `member` of `g`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Counted.ScalarProj
-import CertiLean.Simulation.Concrete.Heap.Covered.JoinEntry
-import CertiLean.Simulation.Concrete.Heap.Covered.Joins
-import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.ScalarProj
+public import CertiLean.Simulation.Concrete.Heap.Covered.JoinEntry
+public import CertiLean.Simulation.Concrete.Heap.Covered.Joins
+public import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
 
 /-!
 # Covered bodies whose reset blocks jump to enclosing join points
@@ -40,6 +42,8 @@ emits no join point, each with a fact transport, or a body ready at a weaker fac
 It holds for every program, frame, join environment, map of owned locals, map of rooms, headroom,
 fact and lexical root.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

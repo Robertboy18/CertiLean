@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Reuse
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Reuse
 
 /-!
 # The deletion of the token inside the body of a `resetjp`
@@ -28,6 +30,8 @@ naming the reuse cell, the slow arm with `t` erased.
 It holds for every context, frame, list of owned locals and of field locals, list of indices,
 size, token, flag, list of open cells and pair of states.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

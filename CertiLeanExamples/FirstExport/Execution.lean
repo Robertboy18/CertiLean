@@ -4,12 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.FirstExport.Entry
-import CertiLean.Simulation.Entry.Ordinary
-import CertiLean.Runtime.RefCount.KeptRelease
-import CertiLeanExamples.SingleParameter
-import CertiLean.Simulation.Concrete.Reads.Entry
-import CertiLean.Simulation.Concrete.Root.Section
+module
+
+import all CertiLeanExamples.FirstExport.Entry
+import all CertiLeanExamples.SingleParameter
+public import CertiLeanExamples.FirstExport.Entry
+public import CertiLean.Simulation.Entry.Ordinary
+public import CertiLean.Runtime.RefCount.KeptRelease
+public import CertiLeanExamples.SingleParameter
+public import CertiLean.Simulation.Concrete.Reads.Entry
+public import CertiLean.Simulation.Concrete.Root.Section
 
 /-!
 # The closed theorem of `firstExport`
@@ -44,6 +48,8 @@ body is `let fst := p.0; inc fst; dec p; return fst` on the pair argument `argum
 call under the premises `ArgumentsReady` and `CountsReady`
 (`ArgumentsCountedRefines`). `returns` here has no such premise, so it is kept.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FirstExport
 

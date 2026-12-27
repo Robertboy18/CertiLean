@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
-import CertiLean.Simulation.Concrete.Heap.Covered.Read
-import CertiLean.Simulation.Concrete.Heap.Covered.ReadModule
-import CertiLean.Simulation.Concrete.Heap.PersistentRead
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
+public import CertiLean.Simulation.Concrete.Heap.Covered.Read
+public import CertiLean.Simulation.Concrete.Heap.Covered.ReadModule
+public import CertiLean.Simulation.Concrete.Heap.PersistentRead
 
 /-!
 # Covered runs after reads that keep a fact of the source state
@@ -42,6 +44,8 @@ the body run from the source states where `keeps` holds (`CoveredCallRunsAboveWi
 
 It holds for every program, function, table, body and fact.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

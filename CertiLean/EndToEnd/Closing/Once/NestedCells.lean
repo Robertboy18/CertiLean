@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.NestedCellInitial
-import CertiLean.EndToEnd.Closing.Published
+
+module
+
+public import CertiLean.EndToEnd.Closing.NestedCellInitial
+public import CertiLean.EndToEnd.Closing.Published
 
 /-!
 # Readers of the once route whose cells read other once cells
@@ -29,6 +32,8 @@ Every program and every table of cells. The claim starts from the initial memory
 already stored: it does not prove the first call, which runs the initializers on the cold path
 (`lean_obj_once_cold`), nor the startup of the whole program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

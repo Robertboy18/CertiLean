@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.PayloadPart
-import CertiLean.Contract.Byte.ArraySpace
+
+module
+
+public import CertiLean.Contract.Byte.ArraySpace
+public import CertiLean.Contract.PayloadPart
 
 /-! # Byte storage across reference count changes
 
@@ -10,6 +13,8 @@ The capacity and width are needed even when copying a persistent destination.
 Only a counted block needs malloc metadata and write and free permissions. Keep both properties
 independent of the count word so the usual payload frame laws apply.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Assemble
+module
+
+public import CertiLean.Program.Assemble
 
 /-!
 # Inline header bodies in the assembled program
@@ -16,6 +18,9 @@ program defines it as the internal function `row.function (identifierOf context)
 `ToClight.wordHeader_selected` proves that a unit that declares `lean_uint64_to_nat` without
 defining it selects the body `UIntHeaderClight.uint64ToNatDefinition`.
 -/
+
+@[expose] public section
+
 namespace CertiLean.EmitC
 
 open CertiLean.CompCert.V318

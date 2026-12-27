@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.CallRuns
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.CallRuns
 
 /-!
 # Object locals hold objects or tagged words
@@ -12,6 +14,8 @@ import CertiLean.Simulation.Concrete.Heap.Covered.CallRuns
 `ObjectLocalsBoxed`: the owned locals of a state hold values of object type. Every `let` of a covered body,
 its call arguments and its parameters keep it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

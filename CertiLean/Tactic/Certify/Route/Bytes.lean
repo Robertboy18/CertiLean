@@ -1,12 +1,17 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Byte.WriteClosing
-import CertiLean.Tactic.Certify.Route.Tie
+
+module
+
+public import CertiLean.Tactic.Certify.Byte.WriteClosing
+public import CertiLean.Tactic.Certify.Route.Tie
 
 /-!
 # Byte buffers on the counted route
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

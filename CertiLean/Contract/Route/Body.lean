@@ -3,19 +3,24 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Run
-import CertiLean.Contract.Route.Apply
-import CertiLean.Contract.Route.Keeps
-import CertiLean.Contract.Route.Unpacked
-import CertiLean.Simulation.Concrete.Body.Shaped
-import CertiLean.Simulation.Concrete.Cases.IfJoins
-import CertiLean.Simulation.Concrete.Heap.Counted.JoinBodies
-import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
-import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
-import CertiLean.Simulation.Concrete.Heap.Decrement.Known
-import CertiLean.Simulation.Concrete.Heap.DeleteReset
-import CertiLean.Simulation.Concrete.Heap.Header.Keeps
-import CertiLean.Simulation.Concrete.Heap.SelectedTag
+
+module
+
+public import CertiLean.Contract.Counted.Run
+public import CertiLean.Contract.Route.Apply
+public import CertiLean.Contract.Route.JoinFill
+public import CertiLean.Contract.Route.Keeps
+public import CertiLean.Simulation.Concrete.Body.Shaped
+public import CertiLean.Simulation.Concrete.Cases.IfJoins
+public import CertiLean.Simulation.Concrete.Heap.Counted.JoinBodies
+public import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
+public import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Known
+public import CertiLean.Simulation.Concrete.Heap.DeleteReset
+public import CertiLean.Simulation.Concrete.Heap.Header.Keeps
+public import CertiLean.Simulation.Concrete.Heap.SelectedTag
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The bodies of the counted route
@@ -49,6 +54,8 @@ The callee is a `JoinedCallee`, so a join point may stand anywhere in the body.
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -205,6 +212,8 @@ declarations whose calls the module proves itself and `excluded` the names that 
 * `tail`: at `tails = true`, a self tail call;
 * `unpacked`: initialize a wide constructor while unpacking and dropping tagged scalars,
   with the same mask of readable fields as consecutive stores;
+* `fillJoin`: the reuse branch uses the ordinary join body. The allocation branch passes
+  a fresh object to its setters at the start of the same join;
 * `filled`: a reference constructor followed by setters of its own scalar fields, covering every
   full word before any other operation;
 * `letStep`: a `let` that has a certificate of the base route before some code `rest`, whose value
@@ -669,6 +678,32 @@ inductive RouteBodyReady
           pointers cells tails joins drops tags scalars closures excluded checked env next) :
       RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
         cells tails joins drops tags scalars closures excluded checked env (.let declaration rest)
+  | fillJoin {env : JoinEnv} {decl : FunDecl .impure}
+      {typeName : Name} {resultType : Expr} {discr : FVarId}
+      {reuse fresh : Alt .impure} {tail : Code .impure}
+      (allowed : joins = true) (free : env decl.fvarId = none)
+      (typed : callee.directContext.localType discr = some ImpureType.uint8)
+      (route : caseAlternativesUseSwitch [reuse, fresh] = false)
+      (box : Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+      (ctor : ConstructorRuntimeLayer.Includes runtime program projectionIds)
+      (header : Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+      (includes : ScalarSetRuntimeLayer.Includes runtime program)
+      (setters : ScalarSetters program runtimeHeader)
+      (little : primitives.byteOrder = .little)
+      (fill : JoinFill decl tail fresh.getCode)
+      (bodyReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags scalars closures excluded checked env decl.value)
+      (reuseReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags scalars closures excluded checked (env.insert decl)
+          reuse.getCode)
+      (tailReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags scalars closures excluded checked env tail) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags scalars closures excluded checked env
+        (.jp decl (.cases (.mk typeName resultType discr ⟨[reuse, fresh]⟩)))
 
 /-- **A body of the counted route is one over other primitives** when the certificate of each of its
 nodes over `primitives` is one over `other` (`node`), and `other` differs from `primitives` in its
@@ -779,6 +814,10 @@ theorem RouteBodyReady.map
   | usizeSet includes setters fit _ next => exact .usizeSet includes setters fit next
   | delete includes header decrement _ next =>
       exact .delete includes header (refinement decrement) next
+  | fillJoin allowed free typed route box ctor header includes setters little fill _ _ _
+      body reuse tail =>
+      exact .fillJoin allowed free typed route box ctor header includes setters (order little)
+        fill body reuse tail
   | jp allowed fresh _ _ body next => exact .jp allowed fresh body next
   | jmp arguments allowed header declared => exact .jmp arguments allowed header declared
   | scalarIf discriminantType route _ arms => exact .scalarIf discriminantType route arms
@@ -847,6 +886,13 @@ theorem FillChain.returns {x info next mask code ctx ty}
   induction chain with
   | done => exact ready
   | scalar _ _ _ ih | usize _ _ ih => apply ih; cases ready; assumption
+
+/-- The continuation of the shared setters returns at the enclosing result type. -/
+theorem JoinFill.returns {decl tail code ctx ty} (fill : JoinFill decl tail code)
+    (ready : ReturnTypeReadiness.CodeReady ctx ty decl.value) :
+    ReturnTypeReadiness.CodeReady ctx ty tail := by
+  cases fill with
+  | mk _ _ _ chain => exact chain.returns ready
 
 /-- Unpacking a field and discarding a tagged input cannot introduce a return. -/
 theorem FillPath.returns {loads x info next mask code ctx ty}
@@ -1232,6 +1278,39 @@ theorem RouteBodyReady.recursiveWith {fieldReads : Bool} {gives : Source.Model.F
             (grows.insert _)).mono_holds
           fun state (guarded : CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state _) =>
             guarded.joinPoint)
+  | @fillJoin env decl name ty discr reuse fresh tail allowed free typed route box ctor header
+      includes setters little fill _ _ _ bodyRecursive reuseRecursive tailRecursive =>
+      have nextBodies := bodies.insert free fun _ bodySame _ _ _ _ _ _ bodyGrows =>
+        LocatedRecursiveWith.counted_of_withCounts (otherType := default)
+          (bodyRecursive returnsReady.joinPoint_body bodySame bodies bodyGrows)
+      have nextGrows := grows.insert decl
+      have found : (sourceJoins.insert decl) decl.fvarId = some decl := by
+        simp [JoinEnv.insert]
+      refine LocatedRecursiveWith.joinPoint (LocatedRecursiveWith.mono_holds
+        (invariant := some fun s => CertiLean.Runtime.InPlaceAtWith fieldReads
+          (sourceJoins.insert decl) s (.cases (.mk name ty discr ⟨[reuse, fresh]⟩))) ?_
+        fun state (guarded : CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state _) =>
+          guarded.joinPoint)
+      refine LocatedRecursiveWith.scalarIfJoinsSelected
+        (armInvariant := fun alt =>
+          some fun s => CertiLean.Runtime.InPlaceAtWith fieldReads (sourceJoins.insert decl) s
+            alt.getCode)
+        run.compatibility typed route
+        (fun _ _ _ _ guarded read chosen =>
+          CertiLean.Runtime.InPlaceAtWith.cases guarded read rfl chosen) ?_
+      intro arm member _ _ _ _ _
+      have armSame := (ClightSemantics.Continuation.callContinuation_afterSourceSeq
+        clightTail executionContinuation).trans same
+      rcases List.mem_cons.mp member with rfl | last
+      · exact reuseRecursive (returnsReady.joinPoint_next.alternative member) armSame
+          nextBodies nextGrows
+      obtain rfl := List.mem_singleton.mp last
+      refine RouteStep.joinFillWith (primitives := { primitives with call := R })
+        environment (structural allowed) box ctor header includes setters little keeps
+        keepsInPlace found fill ?_
+      intro _ bodySame _
+      exact tailRecursive (fill.returns returnsReady.joinPoint_body) (bodySame.trans armSame)
+        bodies (nextGrows.trans (.insert_of_fresh free))
   | @jmp _ target declaration arguments allowed header declared =>
       have found : sourceJoins target = some declaration := grows declared
       exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)

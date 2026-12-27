@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Model
-import CertiLean.ToClight.Literal
+module
+
+public import CertiLean.Runtime.Model
+public import CertiLean.ToClight.Literal
 
 /-!
 # Concrete case-tag values
@@ -22,6 +24,8 @@ its tag (`ConcreteScalarCaseValueRelation.tagRelation`), and an object tag in th
 range yields the case-tag relation at `lean_obj_tag`'s result type
 (`ConcreteCaseTagRelation.ofObjectTagValue`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 

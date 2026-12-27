@@ -100,6 +100,7 @@ import CertiLeanExamples.ToneOf.Certified
 import CertiLeanExamples.ToneOf.Entry
 import CertiLeanExamples.ToneOf.Source
 import CertiLeanExamples.ToneOf.Tone
+import CertiLeanExamples.Retry
 import CertiLeanExamples.WrapOf.Callee
 import CertiLeanExamples.WrapOf.Certificate
 import CertiLeanExamples.WrapOf.Execution

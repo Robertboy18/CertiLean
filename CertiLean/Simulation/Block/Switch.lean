@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Eval
-import CertiLean.EmitC.Direct
-import CertiLean.EmitC.Direct.SwitchArms
-import CertiLean.ToClight.Expr
+module
+
+public import CertiLean.CompCert.V318.Semantics.Eval
+public import CertiLean.EmitC.Direct
+public import CertiLean.EmitC.Direct.SwitchArms
+public import CertiLean.ToClight.Expr
 
 /-!
 # Emitted case dispatch and source selection
@@ -28,6 +30,8 @@ route and the source selection facts `selectAlt?_twoConstructors` and
 `selectAlt?_constructorDefault`. Finally, every successful `emitCode` result is a code
 block.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 
@@ -312,13 +316,7 @@ theorem findDefaultBody?_eq_none_of_any_default_eq_false
       | alt _ _ _ impossible =>
           cases impossible
       | ctorAlt info code =>
-          have htailDefault :
-              alternatives.any
-                  (fun alternative =>
-                    alternative matches .default ..) =
-                false := by
-            simpa using hdefault
-          simpa [findDefaultBody?] using induction htailDefault
+          simpa [findDefaultBody?] using induction hdefault
       | default code =>
           simp at hdefault
 

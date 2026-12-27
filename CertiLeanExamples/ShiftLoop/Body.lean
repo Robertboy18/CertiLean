@@ -4,9 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.HeaderHelpers
-import CertiLeanExamples.ShiftLoop.Placement
-import CertiLean.Simulation.Concrete.Cases.If
+module
+
+import all CertiLeanExamples.ShiftLoop.Placement
+public import CertiLean.EndToEnd.HeaderHelpers
+public import CertiLeanExamples.ShiftLoop.Placement
+public import CertiLean.Simulation.Concrete.Cases.If
 
 /-!
 # The located body of `shiftLoop`
@@ -22,6 +25,8 @@ The step of the self tail call takes the hypothesis `restart` of `selfTailLet`, 
 `x = y`, the body at `_start` runs from the rebound frame to a state related to the result of the
 source call of `shiftLoop`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ShiftLoop
 

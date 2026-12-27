@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.IntArith
-import CertiLean.Contract.Rows.ArrayGet
-import CertiLean.Contract.Rows.UnboxCall
+module
+
+public import CertiLean.Contract.IntArith
+public import CertiLean.Contract.Rows.ArrayGet
+public import CertiLean.Contract.Rows.UnboxCall
 
 /-!
 # The execution of `lean_array_fget_borrowed` on every slot
@@ -32,6 +34,8 @@ The theorems hold for every checked program whose global environment resolves `l
 either header (`Unbox.UnboxCall`) and `lean_array_get_core` and `lean_to_array` to their bodies
 (`CallTarget`), and whose `lean_array_object` layout puts `m_data` at byte 24.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.ArrayGet
 

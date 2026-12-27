@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.Sticky
-import CertiLean.Simulation.Concrete.Data.Root
-import CertiLean.Simulation.Concrete.Layers.RefCount
+module
+
+public import CertiLean.Runtime.RefCount.Sticky
+public import CertiLean.Simulation.Concrete.Data.Root
+public import CertiLean.Simulation.Concrete.Layers.RefCount
 
 /-!
 # The count words of heap objects
@@ -44,6 +46,8 @@ A count write outside the local frame (`CountWrite`) leaves every local block as
 (`CountWrite.agreesAt`), and a store outside the local frame keeps the local-allocation invariant
 (`localAllocationInvariant_of_store`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

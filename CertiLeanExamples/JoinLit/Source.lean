@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Unit
-import CertiLean.Base.Kernel
+module
+
+public import CertiLean.Program.Unit
+public import CertiLean.Base.Kernel
+import all CertiLean.Tactic.Certify.Reduction
 
 /-!
 # A one-declaration module with a join point
@@ -52,6 +55,8 @@ and C text. The certificate module adds `output`, the C text of these data, by
 the recording produces its function section and initialization text (`emit_eq`,
 `initializationText_eq`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.JoinLit
 
@@ -169,12 +174,18 @@ def decEqSignature : Signature .impure where
 /-! ## The environment and the prepared function section -/
 
 /--
-The emitter's view of this module's environment: the shared example view,
-except at `UInt8.decEq`, which has no package, is `@[extern "lean_uint8_dec_eq"]`
+The module also imports the definitions used to reduce the resolver. The shared example
+view has one exception at `UInt8.decEq`, which has no package, is `@[extern "lean_uint8_dec_eq"]`
 for every backend and is an external C function.
 -/
 def environment : Resolve.EmitEnvironment :=
   { EndToEnd.environment with
+    isModule := true
+    imports := EndToEnd.environment.imports.push {
+      module := `CertiLean.Tactic.Certify.Reduction, importAll := true, isExported := false }
+    importPackage? := fun mod =>
+      if mod == `CertiLean.Tactic.Certify.Reduction then some (some EndToEnd.package)
+      else EndToEnd.environment.importPackage? mod
     symbolStem := fun name =>
       if name == ``UInt8.decEq then "l_UInt8_decEq"
       else EndToEnd.environment.symbolStem name

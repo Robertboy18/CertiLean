@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.Source.DropRC
-import CertiLean.Source.Record
+module
+
+public import CertiLeanExamples.Source.DropRC
+public import CertiLean.Source.Record
 
 /-!
 # The corpus: definitions and their recorded compiled code
@@ -16,6 +18,8 @@ reference-counting passes off (`certiLean.source.dropRC`, see `CertiLeanExamples
 declaration as a kernel constant `….impure : Decl .impure`; the checks in
 `CertiLean.Source.Corpus.*` are proved about these constants.
 -/
+
+@[expose] public section
 
 set_option certiLean.source.dropRC true
 set_option compiler.extract_closed false

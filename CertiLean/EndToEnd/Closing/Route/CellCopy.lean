@@ -1,7 +1,11 @@
-import CertiLean.EndToEnd.Closing.Route.CellTable
-import CertiLean.EndToEnd.Closing.Route.CellCount
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellCount
+public import CertiLean.EndToEnd.Closing.Route.CellTable
 
 /-! # Pushing onto a previously published array -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 

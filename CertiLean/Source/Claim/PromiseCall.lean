@@ -3,9 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.Share
-import CertiLean.Source.Claim.Answer
-import CertiLean.Source.Claim.RefCall
+
+module
+
+public import CertiLean.Runtime.RefCount.Share
+public import CertiLean.Source.Claim.Answer
+public import CertiLean.Source.Claim.RefCall
+
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # Resolving a promise, and its task
@@ -26,6 +32,8 @@ all tables at once (`CallFamily.Step`). A task that waits for the promise runs a
 another thread. One made with `sync := true` runs inside the call of `resolve`. Its closure reaches only objects that
 threads share, so what it does to them is also a list of changes after the step.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 

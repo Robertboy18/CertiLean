@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Closing
-import CertiLean.Contract.Rows.DivExactCalls
-import CertiLean.Contract.Rows.Nat.AbsClosing
-import CertiLean.Contract.Rows.OfNatLT
-import CertiLean.Contract.Rows.ToIntRoute
-import CertiLean.EndToEnd.Contains
+module
+
+public import CertiLean.Contract.Closing
+public import CertiLean.Contract.Rows.DivExactCalls
+public import CertiLean.Contract.Rows.Nat.AbsClosing
+public import CertiLean.Contract.Rows.OfNatLT
+public import CertiLean.Contract.Rows.ToIntRoute
+public import CertiLean.EndToEnd.Contains
 
 /-!
 # The facts on the header functions of a C file, in every program that contains it
@@ -30,6 +32,8 @@ every such program. The theorem of each structure is its `within`, by the tactic
 * `OfNatLT.Slice.within`, `NumberExternal.ToIntSlice.within`, `DivExact.Slice.within`: the functions
   of the tables of standard externs.
 -/
+
+@[expose] public section
 
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete

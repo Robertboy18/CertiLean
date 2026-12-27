@@ -3,10 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.ContractReached
-import CertiLean.EndToEnd.Closing.Counted.StaticReached
-import CertiLean.Tactic.Certify.Counted.InitialClaim
-import CertiLean.EndToEnd.Rows.DropsInitial
+
+module
+
+public meta import CertiLean.Contract.SourceBig
+public meta import CertiLean.Contract.SourceBig
+
+public import CertiLean.EndToEnd.Closing.Counted.ContractReached
+public import CertiLean.EndToEnd.Closing.Counted.StaticReached
+public import CertiLean.EndToEnd.Rows.DropsInitial
+public import CertiLean.Tactic.Certify.Counted.InitialClaim
 
 /-!
 # The claims of the contract route with drops from the initial memory
@@ -50,6 +56,8 @@ body needs them. `add` adds, for a function of the route:
   and the same premises on the arguments, for a claim of a marking at the locals that a body drops
   or passes at a marked index (`bigArgumentsTypedAt`).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.DropsInitialClaim
 

@@ -1,8 +1,15 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
-import CertiLean.Simulation.Concrete.Body.Ready
-import CertiLean.Runtime.RefCount.ReleaseReady
+
+module
+
+public import CertiLean.Runtime.RefCount.ReleaseReady
+public import CertiLean.Simulation.Concrete.Body.Ready
+
+import all Lean.Compiler.LCNF.Basic
 
 /-! # Reference budgets for mutually exclusive branches -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

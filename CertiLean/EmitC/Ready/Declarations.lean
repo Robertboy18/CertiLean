@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Ready.Basic
-import CertiLean.EmitC.Resolve
+module
+
+public import CertiLean.EmitC.Ready.Basic
+public import CertiLean.EmitC.Resolve
 
 /-!
 # Readiness of every declaration of a function section
@@ -16,6 +18,8 @@ per-declaration checker lifts to a checker of the whole section (`checkSection`)
 scalar-boxing, jump and return readiness of generated C are this construction applied to their
 one-declaration predicate and checker.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Readiness
 

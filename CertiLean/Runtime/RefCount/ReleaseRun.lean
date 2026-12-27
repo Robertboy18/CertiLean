@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import CertiLean.Runtime.RefCount.LastReference
 public import CertiLean.Runtime.TreeSize
-
-@[expose] public section
 
 /-!
 # The release cascade of a ready worklist runs to the end, framed
@@ -40,6 +39,8 @@ the worklist does not reach:
 All statements hold for every state, worklist and value of the flags `closures`, `bigs`,
 `scalars` and `arrays`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

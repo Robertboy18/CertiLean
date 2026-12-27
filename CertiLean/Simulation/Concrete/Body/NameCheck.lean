@@ -3,14 +3,19 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
-import CertiLean.Source.Claim.NameCall
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
+public import CertiLean.Source.Claim.NameCall
 
 /-!
 # The LCNF result types of the functions on names
 
 The comparison of two names returns an unboxed `Bool`, a `UInt8`, and the hash of a string a `UInt64`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model.NameOp
 

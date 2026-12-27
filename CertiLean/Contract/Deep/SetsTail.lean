@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.DropsTail
-import CertiLean.Contract.Deep.FieldsRun
+
+module
+
+public import CertiLean.Contract.Counted.DropsTail
+public import CertiLean.Contract.Deep.FieldsRun
 
 /-!
 # The counted claim of a self tail recursive body with checked drops at projected fields
@@ -24,6 +27,8 @@ invariant `State.HeapBelowNext ∧ State.DeepBig` at each member, as
 `MpzGhost.Framed.deepFieldsCallRun` is `MpzGhost.Framed.countedInvariantCallRun` there. They hold
 for every program, and the last two for every module of such members.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

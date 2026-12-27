@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Warm.Reach
+module
+
+public import CertiLean.EndToEnd.Closing.Warm.Reach
 
 /-!
 # Object once reads whose initializers start with a scalar once read
@@ -41,6 +43,8 @@ terms, one depth up, for every program:
 * `Closing.Input.CalleeEntryReady.onceObjectScalarRefines`: that claim at depth `depth + 1` from
   the scalar claims of the initializers at the fixed stored values of the scalar cells.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

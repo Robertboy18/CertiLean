@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Cases.Lowering
-import CertiLean.Simulation.Region
+module
+
+public import CertiLean.Simulation.Cases.Lowering
+public import CertiLean.Simulation.Region
 
 /-!
 # Generated-code regions for selected case bodies
@@ -19,6 +21,8 @@ The result is compiler-structural evidence only. Runtime dispatch establishes
 which body was selected; this module establishes where that body's exact
 generated code occurs in the enclosing function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

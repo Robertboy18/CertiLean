@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.String.Byte
+module
+
+public import CertiLean.Contract.String.Byte
 
 /-!
 # The contracts of `lean_string_memcmp` and its siblings
@@ -39,6 +41,8 @@ scalar object, are outside the contracts: the C code reads past the data there, 
 arguments of the Lean functions (which the C call drops) say that the slices fit, so no compiled
 call reaches them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

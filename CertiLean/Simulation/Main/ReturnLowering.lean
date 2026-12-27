@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Main.Run
+module
+
+public import CertiLean.Simulation.Main.Run
 
 /-!
 # Lowering of the generated-main return paths
@@ -24,6 +26,8 @@ unboxer each allocate one fresh temporary in the order used by `ToClight.lowerEx
 describe the two success branches, without and with a process exit code. Each names its
 assignment or declaration of the return value, the decrement and the return statement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMainSimulation
 

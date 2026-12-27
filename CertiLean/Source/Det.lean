@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Closed
-import CertiLean.Source.Guard
+module
+
+public import CertiLean.Runtime.Closed
+public import CertiLean.Source.Guard
 
 /-!
 # Determinism of closed programs of the fragment
@@ -26,6 +28,8 @@ and `Source.Negative.clash_not_det` are the counterexamples without them.
   with the invariant "every other run of the same call agrees", inverted by `closedCall_cases`.
 * `Program.closedCall_det`: the same for a program accepted by `Guard.check`.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

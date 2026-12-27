@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim
+
+module
+
+public import CertiLean.Source.Claim
 
 /-!
 # Clight calls with fixed arguments and entry memory
@@ -15,6 +18,8 @@ arguments `args a`, the entry memory `m` and the caller continuation `.stop`.
 This states that some run returns correctly; other runs are not constrained.
 `ReturnsCorrectly.totalCorrect` turns it into `TotalCorrect` under determinism on these inputs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 open CertiLean.CompCert.V318 Concrete Concrete.Laws

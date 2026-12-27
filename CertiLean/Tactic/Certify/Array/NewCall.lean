@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Replicate
-import CertiLean.Tactic.Certify.Array.WriteCall
+module
+
+public import CertiLean.Contract.Array.Replicate
+public import CertiLean.Tactic.Certify.Array.WriteCall
 
 /-!
 # The calls that make an array
@@ -20,6 +22,8 @@ new array (`NewArrayLaws`).
 
 All results hold for every world, state, memory, tie, capacity, size and value.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.NewArrayLaws
 

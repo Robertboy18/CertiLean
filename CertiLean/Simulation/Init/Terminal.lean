@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Init.Exec
-import CertiLean.Simulation.Call.Box
+module
+
+public import CertiLean.Simulation.Call.Box
+public import CertiLean.Simulation.Init.Exec
 
 /-!
 # Execution of the generated initializer result
@@ -19,6 +21,8 @@ through `Clight1.BoxExecution.BodyExecution`; the `lean_io_result_mk_ok` call
 runs through `Clight1.MkOkExecution.BodyExecution`, whose only execution
 premises are its `lean_alloc_ctor` and `lean_ctor_set` calls.
 -/
+
+@[expose] public section
 
 /-!
 ## Source-stage execution of `lean_io_result_mk_ok`

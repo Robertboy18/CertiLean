@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Writes
-import CertiLean.Contract.Certify.ArrayCall
-import CertiLean.Tactic.Certify.Array.NewCall
-import CertiLean.Tactic.Certify.String.NewCall
+module
+
+public import CertiLean.Contract.Array.Writes
+public import CertiLean.Contract.Certify.ArrayCall
+public import CertiLean.Tactic.Certify.Array.NewCall
+public import CertiLean.Tactic.Certify.String.NewCall
 
 /-!
 # The calls that write or make an array, and those that make a string
@@ -34,6 +36,8 @@ store or a pop gives up may be any object. It gives that of the three operations
 All results hold for every program, world, state, memory and tie with the laws of arrays
 (`ArrayLaws`) at which the runtime releases every object (`ReleasesObjects`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

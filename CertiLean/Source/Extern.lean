@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean
-import CertiLean.EmitC.NameBytes
+module
+
+public import CertiLean.EmitC.NameBytes
+public import Lean
 
 /-!
 # The Lean names of the C functions of the source model
@@ -62,12 +64,14 @@ The table only names constants of the environment of this module (Lean and its i
 of another constant with one of these C names has no source step.
 -/
 
+@[expose] public section
+
 namespace CertiLean.Source
 
 open Lean Elab Command Meta
 
 /-- The constants of `env` whose C name for the C backend is `symbol`, sorted by name. -/
-def constantsWithCName (env : Environment) (symbol : String) : Array Name :=
+meta def constantsWithCName (env : Environment) (symbol : String) : Array Name :=
   let found := env.constants.fold (init := #[]) fun found name _ =>
     if getExternNameFor env `c name == some symbol then found.push name else found
   found.qsort Name.lt
@@ -76,7 +80,7 @@ def constantsWithCName (env : Environment) (symbol : String) : Array Name :=
 `∀ xs, alias xs = extern xs` (or `= decide p` when `extern xs : Decidable p`, and
 `(alias xs).toNat = extern xs` when `alias xs : BitVec w`) and its proof by `rfl`, which the
 kernel checks when the theorem is declared. -/
-def agreement (extern alias : Name) : MetaM (Expr × Expr) := do
+meta def agreement (extern alias : Name) : MetaM (Expr × Expr) := do
   let externType ← inferType (mkConst extern)
   forallTelescope externType fun xs body => do
     let applied := mkAppN (mkConst alias) xs

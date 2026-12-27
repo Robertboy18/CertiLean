@@ -4,10 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.AuxLemma
-import CertiLean.Base.Heartbeats
-import CertiLean.Tactic.Axioms
-import Lean.Elab.Tactic.ElabTerm
+module
+
+public meta import CertiLean.Base.AuxLemma
+public meta import CertiLean.Base.Heartbeats
+public meta import CertiLean.Tactic.Axioms
+public meta import Lean
+
+public import CertiLean.Base.AuxLemma
+public import CertiLean.Base.Heartbeats
+public import CertiLean.Tactic.Axioms
+public import Lean.Elab.Tactic.ElabTerm
 
 /-!
 # The goal and the finished proof of `certified_decide`
@@ -19,6 +26,8 @@ on what the route that found the proof has checked. The search for the proof see
 auxiliary lemmas of the file (`withoutFileLemmas`) nor the local context of the goal, and it has
 heartbeats of its own (`withOwnLimit`).
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Decide
 
@@ -41,7 +50,9 @@ def audited (what : String) (e : Expr) (allowed : List Name := Axioms.defaultAll
     MetaM Expr := do
   let e ← instantiateMVars e
   if e.hasMVar || e.hasFVar then throwError "certified_decide: the {what} is not closed"
-  let found ← Axioms.offenders e.getUsedConstants allowed
+  let roots := e.getUsedConstants
+  if allowed == Axioms.defaultAllowed && (← Axioms.standardOnly roots) then return e
+  let found ← Axioms.offenders roots allowed
   unless found.isEmpty do
     throwError "certified_decide: the {what} depends on axioms outside {allowed}:{indentD
       (MessageData.joinSep (found.toList.map fun (name, axioms) =>

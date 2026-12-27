@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.EmittedNames
+module
+
+public import CertiLean.ToClight.EmittedNames
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Checked lowering of emitted code blocks
@@ -24,6 +28,8 @@ operations. `EmittedCodeLowering` and `SingletonEmittedCodeLowering` decompose a
 of join tails and decompose it at a `.jp` node. Finally, `LetPrefix` shows
 that the statements emitted by `emitLet` preserve the enclosing local stack.
 -/
+
+@[expose] public section
 
 /-!
 ## Lowering-state extension

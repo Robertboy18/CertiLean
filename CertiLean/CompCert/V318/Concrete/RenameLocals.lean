@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Relocate
+module
+
+public import CertiLean.CompCert.V318.Concrete.Relocate
+
+import all CertiLean.CompCert.V318.Concrete.Model
 
 /-!
 # A program with other names of local variables
@@ -26,6 +30,8 @@ holds in the other: the same composite types and symbols, and at each function p
 a function of the other with the same calls (`CallsMove`, `CallMoves`).
 `SameCalls.renameLocals`: `program` and `program.renameLocals renamings` are such programs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight
 

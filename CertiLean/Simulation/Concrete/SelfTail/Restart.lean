@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.HeapImage
-import CertiLean.Simulation.Concrete.Root
+module
+
+public import CertiLean.Simulation.Concrete.HeapImage
+public import CertiLean.Simulation.Concrete.Root
 
 /-!
 # Restarting a generated body at `_start`
@@ -28,6 +30,8 @@ uses:
 * `AllocationCapturedLocalRead.relocateToOrigin`: a captured read moves to the lowering state of an
   origin of the local, such as the origin of a parameter at `_start`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

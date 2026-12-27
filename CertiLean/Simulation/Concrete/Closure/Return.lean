@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Counted
-import CertiLean.Simulation.Concrete.Closure.RefCountWith
-import CertiLean.Simulation.Concrete.Jump.Frontier
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.RefCountWith
+public import CertiLean.Simulation.Concrete.Jump.Frontier
+public import CertiLean.Simulation.Contract.Counted
 
 /-!
 # The closure blocks up to a return
@@ -33,6 +36,8 @@ across the steps of the contract line, in the shapes of the laws of `TieKeeps`, 
 
 All of them hold for every program, closure code map, world, state and memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.Check
-import CertiLean.Simulation.Concrete.Cases.Check
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldSteps
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Check
+public import CertiLean.Simulation.Concrete.Cases.Check
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldSteps
 
 /-!
 # The check of the calls and releases before the reuse switch of a reset block
@@ -29,6 +31,8 @@ meet `ResetHeldReady` (Simulation/Concrete/Heap/Reset/HeldSteps.lean). This modu
 It holds for every direct context, generated function, signatures, call check, token, flag, list
 of masked locals, list of owned locals and code.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

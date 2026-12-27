@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Abi
-import CertiLean.Simulation.Concrete.Layers.Union
+module
+
+public import CertiLean.Simulation.Concrete.Abi
+public import CertiLean.Simulation.Concrete.Layers.Union
 
 /-!
 # Concrete call layers
@@ -14,6 +16,8 @@ Operational runtime layers that instantiate the external-call interface for the
 runtime calls of reference constructors and scalar boxing, and the size arguments
 of a string literal.
 -/
+
+@[expose] public section
 
 /-!
 ## Operational runtime layer for reference constructors

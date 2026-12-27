@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.PayloadPart
+
+module
+
+public import CertiLean.Contract.PayloadPart
 
 /-! # The two words of an external object
 
@@ -16,6 +19,8 @@ Which C++ object it is stays open. No rule of the source reads the number `data`
 addresses, like all objects. No C function that the route knows writes either word, and neither is the count
 word.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

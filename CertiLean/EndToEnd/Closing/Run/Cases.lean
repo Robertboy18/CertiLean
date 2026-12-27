@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Shaped
-import CertiLean.Simulation.Concrete.Body.RunCases
+
+module
+
+public import CertiLean.EndToEnd.Closing.Shaped
+public import CertiLean.Simulation.Concrete.Body.RunCases
 
 /-!
 # The run route after object `cases`, at the header program of an input
@@ -15,6 +18,8 @@ import CertiLean.Simulation.Concrete.Body.RunCases
   passes `BodyProfile.checkRunCases` under `BodyProfile.header` on its parameters has
   `TaggedArgumentsCountedRefines` (compiler IR → C refinement, every input).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

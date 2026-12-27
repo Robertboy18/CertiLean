@@ -3,9 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.FilteredInput
-import CertiLean.Contract.Header
-import CertiLean.Contract.Rows.Nat.ArithRoute
+
+module
+
+public import CertiLean.Contract.FilteredInput
+public import CertiLean.Contract.Header
+public import CertiLean.Contract.Rows.Nat.ArithRoute
+
+import all CertiLean.EndToEnd.Config
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract route with the Nat arithmetic of `lean.h`
@@ -46,6 +54,8 @@ keeps its runtime `ContractLayer.extend runtime ghost`.
 The results hold for every declaration and every selection; the ghost's word reading is a
 satisfiability model of the contracts, not the runtime MPZ layout (`MpzGhost.withWord`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

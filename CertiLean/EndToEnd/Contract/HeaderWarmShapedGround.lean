@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial
-import CertiLean.EndToEnd.Closing.Counted.Initial
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Initial
+public import CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial
 
 /-!
 # The warm claim of a shaped body at ground statics, at the initial memory
@@ -43,6 +46,8 @@ of ground statics that passes the kernel's checks, every parameter shape and eve
 theorems are not about one example. They state a call from one world, not the startup of the
 whole program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

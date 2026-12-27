@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Closing.ArrayReached
-import CertiLean.EndToEnd.Closing.Counted.Initial
-import CertiLean.EndToEnd.Closing.Counted.ReachedInitial
-import CertiLean.EndToEnd.Closing.HeaderShapedReached
-import CertiLean.EndToEnd.Closing.TableLayout
-import CertiLean.Tactic.Certify.Decision
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Initial
+public import CertiLean.EndToEnd.Closing.Counted.ReachedInitial
+public import CertiLean.EndToEnd.Closing.HeaderShapedReached
+public import CertiLean.EndToEnd.Closing.TableLayout
+public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Closing.ArrayReached
 
 /-!
 # The shaped counted claims from the reached memories
@@ -40,6 +43,8 @@ restricts no argument, and `addInitial?` adds that claim with the fact that the 
 scalars (`EndToEnd.ScalarEntry`) as `n_reached_initial`: the claim from the initial memory of the
 program, with the reached fact proved.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ShapedReached
 

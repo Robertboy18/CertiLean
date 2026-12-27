@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Evaluation.KernelForm
-import CertiLean.Tactic.Certify.CheckedDecl
-import CertiLean.ToClight.Identifier
+
+module
+
+public meta import CertiLean.ToClight.Identifier
+
+public import CertiLean.EndToEnd.Evaluation.KernelForm
+public import CertiLean.Tactic.Certify.CheckedDecl
+public import CertiLean.ToClight.Identifier
 
 /-!
 # Kernel proofs for large recordings
@@ -12,6 +17,8 @@ The result is the same evaluation constant and equation consumed by the
 other checks. Separate declarations let the kernel release the intermediate
 reductions before starting the next proof.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify
 

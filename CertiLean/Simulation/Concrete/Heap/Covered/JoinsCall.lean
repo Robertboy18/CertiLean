@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Image
-import CertiLean.Simulation.Concrete.Heap.Covered.Joins
-import CertiLean.Simulation.Concrete.Heap.JoinedRun
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Image
+public import CertiLean.Simulation.Concrete.Heap.Covered.Joins
+public import CertiLean.Simulation.Concrete.Heap.JoinedRun
 
 /-!
 # Calls of callees whose bodies declare join points
@@ -36,6 +38,8 @@ parameters that are not void, at every call continuation, in a world that carrie
 `joinsCallReturn` at the entry facts of the image (`ImageArguments.entry`), for every program,
 runtime, covered module and image.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

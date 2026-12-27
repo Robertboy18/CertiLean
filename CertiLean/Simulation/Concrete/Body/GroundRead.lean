@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Ground
-import CertiLean.Simulation.Concrete.Call.Let
-import CertiLean.Simulation.Concrete.Closure.Setter
+module
+
+public import CertiLean.Simulation.Concrete.Body.Ground
+public import CertiLean.Simulation.Concrete.Call.Let
+public import CertiLean.Simulation.Concrete.Closure.Setter
 
 /-!
 # The ground read step `x = (lean_object *)(g);`
@@ -37,6 +39,8 @@ lemma at `LocatedRecursiveWith`.
   premise and the `let` takes the fact at the `let` to the fact at the continuation;
   `LocatedRecursiveWith.groundReadLet` is its instance at the premise `True` and one fact.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

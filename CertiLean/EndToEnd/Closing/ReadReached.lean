@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.StaticsReached
-import CertiLean.Simulation.Concrete.Heap.PersistentReadModule
+
+module
+
+public import CertiLean.EndToEnd.Closing.StaticsReached
+public import CertiLean.Simulation.Concrete.Heap.PersistentReadModule
 
 /-!
 # The claim of the read routes at memories reached from an initial world with statics
@@ -28,6 +31,8 @@ by emitted closure placements, constructor objects and stores into the reserved 
   outcome, for every program, runtime, projection identifiers, primitives, module, table, name and
   counted signature.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

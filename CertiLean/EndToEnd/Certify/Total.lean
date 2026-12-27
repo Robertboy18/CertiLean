@@ -4,13 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Claim
-import CertiLean.Contract.Certify.Arithmetic.Range
-import CertiLean.EndToEnd.Claim.ObjectCall
-import CertiLean.Simulation.Claim.TotalNat
-import CertiLean.EndToEnd.Certify.CodeName
-import CertiLean.Base.Dropped
-import CertiLean.Base.PowerOfTwo
+module
+
+public meta import CertiLean.Base.Dropped
+public meta import CertiLean.Base.PowerOfTwo
+public meta import CertiLean.Contract.Certify.Arithmetic.Range
+public meta import CertiLean.Contract.Rows.Claim
+public meta import CertiLean.EndToEnd.Certify.CodeName
+public meta import CertiLean.EndToEnd.Claim.ObjectCall
+public meta import CertiLean.Simulation.Claim.TotalNat
+
+public import CertiLean.Base.Dropped
+public import CertiLean.Base.PowerOfTwo
+public import CertiLean.Contract.Certify.Arithmetic.Range
+public import CertiLean.Contract.Rows.Claim
+public import CertiLean.EndToEnd.Certify.CodeName
+public import CertiLean.EndToEnd.Claim.ObjectCall
+public import CertiLean.Simulation.Claim.TotalNat
 
 /-!
 # Lean source → C correctness for the certified scalar bodies and module results
@@ -87,6 +97,8 @@ an encoding of `resultEncoding?` (`WrapOf.wrap`) has the statement of the module
 encoding, in every generated runtime (`Tactic.Certify.calleeGeneratedTotal?`) or else over
 `EndToEnd.dispatcher` only, with a constructor read from the final memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 
@@ -265,6 +277,8 @@ theorem argumentsCasted_of_entryCheck (input : Closing.Input)
 end CertiLean.Source.Claim
 
 namespace CertiLean.Tactic.Certify
+
+meta section
 
 open Lean Meta
 open Lean.Compiler.LCNF
@@ -471,14 +485,14 @@ private def hasBound (predicate : Name) : LeanScalar → Bool
   | _ => false
 
 /-- The argument representation reserves one bit for the additive result. -/
-def additiveInt := taggedSubtype ``Int ``additiveOperand (mkApp (mkConst ``Source.Model.intPayload))
+@[no_expose] def additiveInt := taggedSubtype ``Int ``additiveOperand (mkApp (mkConst ``Source.Model.intPayload))
 
 /-- Recover the signed value for an arithmetic row. -/
 def additiveValue (x : Expr) :=
   mkApp3 (mkConst ``Subtype.val [1]) (mkConst ``Int) (mkConst ``additiveOperand) x
 
 /-- Detect an argument of a bounded addition, subtraction or negation. -/
-def isAdditive := hasBound ``additiveOperand
+@[no_expose] def isAdditive := hasBound ``additiveOperand
 
 /-- Reuse the same range proofs for the source projection and the Clight header.
 The application is accepted only if its type is the actual bound being proved. -/
@@ -502,15 +516,15 @@ def signedNatValue (x : Expr) :=
   mkApp3 (mkConst ``Subtype.val [1]) (mkConst ``Nat) (mkConst ``fitsSigned) x
 
 /-- The conversion argument keeps the tagged natural representation. -/
-def signedNat := taggedSubtype ``Nat ``fitsSigned id
+@[no_expose] def signedNat := taggedSubtype ``Nat ``fitsSigned id
 
 /-- A dependent proof adds a subtype around the bounded natural. -/
-def isRestrictedNat : LeanScalar → Bool
+@[no_expose] def isRestrictedNat : LeanScalar → Bool
   | .wrap _ _ _ inner => hasBound ``fitsSigned inner
   | _ => false
 
 /-- Both input types pass the same tagged natural to the header. -/
-def isSignedNat (s : LeanScalar) : Bool :=
+@[no_expose] def isSignedNat (s : LeanScalar) : Bool :=
   hasBound ``fitsSigned s || s.isRestrictedNat
 
 /-- Recover the bounded natural inside a proof-carrying argument. -/
@@ -520,7 +534,7 @@ def signedInput (s : LeanScalar) (x : Expr) : Expr :=
   | _ => x
 
 /-- Encode the result as the tagged word returned by the conversion row. -/
-def nonnegativeInt := taggedSubtype ``Int ``nonnegativeSmall (mkApp (mkConst ``Int.toNat))
+@[no_expose] def nonnegativeInt := taggedSubtype ``Int ``nonnegativeSmall (mkApp (mkConst ``Int.toNat))
 
 /-- The type `{i : Int // Source.Model.IntSmall i}` of the Lean value of a `smallInt`. -/
 def smallIntType : Expr :=
@@ -1910,5 +1924,7 @@ def calleeTotalDoc (f ns refinesName : Name) (scope : TotalScope) : String :=
     `lean_alloc_ctor`, `lean_ctor_set` and, if it boxes a `UInt32` or a `Char`, \
     `lean_box_uint32`, and the readback equation of the declaration \
     (`{theoremName}`)."
+
+end
 
 end CertiLean.Tactic.Certify

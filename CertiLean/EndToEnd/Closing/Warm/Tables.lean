@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Warm.Module
-import CertiLean.EndToEnd.Closing.Static.Once
-import CertiLean.EndToEnd.Closing.Once.Cold
+
+module
+
+public import CertiLean.EndToEnd.Closing.Once.Cold
+public import CertiLean.EndToEnd.Closing.Static.Once
+public import CertiLean.EndToEnd.Closing.Warm.Module
 
 /-!
 # Modules whose members read one table of statics and once cells
@@ -31,6 +34,8 @@ of every member (`StaticValues.PlacedAt`) and the once cells are warm (`OnceStat
   `warmModuleCallRefines_linked_at` at `TablesWarm`, with the premise that the function map maps no
   name of the tables by a Boolean check.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.Verdict.Claims
-import CertiLean.Tactic.Certify.JoinedModule
-import CertiLean.Tactic.Certify.Scalar.Prefix
-import CertiLean.Tactic.Certify.Join.Data
+module
+
+public import CertiLean.Tactic.Certify.Join.Data
+public import CertiLean.Tactic.Certify.JoinedModule
+public import CertiLean.Tactic.Certify.Scalar.Prefix
+public import CertiLean.Tactic.Certify.Verdict.Claims
+public import CertiLean.Tactic.Certify.Verdict.State
 
 /-!
 # The claim of the join route with call `let`s
@@ -17,6 +19,8 @@ import CertiLean.Tactic.Certify.Join.Data
 reads closed constants or once cells, or calls the members of its module. It is meta code and states no
 theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

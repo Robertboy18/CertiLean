@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Counted.ArrayCall
-import CertiLean.Tactic.Certify.ReadyReleases
-import CertiLean.Tactic.Certify.String.NewCall
+module
+
+public import CertiLean.Tactic.Certify.Counted.ArrayCall
+public import CertiLean.Tactic.Certify.ReadyReleases
+public import CertiLean.Tactic.Certify.String.NewCall
 
 /-!
 # The calls of the `Array` table at the tie of a counted body
@@ -32,6 +34,8 @@ every operation of the table refines at the tie.
 
 All results hold for every program, world, memory, framed ghost and code map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RouteTie
 

@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.Body
-import CertiLean.Simulation.Concrete.Data.Box
-import CertiLean.Simulation.Concrete.Data.Ctor
-import CertiLean.Simulation.Concrete.Data.Runtime
-import CertiLean.Simulation.Concrete.Data.ScalarSetInternal
+module
+
+public import CertiLean.Simulation.Concrete.Cases.Body
+public import CertiLean.Simulation.Concrete.Data.Box
+public import CertiLean.Simulation.Concrete.Data.Ctor
+public import CertiLean.Simulation.Concrete.Data.Runtime
+public import CertiLean.Simulation.Concrete.Data.ScalarSetInternal
 
 /-!
 # Generated bodies with constructors and scalar boxing
@@ -62,6 +64,8 @@ object whose scalar area the relation would read back; the step does not
 derive that readback from the helper's memory effect, so these boxes are
 certified at `false` only.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

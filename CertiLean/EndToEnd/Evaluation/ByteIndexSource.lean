@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Evaluation.ByteIndex
-import CertiLean.EndToEnd.FramedByteRuns
-import CertiLean.Source.ByteTag
+module
+
+public import CertiLean.EndToEnd.Evaluation.ByteIndex
+public import CertiLean.EndToEnd.FramedByteRuns
+public import CertiLean.Source.ByteTag
 
 /-! # Source side of the byte-index body
 
@@ -18,6 +20,8 @@ execution of this body from a state where the parameter holds a byte returns `.t
 application) with the 71-step Clight run of the checked caller, and `Prepared.framedByteRuns`
 builds `FramedByteRuns` with contract `ByteTagSound` and payload `UInt8.toNat`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ByteIndex
 

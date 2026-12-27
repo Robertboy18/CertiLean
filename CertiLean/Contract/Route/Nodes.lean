@@ -3,17 +3,22 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Run
-import CertiLean.Contract.Route.Boxes
-import CertiLean.Contract.Route.ProjectionType
-import CertiLean.Contract.Route.Steps
-import CertiLean.Simulation.Concrete.Cases.SwitchJoins
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
-import CertiLean.Simulation.Concrete.Data.UnboxObject
-import CertiLean.Simulation.Concrete.Heap.Delete
-import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
-import CertiLean.Simulation.Concrete.Heap.SetTag
-import CertiLean.Simulation.Concrete.Let.WordLet
+
+module
+
+public import CertiLean.Contract.Counted.Run
+public import CertiLean.Contract.Route.Boxes
+public import CertiLean.Contract.Route.ProjectionType
+public import CertiLean.Contract.Route.Steps
+public import CertiLean.Simulation.Concrete.Cases.SwitchJoins
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+public import CertiLean.Simulation.Concrete.Data.UnboxObject
+public import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
+public import CertiLean.Simulation.Concrete.Heap.Delete
+public import CertiLean.Simulation.Concrete.Heap.SetTag
+public import CertiLean.Simulation.Concrete.Let.WordLet
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The steps of the counted route at the nodes outside the base route
@@ -51,6 +56,8 @@ tie (`ScalarHeapReady`, the part `scalars` of the tie of the route).
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RouteStep
 

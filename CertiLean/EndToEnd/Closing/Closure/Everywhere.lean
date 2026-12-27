@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.WorldReached
-import CertiLean.Tactic.Certify.Route.Raise
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.WorldReached
+public import CertiLean.Tactic.Certify.Route.Raise
 
 /-!
 # Certified functions in every program that contains their C file
@@ -47,6 +50,8 @@ that the program has (`Clight.ProgramInput.ContainsUpToLocals.function_mem`).
 
 All results are for every program and every module (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

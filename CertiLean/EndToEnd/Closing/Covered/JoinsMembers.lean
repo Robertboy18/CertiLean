@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.JoinsEntry
-import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry
-import CertiLean.Simulation.Concrete.Body.Covered.CallAt
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.JoinsEntry
+public import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry
+public import CertiLean.Simulation.Concrete.Body.Covered.CallAt
 
 /-!
 # The covered claim of a body with reset blocks that calls the members of its module
@@ -35,6 +37,8 @@ import CertiLean.Simulation.Concrete.Body.Covered.CallAt
   `nonvoid`, the covered module of the input and its members and the call check of the call table,
   which the claims take.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

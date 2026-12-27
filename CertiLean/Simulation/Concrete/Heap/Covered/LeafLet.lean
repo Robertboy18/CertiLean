@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Prim
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Prim
 
 /-!
 # The source side of an extern call `let` on the covered fact with big-number leaves
@@ -22,6 +24,8 @@ and `Source.Model.NatCallOp.Step.leafCovered_write` at a step of the table. This
 `LeafCovered`; a step that returns its one argument itself (`Int.ofNat` on a big number) moves
 the argument's token to `y` instead (`LeafCovered.move`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

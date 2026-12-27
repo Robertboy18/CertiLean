@@ -5,17 +5,17 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean.Elab.Command
-public import Lean.Meta.Tactic.Apply
-public import Lean.Meta.Tactic.Assumption
-public import Lean.Meta.Tactic.Cases
-public import CertiLean.Impure.Semantics
+
 public meta import Lean.Elab.Command
 public meta import Lean.Meta.Tactic.Apply
 public meta import Lean.Meta.Tactic.Assumption
 public meta import Lean.Meta.Tactic.Cases
 
-@[expose] public meta section
+public import CertiLean.Impure.Semantics
+public import Lean.Elab.Command
+public import Lean.Meta.Tactic.Apply
+public import Lean.Meta.Tactic.Assumption
+public import Lean.Meta.Tactic.Cases
 
 /-!
 # Generated case selections of readiness predicates
@@ -36,6 +36,8 @@ if `I.cases` does not have this shape. The other premises of `I.cases` (a readin
 discriminant, say) are not used. The generated theorem gets a docstring that prints its
 hypotheses and conclusion.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.CaseSelections
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Unrebase
-import CertiLean.Simulation.Concrete.Call.Module
-import CertiLean.Source.ClaimExternal
+module
+
+public import CertiLean.CompCert.V318.Semantics.Unrebase
+public import CertiLean.Simulation.Concrete.Call.Module
+public import CertiLean.Source.ClaimExternal
 
 /-!
 # Lean source → C correctness from the refinement of a closed call
@@ -39,6 +41,8 @@ This module turns such a refinement into total correctness (`TotalCorrect`) at C
 `callsRefine_closeCalls`; the theorems here take it as a hypothesis and depend on no other part of
 these theorems. The first four hold for every runtime interface.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

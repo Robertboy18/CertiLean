@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Route.Filled
-import CertiLean.Simulation.Concrete.Data.RefCount
-import CertiLean.Simulation.Call.Field
-import CertiLean.Simulation.Concrete.Data.ScalarSetCall
-import CertiLean.Simulation.Concrete.Data.ScalarSetEntry
-import CertiLean.Simulation.Concrete.Reads.Store
+module
+
+public import CertiLean.Contract.Route.Filled
+public import CertiLean.Simulation.Call.Field
+public import CertiLean.Simulation.Concrete.Data.RefCount
+public import CertiLean.Simulation.Concrete.Data.ScalarSetCall
+public import CertiLean.Simulation.Concrete.Data.ScalarSetEntry
+public import CertiLean.Simulation.Concrete.Reads.Store
 
 /-!
 # Scalar setters in recursive generated-body simulations
@@ -54,6 +56,8 @@ computes the tail of the longest such chain at the front of `code`, and
 `CertiLean.Runtime.ScalarSet.exists_constructor` inverts a scalar set at
 every byte order into its constructor object, scalar and stored bytes.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

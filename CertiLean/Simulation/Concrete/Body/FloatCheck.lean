@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
-import CertiLean.Source.Claim.FloatRead
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
+public import CertiLean.Source.Claim.FloatRead
 
 /-!
 # Result types of scalar-array reads
@@ -10,6 +13,8 @@ import CertiLean.Source.Claim.FloatRead
 `size` returns an object word and `usize` a machine word. Both element accessors return an
 unboxed double.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model.FloatOp
 

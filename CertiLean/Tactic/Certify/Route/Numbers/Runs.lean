@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Route.Numbers.First
+
+module
+
+public import CertiLean.Tactic.Certify.Route.Numbers.First
 
 /-! # Closing a reader over a sequence of numeric and ordinary initializers
 
@@ -9,6 +12,8 @@ A checked replay supplies a source execution from the static plan. The
 Clight theorem holds for every such execution. It starts at the actual
 initialized global bytes and recovers every value the reader needs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.NumberInit
 

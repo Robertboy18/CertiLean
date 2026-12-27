@@ -3,11 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Shaped
-import CertiLean.EndToEnd.Closing.Shaped.Module
-import CertiLean.EndToEnd.Closing.Callee
-import CertiLean.Simulation.Concrete.Heap.SelectedTag
-import CertiLean.Simulation.Concrete.SelfTail.Bind
+
+module
+
+public import CertiLean.EndToEnd.Closing.Callee
+public import CertiLean.EndToEnd.Closing.Shaped
+public import CertiLean.EndToEnd.Closing.Shaped.Module
+public import CertiLean.Simulation.Concrete.Heap.SelectedTag
+public import CertiLean.Simulation.Concrete.SelfTail.Bind
+
+import all Lean.Compiler.LCNF.Basic
 
 /-! # Derive the discriminant layout from a terminating switch and a valid source heap
 
@@ -16,6 +21,8 @@ constructor indices below it must read a bounded boxed value or the
 header of a constructor. Checking the body for an arbitrary layout lets
 the call use the actual layout without assuming an inductive type.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.EntrySwitch
 

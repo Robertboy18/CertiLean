@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.Ground
-import CertiLean.Simulation.Concrete.Call.Module
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Ground
+public import CertiLean.Simulation.Concrete.Call.Module
 
 /-!
 # Calls from warm caller worlds
@@ -22,6 +25,8 @@ whose calls reach these bodies:
   every `ClightCallRun` is an instance (`ClightCallRun.warm`);
 * `CallsRefineWarm warm`: `CallsRefine` at `ClightCallRunWarm warm`, with `CallsRefine.warm`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

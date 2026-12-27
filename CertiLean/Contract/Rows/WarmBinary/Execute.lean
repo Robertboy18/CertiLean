@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Rows.WarmBinary.Suffix
-import CertiLean.Simulation.Concrete.Body.Once.ReadTagged
+
+module
+
+public import CertiLean.Contract.Rows.WarmBinary.Suffix
+public import CertiLean.Simulation.Concrete.Body.Once.ReadTagged
 
 /-!
 # Running a unary wrapper that reads its second operand from a once cell
@@ -16,6 +19,8 @@ value `payload`, and in which no block was allocated past the initial memory. It
 definition names to be distinct and `Computes` of `callee` from `.long a` and
 `.long (taggedWord payload)` to `.long c`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.WarmBinary
 open CertiLean.CompCert.V318 ClightSemantics Concrete Concrete.Laws Concrete.Runtime

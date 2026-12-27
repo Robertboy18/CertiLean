@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Module
+module
+
+public import CertiLean.EndToEnd.Closing.Module
 
 /-!
 # The calls of a module into a certified module
@@ -91,6 +93,8 @@ do not include the callee's contract. The link of two
 Lean C files is refuted: `link_prog` rejects two programs that both define `_G_initialized` without
 making it public (`Clight.ProgramInput.not_linkable_of_private`, `LinkCaller.not_linkable`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

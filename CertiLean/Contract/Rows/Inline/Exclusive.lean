@@ -4,9 +4,19 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.OwnerCall
-import CertiLean.Contract.Rows.Inline.Objects
-import CertiLean.Contract.Rows.Inline.UpdateBodies
+module
+
+public meta import CertiLean.Contract.Rows.Inline.Counts
+public meta import CertiLean.Contract.Rows.Inline.UpdateBodies
+
+public import CertiLean.Contract.Rows.Inline.Objects
+public import CertiLean.Contract.Rows.Inline.UpdateBodies
+public import CertiLean.Source.Claim.OwnerCall
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
+import all Init.Util
 
 /-!
 # The claim of `isExclusiveUnsafe`
@@ -16,6 +26,8 @@ heap object has when its count is 1 and it belongs to one thread. The function i
 Lean, because equal values can have different counts, so the claim says what the C function returns
 for the count of the source object and nothing about a Lean definition.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

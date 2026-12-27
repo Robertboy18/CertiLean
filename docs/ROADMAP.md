@@ -14,10 +14,10 @@ the program, and a checked back end for the same entry. The
 
 ## Track 1. Down to assembly, for more programs
 
-[`CertiLean.computes`](../Asm/CertiLeanAsm/Computes.lean) uses a closed Clight return proof
+[`CertiLean.computes`](../packages/Asm/CertiLeanAsm/Computes.lean) uses a closed Clight return proof
 (`Returns`) for every encoded argument and an integer result of at most 32 bits. For each entry,
 the proof also needs the entry and initial-state checks, translation and a successful CompCert4Lean
-compilation. [The assembly package](../Asm/README.md) proves Clight agreement (H1) for closed runs
+compilation. [The assembly package](../packages/Asm/README.md) proves Clight agreement (H1) for closed runs
 and carries the result to the x86-64 assembly model.
 
 1. **External calls.** H1 is stated for programs without external calls. Extend it to a runtime interface that has
@@ -29,7 +29,7 @@ and carries the result to the x86-64 assembly model.
    tagged `Nat`s or values of a type with one value. The rest needs Lean source → C proofs beyond scalars
    (Track 2) and a statement of what the assembly's result represents. *Done when* `computes` holds at a
    function with an object argument, a product for example.
-3. **64-bit results.** [`Wide.Reports.read`](../Asm/CertiLeanAsm/Wide.lean) recovers all 64 bits of a
+3. **64-bit results.** [`Wide.Reports.read`](../packages/Asm/CertiLeanAsm/Wide.lean) recovers all 64 bits of a
    `UInt64`, `USize` or tagged `Nat` word from two checked assembly entries. Both make the same call.
    The next step is to recover both halves from a single execution.
 4. **The premises at every checked entry.** `computesEvery` proves all the premises but the compile equation at every
@@ -38,16 +38,16 @@ and carries the result to the x86-64 assembly model.
    the compile equation by running CompCert4Lean's compiler in the kernel (`compiled`, at the configuration and
    oracles of the certificate), so `behaves` and `computes` hold there with no premise at all. `every`, the form at
    every argument, still takes the compile equation as a premise at each argument.
-6. **More of Init and Std.** The corpus (declared in `Asm/scripts/corpus.tsv`; `scripts/corpus.py` generates its
+6. **More of Init and Std.** The corpus (declared in `packages/Asm/scripts/corpus.tsv`; `scripts/corpus.py` generates its
    modules and `corpus.md`) is a separate sample. Cover the cold call
    to `lean_obj_once_cold` on the `.night` path and restore its witness.
-7. **A checked entry for Meta’s Lean CompCert.** Use the [optional Meta route](../MetaAsm/README.md)
+7. **A checked entry for Meta’s Lean CompCert.** Use the [optional Meta route](../packages/MetaAsm/README.md)
    on a closed scalar call. Prove agreement with the exact C entry and supply a checked compilation
-   in [`Entry.closed`](../MetaAsm/CertiLeanMeta/Decision.lean). Check that `certified_decide +complete`
+   in [`Entry.closed`](../packages/MetaAsm/CertiLeanMeta/Decision.lean). Check that `certified_decide +complete`
    produces a proof using only Lean’s standard axioms.
 
-Building the package needs CompCert4Lean from its authors; [Asm/README.md](../Asm/README.md) and
-[Asm/PORTING.md](../Asm/PORTING.md) say how.
+Building the package needs CompCert4Lean from its authors; [packages/Asm/README.md](../packages/Asm/README.md) and
+[packages/Asm/PORTING.md](../packages/Asm/PORTING.md) say how.
 
 ## Track 2. More of what Lean’s compiler emits
 
@@ -136,7 +136,7 @@ Check both calls and the intermediate closure release. Require a proof with
   own kernel (Lean4Lean, for example).
 - **The semantics of impure LCNF.** Run an evaluator proved sound for our semantics on recorded
   bodies and compare with what the compiled Lean function returns, in tests with `#guard`.
-- **The lowering to Clight.** The [emitted C forms](../Asm/CertiLeanAsm/FrontEnd/Emitted.lean)
+- **The lowering to Clight.** The [emitted C forms](../packages/Asm/CertiLeanAsm/FrontEnd/Emitted.lean)
   check the printed function section and read 27 `lean.h` bodies from a verbatim excerpt. They use
   CompCert4Lean's `transf_c_program` with a trusted C reader and elaborator. Extend the excerpt to
   helpers such as `once` reads and cover the entry wrapper, external declarations, globals and types

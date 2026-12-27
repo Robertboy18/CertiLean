@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Closure.ContractLet
-import CertiLean.Contract.Rows.Nat.ArithClosure
+
+module
+
+public import CertiLean.Contract.Closure.ContractLet
+public import CertiLean.Contract.Rows.Nat.ArithClosure
 
 /-!
 # Checked `Nat.sub` lets in front of a closure application
@@ -28,6 +31,8 @@ module gives those premises for `Nat.sub` from Boolean checks that the kernel ev
 The statement holds for every program, every call table over `nats` and every closure application
 with the premises of `natArithApply`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ContractModule.Plan
+module
+
+public import CertiLean.Tactic.Certify.ContractModule.Plan
 
 /-!
 # The function map and the call targets of the contract module route
@@ -12,6 +14,8 @@ import CertiLean.Tactic.Certify.ContractModule.Plan
 `table` adds the tables of statics and once cells, selects the contracts that the bodies call and builds the
 function map with its call targets (`Table`). It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ContractModule
 

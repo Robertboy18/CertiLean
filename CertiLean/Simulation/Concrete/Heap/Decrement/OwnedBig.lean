@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.OwnedBig
-import CertiLean.Simulation.Concrete.Heap.Decrement.Mpz
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Mpz
+public import CertiLean.Simulation.Contract.OwnedBig
 
 /-!
 # The counted `lean_dec` of owned locals beside big numbers
@@ -27,6 +29,8 @@ The counted steps of the external decrement `dec x 1 c false none` (`lean_dec(x)
 Both are `LocatedEntryRelation.countedDecCallAtRecursiveWith` at these facts and hold for every
 program, function, continuation, result relation, list of locals and check flag.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

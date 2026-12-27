@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Declaration
+module
+
+public import CertiLean.Tactic.Certify.Declaration
 
 /-!
 # Phase V: the certificates a module states
@@ -22,6 +24,8 @@ environment, which the executable also applies to the definition of a function a
 dependencies before it copies them there; `importedFrom?`, `copyParts` and `sameUpToRenaming`
 are its parts.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

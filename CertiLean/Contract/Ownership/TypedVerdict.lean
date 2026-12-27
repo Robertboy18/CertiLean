@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Ownership.CasesFitTyped
-import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
+
+module
+
+public import CertiLean.Contract.Ownership.CasesFitTyped
+public import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The typed ownership contract at the source model from one decidable verdict
@@ -42,6 +47,8 @@ import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
   `OwningCall.closedFieldsMixedVerdict` is its corollary at no result type (`typedLet_untyped`,
   `layoutCheckedLets_mono`, `mixedCasesCheck_results`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

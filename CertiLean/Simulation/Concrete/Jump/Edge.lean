@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Jump.Args
-import CertiLean.Simulation.Block.Cases
-import CertiLean.Simulation.Concrete.Leaf
-import CertiLean.Simulation.Jump.Edge
+module
+
+public import CertiLean.Simulation.Block.Cases
+public import CertiLean.Simulation.Concrete.Jump.Args
+public import CertiLean.Simulation.Concrete.Leaf
+public import CertiLean.Simulation.Jump.Edge
 
 /-!
 # The concrete jump edge
@@ -16,6 +18,8 @@ The world-indexed jump edge and recursive jump law: destination discovery, the
 recursive, located and framed child relations, child entries, and the
 complete-program jump arguments.
 -/
+
+@[expose] public section
 
 /-!
 ## Complete-program jump arguments

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EmitC.NameBytes
-import CertiLean.Source.Model
+
+module
+
+public import CertiLean.EmitC.NameBytes
+public import CertiLean.Source.Model
 
 /-! # Representations of the source state for the replay of initializers
 
@@ -14,6 +17,8 @@ state itself, or a state that keeps its changed objects in a search tree (`Cache
 the source state. The representation takes over its result at the addresses that the step can change
 (`Local`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 
@@ -247,6 +252,40 @@ private theorem find_path {a : Nat} (deep : a < depth) (b : Nat) :
       | (rw [ite_eq_right (by omega)]; rfl)
       | rfl
 
+/-- Test the entries below a bound. A key in the left subtree represents an
+odd address, and a key on the right a positive even address. Missing entries
+are left for the base heap. -/
+def allBelow (test : α → Bool) : Tree α → Nat → Bool
+  | .leaf, _ => true
+  | .node _ _ _, 0 => true
+  | .node entry l r, n + 1 =>
+    entry.all test && allBelow test l ((n + 1) / 2) && allBelow test r (n / 2)
+
+/-- The two subtree bounds cover precisely the keys less than the given bound. -/
+theorem allBelow_iff (test : α → Bool) (t : Tree α) (n : Nat) :
+    t.allBelow test n = true ↔ ∀ a, a < n → (t.find a).all test = true := by
+  induction t generalizing n with
+  | leaf => exact ⟨fun _ _ _ => rfl, fun _ => rfl⟩
+  | node entry l r hl hr =>
+    cases n with
+    | zero => exact ⟨fun _ _ h => (Nat.not_lt_zero _ h).elim, fun _ => rfl⟩
+    | succ n =>
+      rw [allBelow, Bool.and_eq_true, Bool.and_eq_true, hl, hr]
+      constructor
+      · rintro ⟨⟨root, left⟩, right⟩ a lt
+        rcases position a with rfl | ⟨i, rfl⟩ | ⟨i, rfl⟩
+        · exact root
+        · rw [find_odd]
+          exact left i (by omega)
+        · rw [find_even]
+          exact right i (by omega)
+      · intro checked
+        refine ⟨⟨checked 0 (Nat.zero_lt_succ _), fun i lt => ?_⟩, fun i lt => ?_⟩
+        · rw [← find_odd (entry := entry) (r := r)]
+          exact checked _ (by omega)
+        · rw [← find_even (entry := entry) (l := l)]
+          exact checked _ (by omega)
+
 /-- A read after a write. -/
 theorem find_set (t : Tree α) (x : α) (a b : Nat) :
     (t.set x a).find b = if b = a then some x else t.find b := by
@@ -310,14 +349,24 @@ def ofState (s : State) : Cached := ⟨s.locals, s.heap, .leaf, s.next⟩
 @[simp]
 theorem view_ofState (s : State) : (ofState s).view = s := rfl
 
-/-- Enter the changed and the new objects of a step. -/
+/-- Enter changed and fresh objects. Destructuring the state keeps `base` shared
+across steps instead of projecting it from every intermediate state. -/
 noncomputable def adopt (s : Cached) (changed : List Address) (t : State) : Cached :=
-  ⟨s.locals, s.base,
-    (s.tree.setAll t.heap changed).setAll t.heap (List.range' s.next (Nat.sub t.next s.next)), t.next⟩
+  s.rec fun locals base tree next =>
+    ⟨locals, base, (tree.setAll t.heap changed).setAll t.heap
+      (List.range' next (Nat.sub t.next next)), t.next⟩
+
+/-- The representation of the unchanged fields is shared across updates. -/
+private theorem adopt_eq (s : Cached) (changed : List Address) (t : State) :
+    s.adopt changed t = ⟨s.locals, s.base, (s.tree.setAll t.heap changed).setAll t.heap
+      (List.range' s.next (Nat.sub t.next s.next)), t.next⟩ := by
+  cases s
+  rfl
 
 /-- The entries of a local step give its whole heap. -/
 theorem view_adopt {s : Cached} {changed : List Address} {t : State}
     (step : Local changed s.view t) : (s.adopt changed t).view = t := by
+  rw [adopt_eq]
   obtain ⟨locals, heap, next⟩ := t
   have kept : locals = s.locals := step.locals
   subst kept
@@ -339,10 +388,20 @@ theorem view_adopt {s : Cached} {changed : List Address} {t : State}
 
 /-- Bind a local. The kernel caches each comparison of two names. -/
 noncomputable def write (s : Cached) (x : FVarId) (v : Value) : Cached :=
-  { s with locals := fun y => Bool.rec (s.locals y) (some v) (EmitC.Utf8.Name.bytesEq y.name x.name) }
+  s.rec fun locals base tree next =>
+    ⟨fun y => Bool.rec (locals y) (some v) (EmitC.Utf8.Name.bytesEq y.name x.name),
+      base, tree, next⟩
+
+/-- Only the binding changes. -/
+private theorem write_eq (s : Cached) (x : FVarId) (v : Value) :
+    s.write x v = ⟨fun y => Bool.rec (s.locals y) (some v)
+      (EmitC.Utf8.Name.bytesEq y.name x.name), s.base, s.tree, s.next⟩ := by
+  cases s
+  rfl
 
 /-- The write of the representation is the write of the source state. -/
 theorem view_write (s : Cached) (x : FVarId) (v : Value) : (s.write x v).view = s.view.write x v := by
+  rw [write_eq]
   refine congrArg (fun l => State.mk l s.look s.next) (funext fun y => ?_)
   refine Eq.trans ?_ (State.read_write s.view x y v).symm
   show Bool.rec (motive := fun _ => Option Value) (s.locals y) (some v) _ = _
@@ -373,13 +432,17 @@ noncomputable instance : Stored Cached where
   view := Cached.view
   adopt := Cached.adopt
   write := Cached.write
-  enter s := { s with locals := fun _ => none }
-  leave s t := { t with locals := s.locals }
+  enter s := s.rec fun _ base tree next => ⟨fun _ => none, base, tree, next⟩
+  leave s t := t.rec fun _ base tree next => ⟨s.locals, base, tree, next⟩
   force := Cached.force
   view_adopt := Cached.view_adopt
   view_write := Cached.view_write
-  view_enter _ := rfl
-  view_leave _ _ := rfl
+  view_enter s := by
+    cases s
+    rfl
+  view_leave _ t := by
+    cases t
+    rfl
   force_eq := Cached.force_eq
 
 end CertiLean.EndToEnd.CellReplay

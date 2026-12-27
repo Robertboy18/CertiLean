@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.Covered.Cases
-import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
-import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
-import CertiLean.Simulation.Concrete.Closure.Shared
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Cases
+public import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
+public import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
+public import CertiLean.Simulation.Concrete.Closure.Shared
 
 /-!
 # Source facts of the object `cases` in front of closure applications
@@ -35,6 +38,8 @@ the steps that keep them. None of them reads a certificate:
 
 The results hold for every program, runtime, primitives, state and code map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

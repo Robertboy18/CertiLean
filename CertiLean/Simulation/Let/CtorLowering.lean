@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Ctor
-import CertiLean.Simulation.Locals.Declared
+module
+
+public import CertiLean.Simulation.Call.Ctor
+public import CertiLean.Simulation.Locals.Declared
 
 /-!
 # Lowering of constructor allocation
@@ -14,6 +16,8 @@ The deterministic lowering of the allocation statement of a reference-constructo
 let, and its packaging with the allocation execution as one generated-statement
 step.
 -/
+
+@[expose] public section
 
 /-!
 ## Deterministic lowering of reference-constructor allocation

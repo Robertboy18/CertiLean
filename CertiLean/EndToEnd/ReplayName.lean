@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.ReplayNat
-import CertiLean.EmitC.NameBytes
+
+module
+
+public import CertiLean.EmitC.NameBytes
+public import CertiLean.EndToEnd.ReplayNat
 
 /-! # Borrowed Name comparisons in closed Clight replay -/
+
+public section
 
 namespace CertiLean.EndToEnd.Replay
 

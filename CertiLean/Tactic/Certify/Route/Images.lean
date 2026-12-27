@@ -3,13 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Module.Boundary
-import CertiLean.Simulation.Concrete.Call.External
-import CertiLean.Tactic.Certify.Route.Built
-import CertiLean.Tactic.Certify.Route.Submodule
-import CertiLean.Tactic.Certify.Route.TagSwitch
-import CertiLean.Simulation.Concrete.Body.Covered.Cases
-import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Cases
+public import CertiLean.Simulation.Concrete.Call.External
+public import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
+public import CertiLean.Simulation.Concrete.Heap.Module.Boundary
+public import CertiLean.Tactic.Certify.Route.Built
+public import CertiLean.Tactic.Certify.Route.Submodule
+public import CertiLean.Tactic.Certify.Route.TagSwitch
 
 /-! # Counted calls from constructor images
 
@@ -21,6 +24,8 @@ route. At unrestricted switches there is no shape, sharing or tag premise.
 For a default arm at entry, the bounded variant keeps only the existing bounds
 on boxed tags. Both variants support constructor sharing.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

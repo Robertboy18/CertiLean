@@ -2,15 +2,20 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.StringWrite
-import CertiLean.Contract.String.Append
-import CertiLean.Contract.String.Area
-import CertiLean.Contract.Array.Held
-import CertiLean.Tactic.Certify.Array.WriteCall
-import CertiLean.Tactic.Certify.InPlaceCall
-import CertiLean.Contract.Certify.StringCall
+
+module
+
+public import CertiLean.Contract.Array.Held
+public import CertiLean.Contract.Certify.StringCall
+public import CertiLean.Contract.String.Append
+public import CertiLean.Contract.String.Area
+public import CertiLean.Source.Claim.StringWrite
+public import CertiLean.Tactic.Certify.Array.WriteCall
+public import CertiLean.Tactic.Certify.InPlaceCall
 
 /-! # String writes beside the reference counts -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

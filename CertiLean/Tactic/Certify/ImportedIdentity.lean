@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import Lean.Compiler.IR.Basic
 public import Lean.Compiler.LCNF.Types
-
-@[expose] public section
 
 /-!
 # Comparing imported declarations with their elaborated source
@@ -19,6 +18,8 @@ source elaborated again: `difference?` gives the first name at which two lookups
 `codeDifference?` applies it at names and their `_boxed` variants, and `kernelDeclaration?` gives
 the kernel type and value of a declaration.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.Imported
 

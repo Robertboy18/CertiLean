@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Closing
+module
+
+public import CertiLean.Contract.Closing
 
 /-!
 # The filtered input of a unit that defines `lean_dec`
@@ -31,6 +33,8 @@ of `Evaluation.DefinedChecks`. This file gives the certifier's steps for such a 
 Scope: the LP64 configuration with the Clight1 header (`inlineClosure = false`); the inline-closure
 header defines `lean_dec` itself and has no filtered input (`Closing.Input.clight1`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

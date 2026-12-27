@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Owned
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Owned
 
 /-!
 # The line route's claim of a body with owned releases or `cases` blocks, by spines
@@ -23,6 +26,8 @@ applies a closure before its `cases` part, by
 * `ownedOfSpines proof`: at no spine, the claim `ModuleEntryClosureOwnedRefines …` of a proof of
   `ModuleEntryClosureSpinesRefines … []` (`ModuleEntryClosureSpinesRefines.owned`), with its type.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.Counted
 

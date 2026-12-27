@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Covered.JumpsReset
-import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoinsCall
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.JumpsReset
+public import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoinsCall
 
 /-!
 # Calls of callees whose bodies jump to their join points
@@ -31,6 +33,8 @@ calls are the closed calls of the module.
 
 All five hold for every program, runtime, callee and such body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -259,7 +263,7 @@ def CoveredTopFacts.callFacts {P : List (Decl .impure)} {top : JoinedCallee prog
     rw [top.context_eq, facts.baseContext_eq]
     exact certified.clight.source.envelope.functionSection.directTarget_eq
   compatibility :=
-    programNatLiteralTargetCompatibilityAtDeclaration certified
+    programNatLiteralTargetCompatibilityAtDeclaration (declaration := top.declaration) certified
       (by rw [top.context_eq, facts.baseContext_eq]) rfl
   argumentsEnvironment := facts.argumentsEnvironment
   littleEndian := facts.littleEndian

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Ready.Declarations
+module
+
+public import CertiLean.EmitC.Ready.Declarations
 
 /-!
 # Representation readiness for jumps
@@ -25,6 +27,8 @@ it to declarations, `checkSection checkDecl` to the function section, and
 certificate. Closing inversions carry `CodeJumpTypesReady` to continuations, join bodies
 and selected case alternatives.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Readiness
 
@@ -549,7 +553,7 @@ The checker reads the same resolved local and join types used by direct C
 emission. Fuel exhaustion or an incompatible assignment can only reject; a
 successful result contains the complete recursive readiness proof.
 -/
-def checkCodeWithFuel :
+@[no_expose] def checkCodeWithFuel :
     (fuel : Nat) →
     (context : Direct.Context) →
     (code : Code .impure) →

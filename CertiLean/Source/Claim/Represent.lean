@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.ClosedCall
+module
+
+public import CertiLean.Source.Claim.ClosedCall
 
 /-!
 # Representations of Lean values at the source and in Clight memory
@@ -43,6 +45,8 @@ state into `CallSource.ReadsBack` for `MemRep.outputs`, the read-back premise of
 
 Proof scope: none by itself; these are the output representations of total correctness.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

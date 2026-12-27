@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.SlotIndex
-import CertiLean.Tactic.Certify.ContractModule.Profile
-import CertiLean.Tactic.Certify.RunCheck
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.SlotIndex
+public import CertiLean.Tactic.Certify.ContractModule.Profile
+public import CertiLean.Tactic.Certify.RunCheck
 
 /-! # Generating checked slot, separation and distinctness proofs -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.CountedRoute
 

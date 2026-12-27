@@ -3,10 +3,17 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.EntrySwitch
-import CertiLean.EndToEnd.Closing.Shaped.Self
+
+module
+
+public import CertiLean.EndToEnd.Closing.Shaped.Self
+public import CertiLean.Tactic.Certify.Route.EntrySwitch
+
+import all Lean.Compiler.LCNF.Basic
 
 /-! # Determine the layout afresh at each invocation of a self-tail body -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.EntrySwitch
 

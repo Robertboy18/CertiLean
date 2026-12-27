@@ -1,35 +1,280 @@
 # CertiLean — Verifying Lean’s compiler in Lean
 
-[Website](https://robertboy18.github.io/CertiLean/) · [Check your code](#certify-a-lean-function) · [Browse certificates](https://robertboy18.github.io/CertiLean/names-A.html) · [Coverage](#how-far-does-it-get-on-init-and-std) · [Contribute](CONTRIBUTING.md)
+[Website](https://robertboy18.github.io/CertiLean/) · [Use it in your project](#use-certilean-in-your-project) · [HTTP retry rule](#carry-a-retry-rule-from-lean-to-c) · [FloatLib](#a-floatlib-example) · [Lean API](https://robertboy18.github.io/CertiLean/api.html) · [Search](https://robertboy18.github.io/CertiLean/search.html) · [Call graph](https://robertboy18.github.io/CertiLean/graph.html) · [Contribute](CONTRIBUTING.md)
 
 **Our goal is to certify any Lean program, from the source you wrote down to the machine code that runs.**
 
-Suppose you prove that a parser rejects malformed input. Does the compiled parser still reject it?
+Suppose you’re writing a UTF-8 parser in Lean. You’ve proved which bytes can continue a
+character. Does the code that Lean’s compiler emits make the same decision?
 
-Lean’s kernel checks the proof about your definition. The compiler then turns that definition into
-a program with machine integers, memory reads, reference counts and calls into the runtime.
-An optimization can change all of that code without changing a line of your proof.
+<!-- example CheckBytes.lean -->
+```lean
+import CertiLean
 
-CertiLean checks the output of Lean’s own compiler, one function at a time. Write
-`certilean f` after a definition. CertiLean reads the compiler’s intermediate code, checks
-the emitted C and asks Lean’s kernel to check a theorem about the result. You can inspect
-the theorem, its assumptions and the code it covers.
+def notContinuation (b : UInt8) : Bool :=
+  b &&& 0xC0 != 0x80
 
-* **Check a program.** Run [`lake exe certify`](#building-and-checking) on a Lean module.
-  See which functions have certificates, which still need hypotheses and what blocks the rest.
-* **Prove a result for every input.** For supported functions, the theorem connects your Lean
-  definition to the behavior of its compiled C on every represented input. Selected proofs
-  continue to [x86-64 assembly](#lean-source--assembly).
-* **Replace `native_decide`.** Try [`certified_decide`](#what-does-certified_decide-prove)
-  for a closed proposition. In the [public benchmark](audit/decide/native/results.md#replacement-by-project)
-  it proved every sampled goal at **284 of 344 uses** without trusting a native result.
+certilean notContinuation
+#check notContinuation.certified.total
+#print axioms notContinuation.certified.total
+```
 
-![Share of sampled native_decide uses replaced in each project](audit/decide/native/replacement.svg)
+**For this function, yes.** Lean’s kernel checks that for every byte the generated C, in our
+model of C execution, terminates and returns the Boolean your Lean definition computes.
+You can use that theorem in another proof.
+
+## What can I do with CertiLean today?
+
+- **Check the code your compiler produced.** Write `certilean f` after a definition. Inspect the
+  [theorem and its assumptions](#which-part-of-the-compiler-did-we-check). Some proofs start at
+  the Lean definition, others at the compiler’s final intermediate code.
+- **Check a module after a change.** Run [`lake exe certify`](#tests-and-module-reports) to see
+  which functions have proofs, what a caller must guarantee and where certification stopped.
+  [Browse the results for Init and Std](#how-far-does-it-get-on-init-and-std).
+- **Prove a closed goal without trusting a native result.** Try
+  [`certified_decide`](#what-does-certified_decide-prove). It proved every sampled goal at
+  **284 of 344 uses** of `native_decide` in [selected public files](audit/decide/native/results.md#replacement-by-project).
+- **Follow a call to assembly.** See why [`identity 7`](#lean-source--assembly) can only return
+  `7` with an empty trace in the x86-64 model. That proof needs separate entry and compilation
+  checks. A certificate for C alone leaves the binary open.
+
+## Use CertiLean in your project
+
+The core library uses **Lean 4.37.0** and has no Mathlib dependency. In a Lake project on
+that toolchain, add this to `lakefile.toml`.
+
+<!-- example lakefile.toml -->
+```toml
+[[require]]
+name = "certiLean"
+git = "https://github.com/Robertboy18/CertiLean.git"
+rev = "main"
+```
+
+<details>
+<summary>Using <code>lakefile.lean</code> instead?</summary>
+
+Add this alongside your other `require` declarations.
+
+<!-- example lakefile.lean -->
+```lean
+require certiLean from git
+  "https://github.com/Robertboy18/CertiLean.git" @ "main"
+```
+
+</details>
+
+Save [the byte example above](#certilean--verifying-leans-compiler-in-lean) as
+`CheckBytes.lean` in your project root. Run these commands there.
+
+<!-- example build.sh -->
+```sh
+lake update certiLean
+lake build @certiLean/CertiLean
+lake env lean CheckBytes.lean
+```
+
+Keep `lake-manifest.json` with your project. It records the revision Lake resolved for
+`main`. You can also put a full commit hash in place of `main`.
+
+Look for `TotalCorrect` in the output. The last line lists the axioms of this proof,
+`propext`, `Classical.choice` and `Quot.sound`. For your own function, try `certilean f`.
+If the command succeeds, inspect the declarations under `f.certified`. If it stops,
+the message gives the phase and reason. [Reading a verdict](docs/COVERAGE.md#reading-a-verdict)
+explains how to tell which inputs and runtime a theorem covers.
+
+### Use the certificate in another proof
+
+The byte `0x80` begins with `10` in binary, so `notContinuation` should return `false`.
+Append this to `CheckBytes.lean` and run `lake env lean CheckBytes.lean` again.
+
+<!-- example returns.lean -->
+```lean
+example : notContinuation 0x80 = false := by
+  certified_decide
+
+example : CertiLean.EndToEnd.Returns
+    notContinuation.certified.program notContinuation.certified.function
+    [.uint8 0x80] (.uint8 0) := by
+  certified_run
+
+open CertiLean.EndToEnd
+
+theorem notContinuationC (b : UInt8) :
+    Returns notContinuation.certified.program notContinuation.certified.function
+      [.uint8 b] (.uint8 (if notContinuation b then 1 else 0)) := by
+  certified_run
+```
+
+The first proof settles the Lean expression. The second shows that the modeled C call
+returns the byte `0` for `false`. The last proof works for **every byte**. The tactic
+`certified_run` applies the return theorem generated by `certilean`.
+
+[`Returns`](CertiLean/EndToEnd/Returns.lean) gives a returning execution.
+[`TotalCorrect`](CertiLean/Source/Claim.lean) covers every execution from a represented
+input. This checks the byte test. Validating a whole parser also requires proofs for its
+loops, memory accesses and calls.
+
+### Carry a retry rule from Lean to C
+
+Suppose a client retries HTTP status `429` and all server errors. In `Retry.lean`,
+prove the rule about the Lean function first.
+
+<!-- example Retry.lean -->
+```lean
+import CertiLean
+
+def retryable (status : UInt16) : Bool :=
+  status == 429 || (500 ≤ status && status < 600)
+
+theorem retryServerError (status : UInt16) (lo : 500 ≤ status) (hi : status < 600) :
+    retryable status = true := by
+  simp [retryable, lo, hi]
+```
+
+Now append a proof about the C call. Run `lake env lean Retry.lean`.
+
+<!-- example retryC.lean -->
+```lean
+certilean retryable
+
+open CertiLean.EndToEnd
+
+example (status : UInt16) (lo : 500 ≤ status) (hi : status < 600) :
+    Returns retryable.certified.program retryable.certified.function
+      [.uint16 status] (.uint8 1) := by
+  certified_run
+  rw [retryServerError status lo hi]
+  rfl
+```
+
+`certified_run` applies the checked return theorem to this call. It leaves just the
+result to prove, so we can reuse `retryServerError`. For the concrete status `429`,
+`certified_run` closes the corresponding goal on its own.
+
+The [full example](CertiLeanExamples/Retry.lean) also finds the first retry with
+`List.find?` and counts retries with `List.foldl`. For the predicate we get a Lean
+source → C theorem. For the two list traversals we get compiler IR → C proofs.
+We can check a concrete batch with `certified_decide` while the general source → C
+proofs for the traversals remain open.
+
+### Prove a property of the compiled program
+
+Toggling a set of bits twice restores the original word. Here the C result is specified
+directly as `flags`. One proof covers all 2⁶⁴ choices of the two inputs. Save this as
+`Flags.lean` and run `lake env lean Flags.lean`.
+
+<!-- example Flags.lean -->
+```lean
+import CertiLean
+
+open CertiLean.EndToEnd
+
+/-- Toggle the selected flags twice. -/
+def toggleTwice (flags mask : UInt32) : UInt32 :=
+  (flags ^^^ mask) ^^^ mask
+
+certilean toggleTwice
+
+/-- The C call restores every word for every choice of flags. -/
+theorem toggleTwiceC (flags mask : UInt32) :
+    Returns toggleTwice.certified.program toggleTwice.certified.function
+      [.uint32 flags, .uint32 mask] (.uint32 flags) := by
+  certified_run
+  simp [toggleTwice, UInt32.xor_assoc]
+
+#assert_axioms toggleTwice.certified.total toggleTwiceC
+```
+
+`certified_run` reduces the C claim to a question about Lean. The XOR identity finishes
+the proof. Change the second XOR to an OR and that identity no longer holds.
+
+<details>
+<summary>How do I certify code that takes a function as an argument?</summary>
+
+Consider a function that calls its argument twice. First certify both functions, then
+put their certificates together. Try this in a separate `Callbacks.lean`.
+
+<!-- example Callbacks.lean -->
+```lean
+import CertiLean
+
+open CertiLean CertiLean.EndToEnd
+
+def twice (f : Nat → Nat) (x : Nat) : Nat := f (f x)
+
+def succNat (x : Nat) : Nat := x + 1
+
+certilean_everywhere twice
+certilean_everywhere succNat
+
+noncomputable abbrev files : List CallbackFile :=
+  [.of twice.certified.input twice.certified.certified_in twice.certified.certifies_built,
+   .of succNat.certified.input succNat.certified.certified_in succNat.certified.certifies_built]
+
+theorem composed (gives : Source.Model.ForeignAnswers) : CallbackFile.Runs files gives :=
+  CallbackFile.runGraphs _ gives (by kernel_rfl)
+
+#assert_axioms composed
+```
+
+[`CallbackFile.runGraphs`](CertiLean/Tactic/Certify/Built/CallbackFiles.lean) checks
+that each required callback has a certificate. It constructs a common C program and
+proves the calls agree with terminating, well-typed compiler IR executions on every
+supported argument graph using those callback names. This proof starts at the compiler
+IR. It leaves the Lean source and termination questions open.
+
+</details>
+
+### A FloatLib example
+
+Which bits should a floating-point sum return through Lean’s bit API? For **every pair
+of binary64 values**, the [FloatLib bridge](packages/Float/README.md) proves agreement
+between the modeled operation and FloatLib addition after canonicalizing NaNs.
+The inputs and the result cross that boundary. This statement concerns the modeled bits.
+It leaves hardware conformance and exception flags open. The package also proves results
+for binary32 and [AArch64 floating-point instructions](packages/Float/README.md#aarch64).
+
+<details>
+<summary>Check the FloatLib theorem in Lean</summary>
+
+The bridge is an optional package. In a [CertiLean checkout](#certify-a-lean-function),
+save this as `packages/Float/CheckSum.lean`.
+
+<!-- example CheckSum.lean -->
+```lean
+import CertiLean
+import CertiLeanFloat
+
+open CertiLean CertiLean.IEEE FloatLib.Floats
+open CertiLean.CompCert.V318
+
+/-- Addition through the C bit API agrees with FloatLib on all binary64 inputs. -/
+theorem checkSum64 (x y : Binary64) :
+    Concrete.FloatFormat.canonical
+      (Concrete.FloatFormat.add (Binary64.canonical x) (Binary64.canonical y)) =
+    Binary64.canonical (x + y) :=
+  Binary64.export_binary Concrete.Binary64.model_add x y _ (Binary64.decode_add x y)
+
+#assert_axioms checkSum64
+```
+
+<!-- example float.sh -->
+```sh
+cd packages/Float
+lake build
+lake env lean CheckSum.lean
+```
+
+The check reports one theorem within Lean’s three standard axioms. See
+[`export_binary`](packages/Float/CertiLeanFloat/Export.lean) to reuse the argument for
+another operation.
+
+</details>
 
 ## Certify a Lean function
 
-The core library uses Lean 4.37.0 and has no Mathlib dependency.
-With [elan](https://github.com/leanprover/elan) installed, run
+Want to try CertiLean without changing a project? With [elan](https://github.com/leanprover/elan) installed, run
 
 ```sh
 git clone https://github.com/Robertboy18/CertiLean.git
@@ -39,6 +284,7 @@ lake build
 
 Save this as `First.lean` in the repository root.
 
+<!-- example First.lean -->
 ```lean
 import CertiLean
 
@@ -62,9 +308,11 @@ the word representing `addOne x`. So we get the wraparound case for free. :)
 <details>
 <summary>What does the theorem actually say?</summary>
 
-Here’s the [statement from the test suite](tests/CertiLeanTest/Certify/Calls.lean).
+Add this [statement from the test suite](tests/CertiLeanTest/Certify/Calls.lean) to `First.lean`.
 
 ```lean
+open CertiLean CertiLean.Source.Claim CertiLean.EndToEnd
+
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem addOne.certified.program runtime addOne.certified.function)
       (clightCallInputs addOne.certified.program runtime fun a : UInt32 =>
@@ -79,68 +327,6 @@ The input and output maps connect Lean values to machine words. The theorem work
 with any runtime interface because this example makes no external call.
 
 </details>
-
-## A little history
-
-In 1998, Pnueli, Siegel and Singerman proposed
-[translation validation](https://weizmann.esploro.exlibrisgroup.com/esploro/outputs/conferenceProceeding/Translation-validation/993262143603596).
-Given a compiler and a particular input, check whether the output preserves the
-meaning of that input. This is particularly useful when the compiler keeps changing.
-A new optimization can ship, and we can ask the same question of the next build.
-
-There’s also a beautiful alternative. Prove a theorem about the compiler itself.
-In 2006, Xavier Leroy described the [verified compiler back end](https://xavierleroy.org/bibrefs/Leroy-compcert-06.html)
-that formed part of CompCert. Today CertiLean uses both ideas. We validate
-individual Lean compilations and use a compiler correctness theorem through
-CompCert4Lean for supported assembly results.
-
-The title of the [2021 Lean 4 paper](https://lean-lang.org/papers/lean4.pdf)
-captures why this matters here. Lean is both a theorem prover **and a programming
-language**. You can write the algorithm, state its specification and prove it
-correct in the same language. You can also ship that algorithm as software.
-
-In 2024, [AlphaProof](https://deepmind.google/blog/ai-solves-imo-problems-at-silver-medal-level/)
-used Lean to solve problems from the International Mathematical Olympiad.
-That same year, Mario Carneiro described [Lean4Lean](https://arxiv.org/abs/2403.14064),
-an independent Lean typechecker written in Lean. Other checkers include [Nanoda](https://lean-lang.org/doc/reference/latest/External-Kernels/), written in Rust. These are two sides of what makes
-AI-assisted mathematics interesting. A model can search for a proof, and someone
-else can check the result without rerunning the search.
-
-For ordinary kernel-checked proofs, a bug in a compiled tactic that generates a
-bad proof term should simply lead to rejection. The situation changes when we
-**trust the result of a native computation** or **deploy the program itself**.
-Rechecking the proof about the source still leaves the compilation question open.
-
-[LeanExe](https://github.com/exaspec/leanexe) already explores verified compilation
-of a first-order subset of Lean to WebAssembly. The long-term goal here is to prove
-that **Lean’s production compiler preserves program behavior** for every accepted
-program in a precisely defined language. Today’s per-function certificates are
-steps toward that goal. [Compare the compilation pipelines](docs/COMPARISON.md).
-
-## What would this let us do?
-
-- **Ship verified software written in Lean.** A parser might come with a proof
-  that it rejects malformed input. If the compiled parser returns the same
-  result on every input, the rejection guarantee carries over too.
-- **Let agents optimize code and check the result.** Suppose an agent replaces
-  a list traversal with a mutable array loop. Prove the new implementation meets
-  the original specification, then validate the code the compiler emits for it.
-  Whether it runs faster is still a benchmark question. :)
-- **Carry numerical guarantees into applications.** A verified error bound for a
-  floating-point routine is especially useful if it also holds for the compiled
-  routine. That requires agreement on rounding, exceptional values and the
-  runtime operations the proof uses.
-- **Use computation inside proofs.** For a closed decision, prove that the
-  compiled computation agrees with Lean and returns `true`. The
-  [decision tactic](#what-does-certified_decide-prove) already replaces most of the uses of
-  `native_decide` that we [measured](#how-often-can-certified_decide-replace-native_decide). None of
-  those proofs needed the C, because the tactic found each one in Lean first.
-
-The first three are applications we’re working toward. For code that starts or waits for a task,
-the proof covers the calling thread under the [modeled interleavings](docs/TRUST.md#other-threads).
-It leaves open what the task computes. External calls beyond the [144 runtime functions with
-a contract](docs/TRUST.md#what-is-trusted) and the steps from assembly to a running binary still need work.
-
 
 ## How it works
 
@@ -178,7 +364,7 @@ That’s why **where the proof starts** matters.
 | --- | --- | --- |
 | **Compiler IR → C** (`refines`) | Clight can match each execution of Lean’s final intermediate representation, impure LCNF, and reach a related state. | Earlier passes, including the hypothetical optimizer bug, and whether the IR runs at all. |
 | **Lean source → C** (`total`) | Every Clight execution from a represented input terminates and returns the value of the Lean definition. The `addOne` proof would rule out that bug. | Compiling that C and running it on a machine, with enough memory and stack. |
-| **Lean source → assembly** ([`CertiLean.computes`](Asm/CertiLeanAsm/Computes.lean)) | For a supported call with a return proof, checked entry and successful compilation, the x86-64 model terminates with the encoded Lean result and an empty trace. | Printing, assembling, linking and running a binary. |
+| **Lean source → assembly** ([`CertiLean.computes`](packages/Asm/CertiLeanAsm/Computes.lean)) | For a supported call with a return proof, checked entry and successful compilation, the x86-64 model terminates with the encoded Lean result and an empty trace. | Printing, assembling, linking and running a binary. |
 
 These are different theorems. A proof about one compilation can connect its endpoints
 without proving each compiler pass correct for every program. Here **C** means the
@@ -191,54 +377,53 @@ the source model alone says nothing about the generated C or termination.
 
 ## How far does it get on Init and Std?
 
-**Last full census · [50dd543de2](https://github.com/Robertboy18/CertiLean/commit/50dd543de2cf340fd535b349b015c86b933276e5) · Lean 4.37.0**
+**Green** means that Lean checked the reported claim under its stated conditions. The proof
+may start at the compiler’s intermediate code, after optimization. For a guarantee about
+your definition, look for [Lean source → C](https://robertboy18.github.io/CertiLean/source.html).
 
-The [census](docs/COVERAGE.md) counts **11,470 names**.
-[Look up a function](https://robertboy18.github.io/CertiLean/progress.html) to see its verdict.
-Another [247 names can never be proved](docs/COVERAGE.md#can-never-be-proved), because Lean 4.37
-generates no code for them.
+<!-- census -->
 
-| Result | Functions | What it means |
-| --- | ---: | --- |
-| Green | 9,811 (85.54%) | 3,108 of these rely on correct runs of closures passed as arguments |
-| Initializers | 45 | The proof requires the initializers of the function’s once cells to terminate |
-| Assumed | 115 | One or more registered assumptions |
-| Conditional | 526 | Other premises remain or the claim is unclassified |
-| Red | 973 | No certificate |
-| Missing | 0 | The name is missing from its module’s report |
+**Lean 4.37.0 · [17e17baa96](https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb)**
 
-The table is the census of commit 50dd543de2, a full census with 259 functions measured again and 48
-rows corrected. These 48 functions counted as green there and are conditional. Their theorem without
-premises starts from the memory right after the initializers, and doesn’t cover an array or a string
-that the caller made. The code has changed since, and there has been no full census of it yet. [How we
-found the 48, and what is unchecked](docs/COVERAGE.md#a-correction)
+Of **11,470 eligible names**, **11,275 (98.30%)** are green.
+Of these, **842 have a Lean source → C proof**.
+The census excludes 247 names with no declaration or no code of their own.
 
-Of the 9,811 green functions, **842 have a Lean source → C proof** in this snapshot.
-That distinction matters. A green result can tell us the C follows the compiler’s
-last intermediate program while leaving open whether that program computes the
-original definition. [5,006 green functions](docs/COVERAGE.md) also have memory
-conditions, which can overlap with the callback conditions.
+Among the green results, 8,319 have extra memory conditions and
+3,737 require callbacks supplied by the caller to run correctly.
+A function can have both conditions.
 
-For many functions that use big numbers, arrays or strings, the first claim of the report is about a
-model of the runtime in which every result that a contract allows can occur.
-[TRUST.md](docs/TRUST.md#applying-a-claim-to-the-installed-runtime) says what this leaves open.
+<!-- /census -->
 
-For a call like `xs.map f`, the proof about the loop can rely on `f` working correctly.
-[`RefinesOverWorlds`](CertiLean/EndToEnd/Closing/Closure/Everywhere.lean) replaces that
-by a condition on closures. Every closure that can be reached from the arguments, from
-the closed terms of the functions involved, or from what other threads store, belongs to a
-function of one set of certified functions. That set is closed under the closures its
-functions build, all of it is in one
-program, and each call stays inside what the certificate of its function covers. The closed
-terms are already computed, and each closure gets exactly the arguments it still takes. Code
-for every monad often passes fewer, and the claim doesn’t cover that.
-[TRUST.md](docs/TRUST.md#premises) lists the premises that remain. A proof about assembly
-needs the separate checks below.
+![Green claims and the subset that start at Lean source, by area of Init and Std](docs/figures/coverage.svg)
+
+Compare [`Char.isDigit`](https://robertboy18.github.io/CertiLean/progress-Init.Data.Char.html#Char.isDigit)
+with [`Array.allDiff`](https://robertboy18.github.io/CertiLean/progress-Init.Data.Array.html#Array.allDiff).
+For the character test, look for the result about the Lean definition. For the array function,
+check what the caller must guarantee about memory and callbacks.
+
+[All verdicts and exclusions](docs/COVERAGE.md) · [Find a function](https://robertboy18.github.io/CertiLean/names-A.html) · [Download the census](https://robertboy18.github.io/CertiLean/census.tsv)
+
+<details>
+<summary>How do conditions affect the result?</summary>
+
+For `xs.map f`, a proof about the loop can rely on `f` working correctly.
+[`RefinesOverWorlds`](CertiLean/EndToEnd/Closing/Closure/Everywhere.lean) gives a second way
+to use such a proof. The callbacks must come from a set of certified functions in the same
+program, and the calls must meet their runtime, memory and argument conditions.
+[The trust inventory](docs/TRUST.md#premises) lists the full requirements.
+
+For many functions on big numbers, arrays or strings the model permits every result allowed
+by a runtime contract. Applying that proof to an [installed runtime](docs/TRUST.md#applying-a-claim-to-the-installed-runtime)
+takes more work. An [earlier count](docs/COVERAGE.md#a-correction) also needed a correction
+for functions whose proof covered memory just after initialization.
+
+</details>
 
 ## What does `certified_decide` prove?
 
-**`certified_decide` replaces most uses of `native_decide` in our benchmark.** Change the name of
-the tactic, and Lean’s kernel checks the proof. We tried it on 350 goals that `native_decide` proves
+Try replacing `native_decide` with `certified_decide`. Lean’s kernel checks the proof.
+We tried it on 350 goals that `native_decide` proves
 in the tests of Lean and Mathlib and in 31 other public projects. Two of them are false for their
 Lean definitions, and 36 compute with partial or opaque operations, for which Lean states no
 equation, so we know of no proof. `certified_decide` proves **290 of the other 312 (93%)**. 108 of
@@ -246,10 +431,15 @@ the 312 come from the tests of Lean and Mathlib. It also proves 116 of the 116 g
 Lean’s own tests of `native_decide`, on which we developed it. No proof uses an axiom beyond Lean’s
 standard three.
 
+![Proofs of eligible goals by tactic and how the default tactic found its proofs](audit/decide/native/goals.svg)
+
+The default and `+fast` results measure [`5e4f218745`](audit/decide/native/results.md).
+Forcing the C route with `(share := 0)` was a separate experiment on earlier code.
+
 **None of these 372 proofs needed the C code.** 34 goals are in both groups and count once here. The
 kernel evaluated 223 of the decisions directly, 133 took symbolic evaluation and 16 took rewriting.
 The route through the C is for goals where evaluation in Lean finds nothing, and alone it proves 125
-of the 312 public goals. [How this works](#what-does-certified_decide-prove).
+of the 312 public goals. [How the decision proof works](docs/COVERAGE.md#how-the-decision-proof-works).
 
 The `addOne` certificate covers every input. If all you need is the wraparound case,
 you can also prove it directly.
@@ -294,8 +484,16 @@ folds.
 
 ### How often can `certified_decide` replace `native_decide`?
 
-In our benchmark, most of the time. These are the goals that each tactic proves, without the ones that
-are [false or have no known proof](audit/decide/native/results.md#goals-that-do-not-count).
+**A use counts only when every sampled goal at the same location succeeds.** We count
+all sampled uses here, including those with a false goal or a partial definition.
+The sample covers selected files. Results can vary even between uses in the same project.
+
+![Share of sampled native_decide uses replaced in each project](audit/decide/native/replacement.svg)
+
+<details>
+<summary>Breakdown by goal, including the examples held out from development</summary>
+
+The table leaves out [goals that are false or have no known proof](audit/decide/native/results.md#goals-that-do-not-count).
 
 | Goals | `decide +kernel` | `certified_decide` | `certified_decide +fast` | `certified_decide (share := 0)` |
 | --- | ---: | ---: | ---: | ---: |
@@ -307,41 +505,43 @@ are [false or have no known proof](audit/decide/native/results.md#goals-that-do-
 | Lean’s own tests | 33 / 116 | 116 / 116 | 116 / 116 | 116 / 116 |
 
 The 350 goals come from 344 uses of `native_decide`, and `certified_decide` proves every measured
-goal of 284 of them. It proves every goal that `decide +kernel` proves, and 141 more: 74 public goals
-and 67 others from Lean’s own tests. It looks for a proof in Lean first and then certifies the compiled C.
+goal of 284 of them. It proves every goal that `decide +kernel` proves, and 141 more
+across both samples, with 74 additional public goals and 67 others from Lean’s own tests.
+It looks for a proof in Lean first and then tries to certify the compiled C.
 `+fast` leaves out the C. With `(share := 0)` every proof goes through the C, so the last column shows
 what certified C proves alone.
 
+The [public goals](audit/decide/README.md#the-goals) keep their files’ options.
+We developed the tactic on the first 92, some of the next 60 and Lean’s own tests.
+Of the 157 never used in development, 136 are eligible. The default tactic proved 124
+of them. Many share a source file with development examples.
+
+</details>
+
+### How much time does the proof take?
+
 [See every project and its timings](audit/decide/native/results.md#replacement-by-project).
-The default tactic covered all 41 sampled uses in LNSym and all 16 in Cedar. In MathlibTest it
-covered 5 of 13 uses. One use can involve several goals, and every sampled goal at that location
-has to pass. On the 290 public goals all three tactics solved, median CPU time including kernel
+On the 290 public goals all three tactics solved, median CPU time including kernel
 checking was 13.3 ms with `native_decide` and 50.0 ms with either `certified_decide` or
 `certified_decide +fast`. These medians exclude imports and unsuccessful attempts.
 
 ![Cumulative CPU times for the same 290 solved goals](audit/decide/native/timing.svg)
 
-These runs and the Comparator runs above are from earlier versions of the tactic’s code. [The
-results](audit/decide/native/results.md) name the code of each run.
+Half of the 290 proofs of public goals take at most 0.050 s of CPU time, nine in ten at most 3.9 s,
+and all at most 431 s. See [every run](audit/decide/native/results.md#every-goal), including
+[the cost of failures](audit/decide/native/results.md#cost). The benchmark and Comparator
+results refer to the revisions in their reports.
 
-On [17e17baa96](https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb)
-we timed [45 public goals from nine projects](audit/decide/native/paired.md) in fresh Lean processes.
-All three tactics solved all 45. The medians include the tactic and final kernel check and exclude imports.
+We also timed [45 public goals from nine projects](audit/decide/native/paired.md) in
+fresh Lean processes. All three tactics solved all 45. The median **elapsed time** for
+the tactic and final kernel check was **8.41 ms** with `native_decide`,
+**75.87 ms** with `certified_decide` and **76.34 ms** with `+fast`.
+We excluded imports. This sample includes 25 held-out goals from the same files.
 
-| Sample | `native_decide` | `certified_decide` | `certified_decide +fast` |
-| --- | ---: | ---: | ---: |
-| All 45 goals | 8.38 ms | 107.81 ms | 104.12 ms |
-| 25 held-out goals from the same files | 8.38 ms | 109.02 ms | 105.83 ms |
+![Elapsed time against native_decide on matched goals by proof route](audit/decide/native/paired.svg)
 
 The default tactic proved 29 goals by direct evaluation, 14 by symbolic evaluation and two by rewriting.
 Both certified modes stopped on all eight separate JSON controls at partial definitions.
-
-The [public goals](audit/decide/README.md#the-goals) stay in their files and keep the options there.
-We developed the tactic on the first 92, on some of the next 60 and on Lean’s own tests. The goals in the
-fifth row played no part in that. We listed them before the tactic ran on them, and we tuned nothing on them.
-
-Half of the 290 proofs of public goals take at most 0.050 s of CPU time, nine in ten at most 3.9 s,
-and all at most 431 s. [The result of every goal](audit/decide/native/results.md).
 
 The Init and Std census above counts individual functions. The [decision procedure results](docs/COVERAGE.md#decision-procedures)
 count whole goals separately.
@@ -350,7 +550,7 @@ count whole goals separately.
 
 ## Lean source → assembly
 
-Take [`identity 7`](Asm/CertiLeanAsm/Witness/Computes.lean). We already know what
+Take [`identity 7`](packages/Asm/CertiLeanAsm/Witness/Computes.lean). We already know what
 `identity` does in Lean. What takes work is proving that the x86-64 program
 CompCert4Lean produces for this call has exactly one behavior. It terminates,
 produces no observable events and returns `7`.
@@ -358,30 +558,30 @@ produces no observable events and returns `7`.
 <details>
 <summary>How the assembly proofs work, including 64-bit results</summary>
 
-The [assembly package](Asm/README.md) uses [CompCert4Lean](https://github.com/fanlong/compcert4lean).
+The [assembly package](packages/Asm/README.md) uses [CompCert4Lean](https://github.com/fanlong/compcert4lean).
 CertiLean models CompCert 3.18’s Clight. CompCert4Lean and
 [Meta’s Lean CompCert](https://github.com/facebookresearch/lean-compcert) both port CompCert 3.17.
 For a successful translation in the closed model,
-[`Lockstep.lockstep`](Asm/CertiLeanAsm/Lockstep.lean) proves that each Clight step has
+[`Lockstep.lockstep`](packages/Asm/CertiLeanAsm/Lockstep.lean) proves that each Clight step has
 a matching step in CompCert4Lean.
 The proof ends at the behavior of the x86-64 assembly program. Printing, assembling and linking
 that program are outside the proof. `certified_decide +native` trusts them for one run.
 
-- [`CertiLean.computes`](Asm/CertiLeanAsm/Computes.lean) takes a proof of the function’s return value,
+- [`CertiLean.computes`](packages/Asm/CertiLeanAsm/Computes.lean) takes a proof of the function’s return value,
   checks on the entry and initial state, and successful translation and compilation. For a supported
   integer result up to 32 bits, the only assembly behavior is termination with the encoded value of
-  `f a` and an empty trace. A [witness](Asm/CertiLeanAsm/Witness/Computes.lean) discharges these
+  `f a` and an empty trace. A [witness](packages/Asm/CertiLeanAsm/Witness/Computes.lean) discharges these
   premises for a particular call. `computesEvery` still requires successful compilation at each argument.
-- [`wide_witness`](Asm/CertiLeanAsm/Wide.lean) proves a full 64-bit result for a supported
+- [`wide_witness`](packages/Asm/CertiLeanAsm/Wide.lean) proves a full 64-bit result for a supported
   `UInt64`, `USize` or tagged `Nat` call. Two compiled entries make the same call. Each returns
-  one half of the word. For [`addLong 2000000000`](Asm/CertiLeanAsm/Witness/ComputesCalls.lean),
+  one half of the word. For [`addLong 2000000000`](packages/Asm/CertiLeanAsm/Witness/ComputesCalls.lean),
   the two halves give `705032704 + 1 × 2^32 = 5000000000`.
-- [`CertiLean.headline`](Asm/CertiLeanAsm/Headline.lean) starts from a checked run at fixed arguments.
+- [`CertiLean.headline`](packages/Asm/CertiLeanAsm/Headline.lean) starts from a checked run at fixed arguments.
   It proves the assembly returns the checked word. Relating that word to `f a` requires a separate proof.
 - `CertiLean.Lockstep.clightAgrees` connects the two Clight semantics. The
-  [emitted C path](Asm/CertiLeanAsm/FrontEnd/Emitted.lean) also checks reader coverage and agreement
+  [emitted C path](packages/Asm/CertiLeanAsm/FrontEnd/Emitted.lean) also checks reader coverage and agreement
   at RTL, and uses the full C compiler (`transf_c_program`).
-- **Assembly examples.** The [assembly package](Asm/README.md) has 32 worked examples and an additional
+- **Assembly examples.** The [assembly package](packages/Asm/README.md) has 32 worked examples and an additional
   random sample of 80 functions. The Lean 4.37 source retains **246 distinct Init and Std witness targets**
   from the baseline corpus. Two rows dropped out, one missing declaration and one unsupported cold call.
   This inventory counts targets in source. They aren’t part of the progress census.
@@ -394,18 +594,18 @@ that program are outside the proof. `certified_decide +native` trusts them for o
 
 The ordinary build skips these packages. They answer different questions.
 
-- **Can a verified compilation support a real run?** In `Asm/`, import
-  [`CertiLeanAsm.Native`](Asm/README.md#certified_decide-native). The extension
+- **Can a verified compilation support a real run?** In `packages/Asm/`, import
+  [`CertiLeanAsm.Native`](packages/Asm/README.md#certified_decide-native). The extension
   `certified_decide +native` checks the CompCert4Lean compilation, then runs
   the executable once. It adds one axiom for the observed exit status,
   `<root>.native.observed`. This also trusts the printer, assembler, linker,
   loader and processor. [The timing data](audit/decide/native/results.md#certified_decide-native)
   include the cost of checking compilation.
-- **Can we use Meta’s Lean CompCert?** [`MetaAsm/`](MetaAsm/README.md) connects to it, given a matching
+- **Can we use Meta’s Lean CompCert?** [`packages/MetaAsm/`](packages/MetaAsm/README.md) connects to it, given a matching
   C entry and a checked compilation. Generating that evidence is open.
-- **What does a compiled float operation compute?** [`Float/`](Float/README.md) relates `Float` and `Float32`
-  in our C model to the numbers of [FloatLib](https://github.com/lean-dojo/FloatLib), and to a model of the scalar SSE
-  instructions with their default settings. That a processor follows this model is trusted there.
+- **What does a compiled float operation compute?** [`packages/Float/`](packages/Float/README.md) relates `Float` and `Float32`
+  in our C model to the numbers of [FloatLib](https://github.com/lean-dojo/FloatLib), and to models of scalar SSE
+  and [AArch64](packages/Float/README.md#aarch64) instructions with their default settings. That a processor follows this model is trusted there.
 
 ### WebAssembly
 
@@ -429,6 +629,43 @@ We also rely on recording the right compiler output, comparing the emitted text
 and lowering it to Clight correctly. The [trust inventory](docs/TRUST.md)
 explains each dependency and which theorems use it.
 
+## A little history
+
+In 1998, Pnueli, Siegel and Singerman proposed
+[translation validation](https://weizmann.esploro.exlibrisgroup.com/esploro/outputs/conferenceProceeding/Translation-validation/993262143603596).
+Given a compiler and a particular input, check whether the output preserves the
+meaning of that input. This is particularly useful when the compiler keeps changing.
+A new optimization can ship, and we can ask the same question of the next build.
+
+There’s also a beautiful alternative. Prove a theorem about the compiler itself.
+In 2006, Xavier Leroy described the [verified compiler back end](https://xavierleroy.org/bibrefs/Leroy-compcert-06.html)
+that formed part of CompCert. Today CertiLean uses both ideas. We validate
+individual Lean compilations and use a compiler correctness theorem through
+CompCert4Lean for supported assembly results.
+
+The title of the [2021 Lean 4 paper](https://lean-lang.org/papers/lean4.pdf)
+captures why this matters here. Lean is both a theorem prover **and a programming
+language**. You can write the algorithm, state its specification and prove it
+correct in the same language. You can also ship that algorithm as software.
+
+In 2024, [AlphaProof](https://deepmind.google/blog/ai-solves-imo-problems-at-silver-medal-level/)
+used Lean to solve problems from the International Mathematical Olympiad.
+That same year, Mario Carneiro described [Lean4Lean](https://arxiv.org/abs/2403.14064),
+an independent Lean typechecker written in Lean. Other checkers include [Nanoda](https://lean-lang.org/doc/reference/latest/External-Kernels/), written in Rust. These are two sides of what makes
+AI-assisted mathematics interesting. A model can search for a proof, and someone
+else can check the result without rerunning the search.
+
+For ordinary kernel-checked proofs, a bug in a compiled tactic that generates a
+bad proof term should simply lead to rejection. The situation changes when we
+**trust the result of a native computation** or **deploy the program itself**.
+Rechecking the proof about the source still leaves the compilation question open.
+
+[LeanExe](https://github.com/exaspec/leanexe) already explores verified compilation
+of a first-order subset of Lean to WebAssembly. The long-term goal here is to prove
+that **Lean’s production compiler preserves program behavior** for every accepted
+program in a precisely defined language. Today’s per-function certificates are
+steps toward that goal. [Compare the compilation pipelines](docs/COMPARISON.md).
+
 ## How it compares
 
 One way to approach this problem is to choose a source language and prove once
@@ -436,6 +673,18 @@ that compilation preserves behavior for every program the compiler accepts.
 [LeanExe](https://github.com/exaspec/leanexe) does this for a first-order subset
 of Lean. CertiLean works with the compiler that ships with Lean and checks each compilation separately. The [comparison](docs/COMPARISON.md)
 lays out the proof boundaries for LeanExe, CertiLean, MetaRocq and CertiRocq.
+
+## What would this let us do?
+
+Today a theorem like `notContinuation.certified.total` lets us carry a specification
+for a byte test over to the modeled C call. To make the same promise about a parser we
+ship, we need the guarantee for the whole program, from input to output. That includes
+how the runtime manages memory and how assembly becomes a running binary.
+
+For code that starts or waits for a task, a proof about the calling thread under the
+[modeled interleavings](docs/TRUST.md#other-threads) leaves open what the task computes.
+The [roadmap](docs/ROADMAP.md) describes the work on external calls, linked programs
+and assembly.
 
 ## Building and checking
 
@@ -517,12 +766,12 @@ lake exe certify <Module>        # a verdict and the theorems for each function 
   With `--strict`, the exit code is 1 when a listed function isn’t certified or the trust policy
   names anything beyond the three axioms without a matching `--allow-axiom`.
 - `lake build` builds the library and `CertiLeanExamples`, and the repository requires no other package. The assembly
-  package builds on its own, against this library and a copy of CompCert4Lean ([Asm/README.md](Asm/README.md)).
+  package builds on its own, against this library and a copy of CompCert4Lean ([packages/Asm/README.md](packages/Asm/README.md)).
 
 </details>
 
 Neither CompCert nor CompCert4Lean is part of this repository. To build the assembly package, get CompCert4Lean from
-[its authors](https://github.com/fanlong/compcert4lean), and [Asm/PORTING.md](Asm/PORTING.md) says what to change for
+[its authors](https://github.com/fanlong/compcert4lean), and [packages/Asm/PORTING.md](packages/Asm/PORTING.md) says what to change for
 Lean 4.37.
 
 See [Layers of the library](docs/LAYERS.md) for the module layout and the import check.
@@ -535,12 +784,11 @@ with the definition and the checker output. A small example often points to a
 missing proof that affects a whole family of functions.
 
 The [roadmap](docs/ROADMAP.md) has open problems and a few places to start.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run and
-[AGENTS.md](AGENTS.md) if you’re using a coding agent.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run.
 
 ## AI usage
 
-I used coding agents extensively to build CertiLean. Lean’s kernel checks the
+I used AI tools extensively to build CertiLean. Lean’s kernel checks the
 proofs, and the standard audit allows only `propext`, `Classical.choice` and
 `Quot.sound`. A few tests deliberately break these rules to check that the tool
 catches them. [What we trust](docs/TRUST.md) covers the models, external contracts
@@ -548,14 +796,14 @@ and the extra axiom in the optional `+native` mode.
 
 ## License
 
-- **The library and the assembly package:** Apache-2.0 (`LICENSE`, `Asm/LICENSE`), copyright Robert Joseph George.
+- **The library and the assembly package:** Apache-2.0 (`LICENSE`, `packages/Asm/LICENSE`), copyright Robert Joseph George.
 - **`CertiLean/CompCert/V318`:** the thirteen files that transcribe CompCert’s dual-licensed definitions are
   LGPL-3.0-or-later.
 - **Two files of the assembly package** adapt CompCert4Lean code that is under CompCert’s INRIA Non-Commercial License
   Agreement, so they are under that agreement too (`LICENSES/LicenseRef-INRIA-NC-CompCert.txt`, educational, research
   or evaluation use only):
-  - `Asm/CertiLeanAsm/ClightAsm.lean`, a proof of `Driver/Compiler.lean`;
-  - `Asm/CertiLeanAsm/Entry/Switch.lean`, the switch compilation of `Prototype/RuntimeHelpers.lean`.
+  - `packages/Asm/CertiLeanAsm/ClightAsm.lean`, a proof of `Driver/Compiler.lean`;
+  - `packages/Asm/CertiLeanAsm/Entry/Switch.lean`, the switch compilation of `Prototype/RuntimeHelpers.lean`.
 - **CompCert4Lean** isn’t part of this repository. Its LICENSE puts its authors’ own work under MIT and keeps
   CompCert’s non-commercial terms for its compiler passes (`Backend`, `Cfrontend`, `Driver`, `X86`, apart from the
   modules CompCert dual-licenses), `Allocator/` and the CompCert-derived parts of `Prototype/`. So building the

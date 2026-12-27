@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.Boxing.Calls
-import CertiLean.Runtime.Ownership
+module
+
+public import CertiLean.Passes.Boxing.Calls
+public import CertiLean.Runtime.Ownership
 
 /-!
 # Explicit boxing of non-call let declarations
@@ -33,6 +35,8 @@ branch of `tryCorrectLetDeclType`, and `ExplicitLiteralSourceReady.simulation_ex
 simulates every source-ready literal at that type, assuming
 `Lean64ImmediateNatContract` for `Lean.maxSmallNat`.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

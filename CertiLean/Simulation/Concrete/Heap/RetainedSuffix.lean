@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Drops
-import CertiLean.Simulation.Concrete.Heap.RetainedFields
+
+module
+
+public import CertiLean.Contract.Counted.Drops
+public import CertiLean.Simulation.Concrete.Heap.RetainedFields
 
 /-!
 # Numeric suffixes after retaining a constructor's fields
@@ -14,6 +17,8 @@ invariant. The retained-field steps split the same premise into target counts,
 a source fact and the other target condition. At the suffix the located entry
 already bounds the source heap, so the release need only pass numeric locals.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

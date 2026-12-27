@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Backed
-import CertiLean.Source.Ownership.ReuseArms
+
+module
+
+public import CertiLean.Source.Ownership.Backed
+public import CertiLean.Source.Ownership.ReuseArms
 
 /-!
 # The readers of an exclusive cell
@@ -37,6 +40,8 @@ while the cell still lists it, so `ChildrenPresent` fails. The module also prove
   of `target` from outside `cell`, or `target` is a child of the object at `cell`, or the source
   of the last edge descends from such a child.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Code
+module
+
+public import CertiLean.ToClight.Code
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Generated locals of join and function parameters
@@ -26,6 +30,8 @@ function's parameters, which are either Clight function parameters or, at a boxe
 automatic locals initialized from `_args`. All certificates are compiler-only, and
 runtime values are attached later at the jump and entry boundaries.
 -/
+
+@[expose] public section
 
 /-!
 ## Generated locals for join parameters
@@ -149,7 +155,7 @@ namespace GeneratedJoinParameterLocal
 Transport one exact generated join-parameter local through lowering that
 preserves its checked local lookup.
 -/
-def rebaseLoweringState
+@[no_expose] def rebaseLoweringState
     {clightContext : ToClight.Context}
     {initialState finalState : ToClight.State}
     {parameter : Param .impure}
@@ -180,7 +186,7 @@ namespace GeneratedJoinParameterVariableLocal
 Transport one generated join-parameter variable through lowering that
 preserves both its checked local lookup and automatic-variable membership.
 -/
-def rebaseLoweringState
+@[no_expose] def rebaseLoweringState
     {clightContext : ToClight.Context}
     {initialState finalState : ToClight.State}
     {parameter : Param .impure}
@@ -302,7 +308,7 @@ def ofGenerated
 Transport one exact join-parameter local through lowering that preserves its
 checked generated-local lookup.
 -/
-def rebaseLoweringState
+@[no_expose] def rebaseLoweringState
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
     {initialState finalState : ToClight.State}
@@ -498,7 +504,7 @@ def ofParameterLocal
 Transport one current-parameter destination through lowering that preserves
 its exact local lookup.
 -/
-def rebaseLoweringState
+@[no_expose] def rebaseLoweringState
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
     {function : Clight.Function}

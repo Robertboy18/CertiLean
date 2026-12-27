@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.IntArith
-import CertiLean.Runtime.Header.Inline.CallSiteReach
-import CertiLean.Runtime.Header.Inline.IntDivDefinitions
-import CertiLean.Contract.Rows.Int.Mod
+module
+
+public import CertiLean.Contract.IntArith
+public import CertiLean.Contract.Rows.Int.Mod
+public import CertiLean.Runtime.Header.Inline.CallSiteReach
+public import CertiLean.Runtime.Header.Inline.IntDivDefinitions
 
 /-!
 # The four `Int` division functions of lean.h on small `Int`s
@@ -48,6 +50,8 @@ Both runs share `reach_intDivision`, the run up to the last statement, at the ju
 The row is a statement about these four Clight1 functions. No dispatcher node calls them and
 `ToClight.intArithDefinitions` does not lower them, so no generated program reaches them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntArith
 

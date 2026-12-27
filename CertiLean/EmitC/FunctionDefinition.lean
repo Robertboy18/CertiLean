@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Direct
+module
+
+public import CertiLean.EmitC.Direct
 
 /-!
 # Inversion of the function-definition emitter
@@ -17,6 +19,8 @@ fixed by the parameter count. The facts about an emitted definition (its result
 type, parameters and body, the rendered text, the names it declares) are proved
 from this one inversion.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 

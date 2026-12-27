@@ -5,10 +5,10 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Impure.Semantics
-import all Lean.Compiler.LCNF.Basic
 
-@[expose] public section
+public import CertiLean.Impure.Semantics
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Runs that take no release step
@@ -25,6 +25,8 @@ with neither, under join points with neither, has the same runs whatever these t
   is a run at `withReferenceEffects rt decrement delete` with the same result.
 * `exec_withReferenceEffects_iff`: the two models have the same runs of such code.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

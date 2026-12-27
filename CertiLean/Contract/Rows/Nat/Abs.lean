@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.StoreStore
-import CertiLean.Simulation.Contract.Increment
-import CertiLean.Contract.Nat.Abs
-import CertiLean.Simulation.Concrete.Heap.Counts
-import CertiLean.Simulation.Rows.Bool
-import CertiLean.Contract.Rows.Int.ArithRoute
-import CertiLean.Contract.Rows.Nat.ArithBig
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.StoreStore
+public import CertiLean.Contract.Nat.Abs
+public import CertiLean.Contract.Rows.Int.ArithRoute
+public import CertiLean.Contract.Rows.Nat.ArithBig
+public import CertiLean.Simulation.Concrete.Heap.Counts
+public import CertiLean.Simulation.Contract.Increment
+public import CertiLean.Simulation.Rows.Bool
 
 /-!
 # `lean_nat_abs` on every `Int`
@@ -75,6 +77,8 @@ negation, which it consumes. For every program, every runtime and every ghost wi
 The example at the end gives the premises on `lean_int_neg` at the Clight1 `lean_int_neg` of the
 LP64 lowering, from `IntArithRun.Slice.returnsEval`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

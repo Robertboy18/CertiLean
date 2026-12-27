@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Call.Main
+module
+
+public import CertiLean.Simulation.Call.Main
 
 /-!
 # Semantic contract for generated-main runtime operations
@@ -19,6 +21,8 @@ Concrete runtime models instantiate this contract from the pinned Lean runtime
 layout. Generated-main control-flow proofs consume the contract instead of
 receiving unrelated external-call and preservation hypotheses at each call.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMainRuntimeContract
 

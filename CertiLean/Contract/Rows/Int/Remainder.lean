@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Int.ArithRun
-import CertiLean.Contract.Rows.Nat.Remainder
+module
+
+public import CertiLean.Contract.Rows.Int.ArithRun
+public import CertiLean.Contract.Rows.Nat.Remainder
 
 /-!
 # `lean_int_mod` and `lean_int_emod` on a big integer by the tagged zero: the retained call
@@ -32,6 +34,8 @@ of the memory, so `IntArithBig.CallReturnsInt` does not state this call;
 * `MpzCounted.intRetainedReads`: the premise `retainedReads` of `intRemainder_clightCallRunAt` at
   the counted invariant `NatRemainder.MpzCounted`, for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.IntRemainder
 

@@ -4,9 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.GetOr0
-import CertiLean.EndToEnd.Clight
-import CertiLean.Source.Sx
+module
+
+import all CertiLeanExamples.GetOr0
+public import CertiLeanExamples.GetOr0
+public import CertiLean.EndToEnd.Clight
+public import CertiLean.Source.Sx
 
 /-!
 # From the definition `getOr0` to Clight
@@ -21,6 +24,8 @@ the unbox is `Runtime.UnboxEvaluation`, the boxing relation of `Model.prims`.
 `getOr0_clight` is about the Clight function of the program CompCert receives and the kernel
 constant `getOr0`, with no premise.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.Shaped
-import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
-import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
+module
+
+public import CertiLean.Simulation.Concrete.Body.Shaped
+public import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
+public import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
 
 /-!
 # Run bodies that begin with object `cases`
@@ -26,6 +28,8 @@ as an `if` or a `switch` on `lean_obj_tag`, on locals that hold a constructor va
 
 Every program, owned and borrowed locals, headroom and fact `extra`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

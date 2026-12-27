@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Locals.Captured
-import CertiLean.Simulation.Locals.Reads
+module
+
+public import CertiLean.Simulation.Locals.Captured
+public import CertiLean.Simulation.Locals.Reads
+
+import all CertiLean.Simulation.Block.Locals
 
 /-!
 # Erased jump arguments and preserved reads
@@ -25,6 +29,8 @@ preserved by stores whose destination is separated from every later source name
 whole-jump readiness provides. `refinedJumpAssignments` is the assignment list fixed by
 successful parameter emission.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.RuntimeRefinement
 
@@ -67,7 +73,7 @@ returned pointer therefore turns the generated cast into an identity, letting
 the runtime relation returned by `boxErased` describe the value stored in the
 new local exactly.
 -/
-noncomputable def BufferedTailDeclarationHeadResources.erased
+@[no_expose] noncomputable def BufferedTailDeclarationHeadResources.erased
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}

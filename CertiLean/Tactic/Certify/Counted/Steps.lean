@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Counted.Module
-import CertiLean.Tactic.Certify.Paths.Big
+module
+
+public import CertiLean.Tactic.Certify.Counted.Module
+public import CertiLean.Tactic.Certify.Paths.Big
 
 /-!
 # The proof steps of the counted closure route
@@ -14,6 +16,8 @@ What the bodies of the counted closure route (`Tactic.Certify.Counted.certifyClo
 functions that build the proof of a body over one generated callee from its steps: applications, literals,
 boxes, constructors, stores, increments, projections, calls and `cases` blocks. They are meta code; the kernel checks the proofs they return.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

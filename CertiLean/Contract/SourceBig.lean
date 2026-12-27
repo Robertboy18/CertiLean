@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Drops
-import CertiLean.Contract.Deep.Sets
-import CertiLean.Contract.Marked.Drops
+
+module
+
+public import CertiLean.Contract.Counted.Drops
+public import CertiLean.Contract.Deep.Sets
+public import CertiLean.Contract.Marked.Drops
 
 /-!
 # Big arguments from the source types of the parameters
@@ -42,6 +45,8 @@ The source types are an input domain of a claim: a caller of a function whose pa
 types `Nat` and `Int` passes values that represent such numbers, and at a parameter that the
 compiled code types as an unboxed scalar it passes a scalar value.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

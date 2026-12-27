@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.Framed
+module
+
+public import CertiLean.Simulation.Concrete.Call.Framed
 
 /-!
 # Framed step of erased lets
@@ -19,6 +21,9 @@ of boxed-scalar and small-natural lets at every root frame and invariant are
 invariant (`letPreserves_true` and `FramedLocatedRecursive.of_onTrue`) it is a step of
 `FramedLocatedRecursive`.
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean

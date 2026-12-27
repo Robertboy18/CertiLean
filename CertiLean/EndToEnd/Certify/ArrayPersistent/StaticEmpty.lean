@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Program.Ground.Represents
-import CertiLean.EndToEnd.Certify.ArrayPersistent.PushMemory
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.PushMemory
+public import CertiLean.Program.Ground.Represents
 
 /-!
 # Reading an empty array through a ground pointer
@@ -11,6 +14,8 @@ The program certificate supplies both loads. The pointer refers to the array's o
 object and its header must decode to a zero count with the array tag. No write permission is
 required on either block.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 

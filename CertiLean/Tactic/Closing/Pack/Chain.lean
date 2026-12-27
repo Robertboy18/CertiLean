@@ -1,9 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Closing.Pack.PushPrefix
+
+module
+
+public import CertiLean.Tactic.Closing.Pack.PushPrefix
 
 /-! Close a publication path with a read of its final stored value. -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Pack
 

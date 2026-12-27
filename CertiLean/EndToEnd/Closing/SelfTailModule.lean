@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Module
-import CertiLean.Simulation.Concrete.SelfTail.ModuleKnot
+module
+
+public import CertiLean.EndToEnd.Closing.Module
+public import CertiLean.Simulation.Concrete.SelfTail.ModuleKnot
 
 /-!
 # Self tail recursive bodies in a module
@@ -17,6 +19,8 @@ module that refines the calls of the other declarations and runs the self tail r
 the start of their functions at once (`SelfTailCallee.moduleCallRun_of_closedCall`), and the
 bodies of the module refine by `bodiesRefine_of_selfTail`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean
 
-@[expose] public section
+public import Lean
 
 /-!
 # The heartbeats of the attempts of a decision
@@ -27,6 +26,8 @@ each action it runs under a limit, the kernel's synchronous checks count toward 
 (`checksCount`): they have no heartbeat count of their own (`EndToEnd.withOwnHeartbeats`), so that
 one limit bounds the checks, those of the failed attempts included, with the rest of the work.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify
 

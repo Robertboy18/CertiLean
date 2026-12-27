@@ -3,9 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Join.Data
-import CertiLean.Tactic.Certify.Join.Shaped
-import CertiLean.EndToEnd.Closing.Join.ShapedReads
+
+module
+
+public meta import CertiLean.Simulation.Concrete.Body.Scalar.FreeRun
+
+public import CertiLean.EndToEnd.Closing.Join.ShapedReads
+public import CertiLean.Tactic.Certify.Join.Data
+public import CertiLean.Tactic.Certify.Join.Shaped
 
 /-!
 # The shaped join route with call `let`s in the tactic
@@ -23,6 +28,8 @@ header (`JoinData.profileE` and the links and call table of the join route with 
 * `reads`, `claimName`, `noClaimsE`: whether a body has field reads, the name of its closing
   theorem, and the claim context with no claims.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.JoinShaped
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Static.Once
-import CertiLean.Simulation.Concrete.Call.Warm
+
+module
+
+public import CertiLean.EndToEnd.Closing.Static.Once
+public import CertiLean.Simulation.Concrete.Call.Warm
 
 /-!
 # Warm call claims as call contracts
@@ -14,6 +17,8 @@ a `WarmCallRefines` claim under `premise` gives a `ClightCallRunWarm premise` of
 the entry state to the state the run leaves, with a result of the generated type of the result
 type of the declaration.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

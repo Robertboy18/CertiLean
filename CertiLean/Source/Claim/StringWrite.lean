@@ -2,8 +2,11 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.String.Copy
-import CertiLean.Source.Claim.NameCall
+
+module
+
+public import CertiLean.Contract.String.Copy
+public import CertiLean.Source.Claim.NameCall
 
 /-! # Writes to a string at any reference count
 
@@ -11,6 +14,8 @@ The consumed reference belongs to the first argument. A borrowed suffix can alia
 only if the first string is not exclusive. The source records the final contents of
 a new block directly, so no temporary string is exposed to the caller.
 -/
+
+@[expose] public section
 
 open Lean CertiLean.Runtime
 open CertiLean.CompCert.V318.Concrete.Runtime.Contract (StringCopyRule)

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Model
+module
+
+public import CertiLean.Source.Model
 
 /-!
 # The final chain, with the bottom half abstract
@@ -34,6 +36,8 @@ modulo `256` (Linux keeps the low 8 bits of `main`'s result). No tactic uses it:
 +native` states its run about the x86-64 program (`CertiLean.Native.Exits` in the Asm package).
 Neither `MainReturns` nor the observation is proved here.
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 

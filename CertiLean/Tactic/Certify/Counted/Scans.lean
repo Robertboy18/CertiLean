@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Body.Search
-import CertiLean.Tactic.Certify.Module
+
+module
+
+public import CertiLean.EndToEnd.Body.Search
+public import CertiLean.Tactic.Certify.Module
 
 /-!
 # The scans of bodies that the counted route reads
@@ -21,6 +24,8 @@ those scans:
   body, and whether each of its decrements is persistent;
 * `takesCalls`: whether the counted route may take the calls of a body on the module route.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

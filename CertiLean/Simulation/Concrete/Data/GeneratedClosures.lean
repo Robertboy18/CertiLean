@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Dispatcher
-import CertiLean.Simulation.Concrete.Deterministic
-import CertiLean.Simulation.Concrete.Layers.ClosureApplication
+module
+
+public import CertiLean.Simulation.Concrete.Deterministic
+public import CertiLean.Simulation.Concrete.Layers.ClosureApplication
+public import CertiLean.Simulation.Dispatcher
+
+import all Init.Data.Repr
 
 /-!
 # The closure calls of the generated runtime are functional
@@ -66,6 +70,8 @@ The rules are stratified (a callee runs in `clightModel program base`, which has
 
 Proof scope: facts of the runtime model, no claim about a source function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

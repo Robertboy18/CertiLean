@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.Routes
-import CertiLean.Tactic.Certify.Verdict.Steps
+module
+
+public import CertiLean.Tactic.Certify.Verdict.Routes
+public import CertiLean.Tactic.Certify.Verdict.Steps
 
 /-!
 # The state of the certification decision between its phases
@@ -17,6 +19,8 @@ the rejections kept before it (`Evaluated`, `Kept`), the selected body (`Selecte
 and the claims stated so far. `Attempts`, `BodyReady` and `Totals` are the results of single phases. It is
 meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

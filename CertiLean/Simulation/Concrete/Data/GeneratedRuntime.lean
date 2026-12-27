@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.Runtime
-import CertiLean.Simulation.Concrete.Layers.Closure
-import CertiLean.Simulation.Concrete.Layers.RefCountFunctional
+module
+
+public import CertiLean.Simulation.Concrete.Data.Runtime
+public import CertiLean.Simulation.Concrete.Layers.Closure
+public import CertiLean.Simulation.Concrete.Layers.RefCountFunctional
 
 /-!
 # The runtime of generated programs and its functional external calls
@@ -41,6 +43,8 @@ boxings of the scalar boxing layer (`lean_box_uint64`, `lean_box_usize`, `lean_b
 
 Proof scope: facts of the runtime model, no claim about a source function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

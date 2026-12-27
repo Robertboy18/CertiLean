@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Module
-import CertiLean.Tactic.Certify.Table.Closing
-import CertiLean.Tactic.Certify.Module
+
+module
+
+public import CertiLean.Contract.Module
+public import CertiLean.Tactic.Certify.Module
+public import CertiLean.Tactic.Certify.Table.Closing
 
 /-!
 # Closing runtime contracts across local calls
@@ -12,6 +15,8 @@ A translation unit may contain helper functions, header functions and external
 calls from the same table. All bodies use the same invariant. The name checks
 below keep header links and local functions from masking an external.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

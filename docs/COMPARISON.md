@@ -31,7 +31,7 @@ assembly model. Each [assembly witness](../README.md#lean-source--assembly) need
 the entry, translation and compilation checks.
 
 [Meta’s Lean CompCert](https://github.com/facebookresearch/lean-compcert) is
-an optional route. The [MetaAsm theorem](../MetaAsm/CertiLeanMeta/Decision.lean)
+an optional route. The [MetaAsm theorem](../packages/MetaAsm/CertiLeanMeta/Decision.lean)
 requires a proof that the C entry agrees with the CertiLean call and a checked
 compilation of that entry. The worked examples use CompCert4Lean.
 

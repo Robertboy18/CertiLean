@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Contracts
-import CertiLean.EndToEnd.Closing.Closure.Reached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Contracts
+public import CertiLean.EndToEnd.Closing.Closure.Reached
 
 /-!
 # The closure claim with contract calls at reached memories
@@ -34,6 +37,8 @@ premises on the arguments (`ArgumentsReady`, the tag discriminants, `SharedValue
 `ParametersSpines`) stay premises, and memories reached through other emitted code are not covered:
 from them the claim, under its caller conditions, is the statement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

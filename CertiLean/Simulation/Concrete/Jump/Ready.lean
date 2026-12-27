@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.Decrement
-import CertiLean.Simulation.Concrete.Heap.Counted
-import CertiLean.Simulation.Concrete.Let.LiteralStep
-import CertiLean.Simulation.Concrete.Jump.Bodies
-import CertiLean.Simulation.Concrete.Jump.ObjTag
+module
+
+public import CertiLean.Simulation.Concrete.Data.Decrement
+public import CertiLean.Simulation.Concrete.Heap.Counted
+public import CertiLean.Simulation.Concrete.Jump.Bodies
+public import CertiLean.Simulation.Concrete.Jump.ObjTag
+public import CertiLean.Simulation.Concrete.Let.LiteralStep
 
 /-!
 # Bodies with join points and jumps
@@ -59,6 +61,8 @@ of the rest under the environment of those joins.
 Compiler IR → C refinement, for every program and every body: each statement is a framed generated-body
 simulation of LCNF by Clight. Nothing here states that executions return or terminate.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

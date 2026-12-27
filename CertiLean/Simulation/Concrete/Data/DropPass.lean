@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.ReleaseKinds
-import CertiLean.Simulation.Concrete.Closure.Counts
-import CertiLean.Simulation.Concrete.Data.AtBlocks
-import CertiLean.Simulation.Concrete.Data.Release
+module
+
+public import CertiLean.Runtime.RefCount.ReleaseKinds
+public import CertiLean.Simulation.Concrete.Closure.Counts
+public import CertiLean.Simulation.Concrete.Data.AtBlocks
+public import CertiLean.Simulation.Concrete.Data.Release
 
 /-!
 # The `dec` pass of `lean_del_core` over the children of an object
@@ -35,6 +37,8 @@ pushes does not matter, because a release that ends does so in every order with 
 All results hold for every object, source state and memory related by the state relation of the
 generated function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

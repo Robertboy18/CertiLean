@@ -1,10 +1,13 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.FreshBytes
-import CertiLean.Tactic.Certify.Fresh.Foreign
-import CertiLean.Tactic.Certify.String.NewCall
-import CertiLean.Tactic.Certify.Byte.ArrayCall
+
+module
+
+public import CertiLean.Contract.FreshBytes
+public import CertiLean.Tactic.Certify.Byte.ArrayCall
+public import CertiLean.Tactic.Certify.Fresh.Foreign
+public import CertiLean.Tactic.Certify.String.NewCall
 
 /-! # Calls that return a text or its bytes in a new object
 
@@ -12,6 +15,8 @@ import CertiLean.Tactic.Certify.Byte.ArrayCall
 before or after the allocation, and returns the new object (`eachAllocation`). What it reads and releases
 is fixed by the memory. Which block the object gets, and which other blocks the function uses, is open.
 -/
+
+@[expose] public section
 
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete

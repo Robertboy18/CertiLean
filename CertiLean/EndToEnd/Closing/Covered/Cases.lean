@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.Module
-import CertiLean.Simulation.Concrete.Body.Covered.Cases
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.Module
+public import CertiLean.Simulation.Concrete.Body.Covered.Cases
 
 /-!
 # The covered claim of a call-free body that begins with object `cases`
@@ -25,6 +27,8 @@ import CertiLean.Simulation.Concrete.Body.Covered.Cases
 * `Closing.Input.coveredCasesMembersRefines`: the claim for an input whose body begins with object
   `cases` and calls the members of a module of inputs whose bodies pass the covered check.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Call.Field
+module
+
+public import CertiLean.ToClight.Call.Field
 
 /-!
 # Executions of field setters
@@ -12,6 +14,8 @@ import CertiLean.ToClight.Call.Field
 Resolution of the scalar setters, `lean_ctor_set_tag` and `lean_ctor_set_usize` in the
 complete generated program, and Clight argument evaluation for `lean_ctor_set_tag`.
 -/
+
+@[expose] public section
 
 /-!
 ## Resolution of the generated scalar setters

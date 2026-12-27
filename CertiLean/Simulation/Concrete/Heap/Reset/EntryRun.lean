@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.ResetEntry
-import CertiLean.Source.Ownership.ResetSwitchRun
-import CertiLean.Source.Ownership.ReuseArms
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.ResetEntry
+public import CertiLean.Source.Ownership.ResetSwitchRun
+public import CertiLean.Source.Ownership.ReuseArms
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The source run of a covered reset block up to the body of its join point
@@ -38,6 +42,8 @@ primitive set whose decrements refine the concrete ones (`DecrementRefinement`).
   the reuse body from the covered fact of `z` and the remaining owned locals with room for
   `headroom`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

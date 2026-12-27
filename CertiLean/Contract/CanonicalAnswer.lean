@@ -1,11 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Exact.Answer
-import CertiLean.Contract.PrintBuffer
-import CertiLean.Contract.SpecialBlock
-import CertiLean.Simulation.Concrete.Heap.PayloadHeaderKeeps
-import CertiLean.Simulation.Concrete.HeapImage
+
+module
+
+public import CertiLean.Contract.Exact.Answer
+public import CertiLean.Contract.PrintBuffer
+public import CertiLean.Contract.SpecialBlock
+public import CertiLean.Simulation.Concrete.Heap.PayloadHeaderKeeps
+public import CertiLean.Simulation.Concrete.HeapImage
 
 /-! # What the contract of a foreign call asks of a runtime
 
@@ -27,6 +30,8 @@ and gives one order of the allocations as an instance. The results are about a g
 * `Returned.nodeFirst`: a function may as well allocate a constructor before its children, with other work in
   between. `lean_io_metadata` does so, and the tests have a runtime with this order as an instance.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

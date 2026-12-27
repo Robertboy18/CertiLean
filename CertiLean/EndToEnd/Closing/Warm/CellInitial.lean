@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Warm.Initial
-import CertiLean.EndToEnd.Closing.Ground.ValueWorld
-import CertiLean.EndToEnd.Closing.Once.Cold
-import CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground.ValueWorld
+public import CertiLean.EndToEnd.Closing.Once.Cold
+public import CertiLean.EndToEnd.Closing.Warm.Initial
+public import CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial
 
 /-!
 # The warm module route with ground statics and once cells, at the initial memory
@@ -59,6 +62,8 @@ here identifies the memory with the cells stored with a run of the program's ini
 `WarmModuleClosedCellRuns` relates the stored values to the initializers only through their calls
 (`OnceInitRefines`), each of which returns the value stored in its cell.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

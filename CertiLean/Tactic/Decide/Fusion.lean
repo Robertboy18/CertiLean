@@ -1,15 +1,19 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
 
-import CertiLean.Tactic.Certify.Decision
+module
+
+public import CertiLean.Tactic.Certify.Decision
 
 /-! # Checked simplification of container observations before compilation -/
+
+public meta section
 
 namespace CertiLean.Tactic.Decide
 open Lean Meta
 
 /-- Changing the implementation of a decision preserves its Boolean result
 when the two propositions are equal, even for different decision instances. -/
-private theorem decision_eq {p q : Prop} [i : Decidable p] [j : Decidable q] (h : p = q) :
+theorem decision_eq {p q : Prop} [i : Decidable p] [j : Decidable q] (h : p = q) :
     decide q = decide p := by
   exact decide_eq_decide.mpr (iff_of_eq h.symm)
 
@@ -60,7 +64,7 @@ def fuseObservations? (p inst : Expr) : Elab.Term.TermElabM (Option (Expr × Exp
   -- Audit the rewrite as well as the compiled root. A local instance used
   -- by a simplification lemma may itself depend on extra axioms.
   let name ← EndToEnd.mkAuxLemmaSync [] (← inferType eq) eq
-  if let .error _ ← (Certify.auditedAxioms [name]).run then return none
+  unless ← Axioms.standardOnly #[name] do return none
   return some (q, j, mkConst name)
 
 end CertiLean.Tactic.Decide

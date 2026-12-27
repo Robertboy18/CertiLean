@@ -11,7 +11,7 @@ open Lean Elab Command CertiLean.Tactic CertiLean.Tactic.Certify CertiLeanCertif
 
 /-- Check both proofs of `id`, a declaration of this module or of an imported one, and print which theorem supplies the
 report's premises. -/
-elab "check_conditional " id:ident : command => do
+elab "check_conditional " id:ident keep:("keepApplied")? : command => do
   let names ← liftTermElabM do
     let f ← realizeGlobalConstNoOverload id
     let before ← getEnv
@@ -19,8 +19,14 @@ elab "check_conditional " id:ident : command => do
       let recording ← if (before.getModuleIdxFor? f).isSome then
           pure (← addRecorded (← Imported.recordImported #[f]) (f ++ `certified.record)).2
         else pure (← prepareDeclaration f).2.1
+      let stage ← if keep.isSome then do
+          let seen : Verdict.Last.Seen ← IO.mkRef []
+          Verdict.Last.see (some seen) .applied
+          Verdict.Last.seeUnless (some seen) .counted fun _ => CountedRoute.untaken? f recording []
+          pure (Verdict.Last.Stage.passes seen true)
+        else pure .whole
       certifyRecorded f recording (← constructorCounts f) (← optionParameter f)
-        (retry := retryConditional f)
+        (stage := stage) (retry := retryConditional f)
     let .ok verdict ← action.run | throwError "rejected {f}"
     let added := addedTheorems before (← getEnv)
     let claim ← reportedClaim f verdict.refines added
@@ -328,5 +334,61 @@ check_conditional leftmost
 #guard_msgs in
 #eval return defaultArmDomains (← getEnv) [``leftmost.certified.refines_graph] == #[defaultArmDomain] &&
   defaultArmDomains (← getEnv) [``leftmost.certified.typed_reached_assumed] == #[]
+
+/-! A partial application that introduces a read only when its body joins the module. -/
+
+/-- The list in one arm is a static object. -/
+@[noinline] def staticTail (xs : List Nat) (n : Nat) : List Nat :=
+  if n == 0 then [1, 2] else n :: xs
+
+/-- This function passes a closure but reads no closed term itself. -/
+@[noinline] def partialTail (f : (Nat → List Nat) → List Nat) (xs : List Nat) : List Nat :=
+  f (staticTail xs)
+
+/-- The earlier pass certifies this call under a premise on the closure of `staticTail`. -/
+def useTail (f : (Nat → List Nat) → List Nat) (xs : List Nat) : List Nat :=
+  partialTail f xs
+
+/--
+info: refines_graph, 1 premises
+---
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+set_option certified.callerHeaps true in
+check_conditional useTail
+
+/-- A closure with no static objects needs the earlier proof to be requested explicitly. -/
+@[noinline] def plainTail (xs : List Nat) (n : Nat) : List Nat :=
+  if n == 0 then xs else n :: xs
+
+/-- This function passes a closure but reads no closed term itself. -/
+@[noinline] def passPlain (f : (Nat → List Nat) → List Nat) (xs : List Nat) : List Nat :=
+  f (plainTail xs)
+
+/-- The earlier pass certifies this call under a premise on the closure of `plainTail`. -/
+def usePlain (f : (Nat → List Nat) → List Nat) (xs : List Nat) : List Nat :=
+  passPlain f xs
+
+/--
+info: refines_graph, 1 premises
+---
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+set_option certified.callerHeaps true in
+check_conditional usePlain keepApplied
+
+-- Keep the original claim. The new proof covers the closure built here and
+-- still asks the caller for the runs of the argument closure.
+run_elab do
+  let env ← getEnv
+  for ns in [``useTail ++ `certified, ``usePlain ++ `certified] do
+    let some old := env.find? (ns ++ `refines) | throwError "missing original proof"
+    unless (leadingBinders old.type).any fun (_, type) =>
+        type.isAppOf ``CertiLean.EndToEnd.Closing.BuiltClosuresRun do
+      throwError "expected the earlier claim with a premise on the built closure"
+    unless claimPremises env (ns ++ `refines_graph) == some #[nestedClosuresPremise] do
+      throwError "expected only the premise on the argument closure"
 
 end CertiLeanTest.Certify.Conditional

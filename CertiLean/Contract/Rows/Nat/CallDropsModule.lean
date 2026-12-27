@@ -3,11 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Rows.Nat.ArithDropsModule
-import CertiLean.Contract.Rows.Nat.Callees
-import CertiLean.Contract.Rows.Nat.ArithCounted
-import CertiLean.Simulation.Concrete.Heap.Counted.ExternalUnion
-import CertiLean.Contract.Counted.DropsModuleTails
+
+module
+
+public import CertiLean.Contract.Counted.DropsModuleTails
+public import CertiLean.Contract.Rows.Nat.ArithCounted
+public import CertiLean.Contract.Rows.Nat.ArithDropsModule
+public import CertiLean.Contract.Rows.Nat.Callees
+public import CertiLean.Simulation.Concrete.Heap.Counted.ExternalUnion
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract module route with checked drops, the Nat arithmetic and the `Nat` table
@@ -45,6 +52,8 @@ runtime functions (`Source.Model.NatCallOp`, the explicit trusted contracts
 
 Every result holds for every program and every module.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatExternal
 

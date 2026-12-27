@@ -5,12 +5,12 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean
-public import CertiLean.Quote.LCNF
-public meta import Lean
-public meta import CertiLean.Quote.LCNF
 
-@[expose] public meta section
+public meta import CertiLean.Quote.LCNF
+public meta import Lean
+
+public import CertiLean.Quote.LCNF
+public import Lean
 
 /-!
 # Recording compiled code as kernel constants
@@ -21,6 +21,8 @@ declaration as a kernel term. The quoter is untrusted: the kernel checks the add
 and every theorem is about the recorded term itself. `#list_impure` lists the local impure
 declarations, including the ones the compiler made (`_redArg`, `_boxed`).
 -/
+
+@[expose] public meta section
 
 open Lean Meta Elab Command Compiler LCNF
 

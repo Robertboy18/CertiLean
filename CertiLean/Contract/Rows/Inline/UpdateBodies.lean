@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Inline.Counts
+module
+
+public import CertiLean.Contract.Rows.Inline.Counts
 
 /-!
 # The Clight bodies of the functions that write into arrays
@@ -25,6 +27,8 @@ does.
 
 This module holds definitions only.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.ObjectBody
 

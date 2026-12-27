@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Laws
-import CertiLean.Simulation.Call.Closure
+module
+
+public import CertiLean.CompCert.V318.Concrete.Laws
+public import CertiLean.Simulation.Call.Closure
 
 /-!
 # The partial-application helpers in the concrete Clight model
@@ -38,6 +40,8 @@ ingredients of a `pap` let step and of a closure application; the execution of
 the externals (a runtime layer for them) and a heap relation for closure objects
 are not modelled yet.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Clight1.RuntimeHeader
 

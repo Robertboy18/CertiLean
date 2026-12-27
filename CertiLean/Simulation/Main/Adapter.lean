@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Main.Entry
+module
+
+public import CertiLean.Simulation.Main.Entry
 
 /-!
 # The process-entry adapter for generated `main`
@@ -25,6 +27,8 @@ the derivation of the generated-main body, and the return transition.
 `standardWholeProgramExecution` concludes that the adapted program reaches CompCert's
 standard final state.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMainSimulation
 

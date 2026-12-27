@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Loop
-import CertiLean.Simulation.Rows.Unsigned
+module
+
+public import CertiLean.Runtime.Header.Inline.Loop
+public import CertiLean.Simulation.Rows.Unsigned
+
+import all Init.Data.Fin.Log2
+import all Init.Data.UInt.Log2
 
 /-!
 # `lean_uintN_log2` computes `UIntN.log2`
@@ -27,6 +32,8 @@ assuming `System.Platform.numBits = 64` at `size_t` (`UIntType.Platform`) and th
 * `runs_log2Loop`: the loop from `a = x` and `res = r` completes with `r + Nat.log2 x` in `res`, by
   induction on `x`.
 -/
+
+@[expose] public section
 
 /- `simp` closes `x == x` with `BEq.rfl`, whose `ReflBEq` instance for a decidable equality Lean finds through
 `EquivBEq.toReflBEq` and `Std.LawfulBEqOrd.equivBEq` first, and so names `Std.TransCmp`, `Std.LawfulOrderOrd` and

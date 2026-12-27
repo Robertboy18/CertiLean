@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.Backed
+
+module
+
+public import CertiLean.Source.Ownership.Backed
 
 /-!
 # Assumed constructors of parameters
@@ -38,6 +41,8 @@ that the arguments of the calls of a program meet `AssumedCtors`, is a premise o
 `CertiLean.Source.Ownership.AssumeCalls`) gives from a condition on the arguments and the
 caller state of the calls (`CtorsFit`); not proved: `CtorsFit` of the calls of a program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

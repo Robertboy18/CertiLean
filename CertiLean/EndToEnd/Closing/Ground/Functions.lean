@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Object
-import CertiLean.Simulation.Ground.Refines
-import CertiLean.Simulation.Ground.SourceCalls
+
+module
+
+public import CertiLean.EndToEnd.Closing.Object
+public import CertiLean.Simulation.Ground.Refines
+public import CertiLean.Simulation.Ground.SourceCalls
 
 /-!
 # The closure functions of a ground value at the arities of the emitter
@@ -30,6 +33,8 @@ globals of the end-to-end claims (`CalleeReady.calleeBody`).
 
 It holds for every function table, entry list, context, body and input.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

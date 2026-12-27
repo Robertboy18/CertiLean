@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Words
+module
+
+public import CertiLean.EndToEnd.Closing.Words
+
+import all CertiLean.EndToEnd.Config
 
 /-!
 # The programs of several certificates in one program
@@ -21,6 +25,8 @@ and a program that serves both has to contain both programs.
 * `Closing.Input.exists_program_whole`: **the programs of certificates of both kinds are in one
   program** with one code map.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight.ProgramInput
 

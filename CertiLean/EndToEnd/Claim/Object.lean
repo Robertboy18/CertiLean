@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.ClaimExternal
-import CertiLean.EndToEnd.Closing.Object
+module
+
+public import CertiLean.EndToEnd.Closing.Object
+public import CertiLean.Source.ClaimExternal
 
 /-!
 # The existential form at Clight for an `Option UInt32` argument
@@ -41,6 +43,8 @@ Instances of the existential form: `isSome'` (both theorems) and `getOr0` (the f
 `tests/CertiLeanTest/Readback/Claim.lean`. `certilean` states `f.certified.total` by
 `totalCorrect_of_objectReturns` from `f.certified.returns` (`Tactic.Certify.objectTotalTheorem?`).
 -/
+
+@[expose] public section
 
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318

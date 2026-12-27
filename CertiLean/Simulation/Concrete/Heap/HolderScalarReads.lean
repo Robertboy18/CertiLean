@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Reuse
-import CertiLean.Simulation.Concrete.Heap.Counted.ScalarProj
-import CertiLean.Simulation.Concrete.Heap.Reset.HeldNested
-import CertiLean.Simulation.Contract.OwnedBigRun
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.ScalarProj
+public import CertiLean.Simulation.Concrete.Heap.Covered.Reuse
+public import CertiLean.Simulation.Concrete.Heap.Reset.HeldNested
+public import CertiLean.Simulation.Contract.OwnedBigRun
 
 /-!
 # Field reads of a holder with scalar field reads
@@ -42,6 +44,8 @@ gives it.
 
 It holds for every program, holder, list of `let`s, pairs, locals, indices, fact and headroom.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

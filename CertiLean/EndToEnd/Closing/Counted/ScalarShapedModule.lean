@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.ModuleMembers
-import CertiLean.EndToEnd.Closing.Counted.ScalarShaped
-import CertiLean.Simulation.Concrete.Body.Counted.ScalarShapedModule
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.ModuleMembers
+public import CertiLean.EndToEnd.Closing.Counted.ScalarShaped
+public import CertiLean.Simulation.Concrete.Body.Counted.ScalarShapedModule
 
 /-!
 # The module route for a counted body with object `cases` and scalar field reads
@@ -31,6 +33,8 @@ arguments (`callsRefineShapedWith_closeCalls`) gives the counted calls that
 It holds for every program, module, signature and body of this form; the declaration of the input
 need not be one of the members.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

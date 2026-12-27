@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.Initial
-import CertiLean.EndToEnd.Closing.Ground.Literal
-import CertiLean.Contract.Closing.GroundStringTie
-import CertiLean.Program.Ground.Layout
-import CertiLean.Program.Ground.Shapes
-import CertiLean.Tactic.Certify.Route.Tie
+
+module
+
+public import CertiLean.Contract.Closing.GroundStringTie
+public import CertiLean.EndToEnd.Closing.Counted.Initial
+public import CertiLean.EndToEnd.Closing.Ground.Literal
+public import CertiLean.Program.Ground.Layout
+public import CertiLean.Program.Ground.Shapes
+public import CertiLean.Tactic.Certify.Route.Tie
 
 /-!
 # A static object of the program at its block, for every kind
@@ -37,6 +40,8 @@ memory represents it.
 Nothing here depends on how a world is made: `CertiLean.EndToEnd.Closing.Static.World` makes one of
 all the statics of a program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

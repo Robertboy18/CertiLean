@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.PathLive
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.PathLive
 
 /-!
 # Spine values of the live locals of a closure body
@@ -36,6 +39,8 @@ application adds its written local to the live ones.
 
 All results hold for every state, every list of locals and every list of positions.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

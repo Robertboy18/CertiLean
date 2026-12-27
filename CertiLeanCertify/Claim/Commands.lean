@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLeanCertify.Claim.Worlds
+
+module
+
+public import CertiLeanCertify.Claim.Worlds
 
 /-!
 # The claims over worlds that a module already has
@@ -17,6 +20,8 @@ these: `checkCommands` runs the generators of the two commands after certify's o
 
 This is code of the report: it states no theorem.
 -/
+
+public meta section
 
 namespace CertiLeanCertify
 

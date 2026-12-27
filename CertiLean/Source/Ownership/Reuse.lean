@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Holds
+module
+
+public import CertiLean.Source.Ownership.Holds
 
 /-!
 # The two arms of the `isShared` switch and the reuse switch
@@ -31,6 +33,8 @@ The statements are about counted runtime states only. Not covered here: the rela
 checker states (`Holds`), runs in which the logical and the counted `isShared` take different
 arms, scalar and `usize` stores, and the freshness hypotheses of the allocation.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.Preparation
+module
+
+public import CertiLeanCertify.Preparation
 
 /-!
 # The part of the trusted base that the module itself brings
@@ -16,6 +18,8 @@ The report lists both (`CertiLeanCertify.TrustPolicy`).
 
 This is code of the report: it states no theorem.
 -/
+
+public meta section
 
 open Lean Elab
 open CertiLean.Tactic.Certify

@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Impure.Ready
 
-@[expose] public section
+public import CertiLean.Impure.Ready
 
 /-!
 # The parameters of a lexical scope
@@ -22,6 +21,8 @@ characterizes the result:
 * `Scope.of_addParams_variables`: conversely, a variable after adding the parameters is a
   parameter or a variable of the scope.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

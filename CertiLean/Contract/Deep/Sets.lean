@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Big.Results
-import CertiLean.Contract.Deep.FieldsRun
+
+module
+
+public import CertiLean.Contract.Big.Results
+public import CertiLean.Contract.Deep.FieldsRun
 
 /-!
 # Bodies with checked drops and per-body lists of locals and depths
@@ -28,6 +31,8 @@ the module (`deepSetsModule`):
 * `MpzGhost.Framed.deepSetsModuleBodiesRefineOn`: the bodies of a module that passes the check
   refine from the calls of `deepSetsArguments`. It holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Data.Unbox
-import CertiLean.Simulation.Concrete.Jump.Calls
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.Unbox
+public import CertiLean.Simulation.Concrete.Jump.Calls
 
 /-!
 # Projection and unbox `let`s in bodies with join points
@@ -34,6 +37,8 @@ transparent helpers of that header (and, for a projection, with its composite en
 
 Compiler IR → C refinement, for every program, body, primitive set and invariant.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

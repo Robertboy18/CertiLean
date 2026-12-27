@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Contract.Row
-import CertiLean.Source.Claim.ArrayRep
+module
+
+public import CertiLean.Simulation.Contract
+public import CertiLean.Simulation.Contract.Row
+public import CertiLean.Source.Claim.ArrayRep
 
 /-!
 # The contract of `lean_array_push`
@@ -43,6 +45,8 @@ result.
   `arrayLiteral_exists`: from the model `Source.Claim.arrayAllocationMemory` of
   `lean_mk_empty_array_with_capacity`, every list is a literal through the contract.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

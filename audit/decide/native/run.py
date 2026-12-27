@@ -31,8 +31,8 @@ must be built. The runner reads it only, when AUDIT_BUILD names another place fo
     AUDIT_ROOT=CHECKOUT AUDIT_BUILD=DIR python3 run.py measure fast --goals new
 
 Two more methods have a section of their own in the report. `async` is `certified_decide` with `Elab.async` on, as
-Lean's command line has it. `observed` is `certified_decide +native`: it needs the package Asm, built in
-AUDIT_ROOT, and is measured on the first goals of the order only:
+Lean's command line has it. `observed` is `certified_decide +native`: it needs `packages/Asm` built
+under AUDIT_ROOT, and is measured on the first goals of the order only:
 
     python3 run.py measure async --goals old new rest
     python3 run.py measure observed --goals old --first 43
@@ -67,6 +67,7 @@ import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(os.environ.get("AUDIT_ROOT") or HERE.parent.parent.parent).resolve()
+ASM = ROOT / "packages/Asm"
 sys.path.insert(0, str(HERE))
 from lex import occurrences, without_comments  # noqa: E402
 from proc_usage import cpu_model, sample  # noqa: E402
@@ -109,7 +110,7 @@ LARGE = threading.Semaphore(1)  # one goal at a time with a memory cap of its ow
 
 
 def lean_path(project=None):
-    roots = [ROOT / d / ".lake/build/lib/lean" for d in (".", "Asm", "Asm/deps/compcert4lean")]
+    roots = [d / ".lake/build/lib/lean" for d in (ROOT, ASM, ASM / "deps/compcert4lean")]
     roots.append(MATHLIB / "build/lib/lean")
     roots += sorted(p / ".lake/build/lib/lean" for p in (MATHLIB / "packages").iterdir())
     roots.append(AUDIT_BUILD)
@@ -599,15 +600,15 @@ LEANS = ("native", "kernel")
 def module_code(path):
     """A module without comments, and the modules of this repository that it imports, with their files."""
     src = path.read_text()
-    files = ((m, root / module_path(m, ".lean")) for m in split_header(src)[0] for root in (ROOT, ROOT / "Asm"))
+    files = ((m, root / module_path(m, ".lean")) for m in split_header(src)[0] for root in (ROOT, ASM))
     return "\n".join(without_comments(src)), [(m, f) for m, f in files if f.exists()]
 
 
 def code_of(method):
     """The code of `certified_decide`, or with `observed` of `certified_decide +native`, by module: the module of the
     tactic and what it imports from this repository, without comments."""
-    module, folder = ("CertiLeanAsm.Native", "Asm") if method == "observed" else ("CertiLean.Tactic.Decide", ".")
-    todo, out = [(module, ROOT / folder / module_path(module, ".lean"))], {}
+    module, folder = ("CertiLeanAsm.Native", ASM) if method == "observed" else ("CertiLean.Tactic.Decide", ROOT)
+    todo, out = [(module, folder / module_path(module, ".lean"))], {}
     while todo:
         module, path = todo.pop()
         if module not in out:
@@ -855,7 +856,12 @@ def others(directory):
 
 def figures(directory):
     import plots
-    return plots.render(results(directory), load(GOALS, {}), load(CORPUS, {}))
+    charts = plots.render(results(directory), load(GOALS, {}), load(CORPUS, {}))
+    sample = directory / "goals.csv"
+    if sample.is_file():
+        with sample.open(encoding="utf-8", newline="") as stream:
+            charts["paired.svg"] = plots.paired(stream)
+    return charts
 
 
 def cmd_report(args):

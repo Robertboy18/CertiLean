@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Route.Check
-import CertiLean.Contract.Counted.Drops
-import CertiLean.EndToEnd.Closing.FilledCells
+
+module
+
+public import CertiLean.Contract.Counted.Drops
+public import CertiLean.Contract.Route.Check
+public import CertiLean.EndToEnd.Closing.FilledCells
 
 /-! # Sharing the switches of the counted route
 
@@ -13,6 +16,8 @@ Turning on scalar readback needs one additional check. A body checked without re
 may allocate a wide object without writing its fields. For these constructors we need the
 setter chain and the runtime support used by the grouped rule.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -80,6 +85,12 @@ theorem FillPath.letIn {d rest loads x info next mask code}
     rcases drop with rfl | rfl
     · exact .after rfl ih
     · exact .after rfl (.after rfl ih)
+
+/-- A let after the setter prefix also occurs in the original join body. -/
+theorem JoinFill.letIn {d rest decl tail code} (fill : JoinFill decl tail code)
+    (h : LetIn d rest tail) : LetIn d rest decl.value := by
+  cases fill with
+  | mk _ _ _ chain => exact chain.letIn h
 
 variable
     {moduleName : Name}
@@ -230,6 +241,12 @@ theorem RouteBodyReady.mono
   | usizeSet includes setters fit _ next => exact .usizeSet includes setters fit (next (cover.next rfl))
   | delete includes header decrement _ next =>
       exact .delete includes header decrement (next (cover.next rfl))
+  | fillJoin allowed free typed route box ctor header includes setters little fill _ _ _
+      body reuse tail =>
+      exact .fillJoin allowed free typed route box ctor header includes setters little fill
+        (body (fun d k h => cover d k (.body h)))
+        (reuse (fun d k h => cover d k (.join (.arm List.mem_cons_self h))))
+        (tail (fun d k h => cover d k (.body (fill.letIn h))))
   | jp allowed fresh _ _ body next =>
       exact .jp allowed fresh (body (fun d k h => cover d k (.body h)))
         (next (fun d k h => cover d k (.join h)))

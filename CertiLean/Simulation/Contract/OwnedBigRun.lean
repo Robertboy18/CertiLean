@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.CoveredContract
-import CertiLean.Simulation.Concrete.Heap.Decrement.OwnedBig
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Decrement.OwnedBig
+public import CertiLean.Simulation.Contract.CoveredContract
 
 /-!
 # Runs of owned locals beside big numbers
@@ -59,6 +61,8 @@ bigs` is the class at the runs of the owned locals without global or once reads
   it from the route at that pair of headrooms, and `ownedBigCallRefinesAtPrims_of` is its instance
   at `0 0`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

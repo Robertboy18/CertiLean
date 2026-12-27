@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Covered.Joins
-import CertiLean.Simulation.Concrete.Heap.Counted.ScalarProj
-import CertiLean.Simulation.Concrete.Closure.RefCountWith
-import CertiLean.Simulation.Contract.OwnedBigRun
-import CertiLean.Simulation.Concrete.Heap.HolderScalarReads
-import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
+
+module
+
+public import CertiLean.Simulation.Concrete.Closure.RefCountWith
+public import CertiLean.Simulation.Concrete.Heap.Counted.ScalarProj
+public import CertiLean.Simulation.Concrete.Heap.Covered.Joins
+public import CertiLean.Simulation.Concrete.Heap.HolderScalarReads
+public import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
+public import CertiLean.Simulation.Contract.OwnedBigRun
 
 /-!
 # Covered bodies after scalar field reads
@@ -45,6 +48,9 @@ needs the scalar areas of the constructor objects of the source heap related to 
 
 It holds for every program, function, fact and body.
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean

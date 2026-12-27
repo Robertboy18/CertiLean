@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Backend
-import CertiLean.Simulation.Main.Adapter
+module
+
+public import CertiLean.CompCert.V318.Backend
+public import CertiLean.Simulation.Main.Adapter
 
 /-!
 # Termination of the adapted program at Clight
@@ -16,6 +18,8 @@ standard whole-program execution of the adapted process entry into
 `Terminates` of the checked-Clight semantics. The step to CompCert's assembly
 is not proved in this library.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.BackendBridge
 

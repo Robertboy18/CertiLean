@@ -1,5 +1,8 @@
 """The page shell (header, navigation, footer) and the small HTML pieces every page uses."""
 
+import base64
+from functools import lru_cache
+import hashlib
 from html import escape
 from pathlib import Path
 
@@ -10,18 +13,36 @@ HERE = Path(__file__).resolve().parent
 NAV = (("index.html", "Overview"), ("start.html", "Get started"), ("how.html", "How it works"),
        ("progress.html", "Coverage"), ("assembly.html", "Assembly"), ("compare.html", "Comparison"),
        ("roadmap.html", "Roadmap"))
-DESCRIPTION = ("CertiLean checks the C emitted by Lean’s compiler against its intermediate code. "
-               "Explore the proofs, the Init and Std census and selected results down to x86-64 assembly.")
+DESCRIPTION = ("Check the C that Lean emits for your functions, use the resulting theorems in Lean, "
+               "and try kernel-checked proofs for goals that use native_decide.")
 
 
 def esc(text):
     return escape(str(text), quote=True)
 
 
+GRAPH_PAGES = {"progress.html", "graph.html"}
+
+
+@lru_cache(maxsize=None)
+def script_tag(name):
+    """Only these local assets may run, and only with the digest of the reviewed file."""
+    if name not in ("search", "graph"):
+        raise ValueError(name)
+    path = f"assets/{name}.js"
+    digest = base64.b64encode(hashlib.sha384((HERE / path).read_bytes()).digest()).decode()
+    return f'<script defer src="{path}" integrity="sha384-{digest}"></script>'
+
+
+def scripts(page):
+    return ("search", "graph") if page in GRAPH_PAGES else ("search",)
+
+
 class Site:
     """The links into the repository at one commit, and the numbers of the census."""
 
-    def __init__(self, commit, lean, facts):
+    def __init__(self, commit, lean, facts, *, interactive=False, api=False):
+        self.interactive, self.api = interactive, api
         self.commit, self.lean, self.facts = commit, lean, facts
 
     def blob(self, path):
@@ -59,10 +80,27 @@ class Site:
         return f'<p class="plegend">{keys.strip()}</p>'
 
     def page(self, name, title, body, wide=False):
-        here = name if name in dict(NAV) else ("progress.html" if name != "index.html" else name)
+        links = NAV + ((("api.html", "API"),) if self.api else ())
+        here = name if name in dict(links) else "progress.html"
+        if name.startswith("api-"):
+            here = "api.html"
+        if name == "search.html":
+            here = name
+        css = ""
+        if name in GRAPH_PAGES:
+            css += '<link rel="stylesheet" href="assets/graph.css">'
+        if self.interactive or self.api:
+            css += '<link rel="stylesheet" href="assets/reference.css">'
+        search = js = ""
+        if self.interactive:
+            js = "\n".join(script_tag(asset) for asset in scripts(name))
+            search = ('<a class="open-search" href="search.html" aria-label="Search CertiLean">'
+                      '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" '
+                      'stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/>'
+                      '<path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a>')
         mark_here = lambda href: ' class="here" aria-current="page"' if href == here else ""
         nav = "".join(f'<a href="{href}"{mark_here(href)}>{label}</a>'
-                      for href, label in NAV)
+                      for href, label in links)
         full = "CertiLean" if name == "index.html" else f"{title} · CertiLean"
         mark = (HERE / "assets" / "mark.svg").read_text().split(">", 1)[1].rsplit("</svg>", 1)[0]
         return f"""<!doctype html>
@@ -76,11 +114,14 @@ class Site:
 <meta property="og:description" content="{esc(DESCRIPTION)}">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="assets/site.css">
+{css}
+{js}
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 </head>
 <body>
-<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true">{mark}</svg>CertiLean</a><nav class="top">{nav}</nav></div></header>
-<main{' class="wide"' if wide else ""}>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true">{mark}</svg>CertiLean</a><nav class="top">{nav}</nav>{search}</div></header>
+<main id="site-main"{' class="wide"' if wide else ""}>
 {body}
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>

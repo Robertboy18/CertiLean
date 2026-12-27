@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.Claim.Binders
-import CertiLeanCertify.Claim.Scopes
+module
+
+public import CertiLeanCertify.Claim.Binders
+public import CertiLeanCertify.Claim.Scopes
 
 /-!
 # What a claim states
@@ -13,6 +15,8 @@ import CertiLeanCertify.Claim.Scopes
 `claimForm?` reads the type of a claim into its premises, domains and scope (`ClaimForm`), one case for each
 claim family of `EndToEnd`.
 -/
+
+public meta section
 
 open Lean Elab Meta
 open CertiLean.EndToEnd

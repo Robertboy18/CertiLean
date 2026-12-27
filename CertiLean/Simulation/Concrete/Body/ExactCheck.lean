@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
-import CertiLean.Source.Claim.ExactCall
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.ArrayCheck
+public import CertiLean.Source.Claim.ExactCall
 
 /-!
 # The check of a call of an exact quotient
@@ -21,6 +24,8 @@ import CertiLean.Source.Claim.ExactCall
   that passes the check before a certified body is certified by the constructor `exactCall` of
   `CalleeBodyReadyWith`. General: every program, listing, callee and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

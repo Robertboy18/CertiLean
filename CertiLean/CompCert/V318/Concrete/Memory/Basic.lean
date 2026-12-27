@@ -9,8 +9,10 @@ LICENSES/LGPL-3.0-or-later.txt and NOTICE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Cop
-import CertiLean.CompCert.V318.Semantics.Model
+module
+
+public import CertiLean.CompCert.V318.Concrete.Cop
+public import CertiLean.CompCert.V318.Semantics.Model
 
 /-!
 # Concrete CompCert 3.18 memory
@@ -21,6 +23,8 @@ blocks with current and maximal permissions (`Memory.v`), `deref_loc` and
 `assign_loc`, by-value layout bounds, and the byte offsets of automatic-array
 elements.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete CompCert 3.18 memory permissions

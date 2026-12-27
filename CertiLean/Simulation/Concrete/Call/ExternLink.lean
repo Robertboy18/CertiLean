@@ -4,7 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.UnsignedToNat
+module
+
+public import CertiLean.Simulation.Concrete.UnsignedToNat
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # Links of the header functions and of the `toNat` conversions
@@ -30,6 +36,8 @@ lowered file takes from `UIntHeaderClight.definitions`:
   `Clight1Literal.callsRefine_uint64ToNat` (whose source steps carry the premise
   `n.toNat < smallNatBound lean64`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Header
 

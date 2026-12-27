@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Forward
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Forward
 
 /-! # Checked forwarding sites
 
@@ -16,6 +19,8 @@ for a wrapper body made of a scalar prefix, a call of the member and a suffix wi
 application relation, a program whose input is the wrapper's certified program (`checked`), and
 the member's lookup, code, extern-name check and C arity.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

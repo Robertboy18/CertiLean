@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Nat.Arith
-import CertiLean.Runtime.Header.Inline.CallSiteFrom
-import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
-import CertiLean.Simulation.Concrete.Data.Release
-import CertiLean.Contract.Rows.Nat.ArithFast
+module
+
+public import CertiLean.Contract.Nat.Arith
+public import CertiLean.Contract.Rows.Nat.ArithFast
+public import CertiLean.Runtime.Header.Inline.CallSiteFrom
+public import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
+public import CertiLean.Simulation.Concrete.Data.Release
 
 /-!
 # The Clight bodies of `lean_nat_add` and `lean_nat_sub` off the fast path, under the contracts
@@ -56,6 +58,8 @@ the blocks of the parameters (and of the local variables of `lean_nat_sub`), so 
 a large result is the frontier of that memory. The local blocks lie below it, so freeing them
 keeps the block, and the frame law keeps its reading in the final memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatArithBig
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.ObjectTagNatPresented
-import CertiLean.Contract.Rows.EnumTag
-import CertiLean.Contract.Rows.Nat.ArithDropsHeader
+
+module
+
+public import CertiLean.Contract.ObjectTagNatPresented
+public import CertiLean.Contract.Rows.EnumTag
+public import CertiLean.Contract.Rows.Nat.ArithDropsHeader
 
 /-!
 # The checked object-tag primitive in a counted drops profile
@@ -14,6 +17,8 @@ The inline header supplies the object-tag and box bodies. The input must separat
 exact lowered wrapper. The resulting profile preserves the ordinary module function map and
 supplies the defined primitive only to the checked erased-extern node.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

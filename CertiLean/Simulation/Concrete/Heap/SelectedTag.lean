@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Closure.ApplicationLet
-import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
+module
+
+public import CertiLean.Simulation.Concrete.Closure.ApplicationLet
+public import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The tag of an object `cases` that its source execution selects
@@ -28,6 +32,8 @@ bounds the tag (`TagSelected.objectTagDiscriminant`), and no premise on the valu
 
 Every program, frame, code, Clight tail and lexical root.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

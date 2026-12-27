@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.ClosureBlock
-import CertiLean.Runtime.Header.Basic
+module
+
+public import CertiLean.Runtime.Concrete.ClosureBlock
+public import CertiLean.Runtime.Header.Basic
 
 /-!
 # The exclusive saturating case of `lean_apply_n`
@@ -58,6 +60,9 @@ derives both from `ClosureBlockRelation`, at every `n`:
 * `ApplyOneExclusiveRelease.agreesAt_of_ne`, `ApplyOneExclusiveRelease.nextBlock_eq`: every other
   block and the frontier are unchanged by the free.
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean

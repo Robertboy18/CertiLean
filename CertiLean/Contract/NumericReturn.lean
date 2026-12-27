@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.Retain
-import CertiLean.Contract.DropsOnceModule
-import CertiLean.Contract.Big.Fields
+
+module
+
+public import CertiLean.Contract.Big.Fields
+public import CertiLean.Contract.DropsOnceModule
+public import CertiLean.Runtime.RefCount.Retain
 
 /-!
 # Numeric fields retained across a constructor release
@@ -19,6 +22,8 @@ Once every field has been retained, `cascade` and `released` give the source
 premises of the counted release rule. The count bounds at increments are
 explicit. No distinctness of child addresses is required.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 open Lean Lean.Compiler.LCNF

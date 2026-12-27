@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.Reached
-import CertiLean.EndToEnd.Closing.InitialLayoutReached
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Reached
+public import CertiLean.EndToEnd.Closing.InitialLayoutReached
 
 /-!
 # Counted calls on argument trees
@@ -13,6 +16,8 @@ For every list of buildable trees at an object signature, construct both sides o
 entry from the initial world. The caller supplies neither a heap nor a count, a cast or
 a related target value. The allocation history contains just the tree allocations.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

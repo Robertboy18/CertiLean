@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.ObjTag
+module
+
+public import CertiLean.Simulation.Concrete.Cases.ObjTag
 
 /-!
 # The `lean_obj_tag` slice of the replacement runtime header
@@ -21,6 +23,8 @@ injectivity of LP64 source and fresh identifiers. `objectTag_identifier` and
 `leanObjectType_eq_objectType` are the two LP64 context facts that the
 object-discriminant `cases` routes take besides the slice.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer
 

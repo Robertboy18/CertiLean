@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Ownership.DeleteCheck
-import CertiLean.Source.Ownership.ResetEntry
+module
+
+public import CertiLean.Simulation.Ownership.DeleteCheck
+public import CertiLean.Source.Ownership.ResetEntry
 
 /-!
 # The deletion of the token in the body of a `resetjp`
@@ -46,6 +48,8 @@ Lean puts `del t` in the body of the join point `j (t f)` of an `isShared` switc
   and go on through the deletion (`Exec.delete_tracks`): the checker accepts `body` with `t`
   owned, and `Tracks` holds for that checker state at the states from which both runs continue.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

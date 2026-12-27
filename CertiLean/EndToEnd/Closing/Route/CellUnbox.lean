@@ -1,14 +1,19 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.CellScalar
-import CertiLean.Program.Ground.Layout
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.CellScalar
+public import CertiLean.Program.Ground.Layout
 
 /-! # Checked unboxing during initialization
 
 Tagged values cover the small widths. Boxed values must have the right
 constructor layout and store the exact bytes of the returned scalar.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 

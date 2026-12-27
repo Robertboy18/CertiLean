@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Passes.ElimDead.Ready
-import Std.Data.TreeSet.Lemmas
+module
+
+public import CertiLean.Passes.ElimDead.Ready
+public import Std.Data.TreeSet.Lemmas
+
+import all Lean.Data.Name
+import all Lean.Expr
 
 /-!
 # Primitive facts for dead-local elimination
@@ -29,6 +34,8 @@ reference-count laws with its concrete instances, followed by
 `ExplicitStateRelation.forgetTargetLocals` and inversions of return, unreachable,
 join-point and jump execution.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

@@ -4,12 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Declaration
-import CertiLean.Tactic.Decide.Link
-import CertiLean.Tactic.Certify.ImportedIdentity
-import CertiLean.Tactic.Certify.Record
-import CertiLean.EndToEnd.Closing.StoredReader
-import CertiLean.Tactic.Certify.Publication.Path
+module
+
+public meta import CertiLean.EndToEnd.Closing.StoredReader
+public meta import CertiLean.Tactic.Certify.ImportedIdentity
+public meta import CertiLean.Tactic.Decide.Link
+
+public import CertiLean.EndToEnd.Closing.StoredReader
+public import CertiLean.Tactic.Certify.Declaration
+public import CertiLean.Tactic.Certify.ImportedIdentity
+public import CertiLean.Tactic.Certify.Publication.Path
+public import CertiLean.Tactic.Certify.Record
+public import CertiLean.Tactic.Decide.Link
 
 /-!
 # Recordings and certificates of imported declarations
@@ -83,6 +89,8 @@ module has no impure LCNF declaration of `f`. The other steps are `certifyRecord
 recording, called as `certifyDeclaration` calls it. Its certificates are declarations of the
 current module, which every importing module sees.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Imported
 
@@ -283,7 +291,7 @@ as `certilean_record` quotes the recording of declarations of the current module
 message of `recordImported` when it fails (another name not of `M`, no compiled code, no source,
 or a check of the source against the build of `M`). When `f` is a declaration of the current
 module it leaves the command to the elaborator of `Record` (`addRecording`). -/
-@[command_elab recordCertiLean] private def elabRecordImported : CommandElab := fun stx => do
+@[command_elab recordCertiLean] def elabRecordImported : CommandElab := fun stx => do
   match stx with
   | `(certilean_record $ids*) =>
       let names ← liftCoreM <| ids.mapM fun id => realizeGlobalConstNoOverloadWithInfo id

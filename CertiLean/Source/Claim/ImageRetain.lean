@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.Image
+
+module
+
+public import CertiLean.Source.Claim.Image
 
 /-!
 # Image read-back across increments, and the retain-and-return body
@@ -24,6 +27,8 @@ represents `b` (`Represent.image encoding`) and the same guard holds for `encodi
 body has a run under `model primitives` with no joins that returns a value representing `b` in
 `Model.leave caller bodyState`, the caller's locals with the callee's heap.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

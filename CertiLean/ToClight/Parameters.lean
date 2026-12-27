@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Stmt
+module
+
+public import CertiLean.ToClight.Stmt
 
 /-!
 # Lowering of function parameters
@@ -15,6 +17,8 @@ parameter list, show that parameter lowering preserves variables, earlier locals
 agreement and returns the exact identifier-and-type pairs. `ToClight.lowerFunction`
 (`ToClight.Function`) lowers the parameters of a function definition with them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

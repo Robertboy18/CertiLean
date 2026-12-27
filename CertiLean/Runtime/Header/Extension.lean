@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Clight1
+module
+
+public import CertiLean.Runtime.Header.Clight1
 
 /-!
 # Header boundary certificates under definition inclusion
@@ -20,6 +22,8 @@ original one:
   helpers, with the internal `lean_box`, `lean_usize_to_nat` and `lean_unsigned_to_nat` and the
   external `lean_cstr_to_nat`, `lean_mk_string_unchecked` and `lean_big_usize_to_nat`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC
 

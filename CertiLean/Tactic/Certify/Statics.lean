@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Ground.Literal
-import CertiLean.EndToEnd.Closing.Joined.Statics
+module
+
+public meta import CertiLean.EndToEnd.Closing.Ground.Literal
+public meta import CertiLean.EndToEnd.Closing.Ground.String
+
+public import CertiLean.EndToEnd.Closing.Ground.Literal
+public import CertiLean.EndToEnd.Closing.Joined.Statics
 
 /-!
 # The ground statics of the callee route
@@ -58,6 +63,8 @@ when the kernel also checks the literals (`Closing.Input.constructorLiteralCheck
 the validator route leaves holes, and passes the names of the statics and `outsideReason?` to the
 G check of `uncheckedHoleRejection?`.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.Statics
 

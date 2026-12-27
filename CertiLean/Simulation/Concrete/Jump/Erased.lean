@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Let.Erased
-import CertiLean.Simulation.Concrete.Lexical
-import CertiLean.Simulation.Let.Erased
-import CertiLean.Simulation.Concrete.Jump.Setup
+module
+
+public import CertiLean.Simulation.Concrete.Jump.Setup
+public import CertiLean.Simulation.Concrete.Let.Erased
+public import CertiLean.Simulation.Concrete.Lexical
+public import CertiLean.Simulation.Let.Erased
+
+import all CertiLean.Simulation.Concrete.Jump.Setup
 
 /-!
 # World-indexed erased jump assignments
@@ -17,6 +21,8 @@ LCNF jump argument with its concrete Clight1 execution. The helper call grows
 only the target allocation world; the following local store binds the erased
 value to the exact generated join-parameter destination.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -443,7 +449,7 @@ theorem assignmentAtDestination
 end ConvertedValueEq
 
 /-- Read the newly bound erased parameter from its generated Clight local. -/
-noncomputable def capturedRead
+@[no_expose] noncomputable def capturedRead
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {runtimeHeader : Program.HeaderBoundary}

@@ -3,14 +3,21 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Closing
-import CertiLean.Contract.Header
-import CertiLean.Tactic.Certify.Module
-import CertiLean.Contract.Rows.Int.ArithClosing
-import CertiLean.Contract.Rows.Int.ArithCounted
-import CertiLean.Contract.Rows.Int.OfNatClosing
-import CertiLean.Contract.Rows.Nat.AbsClosing
-import CertiLean.Contract.Rows.Nat.ArithCounted
+
+module
+
+public meta import CertiLean.Contract.Rows.Int.ArithRun
+public meta import CertiLean.Simulation.Contract.CountedLine
+public meta import CertiLean.Simulation.Contract.RouteLine
+
+public import CertiLean.Contract.Counted.Closing
+public import CertiLean.Contract.Header
+public import CertiLean.Contract.Rows.Int.ArithClosing
+public import CertiLean.Contract.Rows.Int.ArithCounted
+public import CertiLean.Contract.Rows.Int.OfNatClosing
+public import CertiLean.Contract.Rows.Nat.AbsClosing
+public import CertiLean.Contract.Rows.Nat.ArithCounted
+public import CertiLean.Tactic.Certify.Module
 
 /-!
 # The contract route at the inline-closure header, in `certilean`
@@ -40,6 +47,8 @@ claim `EndToEnd.HeaderNatArithCallRefines`, from
 `BodyProfile.headerIntArith` and the claims `EndToEnd.IntArithCallRefines` and
 `EndToEnd.HeaderIntArithCallRefines`.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.Certify.ContractHeader
 

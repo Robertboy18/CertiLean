@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Simulation.Contract
-import CertiLean.Source.Claim.ArrayRep
-import CertiLean.Contract.Rows.Inline.Marks
+
+module
+
+public import CertiLean.Contract.Rows.Inline.Marks
+public import CertiLean.Simulation.Contract
+public import CertiLean.Source.Claim.ArrayRep
 
 /-! # Array propagation on the clear layout of the array table -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayMark
 

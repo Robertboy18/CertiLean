@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim
+module
+
+public import CertiLean.Source.Claim
 
 /-!
 # Lean source → C correctness with the returned value and the final memory as outcome
@@ -26,6 +28,8 @@ same transition system whose outcome is the returned value together with the fin
   `clightMemoryRun` with its final memory.
 * `memoryOutputs`: results represented by a relation on the returned value and the final memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

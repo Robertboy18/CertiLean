@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.Run
-import CertiLean.Simulation.Concrete.Heap.Reset.CallsRun
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Run
+public import CertiLean.Simulation.Concrete.Heap.Reset.CallsRun
 
 /-!
 # Owned locals along the code, and the `dec` that may free
@@ -49,6 +51,8 @@ the code that runs next, and keeps it node by node.
 The heap scope is that of `CoveredFact`: every object is uncounted or a single-threaded
 constructor (`State.CascadeHeap`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

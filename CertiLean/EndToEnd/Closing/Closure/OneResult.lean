@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Closure.Everywhere
-import CertiLean.Tactic.Certify.Route.OneResult
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Everywhere
+public import CertiLean.Tactic.Certify.Route.OneResult
 
 /-!
 # A runtime with one result per call meets the premise of the claims
@@ -32,6 +34,8 @@ call. They also do so for each choice of changes by other threads, and `RouteRun
 
 Proof scope: a fact about the premise of the claims, no claim about a source function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

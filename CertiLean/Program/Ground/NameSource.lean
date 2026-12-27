@@ -3,7 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Program.Ground.Source
+
+module
+
+public import CertiLean.Program.Ground.Source
+
+import all Init.Prelude
 
 /-!
 # The calls that build a `Name` return their ground values
@@ -28,6 +33,8 @@ model of these calls (`Primitives.withNameCalls`, `NameCall`):
 
 They hold for every heap, state and argument.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

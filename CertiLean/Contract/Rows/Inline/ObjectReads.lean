@@ -4,14 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Closing.GroundStringTie
-import CertiLean.Contract.Byte.ArrayPush
-import CertiLean.Contract.Of.Nat
-import CertiLean.Contract.Scalar.Array
-import CertiLean.Runtime.Header.Inline.Read
-import CertiLean.Simulation.Rows.Bool
-import CertiLean.Contract.Rows.Inline.ObjectBodies
-import CertiLean.Contract.Rows.Unbox
+module
+
+public import CertiLean.Contract.Byte.ArrayPush
+public import CertiLean.Contract.Closing.GroundStringTie
+public import CertiLean.Contract.Of.Nat
+public import CertiLean.Contract.Rows.Inline.ObjectBodies
+public import CertiLean.Contract.Rows.Unbox
+public import CertiLean.Contract.Scalar.Array
+public import CertiLean.Runtime.Header.Inline.Read
+public import CertiLean.Simulation.Rows.Bool
 
 /-!
 # What the functions that read objects return
@@ -22,6 +24,8 @@ definitions that the body calls, the offsets of the structure fields and the wor
 has in memory. They say nothing of the kind of object, so the contracts of arrays, strings and
 scalar arrays all follow from them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline.ObjectBody
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Closure.Let
-import CertiLean.Simulation.Concrete.Call.Arguments
+module
+
+public import CertiLean.Simulation.Concrete.Call.Arguments
+public import CertiLean.Simulation.Concrete.Closure.Let
 
 /-!
 # The setter entry of an erased argument of a partial application
@@ -60,6 +62,8 @@ lowered argument is `t`:
   a `ClosureSetArgumentsLowering` to the setter calls, each after its setup
   `erasedBoxSetup boxHeader`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

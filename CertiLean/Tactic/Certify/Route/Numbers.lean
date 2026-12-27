@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Closing.Number
-import CertiLean.Tactic.Certify.Route.Tables
+
+module
+
+public import CertiLean.Tactic.Certify.Closing.Number
+public import CertiLean.Tactic.Certify.Route.Tables
 
 /-!
 # The calls of the number table on the counted route
@@ -21,6 +24,8 @@ has these laws at every `need` (`RouteTie.step`), so no switch of the route is n
 
 All results hold for every program, world, ghost of the route and tie with the laws.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

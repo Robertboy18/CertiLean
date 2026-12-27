@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.Heartbeats
+module
+
+public import CertiLean.Base.Heartbeats
 
 /-!
 # A step with a heartbeat account of its own
@@ -24,6 +26,8 @@ kernel follows its largest check. As every limit of heartbeats, the limit of the
 the elaboration checks it and after each check of certify's, so a step can pass it, by no fixed bound
 (`Base/Heartbeats.lean`).
 -/
+
+public section
 
 namespace CertiLean.Tactic.Certify
 

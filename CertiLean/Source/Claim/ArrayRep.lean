@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.Represent
-import CertiLean.Runtime.Concrete.Alloc
-import CertiLean.EmitC.Header.Constants
+module
+
+public import CertiLean.EmitC.Header.Constants
+public import CertiLean.Runtime.Concrete.Alloc
+public import CertiLean.Source.Claim.Represent
 
 /-!
 # Array objects in memory
@@ -30,6 +32,8 @@ element pointers `m_data` from `arrayDataOffset = 24`, one 8-byte slot each.
   size fits in 64 bits, with the fields of an empty array, `m_rc = 1` and writable slots
   (`ArrayWritable`); `arrayRep_nil`: such an array represents `[]` by every `arrayRep E`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

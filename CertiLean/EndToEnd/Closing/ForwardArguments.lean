@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Arguments
-import CertiLean.EndToEnd.Closing.ForwardLayout
+
+module
+
+public import CertiLean.EndToEnd.Closing.Arguments
+public import CertiLean.EndToEnd.Closing.ForwardLayout
 
 /-! # Calling a wrapper with arguments of their types
 
@@ -23,6 +26,8 @@ forwarded values are spine values (`ClosureWrapperRootsRefines.assumed`,
 `AccumulatorWrapperRootsUnder`), and that claim gives the claim again
 (`ClosureWrapperRootsRefines.of_assumed`, `AccumulatorWrapperRootsRefines.of_assumed`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

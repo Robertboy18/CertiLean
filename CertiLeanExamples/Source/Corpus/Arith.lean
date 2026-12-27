@@ -4,9 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.Source.Corpus.Recorded
-import CertiLeanExamples.Source.Corpus.Rank
-import CertiLean.Source.Sx
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+public import CertiLean.EmitC.NameBytes
+import all CertiLeanExamples.Source.Corpus.Recorded
+import all Lean.Compiler.LCNF.Types
+public import CertiLeanExamples.Source.Corpus.Recorded
+public import CertiLeanExamples.Source.Corpus.Rank
+public import CertiLean.Source.Sx
 
 /-!
 # Top-half checks for `count 10`, `count 0`, `sumTo 100`, the bounds on `count 3` and `2 ^ 64`
@@ -29,6 +35,8 @@ fragment membership only, and nothing here is about the emitted C. The results a
 statements of `C.topHalf` at them are examples in `CertiLeanTest.Source.HeapChanges`.
 -/
 
+@[expose] public section
+
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.Runtime
 
 namespace CertiLean.Source.Corpus.ArithCheck
@@ -47,6 +55,8 @@ abbrev redArgCountBounds : Name := `CertiLean.Source.Corpus.rootCountBounds._red
 /-- The compiled name of `rootSubOneAddOne._redArg`. -/
 abbrev redArgSubOneAddOne : Name := `CertiLean.Source.Corpus.rootSubOneAddOne._redArg
 
+-- Compare name components by their bytes so public key types reduce in an importing module.
+attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq in
 /-- The specifications of the five programs. -/
 def spec (n : Name) : Spec rt :=
   if n = ``count then natSpec count
@@ -106,6 +116,7 @@ def level (n : Name) : Nat :=
     n = redArgSubOneAddOne then 1
   else 2
 
+attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq in
 /-- The source measure: the structural argument of `count` and `sumTo`. -/
 def measure : Key specs → Nat
   | ⟨n, a⟩ =>
@@ -463,9 +474,9 @@ noncomputable def certificateCount10 : Certificate programCount10 rootCount10.im
   check :=
     { guard := programCount10_guard
       root_mem := by simp [programCount10]
-      root_sig := ⟨rfl, rfl⟩
+      root_sig := by exact ⟨rfl, rfl⟩
       S := specs
-      root_spec := rfl
+      root_spec := by rfl
       rank := rankRel.rel
       rank_wf := rankRel.wf
       steps := by
@@ -491,9 +502,9 @@ noncomputable def certificateCount0 : Certificate programCount0 rootCount0.impur
   check :=
     { guard := programCount0_guard
       root_mem := by simp [programCount0]
-      root_sig := ⟨rfl, rfl⟩
+      root_sig := by exact ⟨rfl, rfl⟩
       S := specs
-      root_spec := rfl
+      root_spec := by rfl
       rank := rankRel.rel
       rank_wf := rankRel.wf
       steps := by
@@ -519,9 +530,9 @@ noncomputable def certificateSumTo100 : Certificate programSumTo100 rootSumTo100
   check :=
     { guard := programSumTo100_guard
       root_mem := by simp [programSumTo100]
-      root_sig := ⟨rfl, rfl⟩
+      root_sig := by exact ⟨rfl, rfl⟩
       S := specs
-      root_spec := rfl
+      root_spec := by rfl
       rank := rankRel.rel
       rank_wf := rankRel.wf
       steps := by
@@ -549,9 +560,9 @@ noncomputable def certificateCountBounds :
   check :=
     { guard := programCountBounds_guard
       root_mem := by simp [programCountBounds]
-      root_sig := ⟨rfl, rfl⟩
+      root_sig := by exact ⟨rfl, rfl⟩
       S := specs
-      root_spec := rfl
+      root_spec := by rfl
       rank := rankRel.rel
       rank_wf := rankRel.wf
       steps := by
@@ -581,9 +592,9 @@ noncomputable def certificateSubOneAddOne :
   check :=
     { guard := programSubOneAddOne_guard
       root_mem := by simp [programSubOneAddOne]
-      root_sig := ⟨rfl, rfl⟩
+      root_sig := by exact ⟨rfl, rfl⟩
       S := specs
-      root_spec := rfl
+      root_spec := by rfl
       rank := rankRel.rel
       rank_wf := rankRel.wf
       steps := by

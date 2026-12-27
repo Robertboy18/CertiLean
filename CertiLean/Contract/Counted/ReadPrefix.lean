@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Jump.ScalarPrefix
+
+module
+
+public import CertiLean.Simulation.Concrete.Jump.ScalarPrefix
 
 /-!
 # The field reads in front of a body
@@ -15,6 +18,8 @@ of them keeps, so `ScalarPrefix.recursive` extends every simulation of the body 
 one of `code`; `ContractLine.readPrefixRest_returnsReady` carries the return readiness of `code` to
 that body. It holds for every body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

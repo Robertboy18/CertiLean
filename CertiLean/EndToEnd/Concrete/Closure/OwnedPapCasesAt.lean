@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Concrete.Closure.OwnedPapCases
-import CertiLean.Simulation.Concrete.Closure.OwnedCallCheckAt
+
+module
+
+public import CertiLean.EndToEnd.Concrete.Closure.OwnedPapCases
+public import CertiLean.Simulation.Concrete.Closure.OwnedCallCheckAt
 
 /-!
 # Owned calls of tag-reading callees, to the closure blocks of the pointed code maps
@@ -28,6 +31,8 @@ index `PointedClosureRelation` of the caller's context, the index of
 All results hold for every program, runtime, module, callee, state and body.
 Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

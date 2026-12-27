@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.DecDefinitions
-import CertiLean.Runtime.Header.Inline.OfNatDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.DecDefinitions
+public import CertiLean.Runtime.Header.Inline.OfNatDefinitions
 
 /-!
 # The definitions of the `UIntN.ofBitVec` calls with a `lean_dec` of their own
@@ -35,6 +37,8 @@ the heap-backed decrement case. This module only builds the definitions and prov
 their execution. `ToClight.lowerTranslationUnit` adds the bodies of the kinds a unit declares
 (`ToClight.ofBitVecUnitDefinitions`) and no `lean_dec`: they call the external one.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.OfNatClight
 

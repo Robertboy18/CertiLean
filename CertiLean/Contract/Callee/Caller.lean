@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Callee.Table
-import CertiLean.Simulation.Contract.Route
+
+module
+
+public import CertiLean.Contract.Callee.Table
+public import CertiLean.Simulation.Contract.Route
 
 /-!
 # The callers of a table of contract callees
@@ -36,6 +39,8 @@ the source model of the caller only asks the calls of the table whose results ha
   `withCalls Q table primitives` and the join of the function maps run on Clight under the
   contracts (`ReadyCallee.closedCallRunAt_mpzTied` with the calls of `CallsRefineAt.orCalls`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

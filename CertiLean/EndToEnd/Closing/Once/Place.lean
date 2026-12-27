@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Once.Cold
+module
+
+public import CertiLean.EndToEnd.Closing.Once.Cold
 
 /-!
 # Definitions of the lowered file by their places
@@ -21,6 +23,8 @@ compares the pair there with the pair that the premise states.
 * `OnceStatics.cellsDefinedCheck_of_places`: the check of a table of once cells from the same check
   on the definitions at some places.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

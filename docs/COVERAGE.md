@@ -1,60 +1,84 @@
 # Init and Std coverage
 
-The census starts with a fixed list of 11,717 names. On Lean 4.37.0, 247 of them
-[can never be proved](#can-never-be-proved), and we leave those out of every percentage.
-The other **11,470 names** are what we count.
+<!-- census -->
+
+**Lean 4.37.0 · [17e17baa96](https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb)**
+
+Of **11,470 eligible names**, **11,275 (98.30%)** are green.
+Of these, **842 have a Lean source → C proof**.
+The census excludes 247 names with no declaration or no code of their own.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 9,811 (85.54%) | 3,108 of these rely on correct runs of closures passed as arguments |
-| Initializers | 45 | The proof requires the initializers of the function’s once cells to terminate |
-| Assumed | 115 | One or more registered assumptions |
-| Conditional | 526 | Other premises remain or the claim is unclassified |
-| Red | 973 | No certificate |
-| Missing | 0 | The name is missing from its module’s report |
+| Green | 11,275 | Lean checked the claim under its stated conditions |
+| Initializers | 1 | Initialization must terminate |
+| Assumed | 0 | One or more registered assumptions |
+| Conditional | 96 | Further premises or an unclassified claim |
+| Red | 98 | No certificate |
+| Missing | 0 | Name absent from a completed report |
+| Unreported | 0 | No report for the module |
 
-The census produced reports for all 693 modules with source files. Three more modules in the list have no source file in
-Lean 4.37.0. The table is this full census with 259 functions measured again after certify began to list every
-hypothesis of a claim. Together these have every kind of claim in the table, and 18 of them moved from conditional to
-green. Of the green functions, 5,006 list additional memory conditions. The **Lean source → C** count overlaps the
-table. In this snapshot, all 842 such proofs are in the green group. Green alone does not identify the proof’s starting
-point. For example, a **compiler IR → C** proof starts after optimization. **Lean source → assembly** requires separate
-entry and compilation checks and is outside this count. Nor does green say that the claim is about every argument. The
-one for `Nat.lcm` is about numbers below 2^63, and other claims leave out values in which the caller has put an array or
-a string. The report names this in [`argumentDomains`](TRUST.md#premises). The table doesn’t count these functions
-apart.
+Among the green results, 8,319 have extra memory conditions and
+3,737 require callbacks supplied by the caller to run correctly.
+A function can have both conditions.
+
+<!-- /census -->
+
+![Green claims, with Lean source proofs shown separately within each area](figures/coverage.svg)
+
+[Browse Lean source → C proofs](https://robertboy18.github.io/CertiLean/source.html) · [Look up any name](https://robertboy18.github.io/CertiLean/names-A.html) · [Recount the table](#recount-the-published-results)
+
+A green verdict describes the principal claim under its stated conditions. A **compiler IR → C**
+proof starts after optimization. A **Lean source → C** proof also relates the result to the Lean
+definition. A **Lean source → assembly** proof needs separate checks and is outside this count.
+
+Check the argument domain too. The claim for `Nat.lcm` covers numbers below 2^63. Some other
+claims leave out values in which the caller has put an array or a string. The report records
+these restrictions in [`argumentDomains`](TRUST.md#premises).
+
+### How to count callback conditions
+
+A function can have several theorems. For the principal claim, we count a callback
+condition in its premises or a caller-supplied closure marked `reported` in
+`closuresRun`. At `17e17baa96`, five green functions had such a condition only on
+another theorem. Counting every theorem together would overstate what those five
+principal claims require.
 
 ### A correction
 
-The table is the census of commit 50dd543de2, except for 48 rows. The code has changed since, and there
-has been no full census of it yet.
+For the [snapshot at `50dd543de2`](https://github.com/Robertboy18/CertiLean/commit/50dd543de2cf340fd535b349b015c86b933276e5)
+we had reports for 693 modules with source files. Three more modules on the list had no
+source in Lean 4.37.0. We rechecked 259 functions after the report began listing every
+hypothesis of a claim. They covered every kind of claim in the table, and 18 moved from
+conditional to green. We later corrected 48 rows in that snapshot.
 
-That census had 9,859 green and 478 conditional functions. 48 of its green functions are conditional.
-Each of them takes an array or a string, itself or in a field, and its code, or the code of a constant
-that it reads, calls an operation that writes bytes in place. The theorem without premises starts from
-the memory right after the initializers, where the caller has made no such object yet. The theorem for
-every caller has premises. The report of that version did not tell the two apart, and later reports do.
-The correction changes the count and no theorem.
+The original tally had 9,859 green and 478 conditional functions. Moving 48 from green
+to conditional gave 9,811 and 526. All 48 take an array or a string, directly or in a
+field. Their code, or the code of a constant they read, can write bytes in place.
+The theorem without premises starts just after initialization, before the caller
+has made any such object. The theorem for every caller has premises. That report
+did not distinguish the two theorems. The correction changed only the count.
 
-We asked for each green function what it takes, and got an answer for 9,800 of the 9,859. 2,973 of them
-take an array, a string, a thunk, a reference or a task, and for 408 of these the census shows no
-theorem from every memory. We ran a later certify on 143 of the 408. The 48 functions above are
-conditional, and the other 95 are green. We did not run the other 265. We expect them to stay green,
-because the call graph of their compiled code never reaches such a write, and for such functions certify
-adds a theorem that covers every array and string of the caller. That is an argument and not a
-measurement. It held for each of the 27 such functions that we picked at random and ran: they are among
-the 95.
+We identified the argument types for 9,800 of the original 9,859 green functions.
+Of these, 2,973 took an array, a string, a thunk, a reference or a task. For 408
+the report showed no theorem for every memory. We rechecked 143 of those 408
+with a later `certify`. We found the 48 conditional results above and 95 green.
+The other 265 kept their original verdicts in this snapshot. Their call graphs
+never reached such a write, in which case `certify` adds a theorem covering every
+array and string of the caller. A random sample of 27 with that property was
+among the 95 green results. We did not measure the remaining 265 again for this correction.
 
-Another 878 green functions take other objects, such as lists, and the reports that we read show no theorem from every
-memory for them either. We picked 40 of them at random and ran a later certify on them. All 40 are green. The others are
-unchecked. For some of them the claim leaves out values that hold an array or a string of the caller, and the report
-names this domain ([`reachedValues`](TRUST.md#premises)). The 59 functions without an answer are unchecked too, and
-count as green.
+The reports for another 878 green functions taking objects such as lists also lacked
+a theorem for every memory. We rechecked 40 at random. All 40 stayed green.
+Some claims exclude values holding an array or a string of the caller. The report names
+this domain ([`reachedValues`](TRUST.md#premises)). The rest of the 878 and the 59
+functions whose argument types we could not identify kept their original green
+verdicts without a recheck in that correction.
 
-The published table predates the checks for [conditions on closures](TRUST.md#conditions-on-closures).
+The snapshot at `50dd543de2` predates the checks for [conditions on closures](TRUST.md#conditions-on-closures).
 An earlier census found 281 functions with a closure argument whose first claim had an unreported
-condition. Of those, 127 appear here as green with the callback condition. The current checker
-names the conditions on shared values and branch inputs. The table records the measured revision.
+condition. Of those, 127 appear in that snapshot as green with the callback condition. The current checker
+names the conditions on shared values and branch inputs. The figures always refer to the measured revision.
 
 ## Can never be proved
 
@@ -237,7 +261,7 @@ sys.path.insert(0, "scripts/site")
 from model import Census, read_rows
 
 census = Census(read_rows("census.tsv"))
-for key in ("names", "green", "given", "initializers", "assumed", "conditional",
+for key in ("names", "green", "green_source", "given", "initializers", "assumed", "conditional",
             "red", "unmeasured", "level3", "memory"):
     print(key, census.facts[key])
 PYTHON
@@ -254,7 +278,7 @@ use compiled code, but they trust the exit status of the executable, by one more
 
 The [Lean controls](../audit/decide/README.md#the-goals) of that benchmark include eight goals about
 partial JSON parsing and formatting definitions with no kernel equations. The
-[JSON examples](../contrib/lean-4.37-json/README.md) explain what equations would be needed. Of the
+[JSON examples](../audit/decide/lean-4.37-json/README.md) explain what equations would be needed. Of the
 other 116 controls, 75 come from one file of range expressions, so they say little about other
 projects. The public goals are uses of `native_decide` in other people's files.
 
@@ -265,7 +289,7 @@ projects. The public goals are uses of `native_decide` in other people's files.
 | `certified_decide` | Any closed decidable goal. Start here. | The goal. A proof through C also says that the compiled C function computes the decision, in our model of C and of the runtime. |
 | `certified_decide +fast` | You only need the goal. | The goal, proved in Lean. Nothing about C. |
 | `certified_decide (share := 0)` | You want the certificate about the C. | The goal, and that the compiled C function computes the decision, in our model of C and of the runtime. |
-| `certified_decide +native` | One run of a program should replace the evaluation in the kernel. It needs the [assembly package](../Asm/README.md#certified_decide-native). | The goal, from the run of an executable whose assembly is proved to compute the decision. It adds one axiom for that run. |
+| `certified_decide +native` | One run of a program should replace the evaluation in the kernel. It needs the [assembly package](../packages/Asm/README.md#certified_decide-native). | The goal, from the run of an executable whose assembly is proved to compute the decision. It adds one axiom for that run. |
 | `native_decide` | You accept Lean's compiler, the C compiler and the runtime. | The goal, with an axiom for the answer. |
 
 The first three modes use at most `propext`, `Classical.choice` and `Quot.sound`. The benchmark has the

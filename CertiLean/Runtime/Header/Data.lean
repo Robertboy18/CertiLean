@@ -4,10 +4,20 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.MainBoundary
-import CertiLean.Runtime.Header.Release
-import CertiLean.Runtime.Header.IsShared
-import CertiLean.Base.Kernel
+module
+
+public meta import CertiLean.Runtime.Header.Main
+public meta import CertiLean.Runtime.Lowering.LP64
+
+public import CertiLean.Base.Kernel.Evaluation
+public import CertiLean.Runtime.Header.IsShared
+public import CertiLean.Runtime.Header.MainBoundary
+public import CertiLean.Runtime.Header.Release
+
+import all Init.Data.List.Basic
+import all Init.Data.String.Basic
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The runtime header with the reference-count bodies
@@ -77,6 +87,8 @@ and `data_header_lp64`, which `DataSetterRuntimeHeaderClight` runs as well;
 `InlineRuntimeHeaderClight`.
 -/
 
+@[expose] public section
+
 namespace CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight
 
 open CertiLean.CompCert.V318
@@ -135,7 +147,7 @@ theorem externalSpecs_eq_filter
       (InlineRuntimeHeaderClight.externalSpecs context).filter
           (fun specification => !isInternalName specification.name) ++
         [decRefColdSpec context] :=
-  rfl
+  by rfl
 
 /--
 A member of `RuntimeHeaderClight.externalSpecs` whose name is in neither

@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.ListInduction
-import CertiLean.EmitC.Types
-import CertiLean.Base.LoweringCases
+module
+
+public import CertiLean.Base.LoweringCases
+public import CertiLean.EmitC.ListInduction
+public import CertiLean.EmitC.Types
+
+import all CertiLean.EmitC.Surface
 
 /-!
 # Rendered text of emitted statements
@@ -21,6 +25,8 @@ field releases, `reuse` with and without a header update, and function reference
 their ordinary, simple-ground and closed-term modes. `statement_renderAll_append` splits
 rendered statement lists at appends.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ConstructorCorrespondence
 

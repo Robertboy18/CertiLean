@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Eval
-import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
+module
+
+public import CertiLean.CompCert.V318.Semantics.Eval
+public import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
 
 /-!
 # Lowering function declarations
@@ -29,6 +31,8 @@ gives an external function.
 with its row, and it must lower. A prototype of any other name must not have that linkage. A
 function or global definition may neither use a name the header owns nor have header linkage.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

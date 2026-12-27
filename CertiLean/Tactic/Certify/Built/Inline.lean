@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Built.Graph
-import CertiLean.Contract.Rows.Inline.ColdTests
-import CertiLean.Contract.Rows.Inline.ScalarUpdates
+
+module
+
+public import CertiLean.Contract.Rows.Inline.ColdTests
+public import CertiLean.Contract.Rows.Inline.ScalarUpdates
+public import CertiLean.Tactic.Certify.Built.Graph
 
 /-!
 # The inline functions of `lean.h` on constructed caller graphs
@@ -30,6 +33,8 @@ the linear mark, the bit `0x80` of its byte `m_other`, is clear. So these claims
 call on an array, a scalar array or a string that `markLinear` has marked, and for `propagateMark`
 they cover only the calls that change nothing.
 -/
+
+@[expose] public section
 
 open Lean
 open CertiLean.CompCert.V318

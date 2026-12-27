@@ -3,12 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.CellAlias
-import CertiLean.Source.Ownership.FactsOff
-import CertiLean.Simulation.Ownership.ResetDelete
-import CertiLean.Source.Ownership.ResetReuse
-import CertiLean.Source.Ownership.TreeFacts
-import CertiLean.Simulation.Concrete.Heap.Covered.Reuse
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Reuse
+public import CertiLean.Simulation.Ownership.ResetDelete
+public import CertiLean.Source.Ownership.CellAlias
+public import CertiLean.Source.Ownership.FactsOff
+public import CertiLean.Source.Ownership.ResetReuse
+public import CertiLean.Source.Ownership.TreeFacts
 
 /-!
 # The reuse arm of the `isShared` switch, lifted to the logical run
@@ -79,6 +82,8 @@ a counted run of the `resetjp` from the counted state. The composition of the th
 counted run of the `resetjp` (`Exec.resetSwitch_mixed_moved_lift`) follow in
 `CertiLean.Simulation.Ownership.ResetReuseFinal`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

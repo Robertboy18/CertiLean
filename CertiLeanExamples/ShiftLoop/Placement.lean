@@ -4,11 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.LoopParameters
-import CertiLeanExamples.ShiftLoop.Certificate
-import CertiLean.EndToEnd.Target
-import CertiLean.Simulation.Concrete.Body.SelfTailCheck
-import CertiLean.Simulation.Concrete.SelfTail.Let
+module
+
+import all Lean.Compiler.LCNF.Types
+import all CertiLeanExamples.LoopParameters
+import all CertiLeanExamples.ShiftLoop.Certificate
+public import CertiLeanExamples.LoopParameters
+public import CertiLeanExamples.ShiftLoop.Certificate
+public import CertiLean.EndToEnd.Target
+public import CertiLean.Simulation.Concrete.Body.SelfTailCheck
+public import CertiLean.Simulation.Concrete.SelfTail.Let
 
 /-!
 # The emitted placement of `shiftLoop` and its self tail call
@@ -30,6 +35,8 @@ cases b : UInt8
   argument reads. `SelfTailSite.ofCheck` builds it from `selfTailCheck`, which the kernel decides.
 * `programEnvironment` is the complete-program environment of the generated function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ShiftLoop
 

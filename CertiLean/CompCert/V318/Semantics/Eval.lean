@@ -9,7 +9,11 @@ LICENSES/LGPL-3.0-or-later.txt and NOTICE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Model
+module
+
+public import CertiLean.CompCert.V318.Semantics.Model
+
+import all CertiLean.CompCert.V318.Semantics.Model
 
 /-!
 # Clight local setup, evaluation and states
@@ -28,6 +32,8 @@ left-to-right argument evaluation `EvalExprList`. Finally it covers switch-case
 selection, continuations, the executing, calling and returning `State`s, `findLabel`
 with its behavior on `sourceSeq` statement lists, and the `FunctionEntry` relation type.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

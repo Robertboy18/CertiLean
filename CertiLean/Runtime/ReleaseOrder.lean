@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Release
 
-@[expose] public section
+public import CertiLean.Runtime.Release
 
 /-!
 # The deletion worklist in any order
@@ -41,6 +40,8 @@ depend on the rest of the worklist), `heap_other` (a step changes only the objec
 its item names), `transfer` and `determined` (a step depends only on that object), with
 `State.ext`. The run theorems tile the diamond along a run, by induction on its number of steps.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Counted.Callees
+module
+
+public import CertiLean.Tactic.Certify.Counted.Callees
 
 /-!
 # The texts of the counted closure route
@@ -12,6 +14,8 @@ import CertiLean.Tactic.Certify.Counted.Callees
 The docstring of the body theorem and the premises of the claim as the report states them, from the plan of the
 route and its steps. Nothing here enters a proof.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Counted
 

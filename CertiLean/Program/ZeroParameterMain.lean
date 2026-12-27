@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Certificate
-import CertiLean.Runtime.Object
+module
+
+public import CertiLean.Program.Certificate
+public import CertiLean.Runtime.Object
 
 /-!
 # The `int (void)` process entry
@@ -45,6 +47,8 @@ Neither entry is what the emitted C file contains. Lean's emitter prints the ent
 toolchain), and `lean_object* run_main(int argc, char ** argv)`, which calls the Lean `main`.
 This module gives no bridge between that `main` and an `int (void)` entry of this file.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.EntryPointClight
 

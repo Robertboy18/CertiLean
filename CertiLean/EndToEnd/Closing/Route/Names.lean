@@ -3,9 +3,18 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Route.Callee
-import CertiLean.EndToEnd.NameIndex
-import CertiLean.CompCert.V318.PositiveNumber
+
+module
+
+public import CertiLean.CompCert.V318.PositiveNumber
+public import CertiLean.EndToEnd.Closing.Route.Callee
+public import CertiLean.EndToEnd.NameIndex
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Input
 
@@ -114,7 +123,7 @@ private def numberedNames (names : List Name) : Bool :=
 
 /-- Use a verified numbering of binders when available, falling back to the
 UTF-8 encoding of the actual C names whenever that test is inconclusive. -/
-def localNamesIndexed (input : Input) : Bool :=
+@[no_expose] def localNamesIndexed (input : Input) : Bool :=
   let locals := input.resolved.internalized.locals
   numberedNames (rawBinders locals) ||
     KeyTrie.nodupCheck (((localCNames locals).map Prod.snd).map stringNat)
@@ -169,7 +178,7 @@ attribute [local instance high] EmitC.Utf8.Name.bytesBEq
 /-- Whether a modeled extern has the name `name`, by one lookup. A name whose number none of them has
 is not one of them. Different names can have one number, so a name whose number is in the index is
 compared with all of them. -/
-def isPrimName (name : Name) : Bool :=
+@[no_expose] def isPrimName (name : Name) : Bool :=
   primNumbers.hasNumber (Name.index name) && decide (name ∈ Source.primNames)
 
 /-- The lookup decides whether the name is in the list, for every name. -/

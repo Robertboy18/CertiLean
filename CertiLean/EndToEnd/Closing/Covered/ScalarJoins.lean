@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoinsCall
-import CertiLean.Simulation.Concrete.Body.Covered.ScalarCasesCheck
-import CertiLean.EndToEnd.Closing.Covered.Joins
-import CertiLean.EndToEnd.Closing.Scalar.Shaped
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.Joins
+public import CertiLean.EndToEnd.Closing.Scalar.Shaped
+public import CertiLean.Simulation.Concrete.Body.Covered.ScalarCasesCheck
+public import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoinsCall
 
 /-!
 # The covered claim of a checked body with scalar field reads before its join points
@@ -34,6 +36,8 @@ certify input evaluated with the inline-closure header, with every runtime fact 
 discharged at that header (`Closing.Input.inlineHeaderFacts`), as
 `Closing.Input.coveredJoinsModuleRefinesAt`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

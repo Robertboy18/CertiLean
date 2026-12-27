@@ -3,8 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.IntOfNat
-import CertiLean.Contract.Rows.Nat.ArithCounted
+
+module
+
+public import CertiLean.Contract.IntOfNat
+public import CertiLean.Contract.Rows.Nat.ArithCounted
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # `Int.ofNat` under the counts of the heap
@@ -37,6 +44,8 @@ It holds for every program with the slice of `lean_nat_to_int`, every entry worl
 every ghost of the route, and every runtime that includes the adapted `lean_is_scalar` and the
 contracts of the layer.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntOfNat
 

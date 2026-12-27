@@ -1,7 +1,13 @@
-import CertiLean.EndToEnd.Claim.ScalarCall
-import CertiLean.Source.Claim.AllTables
+module
+
+public import CertiLean.EndToEnd.Claim.ScalarCall
+public import CertiLean.Source.Claim.AllTables
+
+import all Init.Data.Repr
 
 /-! # Exported scalar calls and boxed results in initializer replay -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellReplay
 

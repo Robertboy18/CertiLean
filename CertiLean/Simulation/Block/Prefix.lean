@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Inversion
-import CertiLean.CompCert.V318.Semantics.StepTactic
-import CertiLean.ToClight.Decl
+module
+
+public import CertiLean.CompCert.V318.Semantics.StepTactic
+public import CertiLean.EmitC.Inversion
+public import CertiLean.ToClight.Decl
 
 /-!
 # Checked statement-prefix executions
@@ -28,6 +30,8 @@ variants (whose last statement runs with no suffix), and in
 `filterMapM`. `FilteredTailCallPrefixExecutionResources` builds the parameter-update
 prefix chosen by `Direct.emitTailCall`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 
@@ -188,7 +192,7 @@ the singleton block statement produced at the outer statement-list level.
 The inner execution runs to `skip` under the continuation for the outer
 Clight suffix; checked lowering restores the pre-block Surface local scope.
 -/
-def StatementPrefixExecution.block
+@[no_expose] def StatementPrefixExecution.block
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {initialLoweringState bodyLoweringState : ToClight.State}
@@ -297,7 +301,7 @@ Prepend any Surface statement whose exact checked lowering is one scalar
 Clight store with no extracted setup statements. This covers both ordinary
 assignments and scalar automatic declarations with an initializer.
 -/
-def StatementPrefixExecution.prependScalarStore
+@[no_expose] def StatementPrefixExecution.prependScalarStore
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {initialLoweringState middleLoweringState
@@ -998,7 +1002,7 @@ structure NonemptyGeneratedStatementPrefixExecution
 Construct the exact terminal execution of a nonempty generated statement
 list.
 -/
-noncomputable def NonemptyGeneratedStatementListResources.toPrefix
+@[no_expose] noncomputable def NonemptyGeneratedStatementListResources.toPrefix
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {initialLoweringState finalLoweringState : ToClight.State}
@@ -1373,7 +1377,7 @@ structure NonemptyScalarStorePrefixExecution
 /--
 Construct the terminal execution of a nonempty generated scalar-store list.
 -/
-noncomputable def NonemptyScalarStoreListResources.toPrefix
+@[no_expose] noncomputable def NonemptyScalarStoreListResources.toPrefix
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {targetLocals : ClightSemantics.LocalEnvironment model}

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Let.Literal
+module
+
+public import CertiLean.Simulation.Let.Literal
 
 /-!
 # Erased lets
@@ -13,6 +15,8 @@ The source-stage lowering of erased jump arguments, which emit `lean_box(0)`.
 The lowering of erased lets is the index-`0` case of `BoxedScalarLetLowering`
 (`Simulation/Let/BoxedScalar.lean`).
 -/
+
+@[expose] public section
 
 /-!
 ## Source-stage lowering of erased jump arguments

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.CanonicalAnswer
-import CertiLean.Contract.Share
-import CertiLean.Source.Claim.PromiseCall
+
+module
+
+public import CertiLean.Contract.CanonicalAnswer
+public import CertiLean.Contract.Share
+public import CertiLean.Source.Claim.PromiseCall
 
 /-!
 # Resolving a promise, and its task, on LP64
@@ -18,6 +21,8 @@ word `m_imp` of a task points to. So a contract says what a call does to the mem
 state that fits. `Resolve` is the call that finds no waiting task made with `sync := true`. One that finds such a
 task runs the closure of that task before it returns, and no contract here describes it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.PromiseCall
 

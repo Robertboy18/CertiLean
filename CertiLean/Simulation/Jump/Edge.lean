@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Jump.Args
-import CertiLean.Simulation.Relation
-import CertiLean.Simulation.Region
+module
+
+public import CertiLean.Simulation.Jump.Args
+public import CertiLean.Simulation.Region
+public import CertiLean.Simulation.Relation
 
 /-!
 # The jump edge
@@ -14,6 +16,8 @@ import CertiLean.Simulation.Region
 A jump in two independently checked halves, the parallel parameter assignments and
 the `goto` to the join label located in the enclosing function.
 -/
+
+@[expose] public section
 
 /-!
 ## Jump-edge assembly

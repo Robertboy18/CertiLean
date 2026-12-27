@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Rebase
-import CertiLean.Simulation.Header.Inline.CallSiteOwned
+module
+
+public import CertiLean.CompCert.V318.Semantics.Rebase
+public import CertiLean.Simulation.Header.Inline.CallSiteOwned
 
 /-!
 # Runs of the bodies of `lean.h` to a postcondition
@@ -32,6 +34,8 @@ This module states the judgment for the bodies with calls, new objects and struc
   the postcondition, in a memory that preserves the blocks of the caller outside those passed to the
   call. The postcondition is about the memory after the frame is freed.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime.Header.Inline
 

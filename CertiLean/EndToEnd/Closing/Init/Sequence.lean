@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Init.Assign
-import CertiLean.Simulation.Init.Sequence
+
+module
+
+public import CertiLean.EndToEnd.Closing.Init.Assign
+public import CertiLean.Simulation.Init.Sequence
 
 /-!
 # The direct initializations of a list of statics, run
@@ -20,6 +23,8 @@ extends the sequence of initializer runs with every static of the list and gives
 statements in every continuation (`InitializationClight.DirectInitializationsRun`), which
 `InitializationClight.DirectInitializationsRun.statementPrefix` makes one statement prefix.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

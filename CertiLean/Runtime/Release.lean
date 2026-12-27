@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.Runtime.Model
 
-@[expose] public section
+public import CertiLean.Runtime.Model
 
 /-!
 # Release, reset, reuse and deletion
@@ -30,6 +29,8 @@ and `ReferenceDecrement` the decrements selected by the emitter;
 with the persistent flag, `ReferenceDecrement.persistent`, keeps the state, which is what that
 identity asks; no theorem of this module states the identity for it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

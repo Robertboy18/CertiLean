@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ApplicationTower
-import CertiLean.Contract.Rows.ClaimDispatcher
+module
+
+public import CertiLean.Contract.Rows.ClaimDispatcher
+public import CertiLean.Simulation.Concrete.Data.ApplicationTower
 
 /-!
 # Total correctness over the dispatcher with `lean_apply_n`, from Boolean checks
@@ -36,6 +38,8 @@ the dispatcher. This module states total correctness at that runtime from Boolea
 
 tests/CertiLeanTest/Header/ApplicationTotal.lean instantiates every premise.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 

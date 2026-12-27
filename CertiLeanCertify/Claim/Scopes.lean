@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.Claim.Premises
+module
+
+public import CertiLeanCertify.Claim.Premises
 
 /-!
 # The scopes of the claims, in words
@@ -12,6 +14,8 @@ import CertiLeanCertify.Claim.Premises
 The text of each scope that the report of `lake exe certify` states, the memories that a claim starts from
 (`ReachedMemories`), and the layouts of the claims on covered objects.
 -/
+
+public meta section
 
 open Lean Elab Meta
 open CertiLean.EndToEnd

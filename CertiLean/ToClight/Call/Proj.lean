@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Projection
-import CertiLean.ToClight.Call.Field
+module
+
+public import CertiLean.Runtime.Header.Projection
+public import CertiLean.ToClight.Call.Field
 
 /-!
 # Generated constructor projections
@@ -21,6 +23,8 @@ object, machine-word, and scalar constructor projections:
 The internal getter execution, destination assignment, and recursive source
 simulation are proved in later modules.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Projection
 

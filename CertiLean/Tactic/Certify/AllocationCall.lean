@@ -1,12 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Scalar.Empty
-import CertiLean.Contract.BuildText
-import CertiLean.Contract.Exact.Scalar
-import CertiLean.Tactic.Certify.Fresh.Foreign
-import CertiLean.Tactic.Certify.Route.Tie
-import CertiLean.Tactic.Certify.Array.WriteCall
+
+module
+
+public import CertiLean.Contract.BuildText
+public import CertiLean.Contract.Exact.Scalar
+public import CertiLean.Contract.Scalar.Empty
+public import CertiLean.Tactic.Certify.Array.WriteCall
+public import CertiLean.Tactic.Certify.Fresh.Foreign
+public import CertiLean.Tactic.Certify.Route.Tie
 
 /-!
 # Allocations from a single tagged argument
@@ -16,6 +19,8 @@ Each operation allocates one source object and preserves the counted heap.
 The contract of a build string leaves the memory after the call open. Every
 outcome that it admits refines the step (`ForeignCalls.eachOf`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.AllocationCall
 

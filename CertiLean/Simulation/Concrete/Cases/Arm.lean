@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Entry
-import CertiLean.Simulation.Cases.Region
+module
+
+public import CertiLean.Simulation.Cases.Region
+public import CertiLean.Simulation.Concrete.Entry
+
+import all CertiLean.Program.Assemble
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Selected arms of concrete `cases` blocks
@@ -18,6 +23,8 @@ selected arm, at the arm's basic block after the declaration prefix of its
 emitted code block. This holds for every compiler case route: the general
 switch and both optimized two-arm `if` forms.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

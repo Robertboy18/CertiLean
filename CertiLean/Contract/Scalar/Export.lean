@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Concrete.Call.Rows
-import CertiLean.Source.Claim.ScalarExport
-import CertiLean.Contract.Rows.FloatBits
+
+module
+
+public import CertiLean.Contract.Rows.FloatBits
+public import CertiLean.Simulation.Concrete.Call.Rows
+public import CertiLean.Simulation.Contract
+public import CertiLean.Source.Claim.ScalarExport
 
 /-!
 # The contracts of the exported functions on scalars
@@ -30,6 +33,8 @@ It is trusted that the compiled functions return `text op`. In `lean_float_of_bi
 `std::numeric_limits<double>::quiet_NaN()`, whose bits the C++ standard leaves to the implementation;
 with GCC and Clang they are `0x7ff8000000000000` (`0x7fc00000` for `float`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.ScalarExport
 

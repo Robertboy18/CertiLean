@@ -4,7 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Rows.Nat.ArithRun
+module
+
+public import CertiLean.Contract.Rows.Nat.ArithRun
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # `lean_nat_mod` on a big number by the tagged zero: the retained call
@@ -56,6 +62,8 @@ state this call. Here:
   refines the declaration of `Nat.mod` in `NatArithRun.functions`.
 * `NatArithRun.Slice.retainsApply`: the `lean_nat_mod` of every slice is `RetainsApply`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatRemainder
 

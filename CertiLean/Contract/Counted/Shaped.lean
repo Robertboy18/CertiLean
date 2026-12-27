@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Counted.Closing
-import CertiLean.Simulation.Concrete.SelfTail.Counted
+module
+
+public import CertiLean.Contract.Counted.Closing
+public import CertiLean.Simulation.Concrete.SelfTail.Counted
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The entry premise of the contract line on the steps of object `cases` and field projections
@@ -44,6 +48,8 @@ of `CountedShapedReadyWith` the callee runs on every discriminant
 
 They hold for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

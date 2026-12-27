@@ -3,12 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+
 module
+
 public import CertiLean.Runtime.Model
 public import CertiLean.Runtime.Ownership.SelectAlt
-import all Lean.Compiler.LCNF.Basic
 
-@[expose] public section
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Guarded setters
@@ -64,6 +65,8 @@ carries over the source steps.
 
 All results hold for every code, state and primitives.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

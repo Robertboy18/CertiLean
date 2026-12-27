@@ -36,8 +36,14 @@ lean --run scripts/Lost.lean OLD/.lake/build/lib/lean .lake/build/lib/lean
 
 The script lists each theorem that only one of the builds has, and exits with 1 when one is lost.
 
-The assembly package (`Asm/`) builds on its own, against this library and a copy of CompCert4Lean from its
-authors ([Asm/README.md](Asm/README.md), [Asm/PORTING.md](Asm/PORTING.md)).
+The core library in `CertiLean/` builds with Lean alone. Each optional integration has its own
+Lake project in `packages/` so contributors can build just the dependencies they need.
+
+| To check | Build instructions |
+| --- | --- |
+| CompCert4Lean assembly proofs | [Asm](packages/Asm/README.md) and [porting notes](packages/Asm/PORTING.md) |
+| Meta’s Lean CompCert bridge | [MetaAsm](packages/MetaAsm/README.md) |
+| Float and Float32 against FloatLib, hardware and assembly models | [Float](packages/Float/README.md#reproduce) |
 
 For a change to `certified_decide`, run `lake build CertiLean.Tactic.Decide` and then the
 relevant module, for example `lake build CertiLeanTest.Decide.LiteralRoots`. The full suite is a
@@ -87,7 +93,7 @@ for a probe that should discard its declarations.
 
 A contribution is under the license of the files it changes. The library, the tests, certify and the assembly package
 are Apache-2.0. The files of `CertiLean/CompCert/V318` that transcribe CompCert's dual-licensed definitions are
-LGPL-3.0-or-later. `Asm/CertiLeanAsm/ClightAsm.lean` and `Asm/CertiLeanAsm/Entry/Switch.lean` adapt
+LGPL-3.0-or-later. `packages/Asm/CertiLeanAsm/ClightAsm.lean` and `packages/Asm/CertiLeanAsm/Entry/Switch.lean` adapt
 CompCert4Lean code under CompCert's INRIA Non-Commercial License Agreement and are under it too. [NOTICE](NOTICE)
 lists the files under each.
 

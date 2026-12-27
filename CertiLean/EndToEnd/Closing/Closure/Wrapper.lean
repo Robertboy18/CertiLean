@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.PathCalls
-import CertiLean.Simulation.Contract.Knot
-import CertiLean.Source.Readback
-import CertiLean.Source.Ownership.Enter
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.PathCalls
+public import CertiLean.Simulation.Contract.Knot
+public import CertiLean.Source.Ownership.Enter
+public import CertiLean.Source.Readback
 
 /-! # Wrappers that forward to an owned closure body
 
@@ -24,6 +27,8 @@ on the evaluated arguments and a suffix with `NoFurtherCalls`, assuming `Closure
 forwarded values; `.wrapperScalars` is the case of a returning suffix and `.wrapper` the case of a
 returning suffix without prefix.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

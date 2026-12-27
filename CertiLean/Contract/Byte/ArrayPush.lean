@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Byte.Array
+
+module
+
+public import CertiLean.Contract.Byte.Array
 
 /-!
 # In-place stores of `lean_byte_array_push`
@@ -29,6 +32,8 @@ byte at `m_data[m_size]`, increments `m_size` and returns the array itself.
 `ByteWrite.model` in `ArrayGrow` uses this proof for both the reusable buffer and the
 fresh buffer after a copy. The registered entry there covers both branches.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

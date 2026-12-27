@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.ReleaseRun
-import CertiLean.Simulation.Concrete.Body.RunCases
+
+module
+
+public import CertiLean.Runtime.RefCount.ReleaseRun
+public import CertiLean.Simulation.Concrete.Body.RunCases
 
 /-!
 # The release invariant at the entry of a heap image
@@ -40,6 +43,8 @@ take `inputs.argumentsReady unshared rfl rfl` for their `ArgumentsReady` premise
 All statements are about every image and every list of arguments (all programs); no example is
 special-cased.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

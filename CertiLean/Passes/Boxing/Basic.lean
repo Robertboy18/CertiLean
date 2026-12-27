@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Box
+module
+
+public import CertiLean.Runtime.Box
 
 /-!
 # The explicit-boxing pass: input contract, scalar representations and casts
@@ -26,6 +28,8 @@ representations. The module ends with source-side case typing of values
 (`Value.CaseTypeCompatible`, `ValuesCaseTypeCompatible`) and the representations
 accepted for a case discriminator (`Value.CaseRepresentation`).
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

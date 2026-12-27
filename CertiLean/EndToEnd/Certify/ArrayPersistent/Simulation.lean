@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Certify.ArrayPersistent
-import CertiLean.Simulation.Concrete.Heap.SetTag
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayPersistent
+public import CertiLean.Simulation.Concrete.Heap.SetTag
 
 /-!
 # Simulating the walk of `lean_mark_persistent` on mixed heaps
@@ -19,6 +22,8 @@ forms where every global block is reserved (`MarkState.offGlobals`). `MarkState.
 and `MarkState.of_arrays` build the state for heaps whose counted objects are constructors, or
 constructors and arrays tied by `ArrayTie`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 

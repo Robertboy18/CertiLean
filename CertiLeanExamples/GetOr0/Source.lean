@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Certify
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+public import CertiLean.Tactic.Certify.Certify
 
 /-!
 # A one-declaration module: `getOr0` on a borrowed `Option UInt32`
@@ -40,6 +43,8 @@ on `none` with `Scalar.uint32 0` and on every `some n` with
 `getOr0.certified.parameter` and `getOr0.certified.code`. `EndToEnd.GetOr0`
 checks that the transcribed body and parameter are the generated ones.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.GetOr0
 

@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.Constants
+
+module
+
+public import CertiLean.EndToEnd.Closing.Route.Constants
 
 /-!
 # Initializers in dependency order
@@ -10,6 +13,8 @@ A direct assignment may read a once cell. Its initializer can in turn read an ea
 direct assignment. Each step here uses its own storage operation and sees only the
 prefix already evaluated. The two disjoint tables grow independently.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

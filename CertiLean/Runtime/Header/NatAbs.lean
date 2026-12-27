@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.NatCompare
-import CertiLean.Runtime.Header.Inline.Nat.AbsDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.Nat.AbsDefinitions
+public import CertiLean.Runtime.Header.NatCompare
 
 /-!
 # The executions of `lean_int_to_nat`
@@ -24,6 +26,8 @@ Each theorem takes the facts of its branch as premises: the parameter read and c
 classification and function value of `lean_is_scalar` and its answer, on the heap branch those
 of `lean_big_int_to_nat` and its external call, and the deallocation of the locals.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatAbsClight
 

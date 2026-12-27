@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Deep.Sets
-import CertiLean.Contract.DropsModule
+
+module
+
+public import CertiLean.Contract.Deep.Sets
+public import CertiLean.Contract.DropsModule
 
 /-!
 # The members of a module with checked drops that project the fields of their parameters
@@ -31,6 +34,8 @@ a module at the ghost `MpzGhost.withWord` and the callees of `Closing.Input.Modu
 premises of `CalleeEntryReady.countedDropsModuleCallRefinesOver_linked` with `deepSetsModule`
 at `sets` in place of `countedBigLetsModule`. It holds for every program and every `sets`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

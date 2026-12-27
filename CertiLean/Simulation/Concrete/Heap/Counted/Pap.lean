@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Closure.LetStep
-import CertiLean.Simulation.Concrete.Heap.Counted
+module
+
+public import CertiLean.Simulation.Concrete.Closure.LetStep
+public import CertiLean.Simulation.Concrete.Heap.Counted
 
 /-!
 # Counted partial-application lets
@@ -28,6 +30,8 @@ lean_closure_set(x, 0, y₀); …`. This module states that let once, as a step 
 Every result is a compiler IR → C refinement operational refinement: a recursive basic-block simulation of the
 source execution by the Clight execution.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

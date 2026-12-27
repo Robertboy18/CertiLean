@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Jump.Edge
-import CertiLean.Simulation.SubStatement
+module
+
+public import CertiLean.Simulation.Jump.Edge
+public import CertiLean.Simulation.SubStatement
 
 /-!
 # Resolved join placements
@@ -25,6 +27,8 @@ entries at the end of the body's lowering in the function's.
 
 All results hold for every generated function and every join.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Simulation
 

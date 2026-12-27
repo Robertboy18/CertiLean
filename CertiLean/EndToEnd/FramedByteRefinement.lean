@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.FramedByteRuns
-import CertiLean.EndToEnd.Refinement
-import CertiLean.Simulation.Concrete.SelfTail.Entry
+module
+
+public import CertiLean.EndToEnd.FramedByteRuns
+public import CertiLean.EndToEnd.Refinement
+public import CertiLean.Simulation.Concrete.SelfTail.Entry
 
 /-! # Refinement from the one-byte obligations
 
@@ -15,6 +17,8 @@ into the operational refinement claim `Refines program function [parameter] code
 source result is a tagged natural on the empty heap, so it is related to the returned word with the
 entry block allocation (`BlockAllocation.entry`) of the initial memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

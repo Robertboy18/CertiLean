@@ -1,7 +1,15 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.ReplayApply
+
+module
+
+public import CertiLean.EndToEnd.ReplayApply
+
+import all CertiLean.Contract.ReplayHeap
+import all CertiLean.EndToEnd.ReplayApply
+import all CertiLean.EndToEnd.ReplayLiteral
+import all CertiLean.EndToEnd.ReplayNat
 
 /-!
 # Completeness of reference-count replay
@@ -10,6 +18,8 @@ Every call of the reference-count layer has a finite worklist bound for
 both the heap and application checkers. The proof follows the runtime
 derivation, including shared counts, tagged fields and mixed deletion queues.
 -/
+
+public section
 
 namespace CertiLean.EndToEnd.Replay
 open CertiLean.CompCert.V318

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.FunctionDefinition
-import CertiLean.EmitC.ListInduction
+module
+
+public import CertiLean.EmitC.FunctionDefinition
+public import CertiLean.EmitC.ListInduction
 
 /-!
 # The functions of a C file that initialize its module
@@ -26,6 +28,8 @@ the initializer of the module (`emitMainFn`).
 
 `Program/ModuleInitializer.lean` has the same for the functions of Clight.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC
 

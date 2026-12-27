@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Assemble
+module
+
+public import CertiLean.Program.Assemble
 
 /-!
 # Constructor projection helpers
@@ -14,6 +16,8 @@ The Clight of Lean's constructor getters (`lean_to_ctor`, `lean_ctor_obj_cptr`,
 header boundary and an assembled program input contain them, and the execution
 resources of their bodies.
 -/
+
+@[expose] public section
 
 /-!
 ## Pinned Clight shape of constructor projection helpers

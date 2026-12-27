@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Semantics.Deterministic
-import CertiLean.Simulation.Runtime.ReturnsAt
+module
+
+public import CertiLean.CompCert.V318.Semantics.Deterministic
+public import CertiLean.Simulation.Runtime.ReturnsAt
+
+import all CertiLean.CompCert.V318.Semantics.Model
 
 /-!
 # A call-free run at every runtime interface
@@ -23,6 +27,8 @@ In the concrete model, `clightModel program runtime'` is `clightModel program ru
 events of `runtime'`, so the return of such a call at one runtime interface is its return at
 every runtime interface (`ReturnsAtCalls.returns_of_callFree`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.ClightSemantics
 

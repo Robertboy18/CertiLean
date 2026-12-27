@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.Module
-import CertiLean.Contract.Closure.Compare
-import CertiLean.Contract.ShapedHeaders
-import CertiLean.Simulation.Concrete.Heap.Covered.LeafImage
-import CertiLean.EndToEnd.Rows.NatArithLeaf
+module
+
+public import CertiLean.Contract.Closure.Compare
+public import CertiLean.Contract.ShapedHeaders
+public import CertiLean.EndToEnd.Closing.Covered.Module
+public import CertiLean.EndToEnd.Rows.NatArithLeaf
+public import CertiLean.Simulation.Concrete.Heap.Covered.LeafImage
 
 /-!
 # The covered claim of a module of inputs with big-number leaves
@@ -47,6 +49,8 @@ Clight functions `Closing.moduleFunctions members` maps by declaration name:
   selection of Nat kinds without `.mod` whose slices are in the program, with no premise `data` or
   `ops`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

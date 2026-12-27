@@ -5,10 +5,9 @@ Authors: Robert Joseph George
 -/
 
 module
+
 public import Init
 public import Lean.Compiler.LCNF.Basic
-
-@[expose] public section
 
 /-!
 # Structural fuel for LCNF code
@@ -23,6 +22,8 @@ Proof-producing checkers use these counts as their traversal budgets. Unlike the
 `Code.size`, the definitions are compiled and also reduce in the kernel, so a checker
 run with this fuel can be evaluated by the kernel as well.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

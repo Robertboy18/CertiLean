@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
-import CertiLean.Runtime.Header.Inline.SizeShift
+module
+
+public import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
+public import CertiLean.Runtime.Header.Inline.SizeShift
 
 /-!
 # The Clight body of `lean_nat_shiftr`
@@ -36,6 +38,8 @@ identifiers of `lean_nat_sub` (`NatSubClight.Identifiers`, whose `firstValue` an
 are here `s1` and `s2`, `zeroTemporary` the value of the conditional and `differenceTemporary` the
 result of `lean_box`) and the local `r` (`ShiftIdentifiers.shifted`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatArithClight
 

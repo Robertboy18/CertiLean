@@ -3,8 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.RouteLine
-import CertiLean.Simulation.Concrete.Data.ScalarSet
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarSet
+public import CertiLean.Simulation.Contract.RouteLine
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The bodies of the contract route with count steps: the test and its `let`s
@@ -22,6 +27,8 @@ import CertiLean.Simulation.Concrete.Data.ScalarSet
 The simulation of these bodies is in Simulation/Contract/Counted.lean. Every result holds for every
 body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Main.Init
+module
+
+public import CertiLean.Simulation.Concrete.Main.Init
 
 /-!
 # The successful initializer terminal in the concrete model
@@ -53,6 +55,9 @@ block `blocks_of_env` frees; `ConstructorAllocationMemory.constructorHeaderRelat
 `Config.lp64_initializerBody` (Main/Init.lean) takes these resources as
 the `terminal` field of the initializer's remainder.
 -/
+
+@[expose] public section
+
 namespace CertiLean.CompCert.V318.Concrete.Memory
 
 open CertiLean.CompCert.V318

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ShapedValidate
+module
+
+public import CertiLean.Simulation.Concrete.Body.ShapedValidate
 
 /-!
 # The check of an object `cases` on a discriminant of any heap object shape
@@ -22,6 +24,8 @@ constructor shape or a tree shape in the shape context. This module states the c
   form of the premises of the `objectTag` constructor of `CountedShapedReadyOn` at the claims
   `(· ≠ .live)`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

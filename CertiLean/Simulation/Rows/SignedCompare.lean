@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Rows.UInt8
+module
+
+public import CertiLean.Simulation.Rows.UInt8
 
 /-!
 # The comparisons of the signed integer types of `lean.h`
@@ -46,6 +48,8 @@ The 15 bodies are entries of the lowering table `UIntHeaderClight.definitions` a
 are rows of `Source.Header.rowTable` (`Tactic.Header.Generate.Signed.signed_compare_source_rows`),
 so `lake exe certify` relates a call of `lean_intN_dec_*` or `lean_isize_dec_*` to its row.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 
@@ -147,6 +151,7 @@ theorem computes_of_toInt64 (numBits : System.Platform.numBits = 64)
 end CertiLean.Tactic.Header.ISize
 
 namespace CertiLean.Tactic.Header.Generate
+meta section
 
 open Lean Elab Command
 
@@ -214,6 +219,7 @@ elab "signed_compare_header_theorems " type:ident : command => do
     if t == s then
       elabCommand (← liftMacroM (signedCompareTheorem s op relation))
 
+end
 end CertiLean.Tactic.Header.Generate
 
 namespace CertiLean.Tactic.Header.Int8

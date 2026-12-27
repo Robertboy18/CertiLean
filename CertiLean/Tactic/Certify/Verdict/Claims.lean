@@ -3,28 +3,31 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EmitC.Calls
-import CertiLean.EndToEnd.Certify.ArrayClosing
-import CertiLean.EndToEnd.Certify.ArrayCounted
-import CertiLean.Tactic.Certify.Closure.Route
-import CertiLean.Tactic.Certify.Contract.Module
-import CertiLean.Tactic.Certify.Contract.Once
-import CertiLean.Tactic.Certify.Counted
-import CertiLean.Tactic.Certify.Covered.Contract
-import CertiLean.Tactic.Certify.Covered.ReadRoute
-import CertiLean.Tactic.Certify.Covered.Route
-import CertiLean.Tactic.Certify.Calls.IntArith
-import CertiLean.Tactic.Certify.Join.Data
-import CertiLean.Tactic.Certify.JoinedModule
-import CertiLean.Tactic.Certify.Nat.ArithCalls
-import CertiLean.Tactic.Certify.Once.InitCalls
-import CertiLean.Tactic.Certify.Calls.OfBitVec
-import CertiLean.Tactic.Certify.RunCheck
-import CertiLean.Tactic.Certify.SelfTail
-import CertiLean.Tactic.Certify.Total.Option
-import CertiLean.Tactic.Certify.Total.Values
-import CertiLean.Tactic.Certify.Warm.Module
-import CertiLean.Tactic.Certify.Wrapper
+
+module
+
+public import CertiLean.EmitC.Calls
+public import CertiLean.EndToEnd.Certify.ArrayClosing
+public import CertiLean.EndToEnd.Certify.ArrayCounted
+public import CertiLean.Tactic.Certify.Calls.IntArith
+public import CertiLean.Tactic.Certify.Calls.OfBitVec
+public import CertiLean.Tactic.Certify.Closure.Route
+public import CertiLean.Tactic.Certify.Contract.Module
+public import CertiLean.Tactic.Certify.Contract.Once
+public import CertiLean.Tactic.Certify.Counted
+public import CertiLean.Tactic.Certify.Covered.Contract
+public import CertiLean.Tactic.Certify.Covered.ReadRoute
+public import CertiLean.Tactic.Certify.Covered.Route
+public import CertiLean.Tactic.Certify.Join.Data
+public import CertiLean.Tactic.Certify.JoinedModule
+public import CertiLean.Tactic.Certify.Nat.ArithCalls
+public import CertiLean.Tactic.Certify.Once.InitCalls
+public import CertiLean.Tactic.Certify.RunCheck
+public import CertiLean.Tactic.Certify.SelfTail
+public import CertiLean.Tactic.Certify.Total.Option
+public import CertiLean.Tactic.Certify.Total.Values
+public import CertiLean.Tactic.Certify.Warm.Module
+public import CertiLean.Tactic.Certify.Wrapper
 
 /-!
 # The claims after the refinement of the certification decision
@@ -35,6 +38,8 @@ scalar fragment (`scalarReturnsClaim`), and the cold claim of the join route wit
 (`joinColdClaim`), each over the values of the decision that it reads. It is meta code and states no
 theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

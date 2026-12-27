@@ -4,11 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.DropExport.Source
-import CertiLean.Simulation.Concrete.Main.Program
-import CertiLean.CompCert.V318.IdentifierNodup
-import CertiLean.Tactic.Certify.Certificate
-import CertiLean.EndToEnd.Target
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+public meta import CertiLean.Runtime.Header.Data
+public meta import CertiLean.EndToEnd.Target
+import all CertiLeanExamples.DropExport.Source
+public import CertiLeanExamples.DropExport.Source
+public import CertiLean.Simulation.Concrete.Main.Program
+public import CertiLean.CompCert.V318.IdentifierNodup
+public import CertiLean.Tactic.Certify.Certificate
+public import CertiLean.EndToEnd.Target
 
 /-!
 # The checked complete program generated for `dropExport`
@@ -49,6 +55,8 @@ in `CertiLeanExamples.DropExport.Source` runs them outside any proof). `FirstExp
 execution proof, only the kernel-checked certificates of the program, which
 `EndToEnd.FirstExport` reuses.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.DropExport
 

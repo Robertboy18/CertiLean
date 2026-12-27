@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.RenameLocals
-import CertiLean.CompCert.V318.LinkOrder
-import CertiLean.EndToEnd.Config
-import CertiLean.Program.ModuleInitializer
-import CertiLean.Source.Claim.AllTables
+module
+
+public import CertiLean.CompCert.V318.Concrete.RenameLocals
+public import CertiLean.CompCert.V318.LinkOrder
+public import CertiLean.EndToEnd.Config
+public import CertiLean.Program.ModuleInitializer
+public import CertiLean.Source.Claim.AllTables
 
 /-!
 # Programs that contain a C file
@@ -42,6 +44,8 @@ relation, and the theorems take it as a premise of its own.
   (`ProgramInput.ContainsUpToLocals.function_mem`), and such a function has the same calls
   (`Concrete/RenameLocals.lean`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

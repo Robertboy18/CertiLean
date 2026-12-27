@@ -9,9 +9,11 @@ LICENSES/LGPL-3.0-or-later.txt and NOTICE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
-import CertiLean.CompCert.V318.Concrete.Model
-import CertiLean.CompCert.V318.Semantics.Step
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Lemmas
+public import CertiLean.CompCert.V318.Concrete.Model
+public import CertiLean.CompCert.V318.Semantics.Step
 
 /-!
 # Concrete local allocation and cleanup
@@ -21,6 +23,8 @@ writable storage to every by-value local and array element, local blocks lie bey
 the entry frontier and are pairwise distinct, and return frees exactly the
 `blocks_of_env` list.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete local-allocation invariant

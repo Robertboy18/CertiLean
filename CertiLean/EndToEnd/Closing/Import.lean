@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Link
+module
+
+public import CertiLean.EndToEnd.Closing.Link
 
 /-!
 # The import runtime of a caller module
@@ -44,6 +46,8 @@ that return. `ImportRuntimeLayer.extend callee base importsOf` adds these calls 
   names start with `lean_` (`dispatcherName_of_externalCall`), so it has no call at an exported
   import whose name does not, the premise `excludes` of `linkResolution`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Clight
 

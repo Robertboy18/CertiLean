@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Line
+module
+
+public import CertiLean.EndToEnd.Closing.Line
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The bodies of the line route after partial applications
@@ -28,6 +32,8 @@ The route also takes a tree of `cases` blocks on variables of `bound` whose leav
 `Input.papLineCalleeCheck` is the test of the route and `Input.of_papLineCalleeCheck` its
 soundness.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

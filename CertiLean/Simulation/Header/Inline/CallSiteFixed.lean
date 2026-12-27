@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Header.Inline.CallSiteSteps
+module
+
+public import CertiLean.Simulation.Header.Inline.CallSiteSteps
 
 /-!
 # The steps of the closure route with fixed arguments
@@ -32,6 +34,8 @@ body:
 * `RefCountRuntimeLayer.Includes.quiet`, `ClosureRuntimeLayer.Includes.quiet`: the
   reference-count and closure rules at the quiet runtime, at which the code of a closure runs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer
 

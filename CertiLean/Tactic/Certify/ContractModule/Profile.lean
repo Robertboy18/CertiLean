@@ -4,43 +4,47 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ContractModule.Candidate
-import CertiLean.Tactic.Certify.ContractModule.NatExternals
-import CertiLean.Contract.Rows.Int.ArithForward
-import CertiLean.EndToEnd.Rows.NatAbsCall
-import CertiLean.Contract.Counted.Module
-import CertiLean.Contract.DropsModule
-import CertiLean.Contract.DropsOnceModule
-import CertiLean.Contract.FieldsModule
-import CertiLean.Contract.Module
-import CertiLean.Contract.TablesModule
-import CertiLean.EndToEnd.Contract.TablesInitial
-import CertiLean.Contract.Rows.Int.ArithDropsModule
-import CertiLean.Contract.Rows.Int.ArithDropsTables
-import CertiLean.Contract.Rows.Int.ArithMarkedTables
-import CertiLean.Contract.Rows.Int.ArithModule
-import CertiLean.Contract.Rows.Int.ArithOnceModule
-import CertiLean.Contract.Rows.Nat.ArithOnceModule
-import CertiLean.Contract.Rows.Nat.ArithCountedModule
-import CertiLean.Contract.Rows.Nat.ArithDropsHeader
-import CertiLean.Contract.Rows.ObjectTagDrops
-import CertiLean.Contract.Rows.Nat.ArithDropsModule
-import CertiLean.Contract.Rows.Nat.AbsDropsTables
-import CertiLean.Contract.Rows.Nat.AbsNatArithTables
-import CertiLean.Contract.Rows.Nat.IntArithTables
-import CertiLean.EndToEnd.Rows.NatIntArithDropsModule
-import CertiLean.Contract.Rows.Nat.ArithDropsTables
-import CertiLean.Contract.Rows.Nat.ArithDropsTail
-import CertiLean.Contract.Rows.Nat.ArithFieldsTail
-import CertiLean.Contract.Rows.Nat.ArithFieldsModule
-import CertiLean.Contract.Rows.Nat.ArithModule
-import CertiLean.Contract.Rows.Nat.CallDropsModule
-import CertiLean.EndToEnd.Certify.ContractArrayModule
-import CertiLean.Tactic.Certify.Contract.Nodes
-import CertiLean.Tactic.Certify.Calls.OfBitVec
-import CertiLean.Tactic.Certify.Nat.ToIntCalls
-import CertiLean.Tactic.Certify.Calls.IntArith
-import CertiLean.Tactic.Certify.Once
+module
+
+public meta import CertiLean.Tactic.Certify.Calls.OfBitVec
+
+public import CertiLean.Contract.Counted.Module
+public import CertiLean.Contract.DropsModule
+public import CertiLean.Contract.DropsOnceModule
+public import CertiLean.Contract.FieldsModule
+public import CertiLean.Contract.Module
+public import CertiLean.Contract.Rows.Int.ArithDropsModule
+public import CertiLean.Contract.Rows.Int.ArithDropsTables
+public import CertiLean.Contract.Rows.Int.ArithForward
+public import CertiLean.Contract.Rows.Int.ArithMarkedTables
+public import CertiLean.Contract.Rows.Int.ArithModule
+public import CertiLean.Contract.Rows.Int.ArithOnceModule
+public import CertiLean.Contract.Rows.Nat.AbsDropsTables
+public import CertiLean.Contract.Rows.Nat.AbsNatArithTables
+public import CertiLean.Contract.Rows.Nat.ArithCountedModule
+public import CertiLean.Contract.Rows.Nat.ArithDropsHeader
+public import CertiLean.Contract.Rows.Nat.ArithDropsModule
+public import CertiLean.Contract.Rows.Nat.ArithDropsTables
+public import CertiLean.Contract.Rows.Nat.ArithDropsTail
+public import CertiLean.Contract.Rows.Nat.ArithFieldsModule
+public import CertiLean.Contract.Rows.Nat.ArithFieldsTail
+public import CertiLean.Contract.Rows.Nat.ArithModule
+public import CertiLean.Contract.Rows.Nat.ArithOnceModule
+public import CertiLean.Contract.Rows.Nat.CallDropsModule
+public import CertiLean.Contract.Rows.Nat.IntArithTables
+public import CertiLean.Contract.Rows.ObjectTagDrops
+public import CertiLean.Contract.TablesModule
+public import CertiLean.EndToEnd.Certify.ContractArrayModule
+public import CertiLean.EndToEnd.Contract.TablesInitial
+public import CertiLean.EndToEnd.Rows.NatAbsCall
+public import CertiLean.EndToEnd.Rows.NatIntArithDropsModule
+public import CertiLean.Tactic.Certify.Calls.IntArith
+public import CertiLean.Tactic.Certify.Calls.OfBitVec
+public import CertiLean.Tactic.Certify.Contract.Nodes
+public import CertiLean.Tactic.Certify.ContractModule.Candidate
+public import CertiLean.Tactic.Certify.ContractModule.NatExternals
+public import CertiLean.Tactic.Certify.Nat.ToIntCalls
+public import CertiLean.Tactic.Certify.Once
 
 /-!
 # The claims, runtimes and profiles of the contract module route
@@ -49,6 +53,8 @@ The names of the claim and of its theorem for each choice of the route (`claimNa
 profile of a member (`memberRuntimeProfile`), and the contract selection of the module (`selection`). It is
 meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.ContractModule
 

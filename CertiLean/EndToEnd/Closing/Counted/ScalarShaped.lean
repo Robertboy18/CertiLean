@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Counted.Shaped
-import CertiLean.EndToEnd.Closing.Scalar.Shaped
-import CertiLean.Simulation.Concrete.Body.Counted.ScalarShapedCall
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Shaped
+public import CertiLean.EndToEnd.Closing.Scalar.Shaped
+public import CertiLean.Simulation.Concrete.Body.Counted.ScalarShapedCall
 
 /-!
 # The closing theorem for a call-free counted body with object `cases` and scalar field reads
@@ -30,6 +32,8 @@ typed arguments with the parameter shapes of the shape context, from every calle
 `CountsReady 0` that relates the scalar and `size_t` areas of the constructor objects of the source
 heap (`ScalarHeapReady`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

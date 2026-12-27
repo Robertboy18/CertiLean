@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Ready.Basic
-import CertiLean.EmitC.Resolve
+module
+
+public import CertiLean.EmitC.Ready.Basic
+public import CertiLean.EmitC.Resolve
 
 /-!
 # Emitted-name readiness
@@ -25,6 +27,8 @@ declarations and the function section, with accessors for parameters, boxed
 parameters and code. Closing inversions carry
 `CodeCNamesReady` to continuations, join bodies and selected case alternatives.
 -/
+
+@[expose] public section
 
 /-!
 ### Emitted C-name readiness
@@ -124,7 +128,7 @@ private instance
 end ByteComparisons
 
 /-- Check the finite emitted-name condition and retain its kernel proof. -/
-def certifyJumpCNamesStable
+@[no_expose] def certifyJumpCNamesStable
     (context : Direct.Context)
     (parameters : List (Param .impure))
     (arguments : List (Arg .impure)) :
@@ -481,7 +485,8 @@ attribute [-instance] String.instLinearOrderPackage
 /- The string comparisons of this check decide the C names by their UTF-8 bytes (`Utf8.decEq`, which is
 `instDecidableEqString` by `Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide
 `String.decEq`. -/
-private def checkLetResolver
+/-- Check that the resolver maps a let-bound variable to its emitted local. -/
+@[no_expose] def checkLetResolver
     (context : Direct.Context)
     (declaration : LetDecl .impure) :
     Except CheckError
@@ -507,7 +512,8 @@ private def checkLetResolver
       | _ =>
           throw (.unresolvedLet declaration.fvarId)
 
-private def checkParameterResolver
+/-- Check the emitted name and type of a resolved join parameter. -/
+@[no_expose] def checkParameterResolver
     (context : Direct.Context)
     (parameter : Param .impure) :
     Except CheckError
@@ -546,9 +552,10 @@ end ByteComparisons
 
 /-- An internalized section records the raw binder behind every resolved C
 name. Comparing those binders can avoid rendering both names. -/
-private structure Binders (context : Direct.Context) where
-  name : FVarId → Option Name
-  agrees : ∀ x, context.localName x = (name x).map Direct.binderName
+structure Binders (context : Direct.Context) where
+  private mk ::
+  private name : FVarId → Option Name
+  private agrees : ∀ x, context.localName x = (name x).map Direct.binderName
 
 /-- Check the raw binder and the lowered type for both lets and parameters.
 Failure defers to the ordinary resolver, which checks emitted identifiers. -/
@@ -623,7 +630,8 @@ private theorem let_eq {context : Direct.Context} (source : Option (Binders cont
     repeat' split
     all_goals first | rfl | grind
 
-private def checkJoinParametersResolver
+/-- Check each resolved join parameter, using raw binders when available. -/
+@[no_expose] def checkJoinParametersResolver
     {context : Direct.Context} (source : Option (Binders context)) :
     (parameters : List (Param .impure)) →
       Except CheckError
@@ -637,7 +645,8 @@ private def checkJoinParametersResolver
         checkJoinParametersResolver source parameters
       return ⟨headReady, tailReady⟩
 
-private def checkBoxedParameterRepresentations :
+/-- Check that all parameters of a boxed entry have object representation. -/
+@[no_expose] def checkBoxedParameterRepresentations :
     (parameters : List (Param .impure)) →
       Except CheckError
         (PLift
@@ -665,7 +674,8 @@ private def checkBoxedParameterRepresentations :
           else
             throw (.mismatchedBoxedParameter parameter.fvarId)
 
-private def checkBoxedEntryParameters
+/-- Check parameter representations when the declaration requires a boxed entry. -/
+@[no_expose] def checkBoxedEntryParameters
     (baseContext : Direct.Context)
     (declaration : Decl .impure) :
     Except CheckError
@@ -840,7 +850,7 @@ Total proof-producing checker for the emitted C-name condition over all real
 impure LCNF code constructors. Fuel exhaustion rejects but cannot manufacture a
 certificate.
 -/
-def checkCodeWithFuel (fuel : Nat) (context : Direct.Context) (code : Code .impure) :
+@[no_expose] def checkCodeWithFuel (fuel : Nat) (context : Direct.Context) (code : Code .impure) :
     Except CheckError
       (PLift (CodeCNamesReady context code)) :=
   checkUsing (context := context) none fuel code
@@ -903,7 +913,7 @@ private def checkDeclWith
       }⟩
 
 /-- The context-only entry point retains the ordinary resolver. -/
-def checkDecl (baseContext : Direct.Context) (declaration : Decl .impure) :
+@[no_expose] def checkDecl (baseContext : Direct.Context) (declaration : Decl .impure) :
     Except CheckError (PLift (DeclCNamesReady baseContext declaration)) :=
   checkDeclWith baseContext none declaration
 
@@ -940,7 +950,7 @@ private theorem decl_eq (context : Direct.Context) (source : Option (Binders con
   simp only [checkDeclWith, parameters_eq, using_eq]
 
 /-- Check every declaration retained by internalization in the resolved context of the function section. -/
-def checkFunctionSection
+@[no_expose] def checkFunctionSection
     (resolved : Resolve.FunctionSection)
     (runtime : Resolve.RuntimeBoundary) :
     Except CheckError

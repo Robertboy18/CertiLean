@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Closing.GroundPublished
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Certify.Place
+
+module
+
+public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Certify.Place
+public import CertiLean.Tactic.Closing.GroundPublished
 
 /-!
 # The published-image claims of the once and ground routes
@@ -24,6 +27,8 @@ the value is outside the claim.
 Each returns `none` when the constants do not have this shape or a premise of `of_checked` does not
 hold by kernel conversion.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Once
 open Lean Meta Elab CertiLean.EndToEnd

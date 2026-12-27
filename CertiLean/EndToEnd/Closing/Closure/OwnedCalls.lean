@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.Owned
-import CertiLean.Simulation.Concrete.Closure.OwnedCalls
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.Owned
+public import CertiLean.Simulation.Concrete.Closure.OwnedCalls
 
 /-!
 # The module claim of a body with owned releases that calls callees releasing owned parameters
@@ -25,6 +28,8 @@ but only inside the proof of the claim:
 All results hold for every program, runtime, module, predicates `keep`, `tagged` and `shared`,
 room and closure applications. Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

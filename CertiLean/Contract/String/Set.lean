@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.String.Copy
-import CertiLean.Contract.String.Byte
-import CertiLean.Runtime.StringSet
+module
+
+public import CertiLean.Contract.String.Byte
+public import CertiLean.Contract.String.Copy
+public import CertiLean.Runtime.StringSet
 
 /-!
 # The contract of `lean_string_utf8_set`
@@ -41,6 +43,8 @@ Shared ASCII replacement copies at the original capacity before writing. Replace
 involving a non-ASCII character releases the input before allocating the rebuilt string.
 Continuation bytes, non-scalar positions and positions past the last byte leave the input unchanged.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

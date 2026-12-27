@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract
-import CertiLean.Simulation.Concrete.Call.ExternLink
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.ExternLink
+public import CertiLean.Simulation.Contract
 
 /-!
 # Call runs under the MPZ ghost of an entry
@@ -30,6 +33,8 @@ states how it carries:
   call keeping the source state and every existing block keeps (at the tied invariant
   `MpzTied ghost entry` of a ghost with the frame law, `MpzTied.of_preservesExistingBlocks`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

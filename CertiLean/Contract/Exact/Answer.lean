@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Answer
-import CertiLean.Contract.Exact.Refs
+module
+
+public import CertiLean.Contract.Answer
+public import CertiLean.Contract.Exact.Refs
 
 /-!
 # Rules with one outcome: the counts of a foreign call
@@ -14,6 +16,8 @@ A foreign call changes the counts of its arguments and then allocates its answer
 leaves open where the new objects lie. The changes of the counts leave one memory (`Called.functional`), so the calls
 with one answer start their allocations from the same memory.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

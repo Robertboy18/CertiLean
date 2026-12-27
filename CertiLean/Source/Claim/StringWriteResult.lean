@@ -2,10 +2,15 @@
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.StringWrite
-import CertiLean.Runtime.StringSet
+
+module
+
+public import CertiLean.Runtime.StringSet
+public import CertiLean.Source.Claim.StringWrite
 
 /-! # The strings returned by source writes -/
+
+@[expose] public section
 
 open CertiLean.Runtime
 

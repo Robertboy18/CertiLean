@@ -4,12 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.ByteArrayRead
-import CertiLean.Source.Claim.FloatRead
-import CertiLean.Tactic.Certify.Scalar.ArrayCall
-import CertiLean.Contract.Rows.Inline.Contracted
-import CertiLean.Contract.Rows.Inline.ObjectReads
-import CertiLean.Contract.Rows.Inline.Row
+module
+
+public meta import CertiLean.Contract.Rows.Inline.ObjectBodies
+
+public import CertiLean.Contract.Rows.Inline.Contracted
+public import CertiLean.Contract.Rows.Inline.ObjectReads
+public import CertiLean.Contract.Rows.Inline.Row
+public import CertiLean.Source.Claim.ByteArrayRead
+public import CertiLean.Source.Claim.FloatRead
+public import CertiLean.Tactic.Certify.Scalar.ArrayCall
+
+import all Init.Data.FloatArray.Basic
 
 /-!
 # The claims of the functions that read scalar arrays
@@ -23,6 +29,8 @@ library say (`Contract.ScalarArray.entry`), which are no longer trusted for them
 * `ScalarArray.size_refines`, `get_refines`, `usize_refines`, and the rows of the externs `size`,
   `get`, `uget` and `usize` of both types.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.Inline
 

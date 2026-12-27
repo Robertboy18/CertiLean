@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.Initial
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Initial
 
 /-!
 # The counted claims from the initial memory with its statics
@@ -26,6 +29,8 @@ At the empty table the statement is `EntryCountedInitialRuns`
 (`Closing.Input.groundValueInitialWorld`). The module claims have the same form
 (`ModuleEntryCountedStaticInitialRunsWith`, `ModuleEntryCountedRefinesWith.staticInitialRuns`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

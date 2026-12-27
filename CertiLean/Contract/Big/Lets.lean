@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Drops
+
+module
+
+public import CertiLean.Simulation.Contract.Drops
 
 /-!
 # The `let`s that evaluate to big numbers
@@ -30,6 +33,8 @@ evaluate to a big number at every heap address of their value:
   (`Source.Model.ArrayOp.immediate`, `Source.Model.ArrayOp.Step.not_heap`), which the test
   `immediateLetValue` decides (`immediateLetValue_sound`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

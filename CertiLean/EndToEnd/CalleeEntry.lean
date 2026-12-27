@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ParameterEntry
-import CertiLean.Simulation.Concrete.SelfTail.Entry
+module
+
+public import CertiLean.EndToEnd.ParameterEntry
+public import CertiLean.Simulation.Concrete.SelfTail.Entry
 
 /-!
 # The entry of a generated callee with scalar parameters
@@ -21,6 +23,8 @@ checked by `ParameterReady`.
   function on scalar arguments from the empty heap: `SelfTailFunction.execution_closed` with
   these facts.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

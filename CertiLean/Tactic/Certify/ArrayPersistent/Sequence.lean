@@ -1,11 +1,16 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Certify.ArrayPersistent.Publication
-import CertiLean.Tactic.Certify.ArrayPersistent.Wrapped
-import CertiLean.EndToEnd.Certify.ArrayCounted
+
+module
+
+public import CertiLean.EndToEnd.Certify.ArrayCounted
+public import CertiLean.EndToEnd.Certify.ArrayPersistent.Publication
+public import CertiLean.Tactic.Certify.ArrayPersistent.Wrapped
 
 /-! # Chaining the publication of a replicated array, a record and its forwarded value -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing.Replicated
 

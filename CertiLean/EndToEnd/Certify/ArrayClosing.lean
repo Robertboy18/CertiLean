@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Certify.ArrayCallLet
-import CertiLean.EndToEnd.Closing.Callee
-import CertiLean.Contract.Closing
-import CertiLean.Contract.ModuleEntries
+
+module
+
+public import CertiLean.Contract.Closing
+public import CertiLean.Contract.ModuleEntries
+public import CertiLean.EndToEnd.Certify.ArrayCallLet
+public import CertiLean.EndToEnd.Closing.Callee
 
 /-!
 # The claim of a body with `Array` calls
@@ -71,6 +74,8 @@ The array route of the certify verdict concludes `ArrayCallRefines` by
 `Closing.Input.CalleeEntryReady.arrayCallRefines`, at a body certified under `BodyProfile.array`
 at every ghost, with `ArrayCallees.Externals` by kernel reduction.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Memory.Basic
-import CertiLean.Runtime.Lowering.Objects
+module
+
+public import CertiLean.CompCert.V318.Concrete.Memory.Basic
+public import CertiLean.Runtime.Lowering.Objects
+
+import all Init.Data.Nat.Bitwise.Basic
 
 /-!
 # Ground statics: strings, constructors, closures, arrays and byte arrays
@@ -44,6 +48,8 @@ for each `size_t` field and number, `Init_addrof` for each address and for `m_fu
 padding. `objectInitializer?` gives these initializers to a definition of one of the four object
 types and the initializer of the address or number to a pointer definition.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

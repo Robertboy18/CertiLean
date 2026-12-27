@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Lexical.Scope
-import CertiLean.Simulation.SelfTail.Buffered
+module
+
+public import CertiLean.Simulation.Lexical.Scope
+public import CertiLean.Simulation.SelfTail.Buffered
 
 /-!
 # Jump arguments
@@ -13,6 +15,8 @@ import CertiLean.Simulation.SelfTail.Buffered
 The Clight resources for one jump argument at a time and their execution as the
 exact sequence of generated parameter assignments.
 -/
+
+@[expose] public section
 
 /-!
 ## Jump-argument execution

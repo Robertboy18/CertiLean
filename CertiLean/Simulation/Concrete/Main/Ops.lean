@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.Alloc
-import CertiLean.Runtime.Concrete.Value
-import CertiLean.Simulation.Concrete.Layers.Union
-import CertiLean.Simulation.Contract.Main
+module
+
+public import CertiLean.Runtime.Concrete.Alloc
+public import CertiLean.Runtime.Concrete.Value
+public import CertiLean.Simulation.Concrete.Layers.Union
+public import CertiLean.Simulation.Contract.Main
 
 /-!
 # Concrete generated-main runtime
@@ -15,6 +17,8 @@ import CertiLean.Simulation.Contract.Main
 The generated-main runtime layer on the concrete external-call interface, its
 configuration, and the result representations it needs.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete generated-main runtime layer
@@ -336,7 +340,7 @@ private def preservingExecution
 /--
 The concrete generated-main layer supplies the complete operation contract.
 -/
-def contract
+@[no_expose] def contract
     (program : CheckedProgram)
     (base : Runtime.Interface)
     (context : ToClight.Context)
@@ -700,7 +704,7 @@ def Config.contract
 Diagnostic reporting supplied by the configured runtime for one concretely
 represented error result.
 -/
-def Config.resultShowError
+@[no_expose] def Config.resultShowError
     {base : Runtime.Interface}
     (configuration : Config base)
     (program : CheckedProgram)

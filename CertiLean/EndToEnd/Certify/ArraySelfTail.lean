@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Certify.ArrayCounted
-import CertiLean.Tactic.Certify.Array.TieKeeps
-import CertiLean.Simulation.Concrete.SelfTail.Counted
-import CertiLean.Simulation.Concrete.Jump.Shaped
-import CertiLean.Contract.Counted.Shaped
-import CertiLean.Contract.ShapedHeaders
-import CertiLean.Simulation.Concrete.Jump.Frontier
+module
+
+public import CertiLean.Contract.Counted.Shaped
+public import CertiLean.Contract.ShapedHeaders
+public import CertiLean.EndToEnd.Certify.ArrayCounted
+public import CertiLean.Simulation.Concrete.Jump.Frontier
+public import CertiLean.Simulation.Concrete.Jump.Shaped
+public import CertiLean.Simulation.Concrete.SelfTail.Counted
+public import CertiLean.Tactic.Certify.Array.TieKeeps
 
 /-!
 # The array route with count steps and self tail calls
@@ -32,6 +34,8 @@ the array route and the counts of every heap object, for every program and every
   instance `EndToEnd.countedArraySelfTailModuleCallRunAt_linked` (with `lean.h` links): the module
   claim of `EndToEnd.countedArrayModuleCallRunAt_linked` with self tail members.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 open CertiLean.CompCert.V318

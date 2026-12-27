@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ArrayGroundInitial
-import CertiLean.EndToEnd.Closing.Ground.Literal
-import CertiLean.EndToEnd.Certify.StringWritable
+
+module
+
+public import CertiLean.EndToEnd.Certify.StringWritable
+public import CertiLean.EndToEnd.Closing.ArrayGroundInitial
+public import CertiLean.EndToEnd.Closing.Ground.Literal
 
 /-!
 # The array route at string and constructor statics, at the initial memory
@@ -49,6 +52,8 @@ gives a Clight run of the call from argument values related to them (`ArrayGroun
 Every program, every table of string and constructor statics and every body: the theorems are not
 about one example.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

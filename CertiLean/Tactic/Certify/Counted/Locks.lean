@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Warm.Tables
-import CertiLean.Simulation.Concrete.Closure.Locks
-import CertiLean.Simulation.Concrete.Heap.TableKeeping
-import CertiLean.Tactic.Certify.Module
+
+module
+
+public import CertiLean.EndToEnd.Closing.Warm.Tables
+public import CertiLean.Simulation.Concrete.Closure.Locks
+public import CertiLean.Simulation.Concrete.Heap.TableKeeping
+public import CertiLean.Tactic.Certify.Module
 
 /-!
 # The lock protocol of a certificate of the counted route
@@ -17,6 +20,8 @@ when the check of the module fails (`keepsLocksCheck`), and then the report name
 runs that the claim is about. The lists of functions that it passes to the check are found here, and the kernel
 evaluates the check on them.
 -/
+
+public section
 
 namespace CertiLean.EndToEnd
 

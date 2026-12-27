@@ -4,9 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanExamples.Source.Corpus.Recorded
-import CertiLeanExamples.Source.Corpus.Rank
-import CertiLean.Source.Sx
+module
+
+import all CertiLean.Tactic.Certify.Reduction
+public import CertiLean.EmitC.NameBytes
+import all CertiLeanExamples.Source.Corpus.Recorded
+import all Lean.Compiler.LCNF.Types
+public import CertiLeanExamples.Source.Corpus.Recorded
+public import CertiLeanExamples.Source.Corpus.Rank
+public import CertiLean.Source.Sx
 
 /-!
 # Top-half check for `pow3 5 = 243`
@@ -26,6 +32,8 @@ frame, primitives and ABI of `CertiLean.Source.Model`; the statement of `certifi
 is an example in `CertiLeanTest.Source.HeapChanges`.
 -/
 
+@[expose] public section
+
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.Runtime
 
 namespace CertiLean.Source.Corpus.Pow3Check
@@ -44,6 +52,8 @@ def pow3Spec : Spec rt where
   args s n vs := ∃ v, vs = [v] ∧ NatRep s n v
   res _ b r := r = .scalar (.uint32 b)
 
+-- Compare name components by their bytes so public key types reduce in an importing module.
+attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq in
 /-- The specifications of the program. -/
 def spec (n : Name) : Spec rt :=
   if n = ``pow3 then pow3Spec
@@ -66,6 +76,7 @@ def specs : Specs frame where
 def level (n : Name) : Nat :=
   if n = ``pow3 then 0 else if n = redArgPow3 then 1 else 2
 
+attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq in
 /-- The source measure: the structural argument of `pow3`. -/
 def measure : Key specs → Nat
   | ⟨n, a⟩ => if h : n = ``pow3 then (cast (congrArg (fun m => (specs.spec m).A) h) a : Nat) else 0
@@ -159,9 +170,9 @@ noncomputable def certificatePow3 : Certificate programPow3 rootPow3.impure (pow
   check :=
     { guard := programPow3_guard
       root_mem := by simp [programPow3]
-      root_sig := ⟨rfl, rfl⟩
+      root_sig := by exact ⟨rfl, rfl⟩
       S := specs
-      root_spec := rfl
+      root_spec := by rfl
       rank := rankRel.rel
       rank_wf := rankRel.wf
       steps := by

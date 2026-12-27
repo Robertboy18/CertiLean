@@ -3,16 +3,19 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EmitC.NameBytes
-import CertiLean.EndToEnd.Fragment
-import CertiLean.Impure.Ready
-import CertiLean.Simulation.Concrete.Body.Covered.Cases
-import CertiLean.Simulation.Concrete.Body.Ground
-import CertiLean.Simulation.Concrete.Call.HeapBelow
-import CertiLean.Simulation.Concrete.Closure.OwnedPapCall
-import CertiLean.Simulation.Concrete.SelfTail.Bind
-import CertiLean.Runtime.Closed
-import CertiLean.Runtime.Ownership.SelectAlt
+
+module
+
+public import CertiLean.EmitC.NameBytes
+public import CertiLean.EndToEnd.Fragment
+public import CertiLean.Impure.Ready
+public import CertiLean.Runtime.Closed
+public import CertiLean.Runtime.Ownership.SelectAlt
+public import CertiLean.Simulation.Concrete.Body.Covered.Cases
+public import CertiLean.Simulation.Concrete.Body.Ground
+public import CertiLean.Simulation.Concrete.Call.HeapBelow
+public import CertiLean.Simulation.Concrete.Closure.OwnedPapCall
+public import CertiLean.Simulation.Concrete.SelfTail.Bind
 
 /-!
 # Owned calls of callees that are one object `cases` block with partial applications
@@ -45,6 +48,8 @@ with constructor alternatives only, from the callee's own source run:
 All results hold for every program, runtime, module, callee, state and body.
 Compiler IR → C refinement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

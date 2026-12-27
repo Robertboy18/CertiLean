@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.EndToEnd.Closing.Counted.Initial
-import CertiLean.Program.Ground.Represents
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Initial
+public import CertiLean.EndToEnd.Closing.Ground
+public import CertiLean.Program.Ground.Represents
 
 /-!
 # Ground closure statics at program entry
@@ -14,6 +17,8 @@ Pointer globals identify concrete closure blocks. Their count words, arities and
 come from the same checked readback. This world is for loading closures whose fixed arguments are all boxed scalars.
 The source name decoder is arbitrary because loading the pointer never invokes the closure.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.Closing
 

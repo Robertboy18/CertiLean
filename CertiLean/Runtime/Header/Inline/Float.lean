@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Bool
+module
+
+public import CertiLean.Runtime.Header.Inline.Bool
 
 /-!
 # The Clight of the `double` functions of `lean.h`
@@ -45,6 +47,8 @@ LP64 `int64_t` (`long`), so the body of `lean_isize_to_float` (`lean.h`, line 34
 are `LEAN_EXPORT` functions of the runtime library (`lean.h`, lines 3446-3447) and stay
 external.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.FloatHeaderClight
 

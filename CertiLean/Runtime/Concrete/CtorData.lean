@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.Ctor
+module
+
+public import CertiLean.Runtime.Concrete.Ctor
 
 /-!
 # Header word and data area of a constructor object
@@ -25,6 +27,8 @@ establish these fields.
 constructor with fewer than 256 object fields and 1024 bytes of `size_t` fields and scalars by
 `2 ^ 16`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

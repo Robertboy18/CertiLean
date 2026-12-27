@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.DecRefClight1
+module
+
+public import CertiLean.Runtime.Header.DecRefClight1
 
 /-!
 # Clight1 executions of the exclusivity helpers
@@ -26,6 +28,8 @@ This module proves:
   test `count == 1`) and `IsExclusiveNonpositiveExecution.callee` (`lean_is_st` answers false,
   and the body returns `0`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.GeneratedMain.Clight1Execution.IsShared
 

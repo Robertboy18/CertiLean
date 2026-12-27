@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.Nat.SubDefinitions
 
 /-!
 # The Clight body of `lean_nat_mul`
@@ -37,6 +39,8 @@ assignments, each `if` is preceded by the statements of its condition, and each 
 temporary in both branches. Its temporaries `_t'1` to `_t'9` are numbered in the order in which
 `SimplExpr` creates them (the branches of an `if` before its condition).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.NatMulClight
 

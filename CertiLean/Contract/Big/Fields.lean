@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Drops
+
+module
+
+public import CertiLean.Simulation.Contract.Drops
 
 /-!
 # Big numbers in the fields of constructor objects
@@ -26,6 +29,8 @@ binds to a field of a constructor object. This module proves, for every program,
   `State.FieldsBig.write` keeps it;
 * `BigFieldLet`: `BigLet` from the states with `State.FieldsBig`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

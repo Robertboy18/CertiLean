@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Array.Publication
+
+module
+
+public import CertiLean.Tactic.Certify.Array.Publication
 
 /-!
 # Dependency order for a graph of object initializers
@@ -11,6 +14,8 @@ read, each after what it reads. A once cell is published at its first read; the 
 ordinary constant is assigned by the module initializer. This is a search procedure. The generator checks each member,
 read and table at the program that emitted the initializer.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Once
 

@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Ground.Run
-import CertiLean.Simulation.Concrete.Body.GroundFrame
+
+module
+
+public import CertiLean.EndToEnd.Closing.Ground.Run
+public import CertiLean.Simulation.Concrete.Body.GroundFrame
 
 /-!
 # The claim at the initial memory with the values of string statics
@@ -43,6 +46,8 @@ the claim with the value of every static:
   (`GroundReadReturnFrom`); `GroundStringInitialRefines.groundStringInitialRuns` and
   `Closing.Input.CalleeEntryReady.groundStringInitialRuns` prove it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ToClight
 

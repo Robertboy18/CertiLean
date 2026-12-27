@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Decide.Diagnostic
+module
+
+public meta import CertiLean.Tactic.Decide.Diagnostic
+
+public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Decide.Diagnostic
 
 /-! # Why a route of `certified_decide` gives no proof
 
@@ -13,6 +17,8 @@ Each route returns a `Failure` instead of a message, so the tactic chooses the n
 and renders the reason without inspecting message text. `Failure.toMessageData` is the full reason
 and `Failure.brief` one line of it.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Decide
 

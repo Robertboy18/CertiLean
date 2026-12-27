@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.GeneratedRuntime
+module
+
+public import CertiLean.Simulation.Concrete.Data.GeneratedRuntime
 
 /-!
 # The generated runtime over the generated runtime
@@ -31,6 +33,8 @@ generated runtime over every `base` meets them at every `E` (`IncludesOn.generat
 
 Proof scope: facts of the runtime model, no claim about a source function.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

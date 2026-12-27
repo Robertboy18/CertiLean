@@ -4,14 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing
-import CertiLean.Simulation.Concrete.Data.Unbox
-import CertiLean.EndToEnd.ObjectArgument
-import CertiLean.Simulation.Concrete.Cases.ObjTagStraightLine
-import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
-import CertiLean.Simulation.Concrete.Data.ObjTagArms
-import CertiLean.Simulation.Concrete.Reads.Entry
-import CertiLean.Simulation.Concrete.Root.Section
+module
+
+public import CertiLean.EndToEnd.Closing
+public import CertiLean.EndToEnd.ObjectArgument
+public import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
+public import CertiLean.Simulation.Concrete.Cases.ObjTagStraightLine
+public import CertiLean.Simulation.Concrete.Data.ObjTagArms
+public import CertiLean.Simulation.Concrete.Data.Unbox
+public import CertiLean.Simulation.Concrete.Reads.Entry
+public import CertiLean.Simulation.Concrete.Root.Section
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The closing theorem for a body that branches on the tag of an object parameter
@@ -53,6 +57,8 @@ before a `casesLine` body, in an emitter context. An `ObjectArmReady`
 arm is one of them in every context (`ObjectArmReady.toProjectedLineReady`),
 and its readiness theorems are those of `Closing.ProjectedLineReady`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

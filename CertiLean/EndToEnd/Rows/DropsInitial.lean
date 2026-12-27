@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.Initial
-import CertiLean.Contract.DropsModule
-import CertiLean.Contract.Rows.Nat.ArithDropsHeader
-import CertiLean.Contract.Rows.Nat.CallDropsModule
+
+module
+
+public import CertiLean.Contract.DropsModule
+public import CertiLean.Contract.Rows.Nat.ArithDropsHeader
+public import CertiLean.Contract.Rows.Nat.CallDropsModule
+public import CertiLean.EndToEnd.Closing.Counted.Initial
 
 /-!
 # The members of a module with checked drops from the initial memory
@@ -34,6 +37,8 @@ any entry precondition that holds at the empty source state of the initial world
 `CountedDropsNatCallModuleInitialRuns` are its forms at the arguments of the five claims of the
 route. It holds for every program, module, function, declaration and body.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

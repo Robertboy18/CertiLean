@@ -3,18 +3,21 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+
 module
 
 public import Lean.Environment
-import all Lean.AuxRecursor
+
 import Lean.Meta.Constructions.CtorElim
+
+import all Lean.AuxRecursor
+import all Lean.Compiler.LCNF.Main
+import all Lean.Compiler.LCNF.MonoTypes
 import all Lean.Compiler.LCNF.PhaseExt
 import all Lean.Compiler.LCNF.PublicDeclsExt
-import all Lean.Compiler.LCNF.Main
-import all Lean.Compiler.LCNF.Specialize
-import all Lean.Compiler.LCNF.MonoTypes
-import all Lean.Compiler.LCNF.ToImpureType
 import all Lean.Compiler.LCNF.SimpleGroundExpr
+import all Lean.Compiler.LCNF.Specialize
+import all Lean.Compiler.LCNF.ToImpureType
 
 /-!
 # The compiler data of the imports

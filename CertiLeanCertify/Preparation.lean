@@ -4,20 +4,22 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Decide
-import CertiLean.Tactic.Certify.Route.World
-import CertiLean.Contract.Rows.Domain
-import CertiLeanCertify.Blockers
-import CertiLeanCertify.Claim
-import CertiLeanCertify.Controlled
-import CertiLeanCertify.Extern
-import CertiLeanCertify.PublicationRetries
-import CertiLeanCertify.Replay
-import CertiLeanCertify.Residual
-import CertiLeanCertify.Statement
-import CertiLeanCertify.TrustPolicy
-import CertiLeanCertify.Report
-import CertiLeanCertify.Selection
+module
+
+public import CertiLean.Contract.Rows.Domain
+public import CertiLean.Tactic.Certify.Route.World
+public import CertiLean.Tactic.Decide
+public import CertiLeanCertify.Blockers
+public import CertiLeanCertify.Claim
+public import CertiLeanCertify.Controlled
+public import CertiLeanCertify.Extern
+public import CertiLeanCertify.PublicationRetries
+public import CertiLeanCertify.Replay
+public import CertiLeanCertify.Report
+public import CertiLeanCertify.Residual
+public import CertiLeanCertify.Selection
+public import CertiLeanCertify.Statement
+public import CertiLeanCertify.TrustPolicy
 
 /-!
 # Preparing a module for certification
@@ -25,6 +27,8 @@ import CertiLeanCertify.Selection
 Parse the options, record how each declaration was compiled and check the dependencies
 that enter the environment where the kernel checks the certificates.
 -/
+
+public meta section
 
 open Lean Elab
 open CertiLean.EndToEnd

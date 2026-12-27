@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Diagnostics
-import CertiLean.Tactic.Certify.Shaped
-import CertiLean.EndToEnd.Closing.Join.Shaped
+
+module
+
+public import CertiLean.EndToEnd.Closing.Join.Shaped
+public import CertiLean.Tactic.Certify.Diagnostics
+public import CertiLean.Tactic.Certify.Shaped
 
 /-!
 # The join route with object `cases` on parameters
@@ -28,6 +31,8 @@ of the generated-main inline header.
   (`Closing.Input.of_joinShapedCheck_of_evaluation_eq`);
 * `claim`: the claim of the route and its proof from that readiness.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.JoinShaped
 

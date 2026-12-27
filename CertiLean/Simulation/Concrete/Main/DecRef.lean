@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Main.Init
-import CertiLean.Simulation.Concrete.Layers.RefCount
-import CertiLean.Runtime.Concrete.CtorData
+module
+
+public import CertiLean.Runtime.Concrete.CtorData
+public import CertiLean.Simulation.Concrete.Layers.RefCount
+public import CertiLean.Simulation.Concrete.Main.Init
 
 /-!
 # `lean_dec_ref` as an external runtime call of the module initializer
@@ -51,6 +53,8 @@ decrement of one imported initializer group:
   groups of a module initializer from the memory after its flag write, in
   the concrete LP64 model.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.DecRefRuntimeLayer
 

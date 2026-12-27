@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.Verdict.Steps
-import CertiLean.Tactic.Certify.Contract.Cells
-import CertiLean.Tactic.Certify.NestedCells
-import CertiLean.Tactic.Certify.CasesInitial
-import CertiLean.Tactic.Certify.Ground
+module
+
+public import CertiLean.Tactic.Certify.CasesInitial
+public import CertiLean.Tactic.Certify.Contract.Cells
+public import CertiLean.Tactic.Certify.Ground
+public import CertiLean.Tactic.Certify.NestedCells
+public import CertiLean.Tactic.Certify.Verdict.State
+public import CertiLean.Tactic.Certify.Verdict.Steps
 
 /-!
 # The body certificate of the callee and line routes
@@ -18,6 +20,8 @@ import CertiLean.Tactic.Certify.Ground
 once, contract or array route, and adds `f.certified.body_ready` with the holes and the residual. The claim
 over it is `bodyClaim` (`Verdict.BodyClaim`). It is meta code and states no theorem itself.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify.Verdict
 

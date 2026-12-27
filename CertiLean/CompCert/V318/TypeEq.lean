@@ -5,9 +5,8 @@ Authors: Robert Joseph George
 -/
 
 module
-public import CertiLean.CompCert.V318.Clight
 
-@[expose] public section
+public import CertiLean.CompCert.V318.Clight
 
 /-!
 # A boolean equality of Clight types
@@ -16,6 +15,8 @@ public import CertiLean.CompCert.V318.Clight
 it decides equality. The lowering compares declared locals with it, and linking (`Concrete/Link.lean`) the types of
 externals and globals.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Claim
 

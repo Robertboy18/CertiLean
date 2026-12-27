@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.FilledCells
-import CertiLean.Tactic.Certify.Route.Closures
+
+module
+
+public import CertiLean.EndToEnd.Closing.FilledCells
+public import CertiLean.Tactic.Certify.Route.Closures
 
 /-!
 # The claims of modules with closures at a memory with its once cells filled
@@ -25,6 +28,8 @@ at every code map, and the function starts there at the code maps with the point
 (`FilledCellRuns`), and `FilledCellRuns.evaluated` into the one without a hypothesis on the
 initializers. All results are for every program and module (compiler IR → C refinement).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

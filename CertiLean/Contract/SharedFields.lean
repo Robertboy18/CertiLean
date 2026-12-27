@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Share
-import CertiLean.Contract.TaskPart
-import CertiLean.Simulation.Concrete.Data.ReleaseCascade
-import CertiLean.Source.Forall2
+
+module
+
+public import CertiLean.Contract.Share
+public import CertiLean.Contract.TaskPart
+public import CertiLean.Simulation.Concrete.Data.ReleaseCascade
+public import CertiLean.Source.Forall2
 
 /-!
 # The children that the loop of `lean_mark_mt` reads
@@ -19,6 +22,8 @@ numbers, strings, scalar arrays and plain external objects from `MpzHeaders` and
 words of the arrays, thunks and references from `ContainersHeld`. A release reads the same facts.
 `TasksHeld` adds the two kinds that no release of the source model frees: finished tasks and promises.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

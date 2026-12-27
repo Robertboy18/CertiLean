@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Covered.JoinsWrapper
+module
+
+public import CertiLean.EndToEnd.Closing.Covered.JoinsWrapper
 
 /-!
 # The covered joins wrapper with erased arguments at void parameters
@@ -26,6 +28,8 @@ wrapper may also pass its borrowed parameters on: every local of a state at `Joi
 constructor value, so the heap value of a local argument is allocated whether it is owned or not.
 Every theorem holds for all programs.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

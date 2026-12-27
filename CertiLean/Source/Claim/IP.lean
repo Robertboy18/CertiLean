@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import Std.Net.Addr
-import CertiLean.Source.Claim.ArrayCall
+
+module
+
+public import CertiLean.Source.Claim.ArrayCall
+public import Std.Net.Addr
 
 /-!
 # Network address values in the Lean runtime
@@ -12,6 +15,8 @@ underlying object array, with four tagged octets or eight tagged segments.
 The libuv wrappers exchange octets in network order. Their parsers and
 printers remain external operations.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Model
 

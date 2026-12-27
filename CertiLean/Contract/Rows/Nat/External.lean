@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.External
-import CertiLean.Simulation.Concrete.Call.NatCalls
-import CertiLean.Contract.Nat.Call
-import CertiLean.Contract.Rows.Nat.ArithRun
+module
+
+public import CertiLean.Contract.Nat.Call
+public import CertiLean.Contract.Rows.Nat.ArithRun
+public import CertiLean.Simulation.Concrete.Call.External
+public import CertiLean.Simulation.Concrete.Call.NatCalls
 
 /-!
 # The external calls of the exported `Nat` runtime functions, under their contracts
@@ -44,6 +46,8 @@ entries `Contract.NatCall.family.entry op` of one family over the table `Source.
   calls over the primitives with the `Nat` calls. At `CallInvariant.mpzTied` this is the
   refinement under the MPZ tie.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header.NatExternal
 

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Byte.Array
-import CertiLean.Contract.Exact.Scalar
-import CertiLean.Tactic.Certify.Scalar.ArrayCall
+
+module
+
+public import CertiLean.Contract.Byte.Array
+public import CertiLean.Contract.Exact.Scalar
+public import CertiLean.Tactic.Certify.Scalar.ArrayCall
 
 /-!
 # Byte array reads and reference-count changes
@@ -36,6 +39,8 @@ For every program, every runtime that includes the contracts and every byte arra
 tied by `PayloadTie ByteArrayHeld`. A read out of bounds of `lean_byte_array_fget` is outside its
 contract, so it is outside these theorems.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ByteArrayCall
 

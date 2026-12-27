@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
 
 /-!
 # Counted calls from caller worlds with placed statics
@@ -34,6 +37,8 @@ the counted call under such a premise on the caller world:
   global of the table is a local of the function. `LocalsRunReady.countedClightCallReturn` is the
   case of the empty table without that premise.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

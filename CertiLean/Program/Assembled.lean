@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.Assemble
+module
+
+public import CertiLean.Program.Assemble
 
 /-!
 # The assembled program as a value
@@ -20,6 +22,8 @@ into the prelude part (helpers and header, fixed by the configuration) and the
 part owned by the lowered unit. Both drop the lowered external declarations that the header
 repeats (`withoutRepeatedDeclarations`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Program
 

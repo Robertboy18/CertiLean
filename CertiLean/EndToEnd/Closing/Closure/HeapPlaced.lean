@@ -3,13 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.OwnedCallsAt
-import CertiLean.EndToEnd.Closing.Counted.Initial
-import CertiLean.Simulation.Concrete.Closure.Counts
-import CertiLean.Simulation.Concrete.Closure.Initialization
-import CertiLean.Simulation.Concrete.Closure.Return
-import CertiLean.Simulation.Concrete.Ctor.StoreFields
-import CertiLean.Simulation.Concrete.Heap.ScalarFieldStore
+
+module
+
+public import CertiLean.EndToEnd.Closing.Closure.OwnedCallsAt
+public import CertiLean.EndToEnd.Closing.Counted.Initial
+public import CertiLean.Simulation.Concrete.Closure.Counts
+public import CertiLean.Simulation.Concrete.Closure.Initialization
+public import CertiLean.Simulation.Concrete.Closure.Return
+public import CertiLean.Simulation.Concrete.Ctor.StoreFields
+public import CertiLean.Simulation.Concrete.Heap.ScalarFieldStore
 
 /-!
 # The caller conditions of the closure claims at memories with placed closures
@@ -62,6 +65,8 @@ conditions, and a certified closure call runs from it. Memories reached through 
 (calls of functions with no closure claim, other heap updates) are not covered here, so the closure
 claims keep `CountsReady` and `EmbeddedClosureHeapRelation` as premises at the memory of a caller.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

@@ -5,12 +5,12 @@ Authors: Robert Joseph George
 -/
 
 module
-public import Lean.Elab.Command
-public import CertiLean.Base.Attributes
+
 public meta import CertiLean.Base.Attributes
 public meta import Lean.Elab.Command
 
-@[expose] public meta section
+public import CertiLean.Base.Attributes
+public import Lean.Elab.Command
 
 /-!
 # Constants that stop kernel evaluation
@@ -43,6 +43,8 @@ reports nothing reduces unless it runs out of time.
 `e`. `#assert_kernel_reducible c₁, …, cₙ` fails when a blocker reachable from
 one of the `cᵢ` is not tagged `@[kernel_exempt "reason"]`.
 -/
+
+@[expose] public meta section
 
 namespace CertiLean.Tactic.KernelBlockers
 

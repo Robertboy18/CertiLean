@@ -3,10 +3,15 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.Covered.Check
-import CertiLean.Simulation.Concrete.Body.Validate
-import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
-import CertiLean.Simulation.Concrete.Heap.StaticsCall
+
+module
+
+public import CertiLean.Simulation.Concrete.Body.Covered.Check
+public import CertiLean.Simulation.Concrete.Body.Validate
+public import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
+public import CertiLean.Simulation.Concrete.Heap.StaticsCall
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The checked counted route on owned locals
@@ -68,6 +73,8 @@ applications in the body,
 `lean_dec` (`dec x 1 true false none`) without the external decrement header, scalar
 constructors, boxes and branches with join points.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

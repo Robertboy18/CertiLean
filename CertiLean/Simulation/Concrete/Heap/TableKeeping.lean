@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.DeleteGuard
-import CertiLean.Source.Claim.TableHeap
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.DeleteGuard
+public import CertiLean.Source.Claim.TableHeap
 
 /-!
 # The calls of the tables keep counted objects and constructors in place
@@ -28,6 +31,8 @@ keeps all these facts.
 
 All results hold for all states and primitives.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

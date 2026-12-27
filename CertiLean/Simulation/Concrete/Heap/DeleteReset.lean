@@ -4,11 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.IsSharedLet
-import CertiLean.Simulation.Concrete.Data.ScalarProjLet
-import CertiLean.Simulation.Concrete.Heap.Delete
-import CertiLean.Simulation.Concrete.SelfTail.Bind
-import CertiLean.Source.Ownership.ReuseArms
+module
+
+public import CertiLean.Simulation.Concrete.Data.IsSharedLet
+public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+public import CertiLean.Simulation.Concrete.Heap.Delete
+public import CertiLean.Simulation.Concrete.SelfTail.Bind
+public import CertiLean.Source.Ownership.ReuseArms
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The deletion fact at the entry of a `resetjp`
@@ -88,6 +92,8 @@ exclusive object, `f = 0`) or to `◾` (a shared one, `f = 1`).
 The results hold for every program whose join point `resetSwitchOf?` reads, for every `del` from
 states related by `RelOutside`, and for every jump and join point.
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

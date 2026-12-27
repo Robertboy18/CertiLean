@@ -4,12 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ParameterEntry
-import CertiLeanExamples.FieldOf.Certificate
-import CertiLean.Simulation.Concrete.Body.Callee
-import CertiLean.EndToEnd.Body.Search
-import CertiLean.Tactic.CodeReady
-import CertiLean.EndToEnd.Closing.CalleeParameters
+module
+
+import all CertiLeanExamples.FieldOf.Certificate
+public import CertiLean.EndToEnd.ParameterEntry
+public import CertiLeanExamples.FieldOf.Certificate
+public import CertiLean.Simulation.Concrete.Body.Callee
+public import CertiLean.EndToEnd.Body.Search
+public import CertiLean.Tactic.CodeReady
+public import CertiLean.EndToEnd.Closing.CalleeParameters
 
 /-!
 # `field` as a framed callee
@@ -41,6 +44,8 @@ concrete unboxes: the object projection `oproj[0]` (`lean_ctor_get`, kept in `ch
 contains it: its generated callee with that certificate (`ModuleCallee.ofReady`), so that
 `bodiesRefine_of_moduleCallees` refines the body of `field`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.FieldOf
 

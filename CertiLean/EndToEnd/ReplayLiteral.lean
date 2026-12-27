@@ -4,17 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ReplayArray
-import CertiLean.EndToEnd.ReplayNat
-import CertiLean.EndToEnd.ReplayName
-import CertiLean.Contract.CstrToNat
-import CertiLean.Contract.Platform
-import CertiLean.Contract.String.DecEq
-import CertiLean.Contract.String.Byte
-import CertiLean.Contract.String.Memcmp
-import CertiLean.Contract.String.Append
-import CertiLean.Contract.String.Push
-import CertiLean.Contract.String.ByteSize
+module
+
+public import CertiLean.Contract.CstrToNat
+public import CertiLean.Contract.Platform
+public import CertiLean.Contract.String.Append
+public import CertiLean.Contract.String.Byte
+public import CertiLean.Contract.String.ByteSize
+public import CertiLean.Contract.String.DecEq
+public import CertiLean.Contract.String.Memcmp
+public import CertiLean.Contract.String.Push
+public import CertiLean.EndToEnd.ReplayArray
+public import CertiLean.EndToEnd.ReplayName
+public import CertiLean.EndToEnd.ReplayNat
+
+import all CertiLean.EndToEnd.ReplayArray
+import all CertiLean.EndToEnd.ReplayArrayList
+import all CertiLean.EndToEnd.ReplayNat
 
 /-!
 # Literal operations for closed replay
@@ -23,6 +29,8 @@ Keep the dispatcher for calls it implements. A literal operation specifies a fun
 memory transition and provides a partial checker for it. Decimal numerals and numeric
 runtime operations use the same allocator as word literals.
 -/
+
+public section
 
 namespace CertiLean.EndToEnd.Replay
 
@@ -619,11 +627,12 @@ private def nonNumericOperation (ef : Clight.ExternalFunction) : Option Operatio
     (Source.Model.PlatformFlag.all.find? fun q => decide (ef = (Flag.entry q).external)).map
       platformFlag
 
-private def operation (ef : Clight.ExternalFunction) : Option Operation :=
+/-- Select a replay operation, giving nonnumeric signatures priority. -/
+def operation (ef : Clight.ExternalFunction) : Option Operation :=
   nonNumericOperation ef <|> numericOperation ef
 
 /-- The dispatcher with the literal models at their declared Clight signatures. -/
-def literalRuntime (p : CheckedProgram) : Runtime.Interface where
+@[expose] def literalRuntime (p : CheckedProgram) : Runtime.Interface where
   Trace := Unit
   emptyTrace := ()
   externalCall ef vs m t v m' := match operation ef with

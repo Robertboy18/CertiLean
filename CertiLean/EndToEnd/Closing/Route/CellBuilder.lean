@@ -1,4 +1,6 @@
-import CertiLean.EndToEnd.Closing.Route.RunCells
+module
+
+public import CertiLean.EndToEnd.Closing.Route.RunCells
 
 /-! # Initializers that build closures
 
@@ -6,6 +8,8 @@ Each initializer runs at the arities recorded for its own partial applications (
 published, the replay checks that the objects of the static heap are persistent and that every closure which the
 publication can reach has a number of fixed arguments that fits in its field in C (`widths`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.CellBuilder
 
@@ -66,16 +70,83 @@ theorem marksOfWidths {need : RouteConfig} {s : State} {start fuel : Nat} {v : V
 
 variable {σ : Type} [Stored σ]
 
+/-- The normal persistence check on the original static addresses. -/
+def oldObjects (s : State) (start : Nat) : Bool :=
+  (List.range start).all fun a => CellReplay.persistent s (.heap a)
+
+/-- Check one changed location, rejecting both deletion and a live reference count. -/
+def retained (o : Option HeapObject) : Bool :=
+  o.any fun obj => CellReplay.uncounted obj.header.references
+
+/-- Use the same base check at every step so the kernel can reuse its reduction.
+Check changed entries in the tree. An absent or counted base entry may have been
+repaired, so retain the full scan in that case. -/
+noncomputable def keeps (s : CellReplay.Cached) (start : Nat) : Bool :=
+  s.rec fun _ base tree _ =>
+    if (List.range start).all (fun a => retained (base a)) then
+      tree.allBelow retained start
+    else oldObjects s.view start
+
+/-- The tree check preserves the full scan, including missing entries and deletions. -/
+theorem keeps_eq (s : CellReplay.Cached) (start : Nat) :
+    keeps s start = (List.range start).all (fun a => CellReplay.persistent s.view (.heap a)) := by
+  have unfoldKeeps : keeps s start = if (List.range start).all
+      (fun a => retained (s.base a)) then s.tree.allBelow retained start
+    else oldObjects s.view start := by
+    cases s
+    rfl
+  rw [unfoldKeeps]
+  split
+  · rename_i frozen
+    rw [Bool.eq_iff_iff, CellReplay.Tree.allBelow_iff, List.all_eq_true]
+    constructor
+    · intro checked a mem
+      have base := List.all_eq_true.mp frozen a mem
+      have entry := checked a (List.mem_range.mp mem)
+      change retained (s.look a) = true
+      unfold CellReplay.Cached.look
+      cases h : s.tree.find a <;> rw [h] at entry
+      · exact base
+      · exact entry
+    · intro checked a lt
+      have heap := checked a (List.mem_range.mpr lt)
+      change retained (s.look a) = true at heap
+      unfold CellReplay.Cached.look at heap
+      cases h : s.tree.find a
+      · rfl
+      · rw [h] at heap
+        exact heap
+  · rfl
+
 /-- Each primitive evaluator uses the same recorded arities, local calls
 and checks of heap persistence and closure widths before publication. -/
-def replayUsing (leaf : Bool → (Name → Option Value) → CellReplay.Handler σ)
+def withPrefix (check : σ → Nat → Bool)
+    (leaf : Bool → (Name → Option Value) → CellReplay.Handler σ)
     (start fuel : Nat) (arities : CellUnit → GlobalInfo) : CellReplay.Evaluator σ :=
   fun u stored state => do
     let (last, v) ← CellReplay.bodyAt u (arities u) stored
       (CellReplay.invokeUsing u (arities u) stored (leaf u.externs.on stored)
         (max fuel u.calls.length)) state u.code
-    if (List.range start).all (fun a => CellReplay.persistent (view last) (.heap a)) &&
-        widths (view last).heap fuel v then some (last, v) else none
+    if check last start && widths (view last).heap fuel v then some (last, v) else none
+
+/-- Replay with the ordinary check on a represented state. -/
+def replayUsing (leaf : Bool → (Name → Option Value) → CellReplay.Handler σ)
+    (start fuel : Nat) (arities : CellUnit → GlobalInfo) : CellReplay.Evaluator σ :=
+  withPrefix (fun s => oldObjects (view s)) leaf start fuel arities
+
+/-- Reuse the same heap prefix check across the cached steps of a replay. -/
+noncomputable def cachedUsing
+    (leaf : Bool → (Name → Option Value) → CellReplay.Handler CellReplay.Cached)
+    (start fuel : Nat) (arities : CellUnit → GlobalInfo) : CellReplay.Evaluator CellReplay.Cached :=
+  withPrefix keeps leaf start fuel arities
+
+/-- Cached and ordinary evaluators agree on all states and source programs. -/
+theorem cachedUsing_eq (leaf : Bool → (Name → Option Value) → CellReplay.Handler CellReplay.Cached)
+    (start fuel : Nat) (arities : CellUnit → GlobalInfo) :
+    cachedUsing leaf start fuel arities = replayUsing leaf start fuel arities := by
+  have same : keeps = fun s => oldObjects (view s) := funext fun s => funext (keeps_eq s)
+  rw [cachedUsing, same]
+  rfl
 
 /-- Replay an initializer at its own arities, with a check of its heap before the publication. -/
 def replay (start fuel : Nat) (arities : CellUnit → GlobalInfo) : CellReplay.Evaluator σ :=

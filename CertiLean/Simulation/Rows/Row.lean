@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Dispatcher
+module
+
+public import CertiLean.Simulation.Dispatcher
 
 /-!
 # Header rows
@@ -34,6 +36,8 @@ takes as stated is the platform premise `System.Platform.numBits = 64` (`isPlatf
 the kernel does not decide: a row under it (`lean_uint64_to_usize`, some `USize` rows, most rows at
 `ISize`) is a row of 64-bit targets only, and its source row has no result elsewhere.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Header
 

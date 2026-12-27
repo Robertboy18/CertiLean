@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLean.Tactic.Run
 
 /-!
 # Tests for `certilean`
@@ -146,6 +147,27 @@ def tagOf (b : Bool) : UInt8 := if b then 7 else 9
 /-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean tagOf
+
+open CertiLean.EndToEnd in
+/-- A fixed call can select a conjunct of the generated certificate. -/
+example : Returns tagOf.certified.program tagOf.certified.function [.uint8 1] (.uint8 7) := by
+  certified_run
+
+open CertiLean.EndToEnd in
+/-- The certificate at every runtime can be used at any call continuation. -/
+example (runtime : CertiLean.CompCert.V318.Concrete.Runtime.Interface) (x : UInt32) :
+    ReturnsAtCalls identity.certified.program runtime identity.certified.function
+      [.uint32 x] (.uint32 x) := by
+  certified_run
+
+open CertiLean.EndToEnd in
+/-- Swapping the output values cannot close the goal. -/
+example : True := by
+  fail_if_success
+    have : Returns tagOf.certified.program tagOf.certified.function [.uint8 1] (.uint8 9) := by
+      certified_run
+      done
+  trivial
 
 /-- The call of `tagOf`'s Clight function on the byte `0` of `false` returns `9`, and on the
 byte `1` of `true` returns `7`: a conjunct of `tagOf.certified.returns` for each arm. -/

@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Data.ReleaseKnown
-import CertiLean.Simulation.Concrete.Heap.Counted.Set
-import CertiLean.Simulation.Concrete.Jump.Frontier
+
+module
+
+public import CertiLean.Simulation.Concrete.Data.ReleaseKnown
+public import CertiLean.Simulation.Concrete.Heap.Counted.Set
+public import CertiLean.Simulation.Concrete.Jump.Frontier
 
 /-!
 # The laws of a tie at a new object of the heap
@@ -28,6 +31,8 @@ to an address of the heap.
 
 All results hold for every world, memory and tie.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Number
-import CertiLean.Contract.Of.Nat
+module
+
+public import CertiLean.Contract.Number
+public import CertiLean.Contract.Of.Nat
+
+import all CertiLean.Contract.Number
 
 /-!
 # The contracts of the conversions between big numbers and words
@@ -24,6 +28,8 @@ runtime:
 
 `entries` has the contracts of `bigIntTo` and `bigUInt64`, which the initializers of constants use.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord
 

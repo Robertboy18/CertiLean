@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Program.InitMem.Lowering
+module
+
+public import CertiLean.Program.InitMem.Lowering
 
 /-!
 # Initial memory of the generated program
@@ -25,6 +27,8 @@ lowered sections are ready under the static initializer law, which the LP64 cont
 `Program.InitMem.Preserved` (a writable `_Bool` global initialized to `0` stays `0` in every
 memory that preserves the initialized blocks, and those blocks survive below every local frame).
 -/
+
+@[expose] public section
 
 /-!
 ## Initial memory for an exact assembled generated-C program

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.Kernel
-import CertiLean.Runtime.Lowering.LP64
-import CertiLean.Runtime.Lowering.NameDigits
+module
+
+public import CertiLean.Base.Kernel.Evaluation
+public import CertiLean.Runtime.Lowering.LP64
+public import CertiLean.Runtime.Lowering.NameDigits
 
 /-!
 # Quoting Clight identifiers by their source names
@@ -37,6 +39,8 @@ A check that compares the names of a program with each other needs their digits.
 `numbersProof` gives the numbers of a list of names. Both compute them from the
 codes of the characters (`Runtime.Lowering.NameDigits`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Quote
 
@@ -108,7 +112,7 @@ private def trueRefl : Expr :=
 
 /-- The identifier of the source name `name` by its digits, `.bit0 (.ofDigits count number)`, and a proof that
 `LP64ClightContext.sourceIdentifier name` is it (`LP64ClightContext.sourceIdentifier_eq_ofDigits`). -/
-def identifierDigits (name : String) : Expr × Expr :=
+@[no_expose] def identifierDigits (name : String) : Expr × Expr :=
   let number := (LP64ClightContext.sourceIdentifier name).toNat / 2
   let count := literal number.log2
   let number := literal number
@@ -119,7 +123,7 @@ def identifierDigits (name : String) : Expr × Expr :=
 `keys.map Clight.Positive.number = numbers`, with each source name in the form of `quoteSourceIdentifiers`. The number
 of a source name comes from the codes of its characters (`LP64ClightContext.number_sourceIdentifier`), the number of
 any other identifier from its digits. -/
-def numbersProof [ToExpr Clight.Positive] (keys : List Clight.Positive) : Expr × Expr :=
+@[no_expose] def numbersProof [ToExpr Clight.Positive] (keys : List Clight.Positive) : Expr × Expr :=
   let identifier := Lean.mkConst ``Clight.Positive
   let number := Lean.mkConst ``Nat
   let nil (type : Expr) := mkApp (Lean.mkConst ``List.nil [.zero]) type

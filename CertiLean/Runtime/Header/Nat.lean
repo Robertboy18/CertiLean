@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Box
+module
+
+public import CertiLean.Runtime.Header.Box
 
 /-!
 # Pinned Clight shape of inline natural-literal helpers
@@ -23,6 +25,8 @@ The 32-bit maximum expression follows the same C definition
 `SIZE_MAX >> 1`; the CompCert composition selects the pinned LP64
 branch.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.LiteralInlineClight
 

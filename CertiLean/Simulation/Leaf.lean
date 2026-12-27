@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Relation
-import CertiLean.Simulation.Block.Call
+module
+
+public import CertiLean.Simulation.Block.Call
+public import CertiLean.Simulation.Relation
 
 /-!
 # Terminal edges
@@ -14,6 +16,9 @@ The `return` and `unreachable` edges: their recursive execution leaves, the
 generated-body certificates of the two terminals, and the static execution facts of
 the call to `lean_internal_panic_unreachable`.
 -/
+
+@[expose] public section
+
 /-!
 ## Terminal generated-body providers
 
@@ -389,7 +394,7 @@ private theorem returnExecution_not_unreachable
   cases execution
 
 /-- Lift concrete return resources to the universal body-provider interface. -/
-def ReturnResourceProvider.toUniversalBodyProvider
+@[no_expose] def ReturnResourceProvider.toUniversalBodyProvider
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :
@@ -705,7 +710,7 @@ private theorem unreachableExecution_not_returned
 Lift concrete unreachable resources to the universal body-provider
 interface.
 -/
-def UnreachableResourceProvider.toUniversalBodyProvider
+@[no_expose] def UnreachableResourceProvider.toUniversalBodyProvider
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :

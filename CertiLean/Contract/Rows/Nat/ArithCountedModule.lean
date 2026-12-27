@@ -3,9 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.Module
-import CertiLean.Contract.Rows.Nat.ArithCounted
-import CertiLean.Contract.Rows.Nat.ArithModule
+
+module
+
+public import CertiLean.Contract.Counted.Module
+public import CertiLean.Contract.Rows.Nat.ArithCounted
+public import CertiLean.Contract.Rows.Nat.ArithModule
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract module route with count steps and the Nat arithmetic of `lean.h`
@@ -32,6 +39,8 @@ This file joins them, for every module and every selection of kinds:
 
 It holds for every program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

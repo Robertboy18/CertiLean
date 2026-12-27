@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.Tables
-import CertiLean.Simulation.Concrete.HeapImage
+
+module
+
+public import CertiLean.Simulation.Concrete.HeapImage
+public import CertiLean.Tactic.Certify.Route.Tables
 
 /-!
 # Memories in which the tie of a counted body holds
@@ -36,6 +39,8 @@ For the tie of a counted body, at every `need`, code map and framed ghost:
 
 `RouteTie.exists_every_kind` exhibits seven objects with all switches except `floats` and `byteWrites` enabled.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

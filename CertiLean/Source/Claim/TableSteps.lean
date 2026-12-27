@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.RuntimeTable
+
+module
+
+public import CertiLean.Source.Claim.RuntimeTable
 
 /-!
 # Determinism of scalar array and number calls
@@ -9,6 +12,8 @@ import CertiLean.Source.Claim.RuntimeTable
 A source argument list and heap fix the edit, destination and copied bytes.
 The choice between an in-place write and allocation is forced by the count and capacity.
 -/
+
+@[expose] public section
 
 open CertiLean.Runtime
 

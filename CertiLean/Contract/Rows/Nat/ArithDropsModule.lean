@@ -3,9 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Counted.DropsModule
-import CertiLean.Contract.Rows.Int.OfNatCounted
-import CertiLean.Contract.Rows.Nat.ArithCountedModule
+
+module
+
+public import CertiLean.Contract.Counted.DropsModule
+public import CertiLean.Contract.Rows.Int.OfNatCounted
+public import CertiLean.Contract.Rows.Nat.ArithCountedModule
+
+import all CertiLean.Source.Extern
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-!
 # The contract module route with checked drops and the Nat arithmetic of `lean.h`
@@ -31,6 +38,8 @@ arguments under the closed calls of the module, the counts and the contracts, th
 `Contract.NatArith.family` (and `lean_nat_to_int` when selected) included. It holds for every
 program.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

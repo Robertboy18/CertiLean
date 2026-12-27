@@ -4,11 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.Backed
-import CertiLean.Source.Ownership.Closure
-import CertiLean.Source.Ownership.Decrement
-import CertiLean.Source.Ownership.ReuseBody
-import CertiLean.Simulation.Concrete.Heap.Covered.Locals
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.Locals
+public import CertiLean.Source.Ownership.Backed
+public import CertiLean.Source.Ownership.Closure
+public import CertiLean.Source.Ownership.Decrement
+public import CertiLean.Source.Ownership.ReuseBody
+
+import all CertiLean.Runtime.Box
+import all Init.Meta.Defs
+import all Init.Prelude
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # The lift of a run of a checked body that ends in `dec`s
@@ -69,6 +76,8 @@ The premise on the kinds excludes a `dec` of a scalar, a persistent value or a r
 value the checker does not count as a token; the premise that the values are objects is the one
 of `Entry.lift_finalTagged`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Source.Ownership.Invariant
 

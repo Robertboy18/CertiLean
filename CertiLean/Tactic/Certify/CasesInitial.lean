@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.Once.ObjectCases
-import CertiLean.Tactic.Certify.Once.InitObjectNested
+module
+
+public import CertiLean.EndToEnd.Closing.Once.ObjectCases
+public import CertiLean.Tactic.Certify.Once.InitObjectNested
 
 /-!
 # Once reads in the arms of byte `cases`, in certify
@@ -38,6 +40,8 @@ proof, while all occurrences of a cell share the proof of its initializer.
 These hold for every C definition that the call route and the body validation take; the pinned
 test is an example.
 -/
+
+public meta section
 
 namespace CertiLean.Tactic.Certify
 

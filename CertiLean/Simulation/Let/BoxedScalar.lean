@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Let.Erased
+module
+
+public import CertiLean.Simulation.Let.Erased
 
 /-!
 # Source-stage lowering of boxed-scalar lets
@@ -15,6 +17,8 @@ emits `lean_box(index)`, where `index` is `0` for `◾` and the constructor inde
 emitted assignment and its checked lowering before CompCert's `SimplLocals` pass, for every
 index.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Clight1
 

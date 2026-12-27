@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Init.Run
-import CertiLean.Simulation.Init.Sequence
+
+module
+
+public import CertiLean.Simulation.Init.Run
+public import CertiLean.Simulation.Init.Sequence
 
 /-!
 # The local statements of a module initializer that are direct initializations
@@ -20,6 +23,8 @@ direct initializations `name = initializer();` of a list of statics
 continuation (`InitializationClight.DirectInitializationsRun`), as one statement prefix before the
 terminal return of the initializer.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.SemanticBridge
 

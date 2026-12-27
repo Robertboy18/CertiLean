@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Ownership
-import CertiLean.Simulation.Concrete.Data.Decrement
+module
+
+public import CertiLean.Runtime.Ownership
+public import CertiLean.Simulation.Concrete.Data.Decrement
 
 /-!
 # Releasing the object fields of a freed constructor
@@ -28,6 +30,8 @@ A field whose count reaches zero is pushed onto the worklist by the C loop and f
 parent (last in, first out), while the source release frees it at once, depth first; that
 case is not covered here.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

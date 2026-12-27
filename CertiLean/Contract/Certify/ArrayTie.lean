@@ -4,13 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Call.External
-import CertiLean.Simulation.Concrete.Data.LetCall
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Source.Claim.ArrayRep
-import CertiLean.Simulation.Claim.StringData
-import CertiLean.Contract.Certify.StringCall
-import CertiLean.Contract.Certify.ThunkTie
+module
+
+public import CertiLean.Contract.Certify.StringCall
+public import CertiLean.Contract.Certify.ThunkTie
+public import CertiLean.Simulation.Claim.StringData
+public import CertiLean.Simulation.Concrete.Call.External
+public import CertiLean.Simulation.Concrete.Data.LetCall
+public import CertiLean.Source.Claim.ArrayCall
+public import CertiLean.Source.Claim.ArrayRep
 
 /-!
 # The tie of the array objects of the source heap to memory
@@ -65,6 +67,8 @@ tied by `ArrayTie`, the string statements for every string of the heap tied by
 `StringCall.StringTie`. The call steps of the `Array` externs over these ties are in
 `CertiLean.Tactic.Certify.ArrayCall`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Runtime
 

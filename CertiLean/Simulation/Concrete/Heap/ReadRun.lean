@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Covered.ReadKeeping
+
+module
+
+public import CertiLean.Simulation.Concrete.Heap.Covered.ReadKeeping
 
 /-!
 # Reads of the tables of a unit after covered nodes
@@ -19,6 +22,8 @@ the covered fact together with a kept fact (`CoveredKeeps`), and the reads after
 
 It holds for every program, function, table, body and fact.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

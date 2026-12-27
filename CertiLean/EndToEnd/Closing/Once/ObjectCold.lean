@@ -3,9 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Once.Cold
-import CertiLean.EndToEnd.Closing.Once.Initial
-import CertiLean.Simulation.Concrete.Body.Once.Cells
+
+module
+
+public import CertiLean.EndToEnd.Closing.Once.Cold
+public import CertiLean.EndToEnd.Closing.Once.Initial
+public import CertiLean.Simulation.Concrete.Body.Once.Cells
 
 /-!
 # The object once read of a body from a cold or a warm cell
@@ -51,6 +54,8 @@ initializer and marks its result persistent:
 The source model `Primitives.withOnceCells` reads the cells at a fixed table: the claims are about
 runs that read the cell once, as a body whose rest reads no once cell does.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

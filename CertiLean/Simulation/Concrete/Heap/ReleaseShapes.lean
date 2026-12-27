@@ -4,12 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Contract.Increment
-import CertiLean.Runtime.RefCount.KnownCovers
-import CertiLean.Runtime.RefCount.RunKeeps
-import CertiLean.Simulation.Concrete.Heap.Covered.Locals
-import CertiLean.Simulation.Concrete.Heap.Shape
-import CertiLean.Source.Ownership.Invariant
+module
+
+public import CertiLean.Runtime.RefCount.KnownCovers
+public import CertiLean.Runtime.RefCount.RunKeeps
+public import CertiLean.Simulation.Concrete.Heap.Covered.Locals
+public import CertiLean.Simulation.Concrete.Heap.Shape
+public import CertiLean.Simulation.Contract.Increment
+public import CertiLean.Source.Ownership.Invariant
 
 /-!
 # Shapes after a release
@@ -76,6 +78,8 @@ So a value of an own-cell shape at an address the release leaves keeps its shape
 (`restrictOwnCell`, then `SynchronousRelease.shapesKept`). All statements are for every heap,
 every worklist, every release and every decrement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.Simulation.Concrete.Heap
 

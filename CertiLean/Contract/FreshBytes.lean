@@ -1,9 +1,18 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.CanonicalAnswer
-import CertiLean.Contract.Exact.Counts
-import CertiLean.Source.Claim.FreshBytes
+
+module
+
+public import CertiLean.Contract.CanonicalAnswer
+public import CertiLean.Contract.Exact.Counts
+public import CertiLean.Source.Claim.FreshBytes
+
+import all Init.Data.Repr
+import all Init.Data.ToString.Basic
+import all Init.Data.UInt.BasicAux
+import all Init.Meta.Defs
+import all Init.Prelude
 
 /-! # Runtime calls for fresh strings and UTF-8 byte arrays
 
@@ -11,6 +20,8 @@ A call reads a text from its argument or computes it, and returns one new object
 contract asks for this object in a new block and for no change to an earlier one (`Returned`). It does not say
 which block the object gets or which other blocks the C++ code allocates and frees for the bytes of the text.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.FreshBytes
 

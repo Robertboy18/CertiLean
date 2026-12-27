@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Array.Written
-import CertiLean.Contract.RunsBeside
-import CertiLean.Simulation.Concrete.Layers.RefCountFunctional
+module
+
+public import CertiLean.Contract.Array.Written
+public import CertiLean.Contract.RunsBeside
+public import CertiLean.Simulation.Concrete.Layers.RefCountFunctional
 
 /-!
 # Rules with one outcome: counts and indices
@@ -20,6 +22,8 @@ each. Then a runtime that meets such a contract has every call of its rule (`Con
 * `injective_taggedWord`, `injective_ofNat`: the two words of an index tell the index, below the bound of the small
   numbers. `index_lt`: the index of an element of an array is below it.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

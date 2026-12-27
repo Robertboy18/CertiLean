@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Claim.ObjectCall
+module
+
+public import CertiLean.EndToEnd.Claim.ObjectCall
 
 /-!
 # Lean source → C correctness on arguments read from a heap image, in every runtime interface
@@ -44,6 +46,8 @@ source address `i`), so that the Lean value of each object argument is read back
 
 Each theorem holds for every runtime interface.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

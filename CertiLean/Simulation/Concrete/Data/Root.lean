@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ScalarRecursive
-import CertiLean.Simulation.Concrete.Root
+module
+
+public import CertiLean.Simulation.Concrete.Data.ScalarRecursive
+public import CertiLean.Simulation.Concrete.Root
 
 /-!
 # Generated bodies from a recursive simulation of the root code
@@ -28,6 +30,8 @@ typed source state, a root extension and the source execution, for the
 result relation `ResultRelation`; a `ScalarLocatedRecursive` simulation also
 to the scalar heap relation of the entry memory, for `ScalarResultRelation`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

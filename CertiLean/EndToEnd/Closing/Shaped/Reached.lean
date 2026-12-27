@@ -3,8 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Counted.Reached
-import CertiLean.EndToEnd.Closing.TableTyped
+
+module
+
+public import CertiLean.EndToEnd.Closing.Counted.Reached
+public import CertiLean.EndToEnd.Closing.TableTyped
 
 /-!
 # The shaped counted claims at reached memories
@@ -30,6 +33,8 @@ All of this holds for every program, runtime, projection identifiers, shape, typ
 context, function and body. Memories reached through other emitted code are not covered: from them
 the shaped counted claim, under `CountsReady 0`, is the statement.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

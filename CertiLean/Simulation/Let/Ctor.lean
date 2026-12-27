@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Let.Located
+module
+
+public import CertiLean.Simulation.Let.Located
 
 /-!
 # Reference-constructor setter emission
@@ -12,6 +14,8 @@ import CertiLean.Simulation.Let.Located
 Equations for the direct emission of the setter sequence after a
 reference-constructor allocation.
 -/
+
+@[expose] public section
 
 /-!
 ## Emission of the reference-constructor setter sequence

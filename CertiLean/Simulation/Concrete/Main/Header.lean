@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Main
-import CertiLean.Simulation.Concrete.Main.Ops
+module
+
+public import CertiLean.Runtime.Header.Main
+public import CertiLean.Simulation.Concrete.Main.Ops
 
 /-!
 # Concrete generated-main header
@@ -13,6 +15,8 @@ import CertiLean.Simulation.Concrete.Main.Ops
 The LP64 instance of the generated-main inline header with its layout and scalar
 laws.
 -/
+
+@[expose] public section
 
 /-!
 ## Concrete LP64 generated-main inline header

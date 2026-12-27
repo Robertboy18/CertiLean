@@ -3,17 +3,20 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.LastReference
-import CertiLean.Simulation.RefCount.RunCalls
-import CertiLean.Simulation.Concrete.Data.ReleaseCascade
-import CertiLean.Simulation.Concrete.Heap.Call.Let
-import CertiLean.Simulation.Concrete.Heap.Counted.OnceRead
-import CertiLean.Simulation.Concrete.Heap.Counted.Release
-import CertiLean.Simulation.Concrete.Heap.Counted.Set
-import CertiLean.Simulation.Concrete.Heap.Counted.Steps
-import CertiLean.Simulation.Concrete.Heap.Decrement.Call
-import CertiLean.Simulation.Concrete.Heap.Decrement.Known
-import CertiLean.Simulation.Concrete.Heap.Run
+
+module
+
+public import CertiLean.Runtime.RefCount.LastReference
+public import CertiLean.Simulation.Concrete.Data.ReleaseCascade
+public import CertiLean.Simulation.Concrete.Heap.Call.Let
+public import CertiLean.Simulation.Concrete.Heap.Counted.OnceRead
+public import CertiLean.Simulation.Concrete.Heap.Counted.Release
+public import CertiLean.Simulation.Concrete.Heap.Counted.Set
+public import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Call
+public import CertiLean.Simulation.Concrete.Heap.Decrement.Known
+public import CertiLean.Simulation.Concrete.Heap.Run
+public import CertiLean.Simulation.RefCount.RunCalls
 
 /-!
 # The counted final release of a constructor whose fields may reach count zero
@@ -58,6 +61,8 @@ The runs on owned locals that use these steps are in `Heap/CountedCascade.lean`.
 `RefCountRuntimeLayer.ColdRelease` of the reference-count runtime layer, a model of the loop of
 Lean 4.37 `object.cpp`; the C++ implementation itself is not verified.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

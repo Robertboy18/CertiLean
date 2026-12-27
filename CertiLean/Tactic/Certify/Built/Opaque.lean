@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Built.Objects
+
+module
+
+public import CertiLean.Tactic.Certify.Built.Objects
 
 /-! # Fixed-size caller objects outside the release cascade
 
@@ -9,6 +12,8 @@ Lean 4.37's lean_task_object, lean_promise_object and lean_external_object
 have a header and two, one and two pointer-sized fields respectively.
 Here the caller supplies a snapshot. There is no scheduler or finalizer step.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

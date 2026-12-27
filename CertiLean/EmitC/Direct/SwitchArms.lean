@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Direct.Body
+module
+
+public import CertiLean.EmitC.Direct.Body
+
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Inversion of switch-arm and jump emission
@@ -15,6 +19,8 @@ arm built from the first body, with one proof for constructor and default altern
 A successful jump emission splits into the join point, its arity check, the argument and
 assignment emissions and the final `goto`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Direct
 

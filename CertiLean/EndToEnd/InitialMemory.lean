@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.DefinedHeader
-import CertiLean.Program.InitMem.Clight1
+module
+
+public import CertiLean.EndToEnd.DefinedHeader
+public import CertiLean.Program.InitMem.Clight1
 
 /-!
 # The initial memory of a C file
@@ -16,6 +18,8 @@ of the two headers of `Config.lp64WithFacts` has an initial memory. It is a stat
 initializers of its other definitions are aligned and name its definitions, which a certificate of
 the file cannot know.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd
 

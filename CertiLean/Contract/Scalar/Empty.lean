@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.Scalar.Array
-import CertiLean.Contract.Scalar.Reserve
-import CertiLean.Simulation.Concrete.Data.Release
+
+module
+
+public import CertiLean.Contract.Scalar.Array
+public import CertiLean.Contract.Scalar.Reserve
+public import CertiLean.Simulation.Concrete.Data.Release
 
 /-! # Empty scalar-array calls and their eventual release
 
@@ -12,6 +15,8 @@ The returning branch of `lean_mk_empty_float_array` in Lean 4.37 (lean.h, lines
 The same header proof covers the one-byte instance and counts bytes correctly
 when the release code masks the high bit of the width.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 

@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Concrete.Closure
-import CertiLean.Runtime.Header.CtorLimits
-import CertiLean.Simulation.Concrete.Inline
-import CertiLean.Simulation.Concrete.Laws
+module
+
+public import CertiLean.Runtime.Concrete.Closure
+public import CertiLean.Runtime.Header.CtorLimits
+public import CertiLean.Simulation.Concrete.Inline
+public import CertiLean.Simulation.Concrete.Laws
 
 /-!
 # The runtime constants of the repository agree with `lean.h`
@@ -22,6 +24,8 @@ The proofs are `rfl`, except that the reference-count thresholds go through the 
 `RcModel` evaluations and the structure layouts through the `decide +kernel` theorems of
 `CertiLean.Runtime.Lowering.LP64`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.LeanHeader
 

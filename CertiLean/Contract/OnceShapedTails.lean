@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.WarmShapedTails
-import CertiLean.Simulation.Contract.Knot
-import CertiLean.Source.Closed.Transfer
+module
+
+public import CertiLean.Contract.WarmShapedTails
+public import CertiLean.Simulation.Contract.Knot
+public import CertiLean.Source.Closed.Transfer
 
 /-!
 # The members of a module with self tail calls that call no other member
@@ -28,6 +30,8 @@ claim with its self tail calls:
 
 They hold for every program, every module, every pair of tables and every such `warm`.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

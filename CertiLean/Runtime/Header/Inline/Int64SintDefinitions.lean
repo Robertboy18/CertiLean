@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.IntArithDefinitions
+module
+
+public import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 
 /-!
 # The Clight bodies of `lean_int64_to_int_sint` and `lean_isize_to_int`
@@ -39,6 +41,8 @@ runtime's `lean_big_int64_to_int` (`LEAN_EXPORT`, lean.h:1943). The Clight proof
 `IntArithBig.longToInt_callReturn` covers both branches. The five
 signed conversions share one declaration of `lean_int64_to_int` and its helper.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.IntArithClight
 

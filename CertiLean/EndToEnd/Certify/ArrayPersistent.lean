@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Contract.Certify.ArrayTie
-import CertiLean.Contract.Array.Empty
+module
+
+public import CertiLean.Contract.Array.Empty
+public import CertiLean.Contract.Certify.ArrayTie
 
 /-! # Clearing a reference count in array memory
 
@@ -14,6 +16,8 @@ the count word of an array and pushes its elements (`pushArrayChildren`). Here t
 array block (`ArrayBlock.clearCount`), the push gives its elements (`ArrayBlock.pushChildren`), and
 a fresh empty array of every capacity is marked in one step (`markEmpty`).
 -/
+
+@[expose] public section
 
 namespace CertiLean.Tactic.Certify.ArrayCall
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime

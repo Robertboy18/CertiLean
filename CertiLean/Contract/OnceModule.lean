@@ -3,10 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Contract.Closing
-import CertiLean.Contract.Counted.Module
-import CertiLean.EndToEnd.Closing.Warm.Module
-import CertiLean.Simulation.Concrete.Call.EntriesKnot
+
+module
+
+public import CertiLean.Contract.Closing
+public import CertiLean.Contract.Counted.Module
+public import CertiLean.EndToEnd.Closing.Warm.Module
+public import CertiLean.Simulation.Concrete.Call.EntriesKnot
 
 /-!
 # The contract module route with once reads
@@ -66,6 +69,8 @@ The reads of every member read the ground statics of one table `pointers` and th
 table `cells`. The claim with once reads has no ground static (`pointers = []`), as the contract
 route with once reads of one declaration.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -1,7 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Table.Rules
+
+module
+
+public import CertiLean.Tactic.Certify.Table.Rules
+
+import all CertiLean.Runtime.Box
 
 /-!
 # Boxing a scalar returned by a read
@@ -10,6 +15,8 @@ A wide scalar occupies a fresh constructor with no object fields. It cannot
 be a large integer or a scalar array. In particular, an optional read can
 allocate the box for its payload before allocating the option itself.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EndToEnd.ScalarTable
 

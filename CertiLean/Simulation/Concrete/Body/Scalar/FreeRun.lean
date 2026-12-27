@@ -3,9 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Contract.Increment
-import CertiLean.Simulation.Concrete.Call.HeapBelow
-import CertiLean.Source.Ownership.Typed
+
+module
+
+public import CertiLean.Simulation.Concrete.Call.HeapBelow
+public import CertiLean.Simulation.Contract.Increment
+public import CertiLean.Source.Ownership.Typed
+
+import all Init.Meta.Defs
+import all Init.Prelude
+import all Lean.Compiler.LCNF.Basic
 
 /-!
 # Source runs that allocate no scalar area
@@ -48,6 +55,8 @@ derives that fact from the source run alone, for every program, state and run (n
   in those closed calls. `scalarFreeModule P`: the Boolean check of that premise on the bodies
   (`scalarFreeModule_sound`).
 -/
+
+@[expose] public section
 
 namespace CertiLean
 

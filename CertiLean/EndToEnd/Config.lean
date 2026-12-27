@@ -4,11 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Model
-import CertiLean.EndToEnd.Evaluation.Certificates
-import CertiLean.Runtime.Header.Main
-import CertiLean.Program.Header.OriginalImmediate
-import CertiLean.CompCert.V318.IdentifierNodup
+module
+
+public meta import CertiLean.EndToEnd.Evaluation.Certificates
+public meta import CertiLean.Program.Header.OriginalImmediate
+public meta import CertiLean.Runtime.Header.Clight1
+public meta import CertiLean.Runtime.Header.Main
+
+public import CertiLean.CompCert.V318.Concrete.Model
+public import CertiLean.CompCert.V318.IdentifierNodup
+public import CertiLean.EndToEnd.Evaluation.Certificates
+public import CertiLean.Program.Header.OriginalImmediate
+public import CertiLean.Runtime.Header.Main
 
 /-!
 # The fixed choices of a certified program
@@ -25,6 +32,8 @@ environment of the header. They are proved once, in `Config.lp64Facts` and
 `Config.lp64` or `Config.lp64InlineClosure` (see `EndToEnd.Evaluation`) reuses
 them instead of having the kernel recompute them.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.Program
 

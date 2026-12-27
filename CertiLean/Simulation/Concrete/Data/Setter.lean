@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Setter
-import CertiLean.Simulation.Concrete.Data.GetRc
+module
+
+public import CertiLean.Runtime.Header.Setter
+public import CertiLean.Simulation.Concrete.Data.GetRc
 
 /-!
 # Calls of the constructor setters in the concrete model
@@ -50,6 +52,8 @@ parameters from their blocks, call `lean_ctor_obj_cptr(o)` into `$t`, and store
   `scalarSetCall_steps` and `usizeSetCall_steps` are its instances at the two
   setters.
 -/
+
+@[expose] public section
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
 

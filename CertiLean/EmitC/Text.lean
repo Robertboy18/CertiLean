@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.FunctionDefinition
-import CertiLean.EmitC.Text.Code
+module
+
+public import CertiLean.EmitC.FunctionDefinition
+public import CertiLean.EmitC.Text.Code
+
+import all CertiLean.EmitC.Surface
 
 /-!
 # Rendered text of the function section
@@ -26,6 +30,8 @@ whose parameters collapse to one boxed argument array above the closure argument
 modules and the local declarations, and `emitFunctionSectionFull_text` shows that
 the translation unit from `Direct.emitFunctionSection` renders exactly to that text.
 -/
+
+@[expose] public section
 
 namespace CertiLean.EmitC.ConstructorCorrespondence
 
