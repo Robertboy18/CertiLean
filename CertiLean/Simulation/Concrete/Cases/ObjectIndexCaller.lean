@@ -46,27 +46,33 @@ structure Layout where
   start : Clight.Ident
 
 /-- Reconstruct the complete Clight function, including its call temporary and result local. -/
-def Layout.function (layout : Layout) : Clight.Function :=
+def Layout.forward (layout : Layout) (name : Clight.Ident) (ret : Clight.CType) : Clight.Function :=
   let arg := Clight.Expr.variable layout.argument pointer
-  let dst := Clight.Expr.variable layout.result pointer
-  let callee := Clight.Expr.variable symbol (.function [pointer] pointer Clight.defaultCallingConvention)
+  let dst := Clight.Expr.variable layout.result ret
+  let callee := Clight.Expr.variable name (.function [pointer] ret Clight.defaultCallingConvention)
   let save := Clight.Statement.makeSeq [.call (some layout.temporary) callee [arg],
-    .assign dst (.tempVariable layout.temporary pointer)]
-  { returnType := pointer, callingConvention := Clight.defaultCallingConvention,
+    .assign dst (.tempVariable layout.temporary ret)]
+  { returnType := ret, callingConvention := Clight.defaultCallingConvention,
     parameters := layout.ignored ++ [(layout.argument, pointer)],
-    variables := [(layout.result, pointer)], temporaries := [(layout.temporary, pointer)],
+    variables := [(layout.result, ret)], temporaries := [(layout.temporary, ret)],
     body := .label layout.start (.sequence save (.sequence .skip (.return (some dst)))) }
+
+/-- A boxed constructor index uses the unary object-tag wrapper. -/
+def Layout.function (layout : Layout) := layout.forward symbol pointer
 
 /-- Parameters and variables occupy the local environment; temporaries and labels do not. -/
 def Layout.names (layout : Layout) := layout.ignored.map Prod.fst ++ [layout.argument, layout.result]
 
-private instance (type : Clight.CType) : Decidable (ClightSemantics.ByValueType type) :=
+/-- Test whether the caller may ignore a parameter passed by value. -/
+@[instance_reducible] def byValue (type : Clight.CType) : Decidable (ClightSemantics.ByValueType type) :=
   match type with
   | .int .. => isTrue (.int _ _ _)
   | .long .. => isTrue (.long _ _)
   | .float .. => isTrue (.float _ _)
   | .pointer .. => isTrue (.pointer _ _)
   | .void | .array .. | .function .. | .struct .. | .union .. => isFalse fun absent => nomatch absent
+
+attribute [local instance] byValue
 
 /-- Exact function equality, by-value entry, and local-name conditions for global resolution. -/
 def Layout.Matches (layout : Layout) (fn : Clight.Function) : Prop :=
@@ -109,7 +115,8 @@ structure Bindings (program : CheckedProgram) : Prop where
   member : wrapperEntry ∈ program.input.definitions
   header : ∃ boxIds, ident "lean_box" = boxIds.box ∧ Clight1ObjectTagNatSlice program headerIds boxIds
 
-private theorem lastMember {model : Model} {params : List (Clight.Ident × Clight.CType)}
+/-- Equal argument and parameter counts place the final pointer in the same slot. -/
+theorem lastMember {model : Model} {params : List (Clight.Ident × Clight.CType)}
     {values : List model.Value} (length : params.length = values.length)
     (argument : Clight.Ident) (value : model.Value) :
     ParameterValueMember (model := model) argument pointer value
@@ -132,6 +139,77 @@ def Runs (program : CheckedProgram) (runtime : Concrete.Runtime.Interface) (fn :
       (List.replicate 7 silent ++ (innerTraces ++ List.replicate 6 silent))
       (.returning (.long (taggedWord tag)) continuation.callContinuation final)
 
+/-- Pass the last argument unchanged to a unary internal function and
+return its result through a local. The callee must preserve pre-existing
+blocks. Its result type, casts and symbol resolution are checked separately
+from this common entry and return sequence. -/
+theorem Layout.forwarded {program : CheckedProgram} {rt : Concrete.Runtime.Interface}
+    {layout : Layout} {name : Clight.Ident} {ret : Clight.CType} {callee : Clight.Function}
+    {memory : Memory.State} {target value : Value} {ignored : List Value} {fact : Prop}
+    (distinct : layout.names.Nodup) (unshadowed : name ∉ layout.names)
+    (prefixByValue : ∀ param ∈ layout.ignored, ByValueType param.2)
+    (arity : layout.ignored.length = ignored.length)
+    (nodup : (program.input.definitions.map Prod.fst).Nodup)
+    (member : (name, .function (.internal callee)) ∈ program.input.definitions)
+    (signature : fundefType (.internal callee) =
+      .function [pointer] ret Clight.defaultCallingConvention)
+    (cast : CastedValue (clightModel program rt) pointer target)
+    (scalar : ByValueType ret)
+    (resultCast : CastedValue (clightModel program rt) ret value)
+    (execute : ∀ body, memory.PreservesExistingBlocks body →
+      ∀ locals temps, fact ∧ ∃ final,
+        Nonempty (RuntimeRefinement.InternalCalleeExecution (clightModel program rt)
+          (Laws.Clight1FunctionEntry program rt) callee target value layout.temporary
+          locals temps body final) ∧ body.PreservesExistingBlocks final) :
+    fact ∧ ∃ final, memory.PreservesExistingBlocks final ∧
+      ∃ innerTraces, ∀ continuation,
+        let silent := (clightModel program rt).emptyTrace
+        Steps (clightModel program rt) (Laws.Clight1FunctionEntry program rt)
+          (.calling (.internal (layout.forward name ret)) (ignored ++ [target]) continuation memory)
+          (List.replicate 7 silent ++ (innerTraces ++ List.replicate 6 silent))
+          (.returning value continuation.callContinuation final) := by
+  let fn := layout.forward name ret
+  let args := ignored ++ [target]
+  have names : (fn.parameters ++ fn.variables).map Prod.fst = layout.names := by
+    simp [fn, Layout.forward, Layout.names]
+  obtain ⟨locals, temps, body, entry⟩ := Laws.functionEntry_nonempty program rt fn args memory
+    (names ▸ distinct) (by
+      intro param member
+      change param ∈ layout.ignored ++ [(layout.argument, pointer)] at member
+      rcases List.mem_append.mp member with prefixMember | last
+      · exact prefixByValue param prefixMember
+      · obtain rfl := List.mem_singleton.mp last
+        exact .pointer _ _)
+    (by simp [fn, Layout.forward, args, arity])
+  let byValue := Laws.byValueAssignment program rt
+  have argMember : ParameterValueMember (model := clightModel program rt) layout.argument pointer target
+      fn.parameters args := lastMember (model := clightModel program rt) (params := layout.ignored)
+        (values := ignored) arity layout.argument target
+  obtain ⟨_, lookup, loaded⟩ := entry.parameterDereference (Laws.assignmentSeparation program rt)
+    (Memory.functionEntry_localBlocksInjective program rt entry) argMember
+    (byValue.byValueReadback (.pointer _ _) cast)
+  obtain ⟨_, resultLookup⟩ := entry.localLookup (show (layout.result, ret) ∈ fn.parameters ++ fn.variables
+    from List.mem_append_right _ (List.mem_singleton_self _))
+  let frame := Memory.ActiveLocals.ofEntry entry
+  obtain ⟨proved, returned, ⟨inner⟩, preserved⟩ := execute body frame.preserved locals temps
+  let resolve := (Laws.globalEnvironment program rt body).resolveFunctionMember nodup
+    member locals (entry.localAbsent (names ▸ unshadowed))
+  have resolution := resolve.evaluation temps
+  rw [signature] at resolution
+  obtain ⟨stored, assign, last⟩ := (frame.afterCall preserved).store entry resultLookup scalar value
+  have resultRead := byValue.byValueReadback (type := ret) scalar resultCast assign
+  obtain ⟨final, freed, framePreserved⟩ := last.free entry
+  refine ⟨proved, final, framePreserved, inner.traces, fun continuation => ?_⟩
+  refine .cons (.internalFunction entry) <| .cons .label <| .cons .sequence <| .cons .sequence <|
+    .cons .sequence <| .cons .skipSequence <| .cons (.call (argumentTypes := [pointer]) (resultType := ret)
+      (convention := Clight.defaultCallingConvention) rfl resolution
+      (.cons (.lvalue (.local lookup) loaded) (cast body) .nil) resolve.findFunction signature) ?_
+  refine (inner.execute fn _).trans ?_
+  exact .cons .skipSequence <| .cons (.assign (.local resultLookup)
+    Tactic.ClightSteps.EvalExpr.temp_set_self (resultCast _) assign) <| .cons .skipSequence <|
+    .cons .sequence <| .cons .skipSequence <|
+    .single (.returnSome (.lvalue (.local resultLookup) resultRead) (resultCast _) freed)
+
 /-- Run the caller and preserve every pre-entry block. Only the final argument is read;
 an ignored argument may alias it, and the ignored prefix may be empty. -/
 theorem framed {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
@@ -148,55 +226,20 @@ theorem framed {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
     simpa only [extend_eq_of_includes included] using this runtime
   intro base
   obtain ⟨rfl, distinct, unshadowed, prefixByValue⟩ := matched
-  let rt := extend base
-  let fn := layout.function
-  let args := ignored ++ [target]
-  have names : (fn.parameters ++ fn.variables).map Prod.fst = layout.names := by
-    simp [fn, Layout.function, Layout.names]
-  obtain ⟨locals, temps, body, entry⟩ := Laws.functionEntry_nonempty program rt fn args memory
-    (names ▸ distinct) (by
-      intro param member
-      change param ∈ layout.ignored ++ [(layout.argument, pointer)] at member
-      rcases List.mem_append.mp member with prefixMember | last
-      · exact prefixByValue param prefixMember
-      · obtain rfl := List.mem_singleton.mp last
-        exact .pointer _ _)
-    (by simp [fn, Layout.function, args, arity])
   obtain ⟨discriminant, caseTag⟩ := Source.Model.objectTag?_eq_some.1 read
-  have cast : CastedValue (clightModel program rt) pointer target := by
+  have cast : CastedValue (clightModel program (extend base)) pointer target := by
     cases discriminant <;> cases related.representation <;> exact fun _ => rfl
-  let byValue := Laws.byValueAssignment program rt
-  have argMember : ParameterValueMember (model := clightModel program rt) layout.argument pointer target
-      fn.parameters args := lastMember (model := clightModel program rt) (params := layout.ignored)
-        (values := ignored) arity layout.argument target
-  obtain ⟨_, lookup, loaded⟩ := entry.parameterDereference (Laws.assignmentSeparation program rt)
-    (Memory.functionEntry_localBlocksInjective program rt entry) argMember
-    (byValue.byValueReadback (.pointer _ _) cast)
-  obtain ⟨_, resultLookup⟩ := entry.localLookup (show (layout.result, pointer) ∈ fn.parameters ++ fn.variables
-    from List.mem_append_right _ (List.mem_singleton_self _))
-  let frame := Memory.ActiveLocals.ofEntry entry
-  obtain ⟨_, extension, _, bodyWorld⟩ := world.preserveTarget frame.preserved
   obtain ⟨boxIds, boxName, slice⟩ := bindings.header
-  obtain ⟨resultRelation, returned, ⟨inner⟩, preserved⟩ := exists_clight1ObjectTagNatCallee program base slice
+  refine Layout.forwarded (rt := extend base) (layout := layout) (memory := memory)
+    (value := .long (taggedWord tag)) distinct unshadowed prefixByValue arity
+    slice.objectTag.namesNodup bindings.member rfl cast (.pointer _ _) (fun _ => rfl) ?_
+  intro body preserved locals temps
+  obtain ⟨_, extension, _, bodyWorld⟩ := world.preserveTarget preserved
+  obtain ⟨resultRelation, returned, inner, kept⟩ := exists_clight1ObjectTagNatCallee program base slice
     LP64ClightContext.sourceIdentifier_injective rfl boxName rfl bodyWorld (related.transport extension)
     discriminant caseTag layout.temporary locals temps
   have tagFits : tag < 2 ^ 63 := by cases resultRelation.representation; assumption
-  refine ⟨⟨.tagged tag tagFits, trivial⟩, ?_⟩
-  let resolve := (Laws.globalEnvironment program rt body).resolveFunctionMember slice.objectTag.namesNodup
-    bindings.member locals (entry.localAbsent (names ▸ unshadowed))
-  obtain ⟨stored, assign, last⟩ := (frame.afterCall preserved).store entry resultLookup (.pointer _ _)
-    (.long (taggedWord tag))
-  have resultRead := byValue.byValueReadback (type := pointer) (.pointer _ _) (fun _ => rfl) assign
-  obtain ⟨final, freed, framePreserved⟩ := last.free entry
-  refine ⟨final, framePreserved, inner.traces, fun continuation => ?_⟩
-  refine .cons (.internalFunction entry) <| .cons .label <| .cons .sequence <| .cons .sequence <|
-    .cons .sequence <| .cons .skipSequence <| .cons (.call (argumentTypes := [pointer]) (resultType := pointer)
-      (convention := Clight.defaultCallingConvention) rfl (resolve.evaluation temps)
-      (.cons (.lvalue (.local lookup) loaded) (cast body) .nil) resolve.findFunction rfl) ?_
-  refine (inner.execute fn _).trans ?_
-  exact .cons .skipSequence <| .cons (.assign (.local resultLookup)
-    Tactic.ClightSteps.EvalExpr.temp_set_self rfl assign) <| .cons .skipSequence <|
-    .cons .sequence <| .cons .skipSequence <| .single (.returnSome (.lvalue (.local resultLookup) resultRead) rfl freed)
+  exact ⟨⟨.tagged tag tagFits, trivial⟩, returned, inner, kept⟩
 
 /-- The physical run preserves the heap boundary, source frontier and count headroom.
 The concrete frontier may advance when the caller allocates its locals. -/

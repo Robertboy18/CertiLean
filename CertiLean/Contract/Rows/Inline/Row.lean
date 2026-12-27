@@ -6,13 +6,14 @@ Authors: Robert Joseph George
 
 module
 
-public meta import CertiLean.Contract.Rows.Inline.Claim
+public meta import CertiLean.Contract.Rows.Inline.Literal
 public meta import CertiLean.Contract.Rows.Inline.TieText
 public meta import CertiLean.Simulation.Rows.Row
 public meta import CertiLean.ToClight.Identifier
 public meta import Lean
 
 public import CertiLean.Contract.Rows.Inline.Calls
+public import CertiLean.Contract.Rows.Inline.Literal
 public import CertiLean.Contract.Rows.Inline.TieText
 public import CertiLean.Simulation.Rows.Row
 public import CertiLean.ToClight.Identifier
@@ -120,13 +121,13 @@ def Row.proof (row : Row) : MetaM (Expr × Expr) := do
       return (mkApp proof member, mkApp3 (mkConst ``Refines) step (← headTie tie) code)
     | _ => return (mkApp proof member, type)
 
-/-- The `Refines` of the statement of a row: the statement itself, or its conclusion under the
+/-- The `Refines` or `RefinesLiteral` of the statement of a row: the statement itself, or its conclusion under the
 premise `System.Platform.numBits = 64` of the 64-bit targets (`isPlatformPremise`). -/
 def conclusion? (type : Expr) : Option Expr :=
   match type with
   | .forallE _ premise body _ =>
     if isPlatformPremise premise && !body.hasLooseBVars then conclusion? body else none
-  | _ => if type.isAppOfArity ``Refines 3 then some type else none
+  | _ => if type.isAppOfArity ``Refines 3 || type.isAppOfArity ``RefinesLiteral 3 then some type else none
 
 mutual
 
@@ -283,7 +284,7 @@ def inherited? (f : Name) : MetaM (Option Found) := do
   for row in rowExtension.getState env do
     unless row.symbol == symbol && row.function == standard do continue
     let (proof, type) ← row.proof
-    let #[step, tie, code] := type.getAppArgs | continue
+    let (``Refines, #[step, tie, code]) := type.getAppFnArgs | continue
     unless step.isAppOfArity ``Source.Model.Prim 1 do continue
     let name := toExpr standard
     let same := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Name) name
@@ -306,7 +307,9 @@ def addRow (row : Row) : MetaM Unit := do
     throwError "the source step of {.ofConstName row.claim} is not the one of \
       {.ofConstName row.function}"
   checkSignature row.function code
-  if (tieText? (← getEnv) tie).isNone then
+  -- A literal row has a fixed readback obligation established by global initialization.
+  -- Its second argument is the string itself. Other rows carry a caller invariant.
+  if claim.isAppOfArity ``Refines 3 && (tieText? (← getEnv) tie).isNone then
     throwError "the tie of {.ofConstName row.claim} has a condition that a report cannot name"
   -- Text for the report: the compiled code of `Code.calls` computes it.
   let (externals, unreached) ←

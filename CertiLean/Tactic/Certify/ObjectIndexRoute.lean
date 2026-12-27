@@ -8,7 +8,7 @@ module
 
 public import CertiLean.EndToEnd.Certify.CodeName
 public import CertiLean.EndToEnd.Evaluation.ObjectIndexPrefix
-public import CertiLean.EndToEnd.Evaluation.ObjectIndexTotal
+public import CertiLean.EndToEnd.Evaluation.ObjectTest
 public import CertiLean.Tactic.Certify.HeaderRoute
 
 /-!
@@ -27,6 +27,10 @@ the argument has an object tag, the caller returns that tag, tagged, in the same
 `addObjectTotal`, the total correctness claim `spec.certified.total` at the dispatcher on the represented
 constructors (`ObjectIndex.Prepared.total` with the closed call graph), and otherwise keeps
 `refines` with the reason for the missing total.
+
+`objectTestTotal` shares the constructor proof for Boolean tests of
+the last argument. It can also follow a single field through structure
+wrappers when the compiled code tests the enclosed object directly.
 -/
 
 public meta section
@@ -134,17 +138,115 @@ def objectIndexRoute (spec root : Name) : DecisionM Certified := do
     fragment := "objectIndex", refines, returns? := none, axioms
     kernelHeartbeats := #[("refines", kernel.heartbeats)], costs := #[cost] }
 
+/-- Split on the source constructor. A test on a structure such as a
+tree map can inspect the single field left after proof erasure. Follow
+those projections through nonrecursive wrappers only. Both the tag
+function and the agreement proof use the very same constructors. -/
+private partial def constructorCases (unpack : Bool) (x : Expr) (goal : MVarId)
+    (visit : MVarId → Name → MetaM Unit) : MetaM Unit := goal.withContext do
+  let branches ← goal.cases x.fvarId!
+  for branch in branches do
+    let some ctor := branch.ctorName | throwError "missing constructor"
+    if unpack && branches.size == 1 then
+      let info ← getConstInfoInduct (← getConstInfoCtor ctor).induct
+      if !info.isRec && isStructure (← getEnv) info.name then
+        let fields ← branch.mvarId.withContext do
+          branch.fields.filterM fun field => return !(← isProof field)
+        if let #[field] := fields then
+          constructorCases unpack field branch.mvarId visit
+          continue
+    visit branch.mvarId ctor
+
 /-- Build a discriminant from the inductive declaration's constructor
 ordinals. The kernel checks agreement with the safe definition separately. -/
-private def constructorShape (x : Expr) : MetaM Expr := do
+private def constructorShape (unpack : Bool) (x : Expr) : MetaM Expr := do
   let goal ← mkFreshExprSyntheticOpaqueMVar (mkConst ``ObjectIndexTarget.Discriminant)
-  for branch in ← goal.mvarId!.cases x.fvarId! do
-    let some ctor := branch.ctorName | throwError "missing constructor"
+  constructorCases unpack x goal.mvarId! fun branch ctor => do
     let info ← getConstInfoCtor ctor
     let n := mkRawNatLit info.cidx
     let fits ← mkDecideProof (← mkAppM ``LT.lt #[n, mkConst ``UInt32.size])
-    branch.mvarId.assign (mkApp2 (mkConst ``ObjectIndexTarget.Discriminant.mk) n fits)
+    branch.assign (mkApp2 (mkConst ``ObjectIndexTarget.Discriminant.mk) n fits)
   mkLambdaFVars #[x] (← instantiateMVars goal)
+
+/-- A representation of the input with a proof that it covers every
+source value. Only used for quotients and single-field wrappers of them. -/
+private structure Representatives where
+  type : Expr
+  pack : Expr
+  onto : Expr
+
+/-- Use `Quot.exists_rep` at a quotient. A single-field structure lifts
+the result by composing with its constructor, whose right inverse is the
+field projection. Multiple fields or recursion end the search. -/
+private partial def representatives? (type : Expr) : MetaM (Option Representatives) := do
+  let t ← whnf type
+  let .const name levels := t.getAppFn | return none
+  let args := t.getAppArgs
+  if name == ``Quot then
+    let #[base, rel] := args | return none
+    return some ⟨base, mkApp2 (.const ``Quot.mk levels) base rel,
+      mkApp2 (.const ``Quot.exists_rep levels) base rel⟩
+  unless isStructure (← getEnv) name do return none
+  let ind ← getConstInfoInduct name
+  if ind.isRec || ind.numIndices != 0 then return none
+  let [ctor] := ind.ctors | return none
+  unless (← getConstInfoCtor ctor).numFields == 1 do return none
+  let wrap := mkAppN (.const ctor levels) args
+  let .forallE _ field _ _ ← whnf (← inferType wrap) | return none
+  let some rep ← representatives? field | return none
+  let unwrap := mkLambda `x .default t (.proj name 0 (.bvar 0))
+  let inverse ← withLocalDeclD `x t fun x => do mkLambdaFVars #[x] (← mkEqRefl x)
+  let onto ← mkAppOptM ``Function.RightInverse.surjective
+    #[none, none, some wrap, some unwrap, some inverse]
+  let pack ← mkAppM ``Function.comp #[wrap, rep.pack]
+  let all ← mkAppOptM ``Function.Surjective.comp
+    #[none, none, none, some wrap, some rep.pack, some onto, some rep.onto]
+  return some ⟨rep.type, pack, all⟩
+
+/-- Compare the value of the test with the source by constructor reduction.
+The caller may first map this representative into a quotient. -/
+private def constructorAgreement (x : Expr) (result : Expr) (test? : Option Expr) :
+    MetaM (Expr × Expr) := do
+  let shape ← constructorShape test?.isSome x
+  let tag := mkApp (mkConst ``ObjectIndexTarget.Discriminant.index) (mkApp shape x)
+  let answer := match test? with
+    | none => tag
+    | some test => mkApp2 (mkConst ``TagTest.Test.answer) test tag
+  let goal ← mkFreshExprSyntheticOpaqueMVar (← mkEq answer result)
+  constructorCases test?.isSome x goal.mvarId! fun branch _ => branch.refl
+  return (shape, ← instantiateMVars goal)
+
+/-- Apply the call theorem at the ordinals of the actual source type.
+Each branch must return the source value by reduction. A checked test can
+use an unboxed field, while the boxed index reads the outer object. -/
+private def addConstructorTotal (spec name : Name) (lemma : Expr)
+    (test? : Option Expr) (doc : String) : TermElabM KernelCost := do
+  let info ← getConstInfo spec
+  let fn := mkConst spec (info.levelParams.map Level.param)
+  let proof ← forallTelescope (← inferType fn) fun xs _ => do
+    let some x := xs.back? | throwError "missing input to {spec}"
+    let type ← inferType x
+    let args := xs.pop
+    let f := mkAppN fn args
+    if test?.isSome then
+      if let some rep ← representatives? type then
+        return ← withLocalDeclD `y rep.type fun y => do
+          let (shape, same) ← constructorAgreement y (mkApp f (mkApp rep.pack y)) test?
+          let claims ← mkAppM ``TagTest.covers
+            #[lemma, rep.pack, rep.onto, shape, f, ← mkLambdaFVars #[y] same]
+          mkLambdaFVars args claims
+    let (shape, same) ← constructorAgreement x (mkApp f x) test?
+    if (← getLevel type) == Level.one then
+      let agree ← mkLambdaFVars #[x] same
+      mkLambdaFVars args (mkApp4 lemma type shape f agree)
+    else
+      -- Inputs lives in Type 0. Quantify the source value outside the claim
+      -- and keep every memory, representation and continuation inside it.
+      let unit := mkConst ``Unit
+      let fixed := fun e => mkLambda `u .default unit e
+      mkLambdaFVars xs (mkApp4 lemma unit (fixed (mkApp shape x)) (fixed (mkApp f x)) (fixed same))
+  if proof.hasMVar then throwError "unresolved metavariables in {name}"
+  addTheorem name (← inferType proof) proof doc
 
 /-- Certify the safe index on every represented constructor and every call
 continuation. Parameters, indices and universes stay universally quantified. -/
@@ -154,50 +256,100 @@ def addObjectTotal (spec ns : Name) : TermElabM KernelCost := do
   let name := ns ++ `total
   let lemma ← elabClosed name (← `(($prepared).total ($closure).checks ($closure).matched
     (($prepared).callGraph ($closure).checks (by decide +kernel) (by decide +kernel))))
-  let info ← getConstInfo spec
-  let fn := mkConst spec (info.levelParams.map Level.param)
-  let proof ← forallTelescope (← inferType fn) fun xs _ => do
-    let some x := xs.back? | throwError "missing input to {spec}"
-    let shape ← constructorShape x
-    let goal ← mkFreshExprSyntheticOpaqueMVar (← mkEq
-      (mkApp (mkConst ``ObjectIndexTarget.Discriminant.index) (mkApp shape x)) (mkAppN fn xs))
-    for branch in ← goal.mvarId!.cases x.fvarId! do branch.mvarId.refl
-    let same ← instantiateMVars goal
-    let type ← inferType x
-    if (← getLevel type) == Level.one then
-      let agree ← mkLambdaFVars #[x] same
-      let args := xs.pop
-      mkLambdaFVars args (mkApp4 lemma type shape (mkAppN fn args) agree)
-    else
-      -- Inputs lives in Type 0. Quantify the source value outside the claim
-      -- and keep every memory, representation and continuation inside it.
-      let unit := mkConst ``Unit
-      let fixed := fun e => mkLambda `u .default unit e
-      mkLambdaFVars xs (mkApp4 lemma unit (fixed (mkApp shape x)) (fixed (mkAppN fn xs)) (fixed same))
-  if proof.hasMVar then throwError "unresolved metavariables in {name}"
-  addTheorem name (← inferType proof) proof s!"The compiled constructor index returns the tagged result of {spec}."
+  addConstructorTotal spec name lemma none
+    s!"The compiled constructor index returns the tagged result of {spec}."
 
-/-- Upgrade an imported object-index recording after its refinement has
-passed the kernel. Unsupported call graphs or index eliminators leave
-the independently checked refinement available with the reason for the gap. -/
-def objectIndexTotal (spec : Name) (result : Certified) : DecisionM Certified := do
-  let ns := spec ++ `certified
-  let total := ns ++ `total
+/-- Add a Boolean result for the case split already certified by the
+shaped route. The inferred caller is checked against the whole lowered
+body, its entry in the linked program and the transitive calls. -/
+def addTestTotal (worker? : Option Name) (spec ns : Name) : TermElabM KernelCost := do
+  let name := ns ++ `total
+  let input := mkCIdent (ns ++ `input)
+  let closure := mkCIdent (ns ++ `inline_closure)
+  let target := worker?.elim ns fun n => ns ++ `callee ++ n
+  let fn := mkCIdent (target ++ `function)
+  let caller ← elabClosed name (← `((TagTest.caller? $fn).get (by decide +kernel)))
+  let c ← exprToSyntax caller
+  let same ← `(TagTest.Caller.agrees rfl (by decide +kernel) rfl)
+  let call ← match worker? with
+    | none => `(TagTest.Call.direct $c $same)
+    | some _ => do
+      let entry := mkCIdent (ns ++ `function)
+      let sub := mkCIdent (target ++ `input)
+      `(TagTest.Call.forward ((ObjectIndexTarget.layout? $entry).get (by decide +kernel))
+        $sub $c (by decide +kernel) rfl $same rfl rfl (by decide +kernel))
+  let lemma ← elabClosed name (← `(TagTest.total $input $closure $call
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)))
+  addConstructorTotal spec name lemma (some (mkApp (mkConst ``TagTest.Caller.test) caller))
+    s!"The compiled constructor test returns the Boolean result of {spec}."
+
+/-- Two literal Boolean alternatives on the last object parameter are
+candidates for `TagTest.total`. Reconstruction checks the lowered caller
+and the safe definition independently, including the direction of the test. -/
+private def testsTag (decl : Decl .impure) : Bool := Id.run do
+  let some x := decl.params.back? | return false
+  let .code (.cases c) := decl.value | return false
+  if x.fvarId != c.discr || !EmitC.Direct.isObjectType x.type || c.alts.size != 2 then
+    return false
+  return c.alts.all fun alt => Id.run do
+    let .let value (.return out) := alt.getCode | return false
+    let .lit (.uint8 b) := value.value | return false
+    return out == value.fvarId && b ≤ 1
+
+/-- Look through a forwarding declaration only when its sole argument
+is the last parameter and it returns the worker's result unchanged. -/
+private def tagFunction? (recording : Recording) (root : Name) : Option Name := do
+  let decls := recording.internalized.declarations
+  let entry ← decls.find? (·.name == root)
+  if testsTag entry then return root
+  let x ← entry.params.back?
+  let .code (.let v (.return out)) := entry.value | none
+  let .fap f #[.fvar y] := v.value | none
+  guard (v.fvarId == out && x.fvarId == y)
+  let worker ← decls.find? (·.name == f)
+  guard (testsTag worker)
+  return f
+
+/-- An additional total theorem for a function on objects. Check the
+new proof and keep all the axioms recorded for the underlying claims.
+Failure restores the environment and leaves the refinement intact. -/
+def withObjectTotal (spec : Name) (result : Certified) (phase : String)
+    (scope : TotalScope) (add : TermElabM KernelCost)
+    (failure? : Option String := none) : DecisionM Certified := do
+  let total := spec ++ `certified.total
   let mark ← Mark.now
   let original ← getEnv
-  let cost ← tryCatchThe Exception (some <$> addObjectTotal spec ns) fun error => do
+  let cost ← tryCatchThe Exception (some <$> add) fun error => do
     if error.isInterrupt || error.isRuntime then throw error
     setEnv original
     claimFails total error
     return none
-  let some checked := cost | return { result with
-    totalReason? := some "the source discriminant or the closed call graph could not be certified" }
-  let step ← StepCost.since mark "objectIndexTotal" [total] checked
-  let axioms ← auditedAxioms [result.refines, total]
+  let some checked := cost | do
+    let some reason := failure? | return result
+    return { result with totalReason? := some reason }
+  let step ← StepCost.since mark phase [total] checked
+  let used ← auditedAxioms [result.refines, total]
+  let axioms := result.axioms.foldl (fun xs n => if xs.contains n then xs else xs.push n) used
   return { result with
     total? := some total, totalReason? := none, axioms
-    totalScope? := some { runtime := .dispatcher, inputs := [.discriminant], output := .taggedNat }
+    totalScope? := some scope
     kernelHeartbeats := result.kernelHeartbeats.push ("total", checked.heartbeats)
     costs := result.costs.push step }
+
+/-- The boxed natural number the compiler assigns to each constructor. -/
+def objectIndexTotal (spec : Name) (result : Certified) : DecisionM Certified :=
+  withObjectTotal spec result "objectIndexTotal"
+    { runtime := .dispatcher, inputs := [.discriminant], output := .taggedNat }
+    (addObjectTotal spec (spec ++ `certified))
+    (some "the source discriminant or the closed call graph could not be certified")
+
+/-- The Boolean returned by testing the tag of the represented object. -/
+def objectTestTotal (spec root : Name) (recording : Recording) (result : Certified) :
+    DecisionM Certified := do
+  let some name := tagFunction? recording root | return result
+  let worker? := if name == root then none else some name
+  withObjectTotal spec result "objectTestTotal"
+    { runtime := .dispatcher, inputs := [.discriminant], output := .scalar }
+    (addTestTotal worker? spec (spec ++ `certified))
 
 end CertiLean.Tactic.Certify

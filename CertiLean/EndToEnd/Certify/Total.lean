@@ -392,6 +392,8 @@ inductive TotalRepresentation where
   | indexedArray
   /-- A natural shift exponent satisfying the counter bound or zero-result rule. -/
   | shiftExponent
+  /-- A word that can be retained. The call increments its count or preserves a scalar. -/
+  | retainedWord
   deriving BEq, Repr
 
 /-- The scope of a statement `f.certified.total`: its runtime interfaces, and the representations of
@@ -430,6 +432,7 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .constructor => "constructor read from the final memory"
   | .single => "lean_box(0) of a type with one value"
   | .optionObject => "Option UInt32 object"
+  | .retainedWord => "retained object word with the same payload"
   | .retainedTree => "buildable encoded object tree"
   | .discriminant => "constructor discriminant (tagged or heap object)"
   | .smallInt => "small Int scalar object"

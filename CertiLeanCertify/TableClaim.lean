@@ -45,6 +45,9 @@ an inline body whose tie has a condition that `Header.Inline.tieText?` cannot na
 of such a tie on the memory of the caller are the premises. -/
 def tableClaim? (env : Environment) (name : Name) (args : Array Expr) (bytes : String) :
     Option (Array String × String) := do
+  if name == ``CertiLean.Tactic.Header.Inline.RefinesLiteral then
+    return (#[], "every program with the header body and its initialized C string literal, \
+      at every runtime satisfying the body’s external contracts")
   if name == ``CertiLean.Tactic.Header.Inline.Refines then
     let (premises, ties) ← CertiLean.Tactic.Header.Inline.tieText? env (← args[1]?)
     let under := if ties.isEmpty then "" else s!", under {" and ".intercalate ties.toList}"

@@ -18,7 +18,7 @@ public import CertiLean.Tactic.Certify.Counted.Route
 public import CertiLean.Tactic.Certify.Counted.Source
 public import CertiLean.Tactic.Certify.Covered.Keep
 public import CertiLean.Tactic.Certify.GroundVerdict
-public import CertiLean.Tactic.Certify.ObjectIndexRoute
+public import CertiLean.Tactic.Certify.Comparison
 public import CertiLean.Tactic.Certify.OwnAccount
 public import CertiLean.Tactic.Certify.RetainedHelper
 public import CertiLean.Tactic.Certify.Selected
@@ -924,7 +924,15 @@ def certifyRecorded (f : Name) (recording : Recording) (counts : List (Option Na
     stage retry
   if result.fragment == "objectIndex" && noTotal?.isNone then
     return ← objectIndexTotal (specName (← getEnv) f) result
-  return result
+  if result.total?.isSome || noTotal?.isSome then return result
+  let spec := specName (← getEnv) f
+  let result ← if result.fragment == "shaped" then
+    objectTestTotal spec f recording result
+  else pure result
+  if result.total?.isSome then return result
+  let result ← retainTotal spec f recording result
+  if result.total?.isSome then return result
+  comparisonTotal spec f recording result
 
 /-- The constants under `f.certified` that `certifyDeclaration f` adds, in the order it adds them;
 `sections`, `sections_render`, `params`, `declaration`, `parameter`, `links`, `statics` (the ground

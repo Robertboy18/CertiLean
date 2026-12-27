@@ -1038,17 +1038,31 @@ def linkSelectedWith (select? : Option BodySelection) (hasHeader : Name → Core
       else break
     let cache := closedTermCacheExt.getState (← getEnv)
     -- An implementation that is a local declaration already needs no link.
-    let isLocal := ((Compiler.LCNF.impureExt.getState (← getEnv)).find? g).isSome
+    let target ← getEnv
+    let isLocal := ((Compiler.LCNF.impureExt.getState target).find? g).isSome
     let (result, compiled) ← if isLocal then
-        let link := { callee := g, declarations := #[], ir := #[], caches := (cache, cache) }
+        let link : Linked := { callee := g, declarations := #[], ir := #[], caches := (cache, cache) }
         if let some missing ← missingReference? #[g] then
           pure (.error s!"{g} needs an impure declaration or signature for {missing}", workshop)
+        else if g != callee then
+          -- A reader compiled in the workshop can ask for a prerequisite
+          -- already linked in the target. A no-op would leave the reader
+          -- waiting for exactly the same declaration at every iteration.
+          match linked.find? (·.declarations.contains g) with
+          | none => pure (.error s!"no linked declaration to transfer for {g}", workshop)
+          | some owner =>
+            match carryInto workshop target owner with
+            | .ok (_, updated) => pure (.ok link, updated)
+            | .error why => pure (.error why, workshop)
         else pure (.ok link, workshop)
       else linkFrom hasBody g source? workshop closedTerms
     workshop := compiled
     let resolved? := if g == callee then extern? else none
     match result with
     | .ok link =>
+      -- Only the workshop changed. The target already owns this link and
+      -- its pending calls are unchanged.
+      if isLocal && g != callee then continue
       let (redirected, added, updated) ← match resolved? with
         | some (f, implementation) => redirectExtern root f implementation workshop changes
         | none => pure (#[], #[], changes)

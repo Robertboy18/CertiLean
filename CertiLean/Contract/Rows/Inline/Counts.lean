@@ -189,15 +189,24 @@ theorem truth (retains : Retains memory v after) (later : Memory.State)
     rw [readable]
     rfl
 
-/-- **`lean_inc`** adds one to the count of a heap object, and does nothing on a scalar object. -/
-theorem inc_updates (retains : Retains memory v after)
-    (layer : RefCountRuntimeLayer.Includes runtime) :
+/-- Both increment operations have the same heap effect. The unchecked one
+requires a heap pointer. The checked one also accepts an immediate. -/
+theorem updates (retains : Retains memory v after)
+    (layer : RefCountRuntimeLayer.Includes runtime) (check : Bool)
+    (pointer : check = false → ∃ b, v = .pointer b Offset.zero) :
     ExternalUpdates runtime memory
-      (RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_inc") [v] after
+      (RefCountRuntimeLayer.unaryExternal LP64ClightContext.context
+        (if check then "lean_inc" else "lean_inc_ref")) [v] after
       .undefined := by
   rcases retains.increment with ⟨w, rfl, odd, rfl⟩ | ⟨block, rfl, rc, count, writes⟩
-  · exact .of_keeps fun _ _ => ⟨_, layer.call (.taggedInc odd)⟩
-  · have valid := (retains.live block rfl).1
+  · cases check with
+    | false => obtain ⟨_, eq⟩ := pointer rfl; cases eq
+    | true => exact .of_keeps fun _ _ => ⟨_, layer.call (.taggedInc odd)⟩
+  · let ext := RefCountRuntimeLayer.unaryExternal LP64ClightContext.context
+    have name : ext (if check then "lean_inc" else "lean_inc_ref") = ext "lean_inc" ∨
+        ext (if check then "lean_inc" else "lean_inc_ref") = ext "lean_inc_ref" := by
+      cases check <;> simp
+    have valid := (retains.live block rfl).1
     have counted {later : Memory.State} (kept : memory.PreservesExistingBlocks later) :
         DecRef.CountAt later block Offset.zero rc :=
       ((kept.agrees block valid).load _ _).symm.trans count
@@ -205,9 +214,17 @@ theorem inc_updates (retains : Retains memory v after)
     · refine ⟨Memory.State.nextBlock_store writes, fun later kept => ?_⟩
       obtain ⟨final, stored, changed, others⟩ := kept.exists_store valid writes
       exact ⟨_, final, changed, others,
-        layer.call (.heapInc (.inl rfl) ⟨rc, counted kept, .inl stored⟩)⟩
+        layer.call (.heapInc name ⟨rc, counted kept, .inl stored⟩)⟩
     · exact .of_keeps fun _ kept =>
-        ⟨_, layer.call (.heapInc (.inl rfl) ⟨rc, counted kept, .inr ⟨same, rfl⟩⟩)⟩
+        ⟨_, layer.call (.heapInc name ⟨rc, counted kept, .inr ⟨same, rfl⟩⟩)⟩
+
+/-- **`lean_inc`** adds one to the count of a heap object, and does nothing on a scalar object. -/
+theorem inc_updates (retains : Retains memory v after)
+    (layer : RefCountRuntimeLayer.Includes runtime) :
+    ExternalUpdates runtime memory
+      (RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_inc") [v] after
+      .undefined :=
+  retains.updates layer true (by simp)
 
 end Retains
 

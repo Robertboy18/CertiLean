@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Tactic.Run
+import Std.Time.Date.Unit.Day
 
 /-!
 # Tests for `certilean`
@@ -289,6 +290,48 @@ example :
     EndToEnd.EntryCountedRefines natIdentity.certified.program natIdentity.certified.function
       natIdentity.certified.declaration natIdentity.certified.code 0 :=
   natIdentity.certified.refines
+
+-- Casting retains the word. The bound and the equality proof are erased,
+-- but the theorem must still identify the result at the new bound.
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean Fin.cast
+#assert_axioms Fin.cast.certified.refines Fin.cast.certified.total
+
+example {n m : Nat} (eq : n = m) (x : Fin n) :
+    EmitC.Keep.Computes Fin.cast.certified.input
+      ((EmitC.Keep.inspect Fin.cast.certified.function 3 true).get (by decide +kernel))
+      x.val (fun y : Fin m => y.val) (Fin.cast eq x) :=
+  Fin.cast.certified.total eq x
+
+-- The C code sees only byte offsets. The theorem must recover equality of
+-- positions in the original slice, at every index, through both projections.
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean String.Slice.instDecidableEqPos
+#assert_axioms String.Slice.instDecidableEqPos.certified.refines
+  String.Slice.instDecidableEqPos.certified.total
+
+example {s : String.Slice} (a b : s.Pos) :
+    EmitC.BinaryTest.Computes String.Slice.instDecidableEqPos.certified.input
+      ((EmitC.BinaryTest.inspect String.Slice.instDecidableEqPos.certified.function).get
+        (by decide +kernel))
+      Tactic.Header.Inline.Numbers.nat a.offset.byteIdx b.offset.byteIdx (decide (a = b)) :=
+  String.Slice.instDecidableEqPos.certified.total a b
+
+-- Signed order uses the integer fast path and its distinct call graph.
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean Std.Time.Day.instDecidableLtOrdinal
+#assert_axioms Std.Time.Day.instDecidableLtOrdinal.certified.refines
+  Std.Time.Day.instDecidableLtOrdinal.certified.total
+
+example (x y : Std.Time.Day.Ordinal) :
+    EmitC.BinaryTest.Computes Std.Time.Day.instDecidableLtOrdinal.certified.input
+      ((EmitC.BinaryTest.inspect Std.Time.Day.instDecidableLtOrdinal.certified.function).get
+        (by decide +kernel))
+      Tactic.Header.Inline.Numbers.int x.val y.val (decide (x < y)) :=
+  @Std.Time.Day.instDecidableLtOrdinal.certified.total x y
 
 /-- A byte constant with an erased type parameter and an object parameter of that type. -/
 def constOf {α : Type} (_ : α) : UInt8 := 7

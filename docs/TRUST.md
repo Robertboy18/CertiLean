@@ -62,6 +62,24 @@ The theorems, by proof scope (`CertiLean/Source/Claim.lean`):
   or a field of one, such as `id` and `Option.get`, the inputs are all argument trees that a caller can build. The first
   two hold at every runtime interface when no run of the call reaches an external function. Parameters that the
   compiler erases, types and proofs, are quantified in the statement, and their C arguments are `lean_box(0)`.
+  [Constructor tests](../CertiLean/EndToEnd/Evaluation/ObjectTest.lean) cover all represented inputs.
+  The last argument must carry the constructor tag of the Lean value, possibly inside a structure
+  with a single data field. The proof checks the emitted branch, the calls that read the tag and
+  the Boolean result on every constructor. It allows arbitrary values for ignored arguments.
+  If Lean introduces a wrapper, the proof follows the call and return through both functions.
+  At quotient types such as `Std.ExtTreeMap`, every source value has a representative and
+  every representative must give the right answer.
+
+  [Returning an argument](../CertiLean/EndToEnd/Evaluation/Retain.lean) can require a reference count
+  increment. The proof checks that operation and shows that C returns the same word on every valid call.
+  For any representation in which a word determines its value, the returned word represents the Lean result.
+  For example, `Fin.cast` changes the bound in the type while preserving the number stored at runtime.
+
+  [Numerical comparisons](../CertiLean/EndToEnd/Evaluation/Comparison.lean) cover tagged and heap-allocated
+  `Nat` and `Int` operands. The proof checks the emitted call, its wrapper and the helper functions it reaches.
+  The result byte must equal the Boolean or decision computed by Lean. For example, a comparison of string
+  positions tests their byte offsets. The proof also shows that equal offsets determine equal positions in
+  the same slice.
 
 `certify` does not emit a standalone proof of partial correctness against a specification (`Source.Claim.PartialCorrect`).
 
@@ -1584,6 +1602,11 @@ contracts.
   [contracts](../CertiLean/Contract/BuildText.lean) have the texts of the Lean that compiled this library
   (`BuildText.literal`). So they hold only for a runtime of the same build, and a claim about `Lean.githash` says
   nothing about a program that links another one.
+  For the two header functions the [body proof](../CertiLean/Contract/Rows/Inline/BuildString.lean)
+  derives the read of the C literal from global initialization. The runtime contract is for
+  `lean_mk_string` (`object.cpp:2155–2157`). On NUL-free UTF-8 it takes the valid branch
+  (`object.cpp:2142–2149`) and copies the bytes and terminator into a fresh Lean string
+  (`object.cpp:2118–2124`).
 - **String tests.** [Three contracts](../CertiLean/Contract/String/Tests.lean)
   assume one-byte results for `lean_string_is_valid_pos`, `lean_string_compare` and
   `lean_string_dec_lt` on unmarked strings (`m_other = 0`). A tagged position is valid

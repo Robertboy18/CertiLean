@@ -25,7 +25,7 @@ Each rejection is kept as a test of its exact message:
 
 open CertiLean.EmitC
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Option.isSome
 

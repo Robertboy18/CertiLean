@@ -44,6 +44,34 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 
 /-! ## Certificates -/
 
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean System.Platform.getTarget
+
+/-- The wrapper reads the target from its own literal, even with unrelated globals. -/
+example : RefinesLiteral (Source.Model.FreshCall.table.Step (.build .target))
+    Source.Model.BuildText.target.literal
+    (BuildString.code Source.Model.BuildText.target.symbol Source.Model.BuildText.target.literal) :=
+  System.Platform.getTarget.certified.refines
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Lean.version.getSpecialDesc
+
+/-- The version suffix may be empty. The same allocation proof applies. -/
+example : RefinesLiteral (Source.Model.FreshCall.table.Step (.build .specialDesc))
+    Source.Model.BuildText.specialDesc.literal (BuildString.code
+      Source.Model.BuildText.specialDesc.symbol Source.Model.BuildText.specialDesc.literal) :=
+  Lean.version.getSpecialDesc.certified.refines
+
+/-- A stored NUL would truncate a literal. The copy contract excludes that input. -/
+example (m out : Concrete.Memory.State) (v : Concrete.Value)
+    (ghost : MpzGhost) (args : List Concrete.Value) (s : String) (nul : '\x00' ∈ s.toList) :
+    ¬ (BuildString.copy s).rule ghost args m v out := by
+  rintro ⟨_, _, ok, _⟩
+  exact ok nul
+
+
 set_option certified.callerHeaps true in
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

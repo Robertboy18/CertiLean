@@ -215,7 +215,9 @@ def headerRow? (f : Name) : MetaM (Option HeaderRow) := do
 /-- What the claim `statement` of a row of `Tactic.Header.Inline` asks of the memory of the caller,
 as a sentence: the conditions of its tie (`Header.Inline.tieText?`). -/
 def tieSentence (env : Environment) (statement : Expr) : String :=
-  match statement.getForallBody.getAppArgs[1]?.bind (Header.Inline.tieText? env) with
+  if statement.getForallBody.isAppOfArity ``Header.Inline.RefinesLiteral 3 then
+    " The call reads the C string literal installed by global initialization."
+  else match statement.getForallBody.getAppArgs[1]?.bind (Header.Inline.tieText? env) with
   | some (premises, ties) => if (premises ++ ties).isEmpty then "" else
       s!" The call starts in a memory with {", ".intercalate (premises ++ ties).toList}."
   | none => " The conditions on the memory of the caller are those of the statement."
@@ -226,6 +228,8 @@ when no instance of `Header.Inline.OnGraphs` says that the construction of a gra
 tie, and for a statement of another form, which is recorded (`noteOtherForm`). -/
 def graphProof? (refines : Name) (statement : Expr) : MetaM (Option Expr) :=
   forallTelescope statement fun premises claim => do
+    -- An object graph does not initialize program globals.
+    if claim.isAppOfArity ``Header.Inline.RefinesLiteral 3 then return none
     let (``Header.Inline.Refines, #[step, tie, code]) := claim.getAppFnArgs
       | noteOtherForm (refines.appendAfter "_graph") (toString refines) claim
         return none
@@ -245,7 +249,7 @@ def inlineRoute (f : Name) (found : Header.Inline.Found) : DecisionM (Option Cer
   let some row ← inPhase "R (record)" (headerRow? f) | return none
   let kernel ← inPhase "K (kernel)" do
     addTheorem refines found.statement found.proof
-      s!"**Compiler IR → C refinement** (`Tactic.Header.Inline.Refines`) of the Clight body of \
+      s!"**Compiler IR → C refinement** of the Clight body of \
         `{row.symbol}`, the C function of `{f}`: in every program that defines the body and what it \
         calls as `lean.h` does, a call on values that represent the arguments of a source step of \
         `{f}` returns a value that represents its result.\

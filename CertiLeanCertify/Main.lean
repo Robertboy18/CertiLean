@@ -80,8 +80,9 @@ allocates about two to 6.5 small objects a step, and is followed by a check of t
 reaches the limit ends the second decision. By default a large recording gets more in the last
 passes: 800 thousand for each node of its bodies and 4,000 thousand for each declaration, at most
 4,000,000 thousand (`allowance`, `Context.forSize`). The linked passes keep the initializers of
-closed terms up to `Once.maxLinkedDeclarations` declarations. For a reader whose earlier linked
-attempt left out initializers, the counted pass allows up to twice as many declarations
+closed terms up to `Once.maxLinkedDeclarations` declarations. For a reader whose linked attempt
+left out initializers or stopped at an unused callback, the counted pass can select the
+section the reader needs. It allows up to twice as many declarations
 in total, with at most `Once.maxLinkedDeclarations` C function bodies. Both bounds apply to
 the section checked by the kernel. It tries this only with size allowances enabled, after checking
 that it can fill the cells. If it cannot prove their initialization, the ordinary decision
@@ -696,7 +697,13 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
       seen.any (fun mark => mark.1 == .applied && mark.holds) &&
       (original.find? c.refines).any fun info => (leadingBinders info.type).any fun (_, type) =>
         type.isAppOf ``CertiLean.EndToEnd.Closing.BuiltClosuresRun
-    if !built && (!warm || marks.isEmpty && (passes || !untried)) then return .error {}
+    -- A callback entry can stop selection on the full file even when its
+    -- body is never run by the reader. Recompute selection on the linked
+    -- section when the local proof still expects initialized cells.
+    let projectReader := passes && warm && !linked && marks.isEmpty && existing.isEmpty &&
+      seen.any (·.1 == .counted)
+    if !built && !projectReader && (!warm || marks.isEmpty && (passes || !untried)) then
+      return .error {}
     -- The general theorem may require placement at arbitrary memories even when the graph
     -- theorem selected for this function has discharged it. Run the same selection as the
     -- report. A theorem already in the environment cannot suppress an initializer proof.
@@ -713,7 +720,7 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
     let start ← allHeartbeats
     let stage ← if built then pure (.passes linkedSeen true)
       else if passes then pure (.passes (← IO.mkRef marks)) else .old <$> IO.mkRef []
-    let worthwhile := if further then CountedRoute.fills else fun _ _ => true
+    let worthwhile := if further || projectReader then CountedRoute.fills else fun _ _ => true
     let attempt (project : Bool) : IO (Option (Certified × Environment)) := do
       let section? ← if project then some <$> IO.mkRef false else pure none
       let limit := if project then 2 * Once.maxLinkedDeclarations
@@ -743,11 +750,10 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
         copied.set (keptCopies next localCopies newCopies)
         return some (adopted, next)
     let found ← try
-      let full ← attempt false
-      -- Only a cut reader can benefit from searching past the publication
-      -- bound. ClosureSection checks every retained C item, and the same
-      -- comparison must still prove that the new claim covers the old one.
-      if full.isSome || !further || !(← linkedRef.get).cut then pure full
+      let first ← attempt projectReader
+      -- Retry only when the first attempt cut the recording before selecting
+      -- a section. Both paths check the retained C items and compare claims.
+      if first.isSome || projectReader || !further || !(← linkedRef.get).cut then pure first
       else attempt true
     catch error =>
       let some reason ← decisionLimit? error | throw error

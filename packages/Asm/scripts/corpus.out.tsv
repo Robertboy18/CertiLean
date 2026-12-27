@@ -931,6 +931,7 @@ Nat.Internal.Linear.hugeFuel	witness	ok
 Nat.Internal.Linear.hugeFuel	witness@4.36	ok
 Option.isSome	certify	info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
 Option.isSome	certify@4.36	info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+Option.isSome	certify@4.37	info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 Option.isSome	deprecated
 Option.isSome	deprecated@4.36
 Option.isSome	probe	error: computes_witness: (row := probe) but the call (some 70000).isSome has the row uint8

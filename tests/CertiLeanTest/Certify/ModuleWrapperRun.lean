@@ -18,7 +18,8 @@ the source denotations and the Clight runs below refer to this same recorded fun
 refinement needs no shape assumption, but `shapedRun` also instantiates it with those layouts.
 The physical runs fix the entire final state, even for a full box with arbitrary payloads.
 The last examples check the source tag reader's boundaries; a missing source run is not a
-claim that the target traps. These are compiler IR → C refinement claims, not a high-level correspondence theorem.
+claim that the target traps. For `Syntax.isMissing` the final check also identifies the Boolean
+returned by the compiled function with the original Lean definition.
 -/
 
 namespace CertiLeanTest.Certify.ModuleWrapperRun
@@ -276,5 +277,33 @@ example : let layout := Message.ctorIdx.certified.objectIndexLayout
     let aggregate := { layout with ignored := layout.ignored.map fun (param : Clight.Ident × Clight.CType) =>
       (param.1, .struct (ObjectIndexTarget.ident "payload") Clight.noAttr) }
     (ObjectIndexTarget.layout? aggregate.function).isNone := by decide +kernel
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Lean.Syntax.isMissing
+
+/-- The input uses the source ordinals in declaration order, even for
+constructors with different field counts. Every represented value is covered. -/
+example : ∃ layout, TagTest.Computes Lean.Syntax.isMissing.certified.input.program
+    Lean.Syntax.isMissing.certified.function layout (fun x : Lean.Syntax =>
+      x.casesOn ⟨0, by decide⟩ (fun _ _ _ => ⟨1, by decide⟩)
+        (fun _ _ => ⟨2, by decide⟩) (fun _ _ _ _ => ⟨3, by decide⟩)) Lean.Syntax.isMissing :=
+  ⟨_, Lean.Syntax.isMissing.certified.total⟩
+
+/-- A constant body cannot supply the branch required by the call theorem. -/
+example : (TagTest.caller? { Lean.Syntax.isMissing.certified.function with
+    body := .return none }).isNone := by decide +kernel
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean List.isEmpty
+
+/-- The result holds at the public entry, through the call that drops
+the type argument, for lists of any length and in any universe. -/
+example {α : Type u} (xs : List α) : ∃ layout,
+    TagTest.Computes List.isEmpty.certified.input.program List.isEmpty.certified.function layout
+      (fun _ : Unit => xs.casesOn ⟨0, by decide⟩ (fun _ _ => ⟨1, by decide⟩))
+      (fun _ => xs.isEmpty) :=
+  ⟨_, List.isEmpty.certified.total xs⟩
 
 end CertiLeanTest.Certify.ModuleWrapperRun

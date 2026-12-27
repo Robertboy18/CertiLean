@@ -10,6 +10,7 @@ public import CertiLean.Base.Names
 public import CertiLean.Contract.Registry
 public import CertiLean.Contract.Rows.Inline.Address
 public import CertiLean.Contract.Rows.Inline.ArrayUpdates
+public import CertiLean.Contract.Rows.Inline.BuildString
 public import CertiLean.Contract.Rows.Inline.ColdTests
 public import CertiLean.Contract.Rows.Inline.Compare
 public import CertiLean.Contract.Rows.Inline.Constants

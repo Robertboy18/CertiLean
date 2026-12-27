@@ -33,6 +33,22 @@ def CallGraph (program : CheckedProgram) (fn : Clight.Function) : Prop :=
       (Clight1FunctionEntry program (dispatcher program)) S E callee ∧
     ClightSemantics.ExternalsFunctional (clightModel program (dispatcher program)) E ∧ S fn
 
+/-- Closing a caller under a list of internal functions and the scalar
+test supplies determinism for every call reachable from that caller. -/
+theorem callGraphOfChecks {program : CheckedProgram} {caller : Clight.Ident} {fn : Clight.Function}
+    {callees : List Clight.Ident} (names : (program.input.definitions.map Prod.fst).Nodup)
+    (entry : lookupKey caller.toNat program.input.definitions = some (.function (.internal fn)))
+    (closed : callsClosedCheckKey program (caller :: callees) = true)
+    (checked : calledExternalsCheckKey program (caller :: callees) [AdaptedHeader.isScalar] = true) :
+    CallGraph program fn := by
+  refine ⟨_, _, _, externalCallsClosed_of_callsClosedCheck names
+    (callsClosedCheck_of_key closed), ?_, caller, List.mem_cons_self, lookup_of_lookupKey entry⟩
+  intro external _ _ _ _ _ _ _ _ called left right
+  have scalar := List.mem_singleton.mp
+    (mem_of_calledExternalsCheck (calledExternalsCheck_of_key checked) called)
+  exact externalsFunctional_dispatcher program program
+    (.inr (.inr (.inr (.inl scalar)))) left right
+
 /-- The caller and the object-tag helpers form a closed graph whose only external call is
 functional. Other functions in the translation unit need no closure or determinism proof. -/
 theorem callGraph {program : CheckedProgram} {caller : Clight.Ident} {fn : Clight.Function}
@@ -42,13 +58,7 @@ theorem callGraph {program : CheckedProgram} {caller : Clight.Ident} {fn : Cligh
     (checked : calledExternalsCheckKey program (functions caller) [AdaptedHeader.isScalar] = true) :
     CallGraph program fn := by
   obtain ⟨_, _, slice⟩ := bindings.header
-  refine ⟨_, _, _, externalCallsClosed_of_callsClosedCheck slice.objectTag.namesNodup
-    (callsClosedCheck_of_key closed), ?_, caller, List.mem_cons_self, lookup_of_lookupKey entry⟩
-  intro external _ _ _ _ _ _ _ _ called left right
-  have scalar := List.mem_singleton.mp
-    (mem_of_calledExternalsCheck (calledExternalsCheck_of_key checked) called)
-  exact externalsFunctional_dispatcher program program
-    (.inr (.inr (.inr (.inl scalar)))) left right
+  exact callGraphOfChecks slice.objectTag.namesNodup entry closed checked
 
 end CertiLean.EmitC.ObjectIndexTarget
 
@@ -57,7 +67,7 @@ namespace CertiLean.EndToEnd.ObjectIndex
 open CompCert.V318 Concrete EmitC Source.Claim ObjectIndexTarget
 
 /-- A member of a translation unit with unique symbol names is also its keyed lookup. -/
-private theorem lookupKey_of_member {name : Clight.Ident} {entry : Clight.GlobDef}
+theorem lookupKey_of_member {name : Clight.Ident} {entry : Clight.GlobDef}
     {defs : List (Clight.Ident × Clight.GlobDef)}
     (unique : (defs.map Prod.fst).Nodup) (member : (name, entry) ∈ defs) :
     lookupKey name.toNat defs = some entry := by
