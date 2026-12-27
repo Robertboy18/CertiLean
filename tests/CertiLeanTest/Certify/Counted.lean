@@ -8,7 +8,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # Tests for the counted route of `certilean`
 
-The Lean 4.35 compiler gives each function below a borrowed object parameter that the body
+The Lean compiler gives each function below a borrowed object parameter that the body
 returns or stores, so the body begins with increments of that parameter. `runExcept` has the shape
 of `ExceptT.run` (Init/Control/Except.lean:149), `instCoeSelf` the shape of `instCoeT`
 (Init/Coe.lean:258, `instance : CoeT α a α where coe := a`), `secondNat` the shape of `sample16` of
@@ -17,7 +17,9 @@ of `ExceptT.run` (Init/Control/Except.lean:149), `instCoeSelf` the shape of `ins
 leaves each increment as a hole, and the counted route (`Counted.certify?`) certifies each: it adds
 `body_ready`, a `CalleeBodyReadyAt … true` from one kernel evaluation of `BodyModule.validateAt` at
 `counted = true` (`BodyModule.validateAt_sound`), and `refines`, stated as
-`EndToEnd.EntryCountedRefines` at headroom 0, and no `total`. `EntryCountedRefines` at
+`EndToEnd.EntryCountedRefines` at headroom 0.
+A separate source check also proves `total` for `runExcept`, `instCoeSelf` and `secondNat`.
+`EntryCountedRefines` at
 headroom 0 assumes `CountsReady 0` of the caller's memory at the entry
 (compiler IR → C refinement with that premise; stuck counts are accepted and the increments ask no room) and
 runs the body with primitive calls and calls of header rows. `callThenInc` calls a function of the
@@ -45,7 +47,7 @@ namespace CertiLean.Tactic.CountedTests
 /-- `ExceptT.run` at `String`, `Id` and `Nat`. -/
 def runExcept (x : ExceptT String Id Nat) : Id (Except String Nat) := x.run
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean runExcept
 
@@ -56,7 +58,7 @@ example :
       runExcept.certified.declaration runExcept.certified.code 0 :=
   runExcept.certified.refines
 
-/-- info: false -/
+/-- info: true -/
 #guard_msgs in
 #eval show Lean.CoreM Bool from
   return (← Lean.getEnv).contains `CertiLean.Tactic.CountedTests.runExcept.certified.total
@@ -70,14 +72,14 @@ class CoeSelf (α : Type) (a : α) (β : Type) where
 instance instCoeSelf {α : Type} {a : α} : CoeSelf α a α where
   coe := a
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean instCoeSelf
 
 /-- The second of two natural numbers, like `sample16`. -/
 def secondNat (_ : Nat) (y : Nat) : Nat := y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean secondNat
 
@@ -94,6 +96,11 @@ example :
     EndToEnd.EntryCountedRefines tripleSelf.certified.program tripleSelf.certified.function
       tripleSelf.certified.declaration tripleSelf.certified.code 0 :=
   tripleSelf.certified.refines
+
+/-- info: false -/
+#guard_msgs in
+#eval show Lean.CoreM Bool from
+  return (← Lean.getEnv).contains `CertiLean.Tactic.CountedTests.tripleSelf.certified.total
 
 /-- `x + 1`, not inlined. -/
 @[noinline]

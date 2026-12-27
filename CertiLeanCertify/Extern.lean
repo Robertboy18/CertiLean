@@ -15,7 +15,7 @@ public import CertiLeanCertify.Context
 The parts of `lake exe certify` (`CertiLeanCertify.Main`) about the `@[extern]` functions of a
 module and the functions of `lean.h` its C calls:
 
-* `headerText`: a function of `lean.h` as the report prints it;
+* `headerText` records where a runtime operation comes from.
 * `natCompareExterns` and `ofNatExterns`: the external C functions that the bodies of the
   comparison wrappers and of the `ofNat`, `ofInt`, `Int` arithmetic and `toInt` conversions that the
   lowered C file defines call, as the report prints them;
@@ -41,11 +41,20 @@ open CertiLean.Tactic.Certify
 
 namespace CertiLeanCertify
 
-/-- The function `symbol` of `lean.h` as the report prints it, with the mark of `lean_is_scalar`,
-whose body the model replaces by an external function. -/
+/-- The source of an external operation. The runtime counters use a
+C++ standard-library function and an MPZ method. The model adapts
+lean_is_scalar and treats the other header functions as declared. -/
 def headerText (symbol : String) : String :=
-  s!"{symbol} (lean.h{if symbol == CertiLean.EmitC.NatCompareClight.isScalarName then ", adapted"
-    else ""})"
+  let origin :=
+    if symbol == CertiLean.EmitC.NatCompareClight.isScalarName then "lean.h, adapted"
+    else if symbol == CertiLean.Tactic.Header.Inline.TrailingZeros.library.spec.name then
+      "C++ standard library, runtime/object.cpp:1733"
+    else if symbol == CertiLean.Tactic.Header.Inline.TrailingZeros.mpz.spec.name then
+      "runtime/mpz.h:301, runtime/mpz.cpp:259–262 or 918–923"
+    else if symbol == CertiLean.Tactic.Header.Inline.TrailingZeros.allocate.spec.name then
+      "lean.h:1706, runtime/object.cpp:1425–1431"
+    else "lean.h"
+  s!"{symbol} ({origin})"
 
 /--
 The external C functions that the bodies of the comparison wrappers `decs` call

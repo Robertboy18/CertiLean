@@ -145,6 +145,7 @@ public import CertiLean.EndToEnd.Closing.Run.CostBound
 public import CertiLean.EndToEnd.Closing.Run.CostClosed
 public import CertiLean.EndToEnd.Closing.Scalar.PrefixKeep
 public import CertiLean.EndToEnd.Closing.Scalar.ShapedInitial
+public import CertiLean.EndToEnd.Closing.Route.CellPublication
 public import CertiLean.EndToEnd.Closing.Static.Filled
 public import CertiLean.EndToEnd.Closing.StaticsReached
 public import CertiLean.EndToEnd.Closing.Tagged.Inputs

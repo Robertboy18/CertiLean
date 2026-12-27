@@ -10,6 +10,7 @@ public meta import CertiLean.Tactic.Certify.Counted.Index
 
 public import CertiLean.Tactic.Certify.ContractModule.Profile
 public import CertiLean.Tactic.Certify.Counted.Index
+public import CertiLean.Tactic.Certify.Counted.TableNumbers
 public import CertiLean.Tactic.Certify.Module
 public import CertiLean.Tactic.Certify.Route.Claim
 public import CertiLean.Tactic.Certify.Verdict.Steps
@@ -101,8 +102,14 @@ def addTableFunctions (hooks : Module.Hooks) (context : Module.Context) (name : 
     else mkApp2 (mkConst ``FileAndWords.of_file) input (mkApp2 (mkConst ``Eq.refl [1])
       (mkConst ``CompCert.V318.Clight.ProgramInput) (mkApp (mkConst ``Closing.Input.file) input))
   let present := toExpr (tableFunctions context.evaluation)
-  let proof := mkAppN (mkConst ``TableFunctions.of_check) #[input, RunCheck.trueRefl, whole,
-    context.evaluationBits, context.evaluationBitsEq, present, RunCheck.trueRefl]
+  -- Evaluate the table lookup on proved literals. This avoids traversing
+  -- every bit of a mangled name a second time in the kernel.
+  let lowered := context.evaluation.lowered
+  let (strings, stringsEq) := Quote.numbersProof (lowered.stringGlobals.map (·.1))
+  let (numbers, numbersEq) := Quote.numbersProof (lowered.definitions.map (·.1))
+  let proof := mkAppN (mkConst ``TableFunctions.of_numbers) #[input, RunCheck.trueRefl, whole,
+    context.evaluationE, ← mkEqRefl context.evaluationE, present, strings, numbers, stringsEq,
+    numbersEq, RunCheck.trueRefl]
   discard <| hooks.addTheorem name (mkApp2 (mkConst ``TableFunctions) program present) proof
     s!"The operations of the tables of standard externs whose C functions the program of `{context.f}` \
       defines are among the ones listed (`TableFunctions`)."

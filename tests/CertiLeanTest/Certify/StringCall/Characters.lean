@@ -34,7 +34,7 @@ body adds the start of the slice to the position (`Nat.add`) and calls `String.d
 def sliceChar (s : String.Slice) (p : s.Pos) (h : p ≠ s.endPos) : Char := p.get h
 
 /--
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.textLength.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``textLength

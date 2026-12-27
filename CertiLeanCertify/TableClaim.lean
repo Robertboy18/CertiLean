@@ -51,8 +51,8 @@ def tableClaim? (env : Environment) (name : Name) (args : Array Expr) (bytes : S
   if name == ``CertiLean.Tactic.Header.Inline.Refines then
     let (premises, ties) ← CertiLean.Tactic.Header.Inline.tieText? env (← args[1]?)
     let under := if ties.isEmpty then "" else s!", under {" and ".intercalate ties.toList}"
-    return (premises, s!"every program that defines the C function and what its body calls as \
-      lean.h does, at every runtime with the data layers and the contracts of the external \
+    return (premises, s!"every program containing the transcribed runtime body and its \
+      callees, at every runtime with the data layers and the contracts of the external \
       functions that the body calls{under}")
   if name == `CertiLean.EndToEnd.ScalarTable.IndexedRefines then
     let kind ← args[0]?.bind (·.getAppFn.constName?)
@@ -380,6 +380,22 @@ def stepPredicate (env : Environment) (name : Name) : Bool :=
   (`CertiLean.Tactic.Header.Inline).isPrefixOf name &&
     (env.find? name).any (·.type.getForallBody.isProp)
 
+/-- The task-manager branch of the three inline task declarations. A
+synchronous successor checks one of the transferred objects at the time
+of the calling thread's own step. Worker scheduling is outside that step. -/
+def taskStartDomain (name : Name) (predecessor : Option String) : String :=
+  let objects := if predecessor.isSome then "closure and predecessor" else "closure"
+  let sync := match predecessor with
+    | none => ""
+    | some position =>
+      s!" The sync byte is 0 or 1. With 1 the predecessor ({position} C argument) must be \
+        counted and unfinished at this step (ForeignParam.Waits)."
+  s!"{name}: the calling thread's registered ForeignCall.Step with a task manager. It consumes \
+    a natural priority by SynchronousRelease, passes min(priority, UINT_MAX - 1) and \
+    keep_alive = false, and transfers the {objects} by ShareRun. It creates a fresh pending \
+    task with one shared reference.{sync} The step leaves worker choice, timing and the \
+    closure result open. Other threads may complete the task before return (Task.Start.step)."
+
 open CertiLean.Tactic.Header.Inline in
 /-- The domain of `name` when its theorem `refines` is a claim of an inline body
 (`Header.Inline.Refines`) that states a source step `S` of its own (`Step.of _ S _` or
@@ -399,6 +415,13 @@ def rowDomains (refines name : Name) : MetaM (Array String) := do
       step.getArg! 1 else step
     let some head := step.getAppFn.constName? | return #[]
     if [``CallTable.Step, ``CertiLean.Source.Model.Prim, ``Step.unary].contains head then return #[]
+    if head == ``Task.Start.step && step.isAppOfArity head 1 then
+      let kind ← whnf step.appArg!
+      if kind.isConstOf ``Task.Start.spawn then return #[taskStartDomain name none]
+      if kind.isAppOfArity ``Task.Start.link 1 then
+        let successor ← whnf kind.appArg!
+        if successor.isConstOf ``Task.Link.bind then return #[taskStartDomain name (some "first")]
+        if successor.isConstOf ``Task.Link.map then return #[taskStartDomain name (some "second")]
     if head == ``Step.guarded then
       return ← forallBoundedTelescope (← inferType step.appArg!) (some 2) fun arguments _ => do
         let some proof := arguments[1]? | return #[]

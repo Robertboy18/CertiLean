@@ -81,6 +81,13 @@ The theorems, by proof scope (`CertiLean/Source/Claim.lean`):
   positions tests their byte offsets. The proof also shows that equal offsets determine equal positions in
   the same slice.
 
+  Direct calls check the callee, argument order and Clight wrapper. Numeric inputs may be tagged or live
+  MPZ values and may alias. The proof requires readable reference counts, writable for nonzero counts.
+  A right shift needs an exponent below 2^32 or a zero result. A constructor getter checks the selected
+  object slot and retains the number it reads. The slot must be readable at byte offset `8 + 8 * index`
+  with `index < 256`. String comparisons require complete UTF-8 strings whose byte sizes plus 33 fit in
+  64 bits. A tagged byte or character count must be below 2^63.
+
 `certify` does not emit a standalone proof of partial correctness against a specification (`Source.Claim.PartialCorrect`).
 
 Each theorem holds in a runtime scope, which the report names (the JSON fields `level1Scope` and, for
@@ -917,8 +924,8 @@ Each item is assumed, not proved, by the results above.
   form (`CertiLean/Runtime/Lowering/Ground.lean`).
 - **The transcribed header bodies.** Bodies such as `OnceHeaderClight.onceFunction`, the Clight form of `lean_obj_once`
   from Lean 4.37.0's `lean.h` (lines 3821-3826), are transcribed by hand. So are the others in
-  [Runtime/Header](../CertiLean/Runtime/Header) and the bodies of the rows of `CertiLean/Contract/Rows/Inline`, the
-  claims of externs whose C function is `static inline` in `lean.h`; each has its C text in a docstring. Among them are
+  [Runtime/Header](../CertiLean/Runtime/Header) and the static inline bodies in `CertiLean/Contract/Rows/Inline`.
+  Each has the corresponding C text from `lean.h` in a docstring. Among them are
   the reads of arrays, strings and scalar arrays ([ObjectBodies](../CertiLean/Contract/Rows/Inline/ObjectBodies.lean)),
   the writes into arrays and scalar arrays and the reads that add a reference
   ([UpdateBodies](../CertiLean/Contract/Rows/Inline/UpdateBodies.lean)), the mark of a linear object
@@ -929,6 +936,23 @@ Each item is assumed, not proved, by the results above.
   ([Constants](../CertiLean/Contract/Rows/Inline/Constants.lean)). The constants, `Float.toFloat32`, `Float32.toFloat`
   and `isExclusiveUnsafe` ([Exclusive](../CertiLean/Contract/Rows/Inline/Exclusive.lean)) are opaque in Lean, so their
   claims say what the C function returns and nothing about a Lean definition.
+
+  The two trailing-zero rows extend the same check to hand-transcribed C++ bodies in Lean 4.37.0.
+  [TrailingZeros](../CertiLean/Contract/Rows/Inline/TrailingZeros.lean) covers
+  `lean_nat_trailing_zeros` (`runtime/object.cpp:1736–1739`) and
+  `lean_int_trailing_zeros` (`runtime/object.cpp:1741–1745`).
+  Both use the adapted tag test, scalar decoding and natural boxing on LP64
+  (`lean.h:366–368,1708–1713,1969–1975`). The signed case converts to `size_t` before counting.
+  [TrailingWord](../CertiLean/Contract/Rows/Inline/TrailingWord.lean) checks the zero branch of
+  the helper (`runtime/object.cpp:1732–1734`) and the promotion of a nonzero word's count from
+  `int` to `size_t`. The contracts of `std::countr_zero<size_t>` (`runtime/object.cpp:1733`)
+  and the borrowed MPZ method (`runtime/mpz.h:301`, `runtime/mpz.cpp:259–262` or `918–923`)
+  return a word index for nonzero inputs and leave memory unchanged. At index `k`, the input is
+  divisible by `2^k` and indivisible by `2^(k+1)`. A count too large to tag uses the contract of
+  `lean_big_usize_to_nat` (`lean.h:1706`, `runtime/object.cpp:1425–1431`). Each row assumes
+  the MPZ tie and the existing number step, including a count below `2^64` and a natural literal
+  evaluation. Neither row assumes its own external call. The proofs cover the transcriptions.
+  Agreement with the C++ source and the behavior of those external operations remain trusted.
 
   The bodies are those of a release build: `NDEBUG` turns `assert` off, `LEAN_MIMALLOC` is defined, as in the `config.h`
   of the release, and there is no thread sanitizer. In three points they differ from the text that GCC or Clang compiles
@@ -1727,6 +1751,13 @@ contracts.
   new task without a value. Its count is thread-shared, and the task manager holds a second reference when an action of
   `BaseIO` starts it. `IO.Promise.new` returns a new promise with such a task. The closure stays in the memory of the
   model with the reference that the caller gave away, and no object there holds this reference: the task has it.
+
+  The [task wrappers](../CertiLean/Tactic/Certify/Task/Wrapper.lean) check priority conversion
+  (`lean.h:1617–1622`) and the order of arguments to spawn, bind and map (`lean.h:1626,1631,1634`).
+  Priorities at or above `UINT_MAX` become `UINT_MAX - 1`. The proof accounts for releasing the
+  priority and sharing the closure and any predecessor with the manager. The core contract returns a
+  fresh pending task with `keep_alive` set to false. A synchronous continuation requires an unfinished
+  predecessor at the handoff.
 
   The contract does not say what the closure computes or when. The thread that runs it is one of the other threads
   of the program: it can change counts, release the objects of the closure and give the task its value at any time from

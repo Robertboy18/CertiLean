@@ -25,7 +25,9 @@ public import CertiLean.Contract.Rows.Inline.Owned
 public import CertiLean.Contract.Rows.Inline.ScalarReserve
 public import CertiLean.Contract.Rows.Inline.ScalarUpdates
 public import CertiLean.Contract.Rows.Inline.Strings
+public import CertiLean.Tactic.Certify.Task.Start
 public import CertiLean.Contract.Rows.Inline.ToInt
+public import CertiLean.Contract.Rows.Inline.TrailingZeros
 public import CertiLean.Contract.Rows.Inline.Utf8
 public import CertiLean.Tactic.Certify.Built.Task
 public import CertiLean.Tactic.Certify.FreshObjects

@@ -58,7 +58,7 @@ namespace CertiLeanTest.Certify.IntArith
 /-- The sum of two integers: its compiled body is the call of `Int.add`. -/
 def addOf (x y : Int) : Int := x + y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean addOf
 
@@ -75,7 +75,7 @@ example : addOf.certified.input.inlineClosure = false := rfl
 /-- The difference of two integers: its compiled body is the call of `Int.sub`. -/
 def subOf (x y : Int) : Int := x - y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean subOf
 
@@ -88,7 +88,7 @@ theorem subOf_intArithCallRefines :
 /-- The product of two integers: its compiled body is the call of `Int.mul`. -/
 def mulOf (x y : Int) : Int := x * y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean mulOf
 
@@ -125,7 +125,7 @@ example : width.certified.input.inlineClosure = true := rfl
 /-- The negation of an integer: its compiled body is the call of `Int.neg`. -/
 def negOf (x : Int) : Int := -x
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean negOf
 
@@ -169,7 +169,7 @@ theorem addOrSub_intArithCallRefines :
 /-- The Euclidean quotient of two integers: its compiled body is the call of `Int.ediv`. -/
 def divOf (x y : Int) : Int := x / y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean divOf
 
@@ -185,7 +185,7 @@ theorem divOf_intArithCallRefines :
 `Int.tdiv`. -/
 def tdivOf (x y : Int) : Int := x.tdiv y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean tdivOf
 
@@ -198,7 +198,7 @@ theorem tdivOf_intArithCallRefines :
 /-- The Euclidean remainder of two integers: its compiled body is the call of `Int.emod`. -/
 def modOf (x y : Int) : Int := x % y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean modOf
 

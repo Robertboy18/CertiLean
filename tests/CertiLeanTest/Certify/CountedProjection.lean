@@ -22,7 +22,7 @@ such a body under `Config.lp64InlineClosure` as a module of its own (`Module.mem
 the header program and runtime, and `refines`, stated as `EndToEnd.ModuleEntryCountedRefinesAt` at
 the header program, runtime and projection identifiers and headroom 0
 (`Closing.moduleEntryCountedRefinesAt_linked`): compiler IR → C refinement with the premise `CountsReady 0` at
-the entry. `Step.value` also produces a `total` proof. `Window.start` retains only `refines`.
+the entry. Both `Step.value` and `Window.start` also produce a `total` proof.
 
 `Step.value` is a copy of `ForInStep.value`, `Window.start` of `Subarray.start` (field 1 of three,
 borrowed parameter).
@@ -98,7 +98,7 @@ example :=
 def Window.start (w : Window) : Nat := w.begin
 
 set_option certified.callerHeaps true in
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Window.start
 
@@ -113,11 +113,9 @@ example {xs : List CertiLean.Runtime.Value} {cap : Nat}
   ⟨Source.Model.ArrayOp.arrayObject_valid room objects, fun _ _ _ => nofun,
     fun _ _ _ => nofun, ⟨Nat.one_pos, by decide⟩⟩
 
-/-- info: false -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#eval show Lean.CoreM Bool from
-  return (← Lean.getEnv).contains
-    `CertiLean.Tactic.CountedProjectionTests.Window.start.certified.total
+#assert_axioms Window.start.certified.refines Window.start.certified.total
 
 /-- Two lists. -/
 structure Lists where

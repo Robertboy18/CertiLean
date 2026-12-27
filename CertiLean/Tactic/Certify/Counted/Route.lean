@@ -839,8 +839,15 @@ def fillable (recording : Recording) (evaluation : Evaluation) (members : List N
   let items := (evaluation.fileUnit Config.lp64InlineClosure).items
   let ground := groundOf reads cells
   if let some name := unheld? items recording.internalized.declarations ground.toList then
-    if cells.isEmpty || !(StaticInitial.plan evaluation recording ground).isOk then
-      throw s!"the initial memory does not hold the constant {name}"
+    -- A closure can fail the simple check and still have a static object.
+    -- For a reader without initializers the static route checks its own plan.
+    if cells.isEmpty then
+      if let some (missing, _) := ground.find? fun entry =>
+          (EmitC.ToClight.pointerPosition? items entry.2).isNone then
+        throw s!"the initial memory does not hold the constant {missing}"
+      throw s!"the simple ground check does not cover the static object of {name}"
+    -- If a different static prevents the plan, report its own error.
+    discard <| StaticInitial.planFor items evaluation recording ground
   return (cells, scalars)
 
 /-- `code` with `RouteWitness.stop` after its first node. -/

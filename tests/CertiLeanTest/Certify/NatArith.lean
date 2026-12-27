@@ -62,7 +62,7 @@ namespace CertiLeanTest.Certify.NatArith
 /-- The sum of two naturals: its compiled body is the call of `Nat.add`. -/
 def addOf (x y : Nat) : Nat := x + y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean addOf
 
@@ -79,7 +79,7 @@ example : addOf.certified.input.inlineClosure = false := rfl
 /-- The truncated difference of two naturals: its compiled body is the call of `Nat.sub`. -/
 def subOf (x y : Nat) : Nat := x - y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean subOf
 
@@ -129,7 +129,7 @@ theorem total_headerNatArithCallRefines :
 /-- The quotient of two naturals: its compiled body is the call of `Nat.div`. -/
 def divOf (x y : Nat) : Nat := x / y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean divOf
 
@@ -142,7 +142,7 @@ theorem divOf_natArithCallRefines :
 /-- The remainder of two naturals: its compiled body is the call of `Nat.mod`. -/
 def natModOf (x y : Nat) : Nat := x % y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean natModOf
 
@@ -156,7 +156,7 @@ theorem natModOf_countedNatArithCallRefines :
 /-- The product of two naturals: its compiled body is the call of `Nat.mul`. -/
 def mulOf (x y : Nat) : Nat := x * y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean mulOf
 
@@ -170,7 +170,7 @@ theorem mulOf_natArithCallRefines :
 /-- The bitwise and of two naturals: its compiled body is the call of `Nat.land`. -/
 def landOf (x y : Nat) : Nat := x &&& y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean landOf
 
@@ -183,7 +183,7 @@ theorem landOf_natArithCallRefines :
 /-- The bitwise or of two naturals: its compiled body is the call of `Nat.lor`. -/
 def lorOf (x y : Nat) : Nat := x ||| y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean lorOf
 
@@ -196,7 +196,7 @@ theorem lorOf_natArithCallRefines :
 /-- The bitwise exclusive or of two naturals: its compiled body is the call of `Nat.xor`. -/
 def xorOf (x y : Nat) : Nat := x ^^^ y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean xorOf
 
@@ -209,7 +209,7 @@ theorem xorOf_natArithCallRefines :
 /-- The right shift of two naturals: its compiled body is the call of `Nat.shiftRight`. -/
 def shrOf (x y : Nat) : Nat := x >>> y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean shrOf
 

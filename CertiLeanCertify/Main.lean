@@ -814,7 +814,7 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
     -- The combined limit bounds discovery. Before any proof, `keepsReader` also
     -- checks the body limit. The linker's cap on imported functions stays unchanged.
     let separate := linking.isSome && linked.cut && context.most?.isSome &&
-      passes.contains Verdict.Last.counted.text
+      (newSection || passes.contains Verdict.Last.counted.text)
     let attempt (split : Bool) (section? : Option (IO.Ref Bool) := none) :
         IO (Verdict × Option Environment) := do
       copied.set copiedBefore
@@ -1864,7 +1864,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     IO.println s!"trusted external C functions: {listText externs.toList}"
     IO.println s!"trusted external C functions of the module initializer: \
       {listText initializerExterns.toList}"
-    IO.println s!"lean.h functions defined by their table body: {listText tableBodies.toList}"
+    IO.println s!"runtime functions defined by their table body: {listText tableBodies.toList}"
     unless rejectedBindings.isEmpty do
       IO.println s!"lean.h table functions of functions not certified: \
         {listText rejectedBindings.toList}"

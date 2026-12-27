@@ -32,7 +32,7 @@ inductive Box (α : Type) where
   | empty
   | full (a : α) (n : Nat)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Box.ctorIdx
 
@@ -225,11 +225,11 @@ inductive Choice (α β : Type) where
   | left (value : α)
   | right (value : β)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Payload.ctorIdx
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Choice.ctorIdx
 
@@ -259,7 +259,7 @@ inductive Message (dir : Direction) where
   | empty
   | data (size : Nat)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Message.ctorIdx
 

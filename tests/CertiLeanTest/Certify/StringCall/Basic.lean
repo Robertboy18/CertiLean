@@ -39,7 +39,7 @@ def nextPos (s : String) (p : String.Pos.Raw) : String.Pos.Raw := String.Pos.Raw
 def prevPos (s : String) (p : String.Pos.Raw) : String.Pos.Raw := String.Pos.Raw.prev s p
 
 /--
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.sameText.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``sameText
@@ -76,9 +76,9 @@ info: array: the array route states no total; CertiLeanTest.Certify.StringCall.s
 #eval verdictOf ``sub
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.byteSize.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
 certilean? byteSize

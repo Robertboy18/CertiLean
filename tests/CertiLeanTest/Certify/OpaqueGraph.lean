@@ -217,7 +217,7 @@ run_meta do
     unless (← takenBy name) == .objects true do throwError "{name} takes {repr (← takenBy name)}"
   unless (← Assumed.takes Assumed.unreachedTypes ``taggedTask) == .nothing do throwError "a value of no constructor"
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean boxedTask
 

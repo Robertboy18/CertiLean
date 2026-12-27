@@ -450,7 +450,7 @@ structure Entry where
   (`Recording.isCut`, `declareCut (emitSection ...)`), so that its C text is that of an adapted
   file. A `closureSection` keeps checked function bodies and prototypes for address-only targets.
   The `header` comparison refers to a function of the header route, which certifies
-  the lean.h body of its header row before the record and bridge phases (`headerVerdict?`);
+  the runtime body of its header row before the record and bridge phases (`headerVerdict?`);
   `linked cut` for a function whose C file has the bodies of functions of other modules that
   certify linked into it (`linked`), so that its C text is that of a constructed file. The plain
   report prints the line `  bridge: adapted (...)` under an adapted function and
@@ -716,7 +716,7 @@ def Entry.line (entry : Entry) : String :=
           | .computes => "computes by the header row"
           | .total =>
             "Lean source → C total correctness by the header row, arguments and result represented by relations,"
-          | .refines => "refines by the row of the inline body"
+          | .refines => "refines by the row of the runtime body"
         s!"; certificate {certificate} {nameText row.row}; trusted: {row.trusted}{premise}"
     | none => ""
   let csimp := if entry.csimp.isEmpty then "" else

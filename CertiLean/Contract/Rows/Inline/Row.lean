@@ -14,6 +14,7 @@ public meta import Lean
 
 public import CertiLean.Contract.Rows.Inline.Calls
 public import CertiLean.Contract.Rows.Inline.Literal
+public import CertiLean.Contract.Rows.Inline.TaskSource
 public import CertiLean.Contract.Rows.Inline.TieText
 public import CertiLean.Simulation.Rows.Row
 public import CertiLean.ToClight.Identifier
@@ -178,6 +179,7 @@ def sourceTables : MetaM (List Name) := do
 /-- Whether `step` is the source step of the extern `f`:
 
 * a primitive with the name `f`, or an operation with that name of a table of the source model,
+* the task-manager branch of a task start, selected by its registered foreign operation,
 * some of the calls of the function `f` (`Step.of`), all of them (`Step.unary`) or those with a
   proof (`Step.guarded`),
 * a step that its statement gives to `f` (`Step.given`), when `f` is opaque: then Lean has no
@@ -189,6 +191,8 @@ def isStepOf (step : Expr) (f : Name) : MetaM Bool := do
     let some known := table.consumeMData.constName? | return false
     unless (← sourceTables).contains known do return false
     return (← nameOf (mkApp3 (mkConst ``Source.Model.CallTable.name) operations table operation)) == f
+  | (``Task.Start.step, #[kind]) =>
+    return (← nameOf (mkApp (mkConst ``Task.Start.source) kind)) == f
   | (``Step.of, #[whole, _, _]) => isCallsOf whole f
   | (``Step.given, #[name, _]) =>
     -- Read the original declaration kind. The exported view also hides definitions.

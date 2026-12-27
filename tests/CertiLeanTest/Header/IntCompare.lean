@@ -103,7 +103,7 @@ deriving LE, LT
 /-- The `DecidableEq` of `Int` on `Offset`: its compiled body is the call of `Int.decEq`. -/
 instance instDecidableEqOffset : DecidableEq Offset := inferInstanceAs (DecidableEq Int)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean instDecidableEqOffset
 

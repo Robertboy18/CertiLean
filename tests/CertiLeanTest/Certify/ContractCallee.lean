@@ -116,7 +116,7 @@ theorem sameInt_primitivesRefineAt (entry : BlockAllocation)
 /-- The sum of two naturals in a function of its own: a call of `Nat.add`. -/
 @[noinline] def plus (x y : Nat) : Nat := x + y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean plus
 

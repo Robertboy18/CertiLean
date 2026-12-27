@@ -35,7 +35,7 @@ namespace CertiLeanTest.Header.IntOfNat
 /-- `n` as an `Int`: its compiled body is the call of `Int.ofNat`. -/
 def ofNat (n : Nat) : Int := Int.ofNat n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean ofNat
 
@@ -57,7 +57,7 @@ def Offset : Type := Int
 call of `Int.ofNat`. -/
 def Offset.ofNat (n : Nat) : Offset := Int.ofNat n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Offset.ofNat
 
@@ -65,7 +65,7 @@ certilean Offset.ofNat
 is the call of `Int.ofNat` on the numeral. -/
 instance instOfNatOffset {n : Nat} : OfNat Offset n := ⟨Int.ofNat n⟩
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean instOfNatOffset
 

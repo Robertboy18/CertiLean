@@ -18,7 +18,7 @@ public import CertiLean.Tactic.Certify.Counted.Route
 public import CertiLean.Tactic.Certify.Counted.Source
 public import CertiLean.Tactic.Certify.Covered.Keep
 public import CertiLean.Tactic.Certify.GroundVerdict
-public import CertiLean.Tactic.Certify.Comparison
+public import CertiLean.Tactic.Certify.DirectCall
 public import CertiLean.Tactic.Certify.OwnAccount
 public import CertiLean.Tactic.Certify.RetainedHelper
 public import CertiLean.Tactic.Certify.Selected
@@ -909,19 +909,13 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
     let certified ← old
     unless memberRoots.isEmpty && closeResidual?.isNone do return certified
     withFilledCells entry f recording certified retry
-  reusingChecks <| withStopped (certileanNamespace original f) <| match stage with
+  let result ← reusingChecks <| withStopped (certileanNamespace original f) <| match stage with
     | .whole => tryCatchThe Rejection filled passes
     | .old _ cells => if cells then filled else old
     | .passes _ _ => passes { phase := "S (selection)", reason := s!"no last pass certifies {f}" }
-
-/-- The original entry point, with no explicitly requested members. -/
-def certifyRecorded (f : Name) (recording : Recording) (counts : List (Option Nat))
-    (optionParameter : Bool) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
-    (noTotal? : Option String := none) (stage : Verdict.Last.Stage := .whole)
-    (retry : TryCounted := fun _ _ => pure none) :
-    DecisionM Certified := do
-  let result ← certifyRecordedWithMembers f recording counts optionParameter closeResidual? noTotal? []
-    stage retry
+  -- An explicit member list can change the proof for the root. Only extend a
+  -- standalone claim, whether the recording comes from the local command or a file.
+  if !memberRoots.isEmpty then return result
   if result.fragment == "objectIndex" && noTotal?.isNone then
     return ← objectIndexTotal (specName (← getEnv) f) result
   if result.total?.isSome || noTotal?.isSome then return result
@@ -932,7 +926,16 @@ def certifyRecorded (f : Name) (recording : Recording) (counts : List (Option Na
   if result.total?.isSome then return result
   let result ← retainTotal spec f recording result
   if result.total?.isSome then return result
-  comparisonTotal spec f recording result
+  directCallTotal spec f recording result
+
+/-- The original entry point, with no explicitly requested members. -/
+def certifyRecorded (f : Name) (recording : Recording) (counts : List (Option Nat))
+    (optionParameter : Bool) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
+    (noTotal? : Option String := none) (stage : Verdict.Last.Stage := .whole)
+    (retry : TryCounted := fun _ _ => pure none) :
+    DecisionM Certified := do
+  certifyRecordedWithMembers f recording counts optionParameter closeResidual? noTotal? []
+    stage retry
 
 /-- The constants under `f.certified` that `certifyDeclaration f` adds, in the order it adds them;
 `sections`, `sections_render`, `params`, `declaration`, `parameter`, `links`, `statics` (the ground

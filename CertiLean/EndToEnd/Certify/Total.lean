@@ -394,6 +394,12 @@ inductive TotalRepresentation where
   | shiftExponent
   /-- A word that can be retained. The call increments its count or preserves a scalar. -/
   | retainedWord
+  /-- A live LP64 string object with its complete UTF-8 byte sequence. -/
+  | stringObject
+  /-- A live constructor with a readable natural field, tagged or MPZ. -/
+  | naturalField
+  /-- A live constructor with a readable integer field, tagged or MPZ. -/
+  | integerField
   deriving BEq, Repr
 
 /-- The scope of a statement `f.certified.total`: its runtime interfaces, and the representations of
@@ -433,6 +439,9 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .single => "lean_box(0) of a type with one value"
   | .optionObject => "Option UInt32 object"
   | .retainedWord => "retained object word with the same payload"
+  | .stringObject => "live UTF-8 string object, byte size + 33 < 2^64"
+  | .naturalField => "live constructor with a retainable Nat field (tagged or MPZ)"
+  | .integerField => "live constructor with a retainable Int field (tagged or MPZ)"
   | .retainedTree => "buildable encoded object tree"
   | .discriminant => "constructor discriminant (tagged or heap object)"
   | .smallInt => "small Int scalar object"

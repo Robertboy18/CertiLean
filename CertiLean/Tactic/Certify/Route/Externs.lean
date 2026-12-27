@@ -1184,8 +1184,26 @@ theorem notMem_tableNames_of_declaresTable {inputs : List Input}
   Bool.false_ne_true (none.symm.trans (List.any_eq_true.mpr
     ⟨member, found, List.any_eq_true.mpr ⟨_, listed, beq_self_eq_true _⟩⟩))
 
-/-- No operation of a table is the source of a contract of the registry, of a conversion or of
-`Int.ofNat`: one kernel evaluation over the names of all tables. -/
+/-- A table name cannot alias an extern. The table disjointness proof already
+excludes every name in the extern registry, including its aliases. -/
+private theorem tableNames_outside {name : Name}
+    (listed : name ∈ CertiLean.Runtime.Primitives.tableNames) :
+    Source.canonical name ∉ Source.externNames := by
+  have outside : name ∉ Source.externNames := fun h =>
+    CertiLean.Runtime.Primitives.notMem_primNames_of_mem_tableNames listed (List.mem_append_left _ h)
+  rwa [Source.canonical_of_not_mem outside]
+
+/-- Rule out a registry lookup by the name of its result. This lets all
+tables share the disjointness proof instead of computing every lookup. -/
+private theorem tableNames_absent {name : Name} {α : Type} {found : Option α}
+    (outside : Source.canonical name ∉ Source.externNames)
+    (mem : ∀ a, found = some a → Source.canonical name ∈ Source.externNames) :
+    found.isNone = true := by
+  cases found with
+  | none => rfl
+  | some a => exact (outside (mem a rfl)).elim
+
+/-- A runtime table cannot supply a comparison, a numeric conversion or `Int.ofNat`. -/
 private theorem tableNames_sources :
     ∀ name ∈ CertiLean.Runtime.Primitives.tableNames,
       ((Contract.NatComparison.ofSource? name).isNone &&
@@ -1193,19 +1211,42 @@ private theorem tableNames_sources :
         (Contract.OfNat.ofIntSource? name).isNone &&
         (Contract.OfBitVec.ofBitVecSource? name).isNone) = true ∧
       Source.canonical name ≠ ``Int.ofNat := by
-  decide +kernel
+  intro name listed
+  have outside := tableNames_outside listed
+  simp only [Bool.and_eq_true]
+  refine ⟨⟨⟨⟨⟨tableNames_absent outside ?_, tableNames_absent outside ?_⟩,
+    tableNames_absent outside ?_⟩, tableNames_absent outside ?_⟩,
+    tableNames_absent outside ?_⟩, ?_⟩
+  · intro c h
+    rw [← Contract.NatComparison.source_of_ofSource? h]
+    cases c <;> mem_by_index
+  · exact fun _ h => (Source.Model.ofNatNames_facts _ (Source.ScalarKind.ofNatName_mem
+      (Contract.OfNat.ofNatName_of_ofSource? h))).1
+  · exact fun _ h => (Source.Model.ofNatNames_facts _ (Source.ScalarKind.ofNatName_mem
+      (Contract.OfNat.ofNatName_true_of_intOfSource? h))).1
+  · exact fun _ h => (Source.Model.ofIntNames_facts _ (Source.ScalarKind.ofIntName_mem
+      (Contract.OfNat.ofIntName_of_ofIntSource? h))).1
+  · exact fun _ h => (Source.Model.ofBitVecNames_facts _ (Source.ScalarKind.ofBitVecName_mem
+      (Contract.OfBitVec.ofBitVecName_of_ofBitVecSource? h))).1
+  · exact fun eq => outside (eq.symm ▸ (show ``Int.ofNat ∈ Source.externNames by mem_by_index))
 
 /-- No operation of a table is the source of a kind of the Nat arithmetic. -/
 private theorem tableNames_natKind (kind : NatArithClight.Kind) :
     ∀ name ∈ CertiLean.Runtime.Primitives.tableNames,
       Source.canonical name ≠ (NatArithRun.kindOp kind).source := by
-  cases kind <;> decide +kernel
+  intro name listed equal
+  apply tableNames_outside listed
+  rw [equal]
+  cases kind <;> mem_by_index
 
 /-- No operation of a table is the source of a kind of the `Int` arithmetic. -/
 private theorem tableNames_intKind (kind : IntArithClight.Kind) :
     ∀ name ∈ CertiLean.Runtime.Primitives.tableNames,
       Source.canonical name ≠ (IntArithRun.intOp kind).name := by
-  rcases kind with _ | (_ | _ | _) | (_ | _ | _ | _) <;> decide +kernel
+  intro name listed equal
+  apply tableNames_outside listed
+  rw [equal]
+  exact (Source.Model.IntOp.facts _).1
 
 end Names
 

@@ -2,15 +2,13 @@
 
 module
 
-public import CertiLean.EndToEnd.Evaluation.Comparison
-public import CertiLean.Tactic.Certify.Contract.Nodes
-public meta import CertiLean.Tactic.Certify.Contract.Nodes
-public import CertiLean.Tactic.Certify.Retain
+public import CertiLean.EndToEnd.Evaluation.TextTest
+public import CertiLean.Tactic.Certify.CallArguments
 
 /-!
 # Proving source comparisons
 
-Recover the numerical operands from the safe declaration. The caller and
+Recover the numerical or string operands from the safe declaration. The caller and
 runtime wrappers are checked in the same emitted program. The proof equates
 the result with the actual Boolean or decision returned by the definition.
 -/
@@ -27,22 +25,20 @@ namespace Comparison
 
 /-- Find a single tail call on the last two operands. The Clight check
 separately validates their order, representations and calling convention. -/
-def test? (d : Decl .impure) : Option NatComparison := do
+private def target? (d : Decl .impure) : Option Name := do
   let .code (.let val (.return out)) := d.value | none
   let .fap name #[.fvar a, .fvar b] := val.value | none
   guard (out == val.fvarId && d.params.size ≥ 2)
   guard (d.params[d.params.size - 2]!.fvarId == a && d.params.back!.fvarId == b)
-  NatComparison.ofSource? name
+  return name
 
-/-- Look through proof-carrying wrappers to the numerical field. -/
-private def payload (x type : Expr) : MetaM Expr := do
-  for e in ← Retain.payloads x do
-    if ← isDefEq (← inferType e) type then return e
-  throwError "no {type} payload for {x}"
+/-- Recognize the natural or integer operation of a numerical comparison. -/
+def test? (d : Decl .impure) : Option NatComparison :=
+  (target? d).bind NatComparison.ofSource?
 
 /-- Use the existing comparison contracts and their membership proofs.
 Only the wrapper and helpers used by this call need a closed call graph. -/
-private def checked (ns : Name) (recording : Recording) (c : NatComparison) :
+def checked (ns : Name) (recording : Recording) (c : NatComparison) :
     TermElabM Expr := do
   let name := ns ++ `total
   let inline := (← getEnv).contains (ns ++ `inline_closure)
@@ -71,60 +67,98 @@ private def checked (ns : Name) (recording : Recording) (c : NatComparison) :
   | .int => elabClosed name (← `(BinaryTest.signed $check rfl))
   | .nat => elabClosed name (← `(BinaryTest.natural $check rfl))
 
-/-- Use definitional equality when possible. For equality on a wrapped
-value, lift equality of the payloads along the checked injection. -/
-private def agree (arg field goal : Expr) : TermElabM Expr := do
+/-- Check both the complete wrapper and the external declaration in
+the actual program. The runtime rule is selected by the proved lookup. -/
+def checkedText (ns : Name) (kind : Name) : TermElabM Expr := do
+  let input := mkCIdent (ns ++ `input)
+  let fn := mkCIdent (ns ++ `function)
+  let k := mkCIdent kind
+  elabClosed (ns ++ `total) (← `(TextTest.total $input
+    ((BinaryTest.inspect $fn).get (by decide +kernel)) $k
+    ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)))
+
+/-- Use definitional equality when possible. A decision can also follow
+from injectivity. For a derived Boolean equality, check the two branches
+of the actual definition, including its dependent proof transports. -/
+private def agree (spec : Name) (arg other field goal : Expr) : TermElabM Expr := do
   let some (_, lhs, rhs) := goal.eq? | throwError "expected a comparison equation"
   if ← isDefEq lhs rhs then return ← mkEqRefl lhs
   let inj ← exprToSyntax (← Retain.payloadInjection arg field)
+  let a ← exprToSyntax arg
+  let b ← exprToSyntax other
+  let f := mkCIdent spec
   Term.withoutErrToSorry <| Term.withSynthesize do
     let proof ← Term.elabTermEnsuringType (← `(by
-      apply decide_eq_decide.mpr
-      exact Function.Injective.eq_iff $inj)) goal
+      first
+      | exact decide_eq_decide.mpr (Function.Injective.eq_iff $inj)
+      | cases ($a)
+        cases ($b)
+        simp only [TextTest.Kind.test, $f:term]
+        split
+        · next h => cases eq_of_beq h; simp
+        · next h => simpa using h)) goal
     Term.synthesizeSyntheticMVarsNoPostponing
     instantiateMVars proof
 
 /-- Keep all the source binders, including indices erased by the compiler. -/
-def add (spec : Name) (recording : Recording) (c : NatComparison) : TermElabM KernelCost := do
-  let ns := spec ++ `certified
-  let name := ns ++ `total
-  let lemma ← checked ns recording c
+private def addFor (spec : Name) (type : Expr) (checkedTest : TermElabM Expr) : TermElabM KernelCost := do
+  let name := spec ++ `certified.total
+  let lemma ← checkedTest
   let info ← getConstInfo spec
   let fn := mkConst spec (info.levelParams.map Level.param)
-  let type := match c.domain with
-    | .nat => mkConst ``Nat
-    | .int => mkConst ``Int
   let proof ← forallTelescopeReducing (← inferType fn) fun xs result => do
-    unless xs.size ≥ 2 do throwError "expected two numerical operands"
-    let a ← payload xs[xs.size - 2]! type
-    let b ← payload xs.back! type
+    unless xs.size ≥ 2 do throwError "expected two operands"
+    let a ← Direct.payload xs[xs.size - 2]! type
+    let b ← Direct.payload xs.back! type
     let answer := mkAppN fn xs
     let answer ← if ← isDefEq result (mkConst ``Bool) then pure answer else do
       let (``Decidable, #[p]) := (← whnf result).getAppFnArgs
         | throwError "expected a Boolean or a decision"
       pure (mkApp2 (mkConst ``Decidable.decide) p answer)
     let applied := mkApp3 lemma a b answer
-    let eqn ← agree xs[xs.size - 2]! a (← whnf (← inferType applied)).bindingDomain!
+    let eqn ← agree spec xs[xs.size - 2]! xs.back! a
+      (← whnf (← inferType applied)).bindingDomain!
     mkLambdaFVars xs (mkApp applied eqn)
   if proof.hasMVar then throwError "unresolved metavariables in {name}"
   addTheorem name (← inferType proof) proof
     s!"The compiled test returns the Lean result of {spec} on all represented operands."
 
+/-- The numerical representation is determined by the registered operation. -/
+def add (spec : Name) (recording : Recording) (c : NatComparison) : TermElabM KernelCost :=
+  let type := match c.domain with
+    | .int => mkConst ``Int
+    | .nat => mkConst ``Nat
+  addFor spec type (checked (spec ++ `certified) recording c)
+
+/-- Prove the Boolean result from the actual target. Callers with the declaration
+in hand can use it directly, without searching the recording again. -/
+def fromDecl (spec : Name) (d : Decl .impure) (recording : Recording) (result : Certified) :
+    DecisionM Certified := do
+  let (rep, check) ← if let some c := test? d then
+      let rep := match c.domain with
+        | .int => TotalRepresentation.integer
+        | .nat => TotalRepresentation.natural
+      pure (rep, add spec recording c)
+    else do
+      let some target := target? d | return result
+      let k ← if target == ``String.decEq then pure ``TextTest.Kind.eq
+        else if target == ``String.decidableLT then pure ``TextTest.Kind.lt
+        else return result
+      pure (TotalRepresentation.stringObject,
+        addFor spec (mkConst ``String) (checkedText (spec ++ `certified) k))
+  withObjectTotal spec result "comparisonTotal"
+    { runtime := .chosen, inputs := [rep, rep], output := .scalar } check
+
 end Comparison
 
-/-- Try to prove a numerical decision after more specific source theorems. -/
+/-- Try a numerical or string comparison on the final two operands. -/
 def comparisonTotal (spec root : Name) (recording : Recording) (result : Certified) :
     DecisionM Certified := do
   let some d := recording.internalized.declarations.find? (·.name == root) | return result
-  let some c := Comparison.test? d | return result
   let ns := spec ++ `certified
   unless (← getEnv).contains (ns ++ `input) && (← getEnv).contains (ns ++ `function) do
     return result
-  let rep := match c.domain with
-    | .int => TotalRepresentation.integer
-    | .nat => TotalRepresentation.natural
-  withObjectTotal spec result "comparisonTotal"
-    { runtime := .chosen, inputs := [rep, rep], output := .scalar }
-    (Comparison.add spec recording c)
+  Comparison.fromDecl spec d recording result
 
 end CertiLean.Tactic.Certify

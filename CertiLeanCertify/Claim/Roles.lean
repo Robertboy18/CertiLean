@@ -367,6 +367,28 @@ def targetRun (env original : Environment) (claim : Name) (added : Array Name)
     (claimReport env claim).1.any fun ps =>
       ps.contains width && ps.all fun p => p == width || allowed.contains p
 
+/-- The checked LP64 run must contain the exact portable statement as its
+first conjunct. Compare the binder types, permit just the additional width
+premise, then unfold one evaluated conclusion. This checks the program,
+ordered initializer tables, runtime and reader postcondition together. -/
+private def sameStartup (env : Environment) (portable target : Name) : Bool := Id.run do
+  let some p := env.find? portable | return false
+  let some q := env.find? target | return false
+  unless evaluatedRun q.type do return false
+  let mut left := p.type.consumeMData
+  let mut right := q.type.consumeMData
+  while left.isForall do
+    unless right.isForall && left.bindingDomain! == right.bindingDomain! do return false
+    left := left.bindingBody!.consumeMData
+    right := right.bindingBody!.consumeMData
+  let .forallE _ width conclusion _ := right | return false
+  unless CertiLean.Tactic.Header.isPlatformPremise width do return false
+  let conclusion := conclusion.consumeMData
+  let some head := conclusion.getAppFn.constName? | return false
+  let some value := (env.find? head).bind (·.value?) | return false
+  let result := (value.beta conclusion.getAppArgs).consumeMData
+  return result.isAppOfArity ``And 2 && result.getArg! 0 == left.liftLooseBVars 0 1
+
 /-- The certificate `second` of a linked retry against the local one, `first`: the first
 requirement that fails, or the claims that the report would lose. `original` is the environment of
 the local certificate and the current one that of the retry; both extend `before`, with the copied
@@ -375,7 +397,10 @@ constants `firstCopies` and `secondCopies`. Both certificates are read as the re
 
 * the linked claim proves the runs of all initializers (`initializersRun`) and has no premise and no
   domain that the local claim lacks, and no other hypothesis that the report only names
-  (`hypothesesKept`). The local claim has another premise, or takes such runs as a hypothesis;
+  (`hypothesesKept`). The local claim has another premise, or takes such runs as a hypothesis.
+  A separate LP64 proof can also improve a reader. When the report selects a portable claim
+  conditional on initialization, it must list the old reader and the proof of those
+  same runs beside that claim;
 * the linked certificate depends on no assumption.
 
 The linked claim may take a `cases` with a default arm only at tags below `2 ^ 32` where the local one
@@ -401,13 +426,19 @@ def compareLinked (function : Name) (first second : Certified)
     listedClaims function first (addedTheorems before original firstCopies)
   let lost ← lostClaims function before original listed roles added
   if publication then return .ok { listed, lost }
-  let runs := initializersRun env next.reported
-  unless runs.isEmpty do
-    return .error s!"{next.reported} takes the runs of {runs} as a hypothesis"
   let some premises := old.premises? | return .error s!"certify does not classify {old.reported}"
   let some left := next.premises? | return .error s!"certify does not classify {next.reported}"
-  let extra := next.reported == old.reported &&
-    targetRun env original (function ++ `certified.refines_initial_cells_lp64) added left
+  let runs := initializersRun env next.reported
+  -- The portable claim can require runs that a separate LP64 claim proves.
+  -- Keep both only if the report still lists the reader beside them.
+  let target := function ++ `certified.refines_initial_cells_lp64
+  let side := listedRoles roles next.reported
+  let beside := !runs.isEmpty && next.reported == function ++ `certified.refines_initial_cells &&
+    side.any (·.2 == old.reported) && side.any (·.2 == target) &&
+    sameStartup env next.reported target
+  let extra := (next.reported == old.reported || beside) && targetRun env original target added left
+  unless runs.isEmpty || (beside && extra) do
+    return .error s!"{next.reported} takes the runs of {runs} as a hypothesis"
   unless left.all premises.contains && (left.size < premises.size || extra ||
       !(initializersRun original old.reported).isEmpty) do
     return .error s!"{next.reported} has the premises {left}"

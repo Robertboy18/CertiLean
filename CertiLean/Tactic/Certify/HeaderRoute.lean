@@ -14,7 +14,7 @@ public import CertiLean.Tactic.Certify.Decision
 public import CertiLean.Tactic.Certify.HeaderNumbers
 
 /-!
-# The header route: an `@[extern]` function by the header row of its `lean.h` body
+# Header rows for transcribed bodies of runtime functions
 
 An `@[extern]` function `f` has no C body of its own: the C code of its callers calls its C
 function `symbol`, and when `symbol` is a `static inline` function of `lean.h` each compiled caller
@@ -48,7 +48,8 @@ certificate kind `total`: there is no `f.certified.computes`.
 A function with neither row and a row of `Tactic.Header.Inline` (`inlineClaim?`) gets
 `f.certified.refines` (`inlineRoute`), compiler IR → C refinement: the call of the body on values that represent the
 arguments of a source step of `f` returns a value that represents its result. Such a row serves a
-body that calls functions of the runtime, and a function that Lean defines as `opaque`. The
+body that calls functions of the runtime, including the natural and signed trailing-zero
+counters from runtime/object.cpp, and a function that Lean defines as `opaque`. The
 theorem has the contracts of the functions that the body calls as premises, those of the data layers
 (`lean_inc`, `lean_is_scalar`) included, and the report names them (`HeaderRow.contracts`), as it
 names the other functions that the body calls, which no covered call reaches
@@ -73,10 +74,21 @@ def noRowReason (f : Name) (symbol : String) : String :=
   s!"extern: implemented by the C function {symbol}; no header row of {f} and {symbol} \
     (`@[header_row {f} \"{symbol}\"]`, `Tactic.Header.headerTheorem?`)"
 
-/-- What the header route trusts for the C function `symbol`: the transcription of its body. -/
+/-- The pinned runtime bodies whose source is outside lean.h. This is
+report metadata. The checked row determines the claim and its callees. -/
+def runtimeSource? (symbol : String) : Option String :=
+  if symbol == Source.Model.NumberOp.natTrailingZeros.symbol then
+    some "runtime/object.cpp:1732–1739 and lean.h:366–368,1708–1713"
+  else if symbol == Source.Model.NumberOp.trailingZeros.symbol then
+    some "runtime/object.cpp:1732–1734,1741–1745 and lean.h:366–368,1708–1713,1969–1975"
+  else none
+
+/-- The source of the Clight transcription for this runtime function. -/
 def headerTrusted (symbol : String) : String :=
-  s!"the Clight body of the row is the transcription of the lean.h text of {symbol} \
-    (docs/TRUST.md)"
+  match runtimeSource? symbol with
+  | some source => s!"the Clight row transcribes {symbol} from {source} (docs/TRUST.md)"
+  | none => s!"the Clight body of the row is the transcription of the lean.h text of {symbol} \
+      (docs/TRUST.md)"
 
 /-- The row of the `@[extern]` function `f` that `lookup f symbol` finds for its C function
 `symbol`, when a header table module declares its theorem: the C function and the theorem,
@@ -251,7 +263,7 @@ def inlineRoute (f : Name) (found : Header.Inline.Found) : DecisionM (Option Cer
     addTheorem refines found.statement found.proof
       s!"**Compiler IR → C refinement** of the Clight body of \
         `{row.symbol}`, the C function of `{f}`: in every program that defines the body and what it \
-        calls as `lean.h` does, a call on values that represent the arguments of a source step of \
+        calls as the runtime source specifies, a call on values that represent the arguments of a source step of \
         `{f}` returns a value that represents its result.\
         {tieSentence (← getEnv) found.statement} From the row `{row.row}`. \
         Trusted: {row.trusted}."
@@ -265,7 +277,7 @@ def inlineRoute (f : Name) (found : Header.Inline.Found) : DecisionM (Option Cer
       let graph := f ++ `certified.refines_graph
       let checked ← inPhase "K (kernel)" do
         addTheorem graph (← inferType proof) proof
-          s!"The inline call of `{row.symbol}` on each caller graph of objects. The construction \
+          s!"The call of `{row.symbol}` on each caller graph of objects. The construction \
             supplies the memory with the headers, the contents, the counts and the write \
             permissions of the objects, none of which has the linear mark. Trusted: {row.trusted}."
       names := graph :: names

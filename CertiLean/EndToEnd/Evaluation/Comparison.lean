@@ -2,7 +2,7 @@
 
 module
 
-public import CertiLean.EndToEnd.Evaluation.Retain
+public import CertiLean.EndToEnd.Evaluation.DirectCall
 public import CertiLean.EndToEnd.Claim.ComparisonHeader
 
 /-!
@@ -36,21 +36,13 @@ structure Layout where
   dst : Clight.Ident
   tmp : Clight.Ident
 
+/-- The final two parameters are passed to the callee in order. -/
+def Layout.call (l : Layout) : DirectCall.Layout :=
+  ⟨l.ignored ++ [(l.left, object), (l.right, object)], [l.left, l.right],
+    l.dec, l.start, l.dst, l.tmp⟩
+
 /-- The variables and the target signature, including the intermediate byte. -/
-def Layout.function (l : Layout) : Clight.Function :=
-  let callee := Clight.Expr.variable l.dec
-    (.function [object, object] byte Clight.defaultCallingConvention)
-  let call := Clight.Statement.call (some l.tmp) callee
-    [.variable l.left object, .variable l.right object]
-  let dest := Clight.Expr.variable l.dst byte
-  { returnType := byte
-    callingConvention := Clight.defaultCallingConvention
-    parameters := l.ignored ++ [(l.left, object), (l.right, object)]
-    variables := [(l.dst, byte)]
-    temporaries := [(l.tmp, byte)]
-    body := .label l.start <| .sequence
-      (.sequence (.sequence .skip call) (.assign dest (.tempVariable l.tmp byte)))
-      (.sequence .skip (.return (some dest))) }
+def Layout.function (l : Layout) : Clight.Function := l.call.function byte
 
 /-- The complete local namespace. No local may hide the comparison. -/
 def Layout.names (l : Layout) :=
@@ -69,6 +61,54 @@ def inspect (fn : Clight.Function) : Option Layout := do
   let .label start (.sequence (.sequence (.sequence _
     (.call _ (.variable dec _) _)) _) _) := fn.body | none
   return ⟨rest.reverse, x, y, dec, start, dst, tmp⟩
+
+/-- A direct comparison can call an internal helper or an external
+predicate. Both must preserve the caller's blocks and return its byte. -/
+theorem compare {p : CheckedProgram} {rt : Interface} {l : Layout} {fn : Clight.Function}
+    {callee : Clight.Fundef} {x y : Value} {m : Memory.State} {result : Bool}
+    (shape : l.Matches fn) (names : (p.input.definitions.map Prod.fst).Nodup)
+    (defined : (l.dec, .function callee) ∈ p.input.definitions)
+    (abi : fundefType callee =
+      .function [object, object] byte Clight.defaultCallingConvention)
+    (left : CastedValue (clightModel p rt) object x)
+    (right : CastedValue (clightModel p rt) object y)
+    (front : List Value) (length : l.ignored.length = front.length)
+    (run : ∀ body, m.PreservesExistingBlocks body → ∃ exit,
+      body.PreservesExistingBlocks exit ∧ DirectCall.Resume p rt callee [x, y] body exit
+        (.int result.toUInt8.toUInt32)) :
+    ∃ final, m.PreservesExistingBlocks final ∧
+      ∃ tr, Steps (clightModel p rt) (Laws.Clight1FunctionEntry p rt)
+        (.calling (.internal fn) (front ++ [x, y]) .stop m) tr
+        (.returning (.int result.toUInt8.toUInt32) .stop final) := by
+  obtain ⟨rfl, distinct, absent, byval⟩ := shape
+  have last : ParameterValueMember (model := clightModel p rt) l.right object y
+      l.function.parameters (front ++ [x, y]) := by
+    have same : (l.ignored ++ [(l.left, object)]).length = (front ++ [x]).length := by
+      simp [length]
+    have h := Keep.middle (model := clightModel p rt) same l.right y [] []
+    change ParameterValueMember (model := clightModel p rt) l.right object y
+      ((l.ignored ++ [(l.left, object)]) ++ [(l.right, object)]) ((front ++ [x]) ++ [y]) at h
+    rw [List.append_assoc, List.append_assoc] at h
+    exact h
+  have pass : DirectCall.Passes p rt l.call.parameters (front ++ [x, y])
+      l.call.operands [x, y] :=
+    .cons (Keep.middle (model := clightModel p rt) length l.left x [(l.right, object)] [y])
+      (.cons last .nil)
+  have casts : ∀ v ∈ [x, y], CastedValue (clightModel p rt) object v := by
+    intro v h
+    rcases List.mem_cons.mp h with rfl | h
+    · exact left
+    · exact (List.mem_singleton.mp h).symm ▸ right
+  have ready : l.call.Matches byte l.function := ⟨rfl, distinct, absent, byval⟩
+  obtain ⟨final, v, kept, rfl, steps⟩ := DirectCall.executes
+    (out := fun _ v => v = .int result.toUInt8.toUInt32)
+    (owned := fun _ => False) (m := m) ready (.int _ _ _) names defined abi
+    (by simp [Layout.call, length]) pass casts (fun _ h => h.elim)
+    (fun body preserved => by
+      obtain ⟨exit, ext, steps⟩ := run body preserved
+      exact ⟨exit, _, ext.outside _, by cases result <;> intro <;> rfl,
+        fun _ _ => rfl, steps⟩)
+  exact ⟨final, kept.preservesExistingBlocks (fun _ _ h => h), steps⟩
 
 /-- The numeral read by the runtime still has the same value when the
 caller and its callees have allocated their local variables. -/
@@ -90,69 +130,17 @@ theorem executes {p : CheckedProgram} {rt : Interface} {l : Layout} {fn : Clight
       ∃ tr, Steps (clightModel p rt) (Laws.Clight1FunctionEntry p rt)
         (.calling (.internal fn) (front ++ [x, y]) .stop m) tr
         (.returning (.int (c.test a b).toUInt8.toUInt32) .stop final) := by
-  obtain ⟨rfl, distinct, absent, byval⟩ := shape
-  let fn := l.function
-  let args := front ++ [x, y]
-  obtain ⟨locals, temps, body, entry⟩ := Laws.functionEntry_nonempty p rt fn args m distinct
-    (fun param member => byValueType_of_byValue
-      (List.all_eq_true.mp byval param.2 (List.mem_map_of_mem member)))
-    (by simp [fn, Layout.function, args, length])
-  have sep := Laws.assignmentSeparation p rt
-  have rx := first m (.refl m)
-  have ry := second m (.refl m)
-  obtain ⟨_, left, readL⟩ := entry.parameterDereference sep
-    (Memory.functionEntry_localBlocksInjective p rt entry)
-    (Keep.middle (model := clightModel p rt) length l.left x [(l.right, object)] [y])
-    (NatComparison.readback_of_read (c := c) rx)
-  have last : ParameterValueMember (model := clightModel p rt) l.right object y
-      fn.parameters args := by
-    have same : (l.ignored ++ [(l.left, object)]).length = (front ++ [x]).length := by
-      simp [length]
-    have h := Keep.middle (model := clightModel p rt) same l.right y [] []
-    change ParameterValueMember (model := clightModel p rt) l.right object y
-      ((l.ignored ++ [(l.left, object)]) ++ [(l.right, object)]) ((front ++ [x]) ++ [y]) at h
-    rw [List.append_assoc, List.append_assoc] at h
-    exact h
-  obtain ⟨_, right, readR⟩ := entry.parameterDereference sep
-    (Memory.functionEntry_localBlocksInjective p rt entry) last
-    (NatComparison.readback_of_read (c := c) ry)
-  have frame := Memory.ActiveLocals.ofEntry entry
-  obtain ⟨middle, ext, run⟩ := NatComparison.dec_callReturn slice scalar contracts
+  apply compare shape slice.namesNodup defined rfl
+    (NatComparison.cast_of_read (c := c) (first m (.refl m)))
+    (NatComparison.cast_of_read (c := c) (second m (.refl m))) front length
+  intro body preserved
+  obtain ⟨exit, ext, run⟩ := NatComparison.dec_callReturn slice scalar contracts
     (x := x) (y := y) (a := a) (b := b) body
-    (fun t h => first t (frame.preserved.trans h))
-    (fun t h => second t (frame.preserved.trans h))
-  have target := (Laws.globalEnvironment p rt body).resolveFunctionMember slice.namesNodup
-    defined locals (entry.localAbsent absent)
-  let dest := Clight.Expr.variable l.dst byte
-  let k : Continuation (clightModel p rt) :=
-    .sequence (.assign dest (.tempVariable l.tmp byte))
-      (.sequence (.sequence .skip (.return (some dest))) .stop)
-  obtain ⟨_, steps⟩ := run fn l.tmp locals temps k
-  let result := Value.int (c.test a b).toUInt8.toUInt32
-  have word : Value.int (if c.test a b then 1 else 0) = result := by
-    unfold result
-    cases c.test a b <;> rfl
-  rw [word] at steps
-  obtain ⟨_, dst⟩ := entry.localLookup (show (l.dst, byte) ∈ fn.parameters ++ fn.variables from
-    List.mem_append_right _ List.mem_cons_self)
-  obtain ⟨stored, assign, last⟩ := (frame.afterCall ext).store entry dst (.int _ _ _) result
-  have cast : ∀ t, (clightModel p rt).cast result byte byte t = some result := by
-    intro t
-    unfold result
-    cases c.test a b <;> rfl
-  have load := (Laws.byValueAssignment p rt).byValueReadback
-    (type := byte) (.int _ _ _) cast assign
-  obtain ⟨final, free, kept⟩ := last.free entry
-  exact ⟨final, kept, _, .cons (.internalFunction entry) <| .cons .label <| .cons .sequence <|
-    .cons .sequence <| .cons .sequence <| .cons .skipSequence <|
-    .cons (.call (argumentTypes := [object, object]) (resultType := byte)
-      (convention := Clight.defaultCallingConvention) rfl (target.evaluation temps)
-      (.cons (.lvalue (.local left) readL) (NatComparison.cast_of_read (c := c) rx body)
-        (.cons (.lvalue (.local right) readR) (NatComparison.cast_of_read (c := c) ry body) .nil))
-      target.findFunction rfl) <| steps.trans <| .cons .skipSequence <|
-      .cons (.assign (.local dst) Tactic.ClightSteps.EvalExpr.temp_set_self (cast _) assign) <|
-      .cons .skipSequence <| .cons .sequence <| .cons .skipSequence <|
-      .single (.returnSome (.lvalue (.local dst) load) (cast _) free)⟩
+    (fun t h => first t (preserved.trans h)) (fun t h => second t (preserved.trans h))
+  have word : Value.int (if c.test a b then 1 else 0) =
+      .int (c.test a b).toUInt8.toUInt32 := by cases c.test a b <;> rfl
+  rw [word] at run
+  exact ⟨exit, ext, run⟩
 
 open Tactic.Header.Inline
 
@@ -201,17 +189,11 @@ theorem total {i : Closing.Input} {l : Layout} {c : NatComparison} {ids : Identi
     Computes i l e a b result := by
   let p := i.program
   let rt := chosenBase p MpzGhost.ofExtent
-  have names := i.programCertificate.definitionNamesNodup
-  have root : DefinedFunctions i.program (i.identifier :: fs) i.function :=
-    ⟨i.identifier, List.mem_cons_self, lookup_of_lookupKey
-      (EndToEnd.ObjectIndex.lookupKey_of_member names (i.function_mem (of_decide_eq_true ok.member)))⟩
   have layer : IsScalarRuntimeLayer.Includes rt :=
     ((DataRuntimeIncludes.dataRuntime _ _ _).lift _).isScalar
-  refine Numbers.totalCalls
-    (externalCallsClosed_of_callsClosedCheck names (callsClosedCheck_of_key ok.closed))
-    ((oneResult_chosenBase _ _).externalsFunctional _ _) root (inputs p rt l e a b)
-    (fun _ _ h => h) answer (fun _ => result) ?_
-  rintro _ x ⟨front, args, he, len, rep⟩
+  refine DirectCall.total ok.member ok.closed (inputs p rt l e a b)
+    (fun _ _ h => h) answer result ?_
+  rintro x ⟨front, args, he, len, rep⟩
   obtain ⟨u, v, rfl, left, right⟩ := rep.pair
   obtain ⟨final, _, tr, run⟩ := executes ok.shape ok.slice ok.wrapper layer
     (Tactic.Header.Inline.Code.registry _ _) (x := u) (y := v)

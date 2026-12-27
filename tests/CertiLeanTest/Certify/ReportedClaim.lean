@@ -69,7 +69,7 @@ def stated (f : Name) (principal : Name := `refines) : MetaM Unit := do
 /-- The first of two values. -/
 def firstOf {α β : Type} (x : α) (_ : β) : α := x
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean firstOf
 
