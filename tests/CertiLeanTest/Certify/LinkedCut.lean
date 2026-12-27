@@ -23,8 +23,8 @@ calls of functions that no body defines.
 * Both recordings pass the bridge and get a certificate, also when nothing is linked at all.
 * The routes take the once reads of a body in every recording of at most
   `Once.maxLinkedDeclarations` declarations, also when it keeps the initializers.
-* A larger counted reader may keep its initializer when its C functions and remaining
-  declarations each fit the linked limit. Crossing either bound rejects the whole table.
+* A larger counted reader may keep its initializer when its C functions fit the linked
+  limit and its declarations fit twice that limit. Crossing either bound rejects the table.
 -/
 
 namespace CertiLean.Tactic.LinkedCutTests
@@ -158,7 +158,7 @@ local macro "wideStrings" a:num n:num : term => do
   let names := (Array.range n.getNat).map fun i => Syntax.mkStrLit s!"literal{a.getNat + i}"
   `(#[$[$names],*])
 
-/-- A reader at the static limit with a closed term whose initializer must be linked. -/
+/-- A reader with 512 static objects with a closed term whose initializer must be linked. -/
 @[noinline] def wide (n : Nat) : Array String × Array String × Bool × Nat :=
   (wideStrings 0 255, wideStrings 255 255,
     DecideTests.Linked.flipFlip (DecideTests.Linked.isEven 5), n)
@@ -177,13 +177,19 @@ def fullReads (root : Name) : Elab.Term.TermElabM (Nat × Nat × Nat) := without
   let some index := evaluation.definitions.findIdx? (·.declaration.name == root)
     | throwError "no definition"
   let bodies := evaluation.definitions.length
+  -- The smallest valid combined budget admits all declarations. A single
+  -- step below it must fail even though the function bodies would still fit.
+  let half := (recording.declarationNames.size + 1) / 2
+  unless bodies < half && ContractModule.initializerTablesFit recording evaluation half &&
+      !ContractModule.initializerTablesFit recording evaluation (half - 1) do
+    throwError "incorrect declaration limit for the initializer"
   let reads := ContractModule.countedReads recording evaluation [index]
   let full := List.replicate Once.maxLinkedDeclarations index
   unless (ContractModule.countedReads recording evaluation full).isEmpty do
     throwError "the group has no room for its read"
   return (bodies, recording.declarationNames.size - bodies, reads.length)
 
-/-- info: [(7, 512, 1), (7, 513, 0)] -/
+/-- info: [(7, 512, 1), (7, 513, 1)] -/
 #guard_msgs in
 #eval [``wide, ``wider].mapM fullReads
 

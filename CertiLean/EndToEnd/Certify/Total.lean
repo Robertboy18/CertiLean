@@ -334,6 +334,9 @@ inductive TotalRuntime where
   | isScalarExtension
   /-- Generated runtime over the empty base with the projection identifiers of the inline header. -/
   | headerDispatcher
+  /-- A single result at each external call of the contract runtime with the
+  extent interpretation of MPZ objects. -/
+  | chosen
   deriving Repr
 
 /-- How a statement `f.certified.total` represents an argument or the result of `f` at Clight. -/
@@ -377,6 +380,18 @@ inductive TotalRepresentation where
   | natToInt
   /-- A tagged natural subject to both the conversion bound and its source predicate. -/
   | restrictedNatToInt
+  /-- A tagged word or a live MPZ object. -/
+  | natural
+  /-- A signed scalar payload or a live MPZ object. -/
+  | integer
+  /-- A live object whose count fits a tagged result, including UTF-8 lengths. -/
+  | boxedCount
+  /-- A live array with its element count in the LP64 size field. -/
+  | wordCount
+  /-- A representable scalar array paired with an in-bounds index. -/
+  | indexedArray
+  /-- A natural shift exponent satisfying the counter bound or zero-result rule. -/
+  | shiftExponent
   deriving BEq, Repr
 
 /-- The scope of a statement `f.certified.total`: its runtime interfaces, and the representations of
@@ -392,6 +407,7 @@ structure TotalScope where
 /-- The runtime interfaces as the report prints them. -/
 def TotalRuntime.text : TotalRuntime → String
   | .every => "every runtime interface"
+  | .chosen => "generated runtime with selected MPZ contract outcomes"
   | .dispatcher => "EndToEnd.dispatcher"
   | .generatedRuntime => "GeneratedRuntime"
   | .headerDispatcher => "GeneratedRuntime over the empty base with inline header identifiers"
@@ -401,6 +417,12 @@ def TotalRuntime.text : TotalRuntime → String
 def TotalRepresentation.text : TotalRepresentation → String
   | .scalar => "scalar"
   | .taggedNat => "tagged Nat < 2^63"
+  | .natural => "Nat (tagged or MPZ)"
+  | .integer => "Int (tagged or MPZ)"
+  | .shiftExponent => "Nat exponent below 2^32 or with a zero shift result"
+  | .boxedCount => "live object with a stored count, result below 2^63"
+  | .indexedArray => "live scalar array within its LP64 capacity limit, index in bounds"
+  | .wordCount => "live object with a stored count below 2^64, LP64"
   | .additiveInt => "tagged Int in [-2^30, 2^30)"
   | .natToInt => "tagged Nat < 2^31"
   | .restrictedNatToInt => "tagged Nat < 2^31 satisfying the source precondition"

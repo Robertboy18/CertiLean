@@ -15,6 +15,8 @@ The compiled body of `atLeastTwo` (the shape of `Bool.atLeastTwo`) starts with a
 join point; the join route of the selection takes the body: `Closing.joinsBodyCheck` accepts it
 (`JoinBodyReady.check` with no leaf and `Closing.joinLexicalCheck`), and the closing theorem is
 `Closing.Input.JoinsReady.refines`. The body of `anyThree` declares join points the same way.
+The source proof evaluates the shared continuation in its lexical environment for
+every Boolean input. Both examples get `total`, as does the tagged result below.
 
 The body of `atLeastTwoNat` has the join point of `atLeastTwo`, whose arms bind natural literals
 of type `Nat`: `JoinBodyReady.check` takes a natural literal `let` below `2 ^ 32` of an object
@@ -54,21 +56,21 @@ open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatAri
 /-- At least two of three Booleans hold, as `Bool.atLeastTwo`. -/
 def atLeastTwo (a b c : Bool) : Bool := a && b || a && c || b && c
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean atLeastTwo
 
 /-- `a` or `b`, and `c` or `d`; or `a` and `d`. -/
 def anyThree (a b c d : Bool) : Bool := (a || b) && (c || d) || a && d
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean anyThree
 
 /-- `1` when at least two of three Booleans hold, else `0`. -/
 def atLeastTwoNat (a b c : Bool) : Nat := if a && b || a && c || b && c then 1 else 0
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean atLeastTwoNat
 

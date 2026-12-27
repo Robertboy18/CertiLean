@@ -351,6 +351,15 @@ constants and once cells this rests on the table that certify builds: one row fo
   field or compares names, the memories after the initializers are those where each constructor object is placed together
   with all its scalar fields, as in `f.certified.refines_reached_complete`, so the claim says nothing about a call between
   an allocation and the setters after it.
+- **Returning a cached scalar.** For a reader such as `Int32.minValue`, the claim
+  [`f.certified.total_warm`](../CertiLean/EndToEnd/Claim/OnceTotal.lean) proves two things.
+  Starting in the program's initial memory, there is a run that executes the initializers and
+  returns the value of the Lean definition. For every caller with a valid heap and the right
+  value in the cell, the call terminates and can return only that value. The proof constructs
+  such a memory and shows that the globals outside the cells and the allocation frontier are
+  unchanged there. The first result gives one run. It makes no uniqueness claim about a call
+  racing another thread to initialize the cell. The report gives the theorem in `warmTotal`
+  and the domain in `warmScope`.
 - **Static objects.** When a module reads closed terms but no once cell, the counted route can give
   `f.certified.refines_initial_statics`
   ([`StaticModuleRunsAt`](../CertiLean/EndToEnd/Closing/Static/Runs.lean)). Its initial memory already contains the
@@ -501,7 +510,11 @@ constants and once cells this rests on the table that certify builds: one row fo
     these need too, to the end, they are functions of one closed world (`World.exists_closed`), in every program that
     contains the C files of all of them and has an initial memory. The base runtime then meets the premise of all of them
     together, with the same answers of the foreign calls. Their names alone do not say that there is such a program: two C
-    files can define one name in different ways. The test
+    files can define one name in different ways.
+    [`Callback.link`](../CertiLean/EndToEnd/Closing/Closure/Certificates.lean) constructs the
+    program from compatible files, checks the dependencies as a group and uses exactly the
+    memory switches requested by the certificates. A list of names in a report still needs
+    the corresponding proofs. The test
     [`EveryWorld`](../tests/CertiLeanTest/Certify/EveryWorld.lean) has runs in C over a world that lacks the function of
     which the caller and the certified function build closures, and over the world without functions. It also has a claim
     with one function in `needs` and a world that has this function. In the test
@@ -1602,6 +1615,33 @@ contracts.
   itself, with one more reference (object.cpp:1522–1525, `Effect.remainder`). The contract of the right shift covers an
   exponent below 2^32, and a larger one when the result is zero (`NatArith.Guard`). For some other pairs the C function
   stops the program or returns zero (object.cpp:1613–1634).
+  [The source theorem](../CertiLean/EndToEnd/Claim/Header.lean) uses
+  `chosenBase` with `MpzGhost.ofExtent` in a standalone Clight program for each header.
+  Every pair of naturals has a representation, including two heap objects.
+  If the divisor is zero and the numerator is a heap object, the increment of its
+  reference count preserves its value. [Signed arithmetic](../CertiLean/EndToEnd/Claim/IntegerHeader.lean)
+  and [comparisons](../CertiLean/EndToEnd/Claim/ComparisonHeader.lean) share the
+  [input proof](../CertiLean/Contract/Rows/Inline/Numbers.lean), which handles arbitrary
+  lists of arguments. The big-number contracts remain trusted.
+  [Conversions to words](../CertiLean/EndToEnd/Claim/Conversion.lean),
+  [conversions from words](../CertiLean/EndToEnd/Claim/Widen.lean), `Nat.pred` and `Int.decNonneg`
+  use the generated runtime with chosen outcomes for just the helper contracts
+  listed by each header. A bounded conversion takes the bound from the Lean
+  function. [Exact division](../CertiLean/EndToEnd/Claim/ExactQuotient.lean)
+  takes its divisibility proof. It and [`Int.natAbs`](../CertiLean/EndToEnd/Claim/UnaryNumber.lean)
+  use `chosenBase`. The latter proof follows both reference count changes
+  when the input is a heap integer.
+- **Reading bytes and doubles.** [The indexed reads](../CertiLean/EndToEnd/Claim/ScalarRead.lean)
+  cover `get` and `uget` on byte and float arrays. The index must lie inside the array.
+  The array has fewer than 2^63 bytes or fewer than (2^64 − 24) / 8 doubles.
+  Every such array has a memory representation. Each read returns the exact byte or
+  the bits of Lean’s `Float`, including the sign of zero and the payload of a NaN.
+- **Array and string lengths.** [The size proofs](../CertiLean/EndToEnd/Claim/ObjectLength.lean)
+  check the header field access and the return value. The input is a live object whose
+  stored count agrees with its contents. Array lengths count elements. The string
+  length counts characters, and the UTF-8 size excludes the trailing NUL. A boxed
+  count must be below 2^63. An unboxed count must fit the 64-bit target word.
+  These accessors make no external calls.
 - **Signed arithmetic.** [IntArith](../CertiLean/Contract/IntArith.lean) covers
   `lean_int_big_neg`, `lean_int_big_add`, `lean_int_big_sub`, `lean_int_big_mul`,
   `lean_int_big_div`, `lean_int_big_mod`, `lean_int_big_ediv` and `lean_int_big_emod`.
@@ -1743,8 +1783,9 @@ contracts.
   For every represented object the Clight body of `lean_ptr_addr` (`lean.h:3366`) preserves the value
   and the memory. A tagged value stays a word. A heap address stays a block and offset, even after
   the cast to `size_t`. The source step observes that address as a token. It never assigns a numeric
-  address to a block. In this model `lean_usize_dec_eq` only compares numbers, so `ptrEq` still has
-  no result at heap objects ([ForeignCalls](../tests/CertiLeanTest/Certify/ForeignCalls.lean),
+  address to a block. `Address.wordComparison` proves that no unsigned word comparison returns
+  a value when either argument is a pointer. `Address.heapEquality` specializes this to the cast
+  and the equality in `ptrEq`, even for two copies of the same pointer ([ForeignCalls](../tests/CertiLeanTest/Certify/ForeignCalls.lean),
   `address_uncompared`).
 
   The answers of the calls are a parameter `gives`
@@ -1832,6 +1873,11 @@ contracts.
   `none`, which a dropped promise gives, the last function reports a panic and then sleeps for ever or ends the process.
   The program above compares these contracts too, with tasks that have their value and with some that another thread
   finishes during the call.
+  The [inline proof of `Task.get`](../CertiLean/Contract/Rows/Inline/Task.lean) checks
+  `lean_task_get_own` itself. It uses the contract of `lean_task_get` on a finished task
+  (object.cpp:1247–1249), `lean_inc` and the task cases of `lean_dec` (lean.h:748,750).
+  [The transfer proof](../CertiLean/Contract/TaskValue.lean) also applies to `IO.wait`. It accounts for the
+  result's reference when the task is freed. Neither proof requires the scheduler to finish a task.
 - **Panics.** The [contract of `lean_panic_fn_borrowed`](../CertiLean/Contract/Panic.lean) covers a
   process that continues after a panic, with `LEAN_ABORT_ON_PANIC` and exit on panic both disabled. It assumes
   the program has kept the default standard error stream. A replacement set via `IO.setStderr` can run code
@@ -1926,6 +1972,15 @@ contracts.
     [ByteArray](../CertiLean/Contract/Byte/Array.lean)) returns the hash of `lean_string_hash` on all bytes of the
     array, zeros included. `lean_byteslice_beq` (`byteslice.cpp:15`, [Slice](../CertiLean/Contract/Byte/Slice.lean))
     returns whether two slices have the same bytes. Both borrow their arguments and write nothing.
+  - *Appending a double.* The contract of `lean_float_array_push` (`object.cpp:2792-2799`,
+    [Push](../CertiLean/Contract/Scalar/Push.lean)) uses the capacity check and copy in
+    `object.cpp:2672-2705` and the exclusivity check in `lean.h:1282-1285`. It covers unmarked
+    arrays. A copy allocates a new block, copies the live bytes and decrements the old owner
+    before storing the double and increasing the size. The C++ implementation is trusted to
+    follow these operations. Lean proves the result of every such call and
+    [sequence of calls](../CertiLean/Contract/Scalar/FloatPush.lean), including the exact
+    bits of NaNs and signed zeros. These claims begin with the unboxed arguments. A caller
+    that traverses a list must also justify the reads and releases of its list cells.
   - *Writes of byte arrays* ([ByteArrayGrow](../CertiLean/Contract/Byte/ArrayGrow.lean),
     [ByteArrayCopySlice](../CertiLean/Contract/Byte/ArrayCopySlice.lean)): `lean_byte_array_push`
     (`object.cpp:2733-2740`) and `lean_byte_array_copy_slice` (`object.cpp:2742-2760`), with

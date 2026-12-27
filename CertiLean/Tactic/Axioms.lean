@@ -77,37 +77,51 @@ private def named (info : ConstantInfo) : Array Name :=
 theorems by axioms of the same type in the public part of an olean. Keep their bodies
 separate from the elaborator's environment. -/
 private structure Bodies where
-  files : NameMap System.FilePath := {}
+  files : Array (Option System.FilePath) := #[]
+  nextRegion : Nat := 0
   read : NameSet := {}
   byModule : NameMap (ConstTrie ConstantInfo) := {}
   loaded : List (ConstTrie ConstantInfo) := []
 
-/-- Use the actual olean paths in import order, including builds redirected by Lake.
-An IR-only import has no olean in the environment. -/
-private def oleanFiles (env : Environment) : NameMap System.FilePath := Id.run do
+/-- Locate an import using Lean's module index. Lean 4.37 records the module
+parts in import order, followed by IR. The public part of each data import
+precedes its optional server and private parts. An IR-only import consumes
+no module part. Stop at an unexpected path, leaving the body unavailable.
+
+Most short proofs need only early imports. Cache the prefix through `idx` and
+resume from the next region on a later lookup. `Bodies.load` still checks the
+published declarations against the module in the kernel environment. -/
+private def Bodies.indexThrough (s : Bodies) (env : Environment) (idx : ModuleIdx) : Bodies := Id.run do
+  if idx.toNat < s.files.size then return s
   let header := env.checked.get.header
-  let mods := header.modules.filter (·.hasData)
-  -- Most regions hold IR, server data or private declarations. Test the suffix
-  -- before extracting the filename and its extension from each full path.
-  let files := header.regions.filter fun region =>
-    let path := region.filePath
-    path.toString.endsWith ".olean" && path.extension == some "olean"
-  unless mods.size == files.size do return {}
-  let mut result := {}
-  for mod in mods, file in files do result := result.insert mod.module file.filePath
-  return result
+  let mut paths := s.files
+  let mut next := s.nextRegion
+  for i in [paths.size:idx.toNat + 1] do
+    let some mod := header.modules[i]? | break
+    unless mod.hasData do
+      paths := paths.push none
+      continue
+    while header.regions[next]?.any (fun region =>
+        region.filePath.toString.endsWith ".olean.server" ||
+        region.filePath.toString.endsWith ".olean.private") do
+      next := next + 1
+    let some region := header.regions[next]? | break
+    unless region.filePath.extension == some "olean" do break
+    paths := paths.push (some region.filePath)
+    next := next + 1
+  return { s with files := paths, nextRegion := next }
 
 /-- Load the matching private part once, only when a hidden proof is reached. An incomplete
 installation leaves the axiom visible to the audit. No environment extensions are run. -/
 private def Bodies.load (s : Bodies) (env : Environment) (idx : ModuleIdx) : IO Bodies := do
   let mod := env.header.moduleNames[idx]!
   if s.read.contains mod then return s
-  let s := if s.files.isEmpty then { s with files := oleanFiles env } else s
+  let s := if env.header.modules[idx]!.hasData then s.indexThrough env idx else s
   let s := { s with read := s.read.insert mod }
   -- Some proof dependencies are IR-only imports in a module. Lean still records
   -- the owning module, but does not put its declarations in the kernel environment.
   let path ← if env.header.modules[idx]!.hasData then
-      let some path := s.files.find? mod | return s
+      let some (some path) := s.files[idx.toNat]? | return s
       pure path
     else findOLean mod
   let files := #[path, path.addExtension "server", path.addExtension "private"]

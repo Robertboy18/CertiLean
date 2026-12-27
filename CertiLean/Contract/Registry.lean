@@ -32,6 +32,7 @@ public import CertiLean.Contract.Number
 public import CertiLean.Contract.Platform
 public import CertiLean.Contract.Scalar.Empty
 public import CertiLean.Contract.Scalar.Export
+public import CertiLean.Contract.Scalar.FloatPush
 public import CertiLean.Contract.Scalar.Reads
 public import CertiLean.Contract.String.Append
 public import CertiLean.Contract.String.Byte

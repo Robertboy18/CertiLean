@@ -4,8 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 
 module
 
-public import CertiLean.EndToEnd.Runtime.OnceDispatcher
-public import CertiLean.Tactic.Certify.Call.Route
+public import CertiLean.Tactic.Certify.Once.Dispatch
 
 /-!
 # The dispatcher premises of the `Int` scaling route
@@ -18,9 +17,9 @@ route, `lean_int_mul`, `lean_int_div` or `lean_int_ediv`; `Scale.Op.header`):
   inline-closure header, through `IntArithRun.Slice.toSliceCore` for a kind that builds);
 * the membership of the inline-closure `lean_unbox` in the program (`Calls.dispatcherMember?`);
 * determinism of the root's Clight system at `EndToEnd.dispatcher` from every call at the stop
-  continuation (`EndToEnd.warmDeterministic`), from the closed checks (`Calls.closedChecks`) over
+  continuation (`EndToEnd.fallbackDeterministic`), from the closed checks (`Calls.closedChecks`) over
   the functions that the root reaches (`Calls.reachedFunctions`), untaken branches included, at the
-  externals `lean_obj_once_cold` (`EndToEnd.coldExternal`), `EndToEnd.dispatcherExternals` and the
+  externals `lean_obj_once_cold` (`EndToEnd.onceFallback`), `EndToEnd.dispatcherExternals` and the
   big-number functions that the functions call (`Calls.calledBignums`).
 
 It returns `none` when a lookup fails, and throws an error (in `Calls.calledBignums`) when a
@@ -52,29 +51,8 @@ def dispatcherProofs? (context : Module.Context) (input program fn : Expr)
     else pure node.slice
   let unboxId := LP64ClightContext.sourceIdentifier NatCompareClight.unboxName
   let some (_, unbox) ← Calls.dispatcherMember? eval input unboxId | return none
-  let definitions := Calls.dispatcherDefinitions eval
-  let functions := Calls.reachedFunctions definitions identifier
-  let coldId := LP64ClightContext.sourceIdentifier OnceHeaderClight.onceColdName
-  let some (.function (.external cold _ _ _)) := definitions.lookup coldId | return none
-  -- Classify the cold edge separately. The kernel still checks all edges
-  -- against the unmodified program and the entire allowed list.
-  let bigs ← Calls.calledBignums (definitions.filter (·.1 != coldId)) functions
-  let functionsE := toExpr functions
-  let coldE : Expr := Calls.quote cold
-  let bigsE : Expr := Calls.quote bigs
-  let ef := mkConst ``Clight.ExternalFunction
-  let allowed := mkApp3 (mkConst ``List.cons [0]) ef coldE
-    (← mkAppM ``HAppend.hAppend #[mkConst ``dispatcherExternals, bigsE])
-  let tt := mkConst ``Bool.true
-  let coldType ← mkEq (mkApp (mkConst ``coldExternal) coldE) tt
-  let bigType ← mkEq (mkApp3 (mkConst ``List.all [0]) ef bigsE (mkConst ``bignumExternal)) tt
-  let #[closed, external, isCold, big, member, lookup] ←
-      Calls.closedChecks program functionsE allowed functions identifier fn
-        #[(coldType, ← mkDecideProof coldType), (bigType, ← mkDecideProof bigType)]
-    | return none
-  let deterministic := mkAppN (mkConst ``warmDeterministic)
-    #[program, functionsE, coldE, bigsE, names, closed, external, isCold, big,
-      toExpr identifier, member, fn, lookup]
+  let some deterministic ← Calls.onceDeterministic? eval program fn names identifier
+    OnceHeaderClight.onceColdName | return none
   return some (slice, unbox, deterministic)
 
 end CertiLean.Tactic.Certify.Scale

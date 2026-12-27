@@ -333,6 +333,31 @@ theorem size_sub (n : Nat) (m : Memory.State) :
     simp
   exact congrArg (fun w => some (Value.long w)) word
 
+/-- The size reader needs only the stored byte count, including the final NUL.
+The Clight subtraction removes exactly that byte before the call to `lean_box`. -/
+theorem stringByteSize_from_word (nodup : (program.input.definitions.map Prod.fst).Nodup)
+    (sized : defined "lean_string_size" (Shape.string.word "m_size") ∈ program.input.definitions)
+    (cast : defined Shape.string.castName Shape.string.cast ∈ program.input.definitions)
+    (boxes : Inline.box ∈ program.input.definitions)
+    (offset : FieldLayout.structFieldOffset program.composites (cName Shape.string.struct)
+      (cName "m_size") = some (Offset.ofInt 8, .full))
+    {n : Nat} {block : Block} (valid : memory.validBlock block) (fits : n < 2 ^ 64)
+    (load : memory.load .int64 block ((8 : Nat) : Int) = some (.long (UInt64.ofNat (n + 1)))) :
+    Reads program runtime memory stringByteSize [.pointer block Offset.zero]
+      (.long (taggedWord n)) := by
+  have boxed := box_reads (program := program) (runtime := runtime) (memory := memory)
+    (UInt64.ofNat n)
+  rw [UInt64.toNat_ofNat_of_lt' fits] at boxed
+  exact .of_body (show [cName "s"].Nodup from by decide +kernel) rfl rfl ⟨fun _ => rfl, trivial⟩
+    fun _ =>
+    .sequence <| .sequence <| .sequence <| .next <|
+    .call ⟨nodup, sized, by decide +kernel⟩ (.cons (.first object_same) (fun _ => rfl) .nil)
+      (Shape.string.word_reads nodup cast offset (by decide +kernel) valid load) <| .next <|
+    .call ⟨nodup, boxes, by decide +kernel⟩
+      (.cons (.binary (.temporary (ite_eq_left rfl)) (.int 1 _) (size_sub _)) (fun _ => rfl) .nil)
+      boxed <| .next <|
+    .return (.temporary (ite_eq_left rfl)) fun _ => rfl
+
 /-- **`lean_string_utf8_byte_size`** returns the scalar object of the UTF-8 size. -/
 theorem stringByteSize_reads (nodup : (program.input.definitions.map Prod.fst).Nodup)
     (sized : defined "lean_string_size" (Shape.string.word "m_size") ∈ program.input.definitions)
@@ -345,18 +370,7 @@ theorem stringByteSize_reads (nodup : (program.input.definitions.map Prod.fst).N
     Reads program runtime memory stringByteSize [.pointer block Offset.zero]
       (.long (taggedWord text.utf8ByteSize)) := by
   obtain ⟨load, fits⟩ := size_load holds
-  have boxed := box_reads (program := program) (runtime := runtime) (memory := memory)
-    (UInt64.ofNat text.utf8ByteSize)
-  rw [UInt64.toNat_ofNat_of_lt' (show _ < 2 ^ 64 by omega)] at boxed
-  exact .of_body (show [cName "s"].Nodup from by decide +kernel) rfl rfl ⟨fun _ => rfl, trivial⟩
-    fun _ =>
-    .sequence <| .sequence <| .sequence <| .next <|
-    .call ⟨nodup, sized, by decide +kernel⟩ (.cons (.first object_same) (fun _ => rfl) .nil)
-      (Shape.string.word_reads nodup cast offset (by decide +kernel) valid load) <| .next <|
-    .call ⟨nodup, boxes, by decide +kernel⟩
-      (.cons (.binary (.temporary (ite_eq_left rfl)) (.int 1 _) (size_sub _)) (fun _ => rfl) .nil)
-      boxed <| .next <|
-    .return (.temporary (ite_eq_left rfl)) fun _ => rfl
+  exact stringByteSize_from_word nodup sized cast boxes offset valid (by omega) load
 
 /-- The element `n` of the characters of a string. -/
 theorem char_value {var : Reader} {temps : TempEnvironment (clightModel program runtime)}

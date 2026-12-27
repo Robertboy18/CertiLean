@@ -26,6 +26,7 @@ public import CertiLean.Contract.Rows.Inline.ScalarUpdates
 public import CertiLean.Contract.Rows.Inline.Strings
 public import CertiLean.Contract.Rows.Inline.ToInt
 public import CertiLean.Contract.Rows.Inline.Utf8
+public import CertiLean.Tactic.Certify.Built.Task
 public import CertiLean.Tactic.Certify.FreshObjects
 public import CertiLean.Tactic.Certify.HeaderRoute
 public import CertiLean.Tactic.Certify.Imported

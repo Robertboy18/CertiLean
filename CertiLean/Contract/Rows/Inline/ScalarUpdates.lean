@@ -11,6 +11,7 @@ public meta import CertiLean.Contract.Rows.Inline.UpdateBodies
 public import CertiLean.Contract.ObjectsTie
 public import CertiLean.Contract.Rows.Inline.ObjectUpdates
 public import CertiLean.Contract.Rows.Inline.ScalarGet
+public import CertiLean.Contract.Scalar.Append
 public import CertiLean.Simulation.Concrete.Heap.SetTag
 public import CertiLean.Source.Claim.ScalarPayload
 
@@ -277,12 +278,7 @@ theorem written {kind : ScalarKind} {ids : ProjectionHeaderClight.Identifiers}
       · subst different
         rw [List.getElem?_set_self (by omega)] at at_j
         cases at_j
-        rw [Memory.State.load_store_same writes]
-        cases kind with
-        | byte => exact congrArg some (Memory.decode_encode_of_canonical
-            (type := ScalarClight.uint8Type) rfl (Contract.cast_uint8 x))
-        | float => exact congrArg some (Memory.decode_encode_of_canonical
-            (type := ScalarClight.float64Type) rfl trivial)
+        exact Contract.ScalarArray.load_value (k := kind) (x := x) writes
       · rw [List.getElem?_set_ne (Ne.symm different)] at at_j
         rw [Memory.State.load_store_other_same_block writes (apart kind different)]
         exact elements j y at_j

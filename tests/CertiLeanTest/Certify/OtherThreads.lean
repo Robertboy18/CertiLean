@@ -206,6 +206,14 @@ theorem awaited_alone {state later : State} {a : CertiLean.Runtime.Address} {α 
   cases Option.some.inj (found.symm.trans held.found)
   cases held.payload
 
+/-- `Task.get` has the same blocking condition even though it takes no state token. -/
+example {state later : State} {a : CertiLean.Runtime.Address} {α v : SourceValue}
+    (found : state.heap a = some (task .running)) : ¬ WaitOp.Step .get [α, .heap a] state later v := by
+  rintro ⟨_, _, _, args, held, leaves⟩
+  cases args
+  exact awaited_alone (α := α) (w := .tagged 0) (v := v) (later := later) found
+    ⟨_, _, _, _, rfl, held, leaves⟩
+
 /-- `IO.wait` returns 7 after the other thread gave it to the task. -/
 theorem waits {state : State} {a : CertiLean.Runtime.Address} (found : state.heap a = some (task .running)) :
     ∃ later, (CertiLean.Runtime.model (model (worker a) awaited.certified.input)).call ``IO.wait

@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 module
 
 public import CertiLean.Contract.Certify.ArrayCall
+public import CertiLean.Contract.TypedCopy
 public import CertiLean.Simulation.Concrete.Body.Ground
 
 /-!
@@ -48,26 +49,6 @@ theorem decode_int64_bytesOfNat {value : Nat} (fits : value < UInt64.size) :
     Memory.natOfBytes_bytesOfNat_of_lt 8 value fits]
 
 end CertiLean.EmitC.ToClight
-
-namespace CertiLean.CompCert.V318.Concrete.Memory
-
-/-- A typed load at an offset aligned for its chunk, where a byte range read of the size of the
-chunk succeeds, decodes the cells that the range read returns. -/
-theorem State.load_of_loadBytes {memory : State} {chunk : Clight.MemoryChunk} {block : Block}
-    {offset : Int} {cells : List MemValue}
-    (loaded : memory.loadBytes block offset (chunkSize chunk : Int) = some cells)
-    (alignedAt : aligned chunk offset = true) :
-    memory.load chunk block offset = some (decode chunk cells) := by
-  simp only [State.loadBytes] at loaded
-  split at loaded
-  · rename_i readable
-    simp only [Option.some.injEq] at loaded
-    subst cells
-    simp only [State.load, State.validAccess, Int.ofNat_eq_natCast, readable, alignedAt,
-      Bool.and_self, ↓reduceIte, Int.toNat_natCast]
-  · contradiction
-
-end CertiLean.CompCert.V318.Concrete.Memory
 
 namespace CertiLean.CompCert.V318.Concrete.Global
 

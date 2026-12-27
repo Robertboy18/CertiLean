@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import CertiLean.Contract.Byte.ArrayPush
-public import CertiLean.Simulation.Concrete.RefCount
+public import CertiLean.Contract.Scalar.Space
 
 /-!
 # Storage of a byte array
@@ -40,12 +40,15 @@ namespace Buffer
 
 variable {m out : Memory.State} {b : Block} {c : Nat} {r r' : Int32}
 
+/-- Byte storage is the stride-one case of the scalar storage invariant. -/
+theorem space : Buffer m b c r ↔ ScalarArray.Space .byte m b c r :=
+  ⟨fun h => ⟨h.count, h.tag, h.capacity, h.fits, h.allocation, h.free, h.write⟩,
+    fun h => ⟨h.count, h.tag, h.capacity, h.fits, h.allocation, h.free, h.write⟩⟩
+
 /-- A nonpersistent buffer permits a count write and a size write. -/
 theorem valid (buf : Buffer m b c r) (owned : r ≠ 0) :
-    m.validAccess .int32 b 0 .writable = true ∧ m.validAccess .int64 b 8 .writable = true := by
-  constructor <;> apply Bool.and_eq_true_iff.mpr <;> refine ⟨?_, by decide⟩ <;>
-    apply m.rangePermission_of_subrange _ _ _ _ _ _ _ (buf.write owned) <;>
-    simp [arrayDataOffset, Memory.chunkSize] <;> omega
+    m.validAccess .int32 b 0 .writable = true ∧ m.validAccess .int64 b 8 .writable = true :=
+  (space.mp buf).valid owned
 
 /-- Removing the final reference can free exactly the allocated range. -/
 theorem release (buf : Buffer m b c r) (owned : r ≠ 0) : ∃ out, m.mallocFree b = some out := by
@@ -55,16 +58,8 @@ theorem release (buf : Buffer m b c r) (owned : r ≠ 0) : ∃ out, m.mallocFree
     (by simp only [Int.ofNat_eq_natCast]; omega) (buf.free owned)⟩
 
 /-- Changing any other block preserves the buffer. -/
-theorem agrees (buf : Buffer m b c r) (same : m.AgreesAt out b) : Buffer out b c r := by
-  refine ⟨?_, ?_, ?_, buf.fits, fun nz => ?_, fun nz => ?_, fun nz => ?_⟩
-  · unfold DecRef.CountAt
-    rw [← same.load]; exact buf.count
-  · obtain ⟨bytes, read⟩ := buf.tag
-    exact ⟨bytes, (same.load _ _).symm.trans read⟩
-  · rw [← same.load]; exact buf.capacity
-  · rw [← same.load]; exact buf.allocation nz
-  · rw [← same.rangePermission]; exact buf.free nz
-  · rw [← same.rangePermission]; exact buf.write nz
+theorem agrees (buf : Buffer m b c r) (same : m.AgreesAt out b) : Buffer out b c r :=
+  space.mpr ((space.mp buf).agrees same)
 
 /-- A store disjoint from the malloc prefix, tag and capacity changes only the count
 recorded in the invariant. Storing a size or a byte keeps that count as well. -/
@@ -75,16 +70,8 @@ theorem store (buf : Buffer m b c r)
     (tag : pos + Int.ofNat (Memory.chunkSize chunk) ≤ 4 ∨ 8 ≤ pos)
     (capacity : pos + Int.ofNat (Memory.chunkSize chunk) ≤ 16 ∨ 24 ≤ pos)
     (count : DecRef.CountAt out b Offset.zero r') (owned : r' ≠ 0 → r ≠ 0) :
-    Buffer out b c r' := by
-  refine ⟨count, ?_, ?_, buf.fits, fun nz => ?_, fun nz => ?_, fun nz => ?_⟩
-  · obtain ⟨bytes, read⟩ := buf.tag
-    exact ⟨bytes, (Memory.State.load_store_other_same_block written tag).trans read⟩
-  · rw [Memory.State.load_store_other_same_block written capacity]
-    exact buf.capacity
-  · rw [Memory.State.load_store_other_same_block written (Or.inr nonnegative)]
-    exact buf.allocation (owned nz)
-  · rw [Memory.State.rangePermission_store written]; exact buf.free (owned nz)
-  · rw [Memory.State.rangePermission_store written]; exact buf.write (owned nz)
+    Buffer out b c r' :=
+  space.mpr ((space.mp buf).store written nonnegative tag capacity count owned)
 
 end Buffer
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract.ByteWrite

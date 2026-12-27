@@ -3,6 +3,7 @@
 module
 
 public import CertiLean.Contract.Rows.Inline.Objects
+public import CertiLean.Runtime.Header.Inline.UInt
 
 import all Init.Util
 
@@ -38,6 +39,28 @@ def code : Code where
 observed. The cast neither consumes the object nor changes the source state. -/
 def observe : Step := fun arguments state finalState result =>
   ∃ type, arguments = [type, result] ∧ result.IsObject ∧ finalState = state
+
+/-- The LP64 cast leaves a block and offset intact. In an integer
+comparison Clight requires two numeric operands, even for equality.
+This applies to every memory and to both positions of the heap pointer. -/
+theorem wordComparison {M : Type} (ctx : Scalar.Context M) (m : M)
+    (cmp : Scalar.Comparison) (b : Block) (ofs : Offset) (x : Value) :
+    let size := UIntHeaderClight.Width.usize.type
+    Scalar.compare ctx cmp (.pointer b ofs) size x size m = none ∧
+    Scalar.compare ctx cmp x size (.pointer b ofs) size m = none := by
+  cases cmp <;> cases x <;> exact ⟨rfl, rfl⟩
+
+/-- The cast of `lean_ptr_addr` succeeds, but the comparison of
+`lean_usize_dec_eq` has no result on the token it produces. This holds
+even if the other word is the very same pointer. -/
+theorem heapEquality (p : CheckedProgram) (rt : Runtime.Interface)
+    (m : Memory.State) (b : Block) (ofs : Offset) (x : Value) :
+    let ptr := Value.pointer b ofs
+    let model := clightModel p rt
+    model.cast ptr ObjectBody.object ObjectBody.size m = some ptr ∧
+    model.binary .equal ptr ObjectBody.size x ObjectBody.size m = none ∧
+    model.binary .equal x ObjectBody.size ptr ObjectBody.size m = none :=
+  ⟨rfl, wordComparison (Memory.scalarContext p.composites) m .equal b ofs x⟩
 
 /-- At every continuation the LP64 cast preserves the representation, even
 for symbolic addresses. It cannot produce the bits of an abstract block. -/

@@ -516,6 +516,37 @@ theorem decNonneg_within :
   rintro _ _ _ _ - ⟨i, v, rfl, is, -, rfl⟩
   exact ⟨i, v, _, rfl, is, rfl, rfl⟩
 
+/-- The sign test returns the Boolean of the Lean decision at every
+representation of the argument, including an arbitrary heap integer. -/
+theorem nonneg_returned {program : CheckedProgram} {runtime : Runtime.Interface}
+    {ids : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost} {memory : Memory.State}
+    (setting : Setting intNonneg program runtime ids ghost memory) {i : Int} {x : Value}
+    (passed : ∀ later : Memory.State, memory.PreservesExistingBlocks later →
+      ghost.intOf later x = some i) :
+    Returned program runtime intNonneg.function [x] memory
+      (fun _ v => v = Word.target (Int.decNonneg i).decide) := by
+  have callee {definition} (member : definition ∈ intNonneg.callees) :=
+    setting.within.callee member
+  have reads : Reads program runtime memory ObjectBody.intNonneg [x]
+      (Scalar.valueOfBool (decide (0 ≤ i))) := by
+    rcases OfNat.int_shape (passed _ (.refl _)) with ⟨small, rfl⟩ | ⟨block, rfl⟩
+    · exact ObjectBody.intNonneg_small setting.within.nodup (callee (.head _))
+        (callee (.tail _ (.tail _ (.head _)))) (callee (.tail _ (.head _)))
+        setting.data.isScalar small
+    · exact ObjectBody.intNonneg_big setting.within.nodup (callee (.head _))
+        setting.data.isScalar
+        ⟨setting.within.nodup, callee (.tail _ (.tail _ (.tail _ (.head _)))),
+          by decide +kernel⟩
+        fun later kept => ⟨_, setting.contracts.exact (List.mem_singleton_self _)
+          (Contract.bigNonneg_rule (passed later kept))⟩
+  obtain ⟨final, kept, run⟩ := reads.meets
+  refine ⟨_, final, kept, ?_, run⟩
+  have same : (Int.decNonneg i).decide = decide (0 ≤ i) :=
+    decide_eq_decide.mpr (by rw [Int.le_def, Int.sub_zero])
+  show _ = Word.target (Int.decNonneg i).decide
+  rw [same]
+  cases decide (0 ≤ i) <;> rfl
+
 /-- **`lean_int_dec_nonneg` implements `Int.decNonneg`** on every integer, over the contract of
 `lean_int_big_nonneg`. -/
 @[inline_row Int.decNonneg]
@@ -526,27 +557,6 @@ theorem intNonneg_refines :
     { names := by decide +kernel
       placed := by decide +kernel
       foreign := by simp [intNonneg, Contract.bigNonnegEntry] } rfl rfl
-    fun {program runtime _ _ memory} setting i x passed => by
-      have callee {definition} (member : definition ∈ intNonneg.callees) :=
-        setting.within.callee member
-      have reads : Reads program runtime memory ObjectBody.intNonneg [x]
-          (Scalar.valueOfBool (decide (0 ≤ i))) := by
-        rcases OfNat.int_shape (passed _ (.refl _)) with ⟨small, rfl⟩ | ⟨block, rfl⟩
-        · exact ObjectBody.intNonneg_small setting.within.nodup (callee (.head _))
-            (callee (.tail _ (.tail _ (.head _)))) (callee (.tail _ (.head _)))
-            setting.data.isScalar small
-        · exact ObjectBody.intNonneg_big setting.within.nodup (callee (.head _))
-            setting.data.isScalar
-            ⟨setting.within.nodup, callee (.tail _ (.tail _ (.tail _ (.head _)))),
-              by decide +kernel⟩
-            fun later kept => ⟨_, setting.contracts.exact (List.mem_singleton_self _)
-              (Contract.bigNonneg_rule (passed later kept))⟩
-      obtain ⟨final, kept, run⟩ := reads.meets
-      refine ⟨_, final, kept, ?_, run⟩
-      have same : (Int.decNonneg i).decide = decide (0 ≤ i) :=
-        decide_eq_decide.mpr (by rw [Int.le_def, Int.sub_zero])
-      show _ = Word.target (Int.decNonneg i).decide
-      rw [same]
-      cases decide (0 ≤ i) <;> rfl
+    fun setting _ _ passed => nonneg_returned setting passed
 
 end CertiLean.Tactic.Header.Inline

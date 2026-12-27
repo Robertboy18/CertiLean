@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 module
 
-public import CertiLean.Contract.WaitCall
+public import CertiLean.Contract.TaskValue
 public import CertiLean.Tactic.Certify.Calls.Promise
 
 /-!
@@ -54,56 +54,6 @@ variable {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop} 
   {code : Name → Value} {strings : Prop} {ghost : MpzGhost} {base w : BlockAllocation}
   {s t : CertiLean.Runtime.State} {m : Memory.State}
 
-/-- The block of a task with a value has the word of the value, and null for the data of the task manager. -/
-private theorem finished (blocks : TasksHeld w s m) {a : SourceAddress} {b : Block}
-    {o : CertiLean.Runtime.HeapObject} {r : SourceValue} (object : r.IsObject)
-    (held : CertiLean.Source.Model.PromiseOp.TaskAt s a o (.finished r))
-    (related : w.ValueRelation (.heap a) (.pointer b Offset.zero)) :
-    ∃ word, w.ValueRelation r word ∧ Finished m b word ∧ m.load .int64 b 16 = some (.long 0) := by
-  obtain ⟨-, same⟩ := EmbeddedValueRelation.heap_iff.mp related
-  obtain ⟨rfl, -⟩ := Value.pointer.inj same
-  have block := blocks.taskBlock held.found held.counted
-  rw [held.payload] at block
-  obtain ⟨header, ⟨word, value, load⟩, cleared⟩ := block
-  exact ⟨word, value, ⟨header, load, RefCall.ne_null object value⟩, cleared⟩
-
-/-- The value gets one more reference, and then the object that it leaves loses one. A task is freed with its last
-reference. -/
-private theorem leaves (framed : ghost.Framed) (on : need.survives = true) {a : SourceAddress} {b : Block}
-    {r : SourceValue} {word : Value} (relation : AllocationStateRelation ids reserved w s m)
-    (tied : WithCounts 0 (RouteTie need code strings ghost.headed base) w s m)
-    (object : w.ValueRelation (.heap a) (.pointer b Offset.zero)) (value : w.ValueRelation r word)
-    (step : WaitOp.Leaves a r s t) :
-    ∃ out, Leaves b word m out ∧
-      StepsTo (WithCounts 0 (RouteTie need code strings ghost.headed base)) ids reserved w m w t out := by
-  obtain ⟨drops, tasks, -⟩ := RouteNeeds.survives_iff.mp on
-  have releases := RouteTie.releasesObjects (need := need) (code := code) (strings := strings) (entry := base)
-    framed drops
-  obtain ⟨isObject, _, inc, drop⟩ := step
-  obtain ⟨_, taken, raised⟩ := StepsTo.exists_increment (RouteTie.tableKeeps framed).increment relation tied
-    value inc
-  rcases drop with drop | ⟨o, _, held, final, drop, found, rfl⟩
-  · obtain ⟨out, released, steps⟩ := releases.exists_decrementWord taken.relation taken.tied object trivial
-      drop
-    exact ⟨out, ⟨_, raised.runs, .inl released⟩, taken.trans steps⟩
-  · obtain ⟨_, value', full, cleared⟩ := finished (taken.tied.2.tasks tasks) isObject held object
-    obtain rfl := value'.representation.target_unique value.representation
-    obtain ⟨-, same⟩ := EmbeddedValueRelation.heap_iff.mp object
-    obtain ⟨rfl, -⟩ := Value.pointer.inj same
-    obtain ⟨⟨rc, count, encodes⟩, -⟩ := taken.tied.1 a o held.found
-    have last : rc.toInt = 1 ∨ rc.toInt = -1 := by
-      generalize o.header.references = references at final encodes
-      cases final with
-      | singleThreaded => exact .inl encodes.2
-      | multiThreaded => exact .inr encodes.2.2
-    obtain ⟨_, released, steps⟩ := releases.exists_decrementWord taken.relation taken.tied value isObject drop
-    have there := (steps.tied.2.tasks tasks).taskBlock found held.counted
-    rw [held.payload] at there
-    obtain ⟨out, -, freed, -⟩ := there.1.mallocFree
-    exact ⟨out, ⟨_, raised.runs, .inr ⟨rc, _, count, last, full, cleared, released, freed⟩⟩,
-      (taken.trans steps).trans (StepsTo.of_erase (RouteTie.step (projectionIds := ids) framed.headed).release
-        steps.relation steps.tied found freed).1⟩
-
 /-- The field `index` of a constructor object has the word of its value. -/
 private theorem field (relation : AllocationStateRelation ids reserved w s m) {a : SourceAddress} {b : Block}
     {o : CertiLean.Runtime.HeapObject} {fields : List SourceValue} {words : List UInt64} {bytes : List UInt8}
@@ -126,7 +76,7 @@ private theorem first (relation : AllocationStateRelation ids reserved w s m) (b
     obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp related
     obtain ⟨_, pointer, head⟩ := field relation cell cons (index := 0) rfl related
     obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
-    obtain ⟨word, value, found, -⟩ := finished blocks object held pointer
+    obtain ⟨word, value, found, -⟩ := finished blocks object held
     exact ⟨word, value, .here head found⟩
   | @later _ _ _ _ state _ cell cons held waits _ ih =>
     intro _ related
@@ -158,9 +108,11 @@ theorem refines (framed : ghost.Framed) {op : WaitOp} (on : has need op = true)
           later.ValueRelation r word := by
     rcases related with _ | ⟨pointer, _ | _⟩
     obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
-    obtain ⟨word, value, found, -⟩ := finished (tied.2.tasks tasks) step.1 held pointer
-    obtain ⟨out, left, steps⟩ := leaves framed on relation tied pointer value step
-    exact ⟨word, w, out, ⟨_, rfl, found, left⟩, steps, value⟩
+    -- The inline wrapper and IO.wait take the result in the same order.
+    obtain ⟨word, raised, out, value, found, inc, dec, steps⟩ :=
+      takeValue (RouteTie.step (projectionIds := ids) framed.headed)
+        (fun h => h.tasks tasks) relation tied held step
+    exact ⟨word, w, out, ⟨_, rfl, found, raised, inc.runs, dec.runs⟩, steps, value⟩
   cases op with
   | get =>
     obtain ⟨_, _, _, rfl, held, step⟩ := step
@@ -180,7 +132,17 @@ theorem refines (framed : ghost.Framed) {op : WaitOp} (on : has need op = true)
     rcases related with _ | ⟨pointer, _ | _⟩
     obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
     obtain ⟨word, value, load⟩ := field relation found payload (index := 0) rfl pointer
-    obtain ⟨out, left, steps⟩ := leaves framed on relation tied pointer value step
-    exact ⟨word, w, out, ⟨_, rfl, load, left⟩, steps, value⟩
+    -- The option is a constructor. Its release cannot be the last-task case.
+    obtain ⟨-, _, inc, ordinary | final⟩ := step
+    · have drops := (RouteNeeds.survives_iff.mp on).1
+      obtain ⟨_, raised, runs⟩ := StepsTo.exists_increment (RouteTie.tableKeeps framed).increment
+        relation tied value inc
+      obtain ⟨out, released, steps⟩ := (RouteTie.releasesObjects framed drops).exists_decrementWord
+        raised.relation raised.tied pointer trivial ordinary
+      exact ⟨word, w, out, ⟨_, rfl, load, _, runs.runs, .inl released⟩, raised.trans steps, value⟩
+    · obtain ⟨_, _, held, -⟩ := final
+      obtain ⟨_, found', same⟩ := heldAfterIncrement found inc
+      cases Option.some.inj (found'.symm.trans held.found)
+      exact nomatch held.payload.symm.trans (same.trans payload)
 
 end CertiLean.Tactic.Certify.WaitCall

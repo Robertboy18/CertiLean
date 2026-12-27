@@ -97,6 +97,7 @@ public import CertiLean.EndToEnd.Closing.BuiltClosures
 public import CertiLean.EndToEnd.Closing.CalleeParameters
 public import CertiLean.EndToEnd.Closing.CellStaticReached
 public import CertiLean.EndToEnd.Closing.ChosenDecimal
+public import CertiLean.EndToEnd.Closing.Closure.Certificates
 public import CertiLean.EndToEnd.Closing.Closure.Completed
 public import CertiLean.EndToEnd.Closing.Closure.ContractsShared
 public import CertiLean.EndToEnd.Closing.Closure.Counted

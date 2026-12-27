@@ -115,12 +115,12 @@ private def agrees (full part : Recording) (moved : NameSet) : Bool := Id.run do
       return false
   return true
 
-/-- Select a bounded section of an oversized recording. A local proof keeps
+/-- Select the bodies needed by a reader, within its size limit. A local proof keeps
 its initializers. A linked proof may keep a cut already made by the linker.
 No section can introduce a cut by hiding a read of a closed term. -/
 def select? (env : Environment) (root : Name) (r : Recording)
     (limit := Once.maxDeclarations) (linked := false) : Option Recording := do
-  guard (r.declarationNames[0]? == some root && (linked || r.localDeclarations.size > limit))
+  guard (r.declarationNames[0]? == some root)
   let w := reachable env root r.localDeclarations
   guard w.pending.isEmpty
   let names := r.declarationNames.filter w.bodies.contains

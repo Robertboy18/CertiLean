@@ -28,8 +28,9 @@ axioms, so they add no trusted item. They say nothing about C code.
 * Symbolic evaluation (`symbolicDecision`): Lean's evaluator `cbv` computes `decide p` by proved
   equations. So it also evaluates what stops the kernel: definitions by well-founded recursion,
   `while` loops, and the word size of the platform, by cases.
-* Rewriting (`rewriting`): rules that avoid building a container and that prove a result about
-  machine words at both word sizes of the platform.
+* Rewriting: induction (`invariantDecision`) replaces structural iterations whose initial
+  value is a fixed point by that value. Other rules (`rewriting`) avoid building a container
+  or prove results about machine words at both word sizes of the platform.
 
 Each has `certified.kernelShare` percent of `maxHeartbeats` for itself (`attemptLimit`), and
 symbolic evaluation has all of it where a constant blocks the kernel. If none gives a proof, those
@@ -972,7 +973,8 @@ private def rewriteEquationFirst (p : Expr) : Bool := Id.run do
   return !xs.isEmpty || a.isConstOf ``ISize || a.isConstOf ``USize
 
 /-- A proof of `p` by the first of these attempts that gives one:
-1. rewriting (`rewriting`), first when an observation rule can avoid building a container
+1. induction on a literal iteration count when the step preserves the initial value, then
+   rewriting (`rewriting`), first when an observation rule can avoid building a container
    (`observationRules`), a large array equation can be compared on lists
    (`preferArrayEquality`), or an equation has a specialized rewrite (`rewriteEquationFirst`);
 2. the direct check (`kernelDecision`);
@@ -1046,6 +1048,21 @@ private def prove (cfg : Config) (p inst : Expr) : TermElabM Expr := do
     if let some proof ← x limit then return some proof
     if limit < most && (← limited) then again.modify (·.push (x most))
     return none
+  -- A failed induction probe is silent. Restore its temporary equations
+  -- before attempting the ordinary decision on the original goal.
+  if let some e := iteration? (← getEnv) p then
+    let result ← tryCatchRuntimeEx
+      (withoutHeartbeatsSince start (withBudget share (invariantDecision p e))) fun err => do
+        if err.isInterrupt then throw err
+        return .error (.error err.toMessageData)
+    match result with
+    | .ok proof =>
+      return ← Found.accept {
+        proof, route := .rewriting
+        message := "proved by induction on the iteration count, with no claim about C code" } cfg
+    | .error why =>
+      restart
+      if why matches .refuted _ then why.throw
   let rewritingFirst := rewriteEquationFirst p || preferArrayEquality p || !(observationRules p).isEmpty
   if rewritingFirst then
     if let some proof ← first rewriting share then return proof

@@ -44,9 +44,27 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 
 /-! ## Certificates -/
 
+set_option certified.callerHeaps true in
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
+certilean Task.get
+
+/-- The read transfers ownership to the caller, including on the task's last release. -/
+example : Refines (Source.Model.WaitOp.table.Step .get) Tactic.Header.Inline.Task.Tasks
+    Tactic.Header.Inline.Task.get :=
+  _root_.Task.get.certified.refines
+
+/-- A caller graph supplies the counts and the task layout for that transfer. -/
+example : GraphRefines (Source.Model.WaitOp.table.Step .get)
+    Tactic.Header.Inline.Task.get Untied :=
+  _root_.Task.get.certified.refines_graph
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
 certilean Nat.land
+
+/-- The header call now also computes the Lean value on every pair of naturals. -/
+example : (NatArith.code .land).ComputesNat Nat.land := Nat.land.certified.total
 
 /-- The certificate of `Nat.land` is about the body of `lean_nat_land` and the source step of
 `Nat.land`, over contracts that name other functions. -/
@@ -67,7 +85,7 @@ error: certilean: R (record): Nat.land.certified.refines exists already; certile
 #guard_msgs in
 certilean Nat.land
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Nat.beq
 
@@ -75,10 +93,28 @@ certilean Nat.beq
 example : Refines (Source.Model.Prim ``Nat.beq) MpzTied (Compare.code .eq) :=
   Nat.beq.certified.refines
 
+/-- The C comparison also agrees with the Boolean alias on every pair. -/
+example : (Compare.code .eq).Tests Tactic.Header.Inline.Numbers.nat Nat.beq :=
+  Nat.beq.certified.total
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Int.emod
+
+/-- The source statement keeps the signed Euclidean convention at negative inputs. -/
+example : (IntArith.code (.division .emod)).ComputesInt Int.emod :=
+  Int.emod.certified.total
+
 set_option certified.callerHeaps true in
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Array.size
+
+/-- The boxed size agrees with the number of elements, for every element type
+and every array whose length can be represented by the tag. -/
+example (α : Type) :
+    Length.Boxed Tactic.Header.Inline.Array.size (.objects α) _root_.Array.size :=
+  _root_.Array.size.certified.total α
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -93,13 +129,26 @@ example : Tactic.Header.Inline.Array.size.contracts = [] ∧
 #guard_msgs in
 certilean String.decEq
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean ByteArray.uget
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- The erased bound is the bound on the original array index. -/
+example : ScalarRead.Gets .byte .word (ScalarArray.get .byte .word)
+    ScalarRead.bytes ByteArray.size USize.toNat id (@ByteArray.uget) :=
+  ByteArray.uget.certified.total
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Int.divExact
+
+/-- The lowering handles every signed exact division step. -/
+example : Refines (Source.Model.ExactOp.table.Step .int) MpzTied (ExactDivision.code .int) :=
+  Int.divExact.certified.refines
+
+/-- Total correctness uses the same divisibility proof as the Lean function. -/
+example : (ExactDivision.code .int).ComputesExactQuotient Numbers.int Int.divExact :=
+  Int.divExact.certified.total
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -413,9 +462,12 @@ example : pureThunk.contracts = [Contract.allocSmallObjectEntry] ∧
 /-! ## The claims on constructed caller graphs -/
 
 set_option certified.callerHeaps true in
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Nat.mod
+
+/-- The header call now also computes the Lean value on every pair of naturals. -/
+example : (NatArith.code .mod).ComputesNat Nat.mod := Nat.mod.certified.total
 
 /-- The counts are those of the constructed memory. The big numbers are read by the ghost of the
 contracts. -/
@@ -423,9 +475,14 @@ example : GraphRefines (Source.Model.Prim ``Nat.mod) (NatArith.code .mod) MpzTie
   Nat.mod.certified.refines_graph
 
 set_option certified.callerHeaps true in
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean ByteArray.get
+
+/-- The erased bound is the bound on the original array index. -/
+example : ScalarRead.Gets .byte .boxed (ScalarArray.get .byte .boxed)
+    ScalarRead.bytes ByteArray.size id id (@ByteArray.get) :=
+  ByteArray.get.certified.total
 
 /-- The bytes of an array of a constructed memory are at its block. -/
 example : GraphRefines (Source.Model.ByteArrayOp.table.Step .get) (ScalarArray.get .byte .boxed)

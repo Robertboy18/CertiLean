@@ -525,18 +525,20 @@ def moduleReads (recording : Recording) (evaluation : Evaluation) (members : Lis
     bodyReads evaluation members
   else []
 
-/-- Bound the C function definitions and the remaining declarations separately. Simple
-ground values have no function to check (`Direct.emitFunctionDefinition`). Use the evaluation's
-count so checking each initializer does not need to reconstruct the emitter's tables. -/
+/-- Bound the C function definitions and the full recording. Simple ground values
+have no function to check (`Direct.emitFunctionDefinition`), so unused space in the
+body budget can hold more static data. Use the evaluation's count to avoid rebuilding
+the emitter's tables for every initializer. -/
 def initializerTablesFit (recording : @& Recording) (evaluation : @& Evaluation)
     (limit : Nat := Once.maxLinkedDeclarations) : Bool :=
   let size := recording.declarationNames.size
   let bodies := evaluation.definitions.length
-  size == recording.localDeclarations.size && bodies ≤ size && bodies ≤ limit && size - bodies ≤ limit
+  size == recording.localDeclarations.size && bodies ≤ size && bodies ≤ limit && size ≤ 2 * limit
 
 /-- Once cells for the counted route. For larger recordings, check each group of members and
-all its distinct reads against one budget. A full recording must also fit both tables. In a
-cut recording, only the readers need a witness. All kernel checks use the entire recording. -/
+all its distinct reads against one budget. A full recording must also fit the body and
+declaration limits. In a cut recording, only the readers need a witness. All kernel
+checks use the entire recording. -/
 def countedReads (recording : Recording) (evaluation : Evaluation) (members : List Nat) :
     List Once.Read :=
   if recording.declarationNames.size ≤ Once.maxLinkedDeclarations then

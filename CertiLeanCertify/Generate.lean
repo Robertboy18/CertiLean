@@ -133,8 +133,13 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
             -- so the larger retry can try the chain before giving up on it.
             linkedRef.modify ({ · with cut := true })
             return false
-          return Once.maxDeclarations < recording.declarationNames.size &&
-            CountedRoute.fills code recording
+          if recording.declarationNames.size ≤ Once.maxDeclarations then return false
+          if CountedRoute.fills code recording then return true
+          if section?.isNone then return false
+          -- A stored closure can bring an entire unused body into the
+          -- dependency graph. Check the actual section before quoting it.
+          let section? := ClosureSection.select? (← getEnv) code recording limit true
+          return section?.any (CountedRoute.fills code)
         -- Inspect the unlinked recording only if the linker supplied no
         -- replacement. A monadic bind in the condition would run it every time.
         let useful ← if links.linked.isEmpty && !links.cut then
@@ -169,15 +174,43 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
   if limit == 0 && !recording.isCut then
     return (.rejected { phase := "R (record)", reason := s!"{code} runs no initializer of a closed \
       term, so there is none to leave out" }, certifying)
+  let full := recording
+  -- With a cut, `countedReads` already bounds members and distinct cells
+  -- separately. The discovery bound need not truncate the reader's bodies.
+  let bound := if linking.isNone then Once.maxDeclarations
+    else if full.isCut then 2 * Once.maxLinkedDeclarations
+    else max limit Once.maxLinkedDeclarations
+  -- Small local recordings keep the full proof whenever the counted pass
+  -- can run. Only a failed selection justifies another try on the reader.
+  let retry ← match section?, stage with
+    | some _, .passes prior _ =>
+      pure <| (← prior.get).any fun mark => mark.1 == .counted && !mark.holds
+    | _, _ => pure false
+  let selected := section?.bind fun _ =>
+    if linking.isSome || retry || full.localDeclarations.size > bound then
+      ClosureSection.select? controlledEnv code full bound linking.isSome
+    else none
+  if section?.isSome && (linking.isSome || retry) && selected.isNone then
+    return (.rejected { phase := "R (record)", reason := s!"no closure section of {code}" }, certifying)
   if limit > Once.maxLinkedDeclarations && !recording.isCut &&
       recording.declarationNames.size > Once.maxLinkedDeclarations then
     let (.ok cut, _) ← context.run controlledEnv (recordDeclaration code 0 true).run
       | return (.rejected {
           phase := "R (record)", reason := s!"no cut recording for {code}" }, certifying)
-    unless cut.isCut && keepsReader code cut recording do
+    -- Compare the C bodies that the two certificates would actually use.
+    -- A closure address has the same prototype in both sections. Its body,
+    -- and constants reachable only through that body, do not run here.
+    let reader := if selected.isSome then
+        (ClosureSection.select? controlledEnv code cut bound true).getD cut
+      else cut
+    unless cut.isCut && keepsReader code reader (selected.getD full) do
       return (.rejected { phase := "R (record)", reason := s!"the initializer proof for {code} \
         does not fit the reader" }, certifying)
-  unless worthwhile code recording do
+  -- Tell the caller that an omitted chain may still fit a section,
+  -- even when the cheap applicability check rejects the cut reader.
+  if recording.isCut && limit == Once.maxLinkedDeclarations then
+    if let some (link, _) := linking then link.modify ({ · with cut := true })
+  unless worthwhile code (selected.getD full) do
     return (.rejected { phase := "R (record)", reason := s!"no route closes the claim of {code} at \
       this recording" }, certifying)
   let context := context.forSize (recordedNodes recording) recording.localDeclarations.size
@@ -194,28 +227,18 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
   let some env := certifying | throw <| IO.userError notPreloaded
   -- Keep all provenance checks on the original dependency graph. The section, if used,
   -- is checked against that graph after the recording constant has been evaluated.
-  let full := recording
-  -- With a cut, `countedReads` already bounds members and distinct cells
-  -- separately. The discovery bound need not truncate the reader's bodies.
-  let bound := if linking.isNone then Once.maxDeclarations
-    else if full.isCut then 2 * Once.maxLinkedDeclarations
-    else max limit Once.maxLinkedDeclarations
-  let selected := section?.bind fun _ =>
-    ClosureSection.select? controlledEnv code full bound linking.isSome
-  if section?.isSome && linking.isSome && selected.isNone then
-    return (.rejected { phase := "R (record)", reason := s!"no closure section of {code}" }, certifying)
   if let (some tried, some _) := (section?, selected) then tried.set true
   let recording := selected.getD full
   -- A failed search on the larger graph says nothing about this section.
   -- Repeat the counted-route test on the bodies we kept. Reject a missing
   -- target before quoting hundreds of declarations for the kernel.
-  let (stage, reason?) ← match selected, linking, stage with
-    | some _, some _, .passes prior keep => do
+  let (stage, reason?) ← match selected, stage with
+    | some _, .passes prior keep => do
       let reason? := CountedRoute.untaken? code recording
       let fresh ← IO.mkRef ((← prior.get).filter (·.1 != .counted))
       Verdict.Last.seeUnless (some fresh) .counted fun _ => reason?
       pure (Verdict.Last.Stage.passes fresh keep, reason?)
-    | _, _, _ => pure (stage, none)
+    | _, _ => pure (stage, none)
   if let some reason := reason? then
     return (.rejected { phase := "S (selection)", reason }, certifying)
   let (added, env) ← context.run env (addRecorded recording (name ++ `certified ++ `record)).run

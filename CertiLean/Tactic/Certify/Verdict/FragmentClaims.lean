@@ -18,7 +18,8 @@ public import CertiLean.Tactic.Certify.Verdict.Steps
 The claims `f.certified.refines` and `f.certified.returns` of a body outside the callee and line routes, one
 definition for each fragment: the object-tag fragment (`objectClaim`), the join route with object `cases` on
 parameters (`joinShapedClaim`), with steps (`joinStepsClaim`) and without them (`joinsClaim`), and the scalar
-fragments (`scalarClaim`), which also give `f.certified.total`. It is meta code and states no theorem itself.
+fragments (`scalarClaim`). The scalar and plain join routes try the same source proof
+(`scalarTotal`). This module contains the proof generators.
 -/
 
 public meta section
@@ -146,12 +147,43 @@ def joinStepsClaim (stated : Stated) (progress : Progress) : DecisionM Progress 
     mark ← Mark.now
     return { progress with kernelHeartbeats, mark, totalReason? }
 
+/-- After a scalar refinement, connect the recorded body to the Lean definition.
+The denotation follows the lexical join environment, so a shared continuation
+requires exactly the same readback check as a body without joins. -/
+private def scalarTotal (stated : Stated) (progress : Progress) (fragmentE : Expr) :
+    DecisionM Progress := do
+    let { f, ns, noTotal?, functionEvaluation, parameters, programE, functionE, paramsE,
+          codeE, refinesName, totalName, .. } := stated
+    let push := stated.push
+    let mut { kernelHeartbeats, total?, totalReason?, totalScope?, totalKernel, .. } := progress
+    let mark := progress.mark
+    let attempt := Verdict.totalAttempt f parameters functionEvaluation programE functionE paramsE
+        codeE fragmentE refinesName ns totalName
+    -- By `Eq.refl` first; when the kernel rejects that, with the rewritten readback equation.
+    let first ← match noTotal? with
+      | some reason => pure (.error reason)
+      | none => attempt false
+    let outcome ← match first with
+      | .error reason =>
+        if reason.startsWith kernelRejects then attempt true else pure first
+      | .ok _ => pure first
+    match outcome with
+    | .ok (kernel, scope) =>
+      kernelHeartbeats := kernelHeartbeats.push ("total", kernel.heartbeats)
+      totalKernel := kernel
+      total? := some totalName
+      totalScope? := some scope
+    | .error reason => totalReason? := some reason
+    push (← StepCost.since mark "total" total?.toList totalKernel)
+    return { progress with kernelHeartbeats, mark, total?, totalReason?,
+                           totalScope?, totalKernel }
+
 /-- The claim of the join route without steps. -/
 def joinsClaim (stated : Stated) (progress : Progress) : DecisionM Progress := do
     let { f, ns, inputE, readyName, programE, functionE, paramsE, codeE,
           refinesName, .. } := stated
     let push := stated.push
-    let mut { kernelHeartbeats, mark, totalReason?, .. } := progress
+    let mut { kernelHeartbeats, mark, .. } := progress
     let { returnsKernel, .. } := progress
     let kernel ← inPhase "I (instantiation)" <|
       addTheorem refinesName
@@ -172,20 +204,17 @@ def joinsClaim (stated : Stated) (progress : Progress) : DecisionM Progress := d
     kernelHeartbeats := kernelHeartbeats.push ("refines", kernel.heartbeats)
     push (← StepCost.since mark "refines" [refinesName] kernel)
     mark ← Mark.now
-    totalReason? := some s!"the join route states no total; {refinesName} holds for every \
-      source execution of the body"
     push (← StepCost.since mark "returns" [] returnsKernel)
     mark ← Mark.now
-    return { progress with kernelHeartbeats, mark, totalReason? }
+    scalarTotal stated { progress with kernelHeartbeats, mark } (mkConst ``Fragment.casesLine)
 
 /-- The claims of a scalar body without join points, with its `total`. -/
 def scalarClaim (stated : Stated) (progress : Progress) : DecisionM Progress := do
-    let { f, ns, counts, noTotal?, functionEvaluation, code, fragment, fragmentE, parameters, body, params,
-          inputE, readyName, programE, functionE, paramsE, codeE, refinesName, returnsName, totalName,
+    let { f, ns, counts, code, fragment, fragmentE, parameters, body, params,
+          inputE, readyName, programE, functionE, paramsE, codeE, refinesName, returnsName,
           .. } := stated
     let push := stated.push
-    let mut { kernelHeartbeats, mark, returns?, returnsKernel, total?, totalReason?, totalScope?,
-              totalKernel, .. } := progress
+    let mut { kernelHeartbeats, mark, returns?, returnsKernel, .. } := progress
     let contract := match fragment with
       | .return => "every primitive set"
       | .straightLine | .casesLine => "every primitive set whose literal steps are steps of \
@@ -222,25 +251,6 @@ def scalarClaim (stated : Stated) (progress : Progress) : DecisionM Progress := 
       returns? := some returnsName
     push (← StepCost.since mark "returns" returns?.toList returnsKernel)
     mark ← Mark.now
-    let attempt := Verdict.totalAttempt f parameters functionEvaluation programE functionE paramsE
-        codeE fragmentE refinesName ns totalName
-    -- By `Eq.refl` first; when the kernel rejects that, with the rewritten readback equation.
-    let first ← match noTotal? with
-      | some reason => pure (.error reason)
-      | none => attempt false
-    let outcome ← match first with
-      | .error reason =>
-        if reason.startsWith kernelRejects then attempt true else pure first
-      | .ok _ => pure first
-    match outcome with
-    | .ok (kernel, scope) =>
-      kernelHeartbeats := kernelHeartbeats.push ("total", kernel.heartbeats)
-      totalKernel := kernel
-      total? := some totalName
-      totalScope? := some scope
-    | .error reason => totalReason? := some reason
-    push (← StepCost.since mark "total" total?.toList totalKernel)
-    return { progress with kernelHeartbeats, mark, returns?, returnsKernel, total?, totalReason?,
-                           totalScope?, totalKernel }
+    scalarTotal stated { progress with kernelHeartbeats, mark, returns?, returnsKernel } fragmentE
 
 end CertiLean.Tactic.Certify.Verdict

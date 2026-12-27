@@ -8,6 +8,7 @@ module
 
 public import CertiLean.Tactic.Decide.Failure
 public import CertiLean.Tactic.Decide.Fusion
+public import CertiLean.Tactic.Decide.Invariant
 public import Init.Internal.Order.While
 
 import all Init.Data.Range.Polymorphic.SInt
@@ -110,6 +111,15 @@ def kernelDecision (p inst : Expr) : TermElabM (Except Failure Expr) := do
   | .blocked constant why => return .error (.blocked constant why)
   | .unknown => return checked
 
+/-- Run Lean's evaluator with its usual expression-sharing mode. In Lean 4.37
+`cbvEntry` deliberately skips sharing checks for kernel projections, while
+`sym.debug` still demands pointer-identical terms in the low-level builder.
+An unrelated debug session can therefore panic even on word comparisons.
+This option is local to the evaluator. The kernel checks the resulting equality
+and the axiom audit sees the entire proof. -/
+private def reduceCbv (e : Expr) : MetaM Sym.Simp.Result :=
+  withOptions (fun o => Sym.sym.debug.set o false) (Tactic.Cbv.cbvEntry e)
+
 /-- For `f x = g y`, normalize just the inputs when symbolic evaluation of the full decision
 reaches the recursion limit. Congruence gives `f x = f x′` and `g y = g y′`, so the kernel still has
 to verify `f x′ = g y′` by conversion when it checks the proof. A side without a step stays as it
@@ -118,7 +128,7 @@ private def reduceInputs? (p : Expr) : MetaM (Option Expr) := do
   let some (_, lhs, rhs) := p.eq? | return none
   let reduce (e : Expr) : MetaM (Option Expr) := do
     let .app f x := e.consumeMData | return none
-    let .step _ h .. ← Lean.Meta.Tactic.Cbv.cbvEntry x | return none
+    let .step _ h .. ← reduceCbv x | return none
     return some (← mkCongrArg f h)
   match ← reduce lhs, ← reduce rhs with
   | none, none => return none
@@ -148,7 +158,7 @@ private def withRules (rules : Array Tactic.Cbv.CbvEvalEntry) (x : TermElabM α)
 /-- The value of the closed decision `decision` by symbolic evaluation, with a proof of
 `decision = value`. -/
 private def evaluate (decision : Expr) : TermElabM (Except Failure (Bool × Expr)) := do
-  let .step value eq .. ← Tactic.Cbv.cbvEntry decision | return .error (← stoppedAt decision)
+  let .step value eq .. ← reduceCbv decision | return .error (← stoppedAt decision)
   if value.isConstOf ``Bool.true then return .ok (true, eq)
   if value.isConstOf ``Bool.false then return .ok (false, eq)
   return .error (← stoppedAt value)
@@ -301,6 +311,21 @@ def preferArrayEquality (p : Expr) : Bool := Id.run do
     e.isConstOf ``Array.range || e.isConstOf ``Array.range' || e.isConstOf ``Array.replicate ||
     e.isConstOf ``Array.ofFn ||
     (e.isAppOfArity ``List.toArray 2 && e.arrayLit?.all (fun (_, xs) => xs.length ≥ 24))).isSome
+
+/-- Decide only the base case once induction proves an iteration constant.
+A negative answer also requires an audited equality back to the original goal. -/
+def invariantDecision (p e : Expr) : TermElabM (Except Failure Expr) := do
+  let some (q, eq) ← invariantEq? p e
+    | return .error (.noRule "the step does not preserve its initial value")
+  let some inst ← synthInstance? (mkApp (mkConst ``Decidable) q)
+    | return .error (.noRule "no decision instance for the base case")
+  match ← kernelDecision q inst with
+  | .ok proof => checkedLemma p (← mkEqMPR eq proof)
+  | .error (.refuted how) =>
+    return .error <| match ← checkedLemma (← mkEq p q) eq with
+      | .ok _ => .refuted m!"induction reduces the goal to `{q}`, and {how}"
+      | .error why => why
+  | .error why => return .error why
 
 /-- A proof of `p` by rewriting. Rules for the observations of a container (`observationRules`) can
 avoid building it, and the alternatives after them compare long ranges position by position and

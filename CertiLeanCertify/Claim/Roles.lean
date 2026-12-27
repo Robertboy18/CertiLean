@@ -36,14 +36,15 @@ arguments. They say nothing of another function with the same code (`Entry.repla
 def definitionRoles : List String :=
   ["returns", "returnsAtCalls", "returnsValue", "computes", "total", "warmTotal"]
 
-/-- The total correctness theorem of `function` from one shared initialized memory, when this
+/-- The total correctness theorem of `function` from initialized memory, when this
 certification proved it (`added`). A declaration with the same suffix in an imported module does not
 establish this claim. -/
 def claimWarmTotal? (env : Environment) (function : Name) (added : Array Name) : Option Name := do
   let claim := function ++ `certified.total_warm
   guard (added.contains claim)
   let .thmInfo info ← env.find? claim | none
-  guard (info.type.isAppOfArity ``Scale.WarmTotal 9)
+  guard (info.type.isAppOfArity ``Scale.WarmTotal 9 ||
+    info.type.isAppOfArity ``OnceTotal.Correct 13)
   return claim
 
 /-- The claim with releases of owned objects of any kind (`ReleasedRoute.beside`), when this certification
@@ -355,12 +356,16 @@ structure LinkedComparison where
   and the reason (`lostClaims`). -/
   lost : Array (String × Name × String)
 
-/-- A new, checked run under just the LP64 hypothesis. Neither a supplied
-initializer run nor a theorem inherited from an import counts. -/
-private def targetRun (env original : Environment) (claim : Name) (added : Array Name) : Bool :=
+/-- A new, checked initializer run on LP64. Apart from the word width it
+can require only premises already present on the reader. A supplied run
+or a theorem inherited from an import does not qualify. -/
+def targetRun (env original : Environment) (claim : Name) (added : Array Name)
+    (allowed : Array String) : Bool :=
+  let width := "System.Platform.numBits = 64"
   !original.contains claim && added.contains claim &&
     (env.find? claim).any (fun info => evaluatedRun info.type) &&
-    (claimReport env claim).1 == some #["System.Platform.numBits = 64"]
+    (claimReport env claim).1.any fun ps =>
+      ps.contains width && ps.all fun p => p == width || allowed.contains p
 
 /-- The certificate `second` of a linked retry against the local one, `first`: the first
 requirement that fails, or the claims that the report would lose. `original` is the environment of
@@ -402,7 +407,7 @@ def compareLinked (function : Name) (first second : Certified)
   let some premises := old.premises? | return .error s!"certify does not classify {old.reported}"
   let some left := next.premises? | return .error s!"certify does not classify {next.reported}"
   let extra := next.reported == old.reported &&
-    targetRun env original (function ++ `certified.refines_initial_cells_lp64) added
+    targetRun env original (function ++ `certified.refines_initial_cells_lp64) added left
   unless left.all premises.contains && (left.size < premises.size || extra ||
       !(initializersRun original old.reported).isEmpty) do
     return .error s!"{next.reported} has the premises {left}"

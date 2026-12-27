@@ -81,8 +81,9 @@ reaches the limit ends the second decision. By default a large recording gets mo
 passes: 800 thousand for each node of its bodies and 4,000 thousand for each declaration, at most
 4,000,000 thousand (`allowance`, `Context.forSize`). The linked passes keep the initializers of
 closed terms up to `Once.maxLinkedDeclarations` declarations. For a reader whose earlier linked
-attempt left out initializers, the counted pass can fit that many C function definitions and
-that many other declarations. It tries this only with size allowances enabled, after checking
+attempt left out initializers, the counted pass allows up to twice as many declarations
+in total, with at most `Once.maxLinkedDeclarations` C function bodies. Both bounds apply to
+the section checked by the kernel. It tries this only with size allowances enabled, after checking
 that it can fill the cells. If it cannot prove their initialization, the ordinary decision
 still runs. When a limit of heartbeats still stops
 the linked counted pass (`PassRejection.timedOut`), certify tries this pass again on its own. The
@@ -166,7 +167,7 @@ representations of the arguments and of the result), and its JSON object has the
 `f.certified.returnsValue` (`Certified.returnsValue?`: at every argument, the result of the
 function as the Lean definition applied, from `f.certified.total`; printed on the line `returns the
 Lean definition applied` of the plain report), or null. The optional `warmTotal` field names
-a total-correctness theorem from a shared initialized memory on the tagged arithmetic domain.
+a total-correctness theorem for calls from initialized memory. `warmScope` states the domain.
 The ordinary `total` field keeps its original scope. When the module
 has constants named like those the certification of `f` adds (`certificateOwner?`:
 `f.certified.s` for every generated suffix `s`, `record`, `refines`, `returns`, `total` and
@@ -713,15 +714,18 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
     let stage ← if built then pure (.passes linkedSeen true)
       else if passes then pure (.passes (← IO.mkRef marks)) else .old <$> IO.mkRef []
     let worthwhile := if further then CountedRoute.fills else fun _ _ => true
-    let attempt : IO (Option (Certified × Environment)) := do
+    let attempt (project : Bool) : IO (Option (Certified × Environment)) := do
+      let section? ← if project then some <$> IO.mkRef false else pure none
+      let limit := if project then 2 * Once.maxLinkedDeclarations
+        else if further then Once.maxLinkedDeclarations else publicationDeclarations
       copied.set copiedBefore
       adapted.set (localAdapted.erase name)
       let (.certified candidate, some next) ←
-        work.decide (if further then "larger linked reader" else "linked reader") <|
+        work.decide (if project then "linked initializer section"
+          else if further then "larger linked reader" else "linked reader") <|
           decideFunction retry moduleEnv provenance
             certifying copied adapted existing name (some (linkedRef, link.source, none))
-            stage (if further then Once.maxLinkedDeclarations else publicationDeclarations)
-            worthwhile
+            stage limit worthwhile section?
         | return none
       let newCopies ← copied.get
       let comparing := retry.comparing (← linkedRef.get).limit
@@ -738,7 +742,14 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
       | (.ok adopted, next) =>
         copied.set (keptCopies next localCopies newCopies)
         return some (adopted, next)
-    let found ← try attempt catch error =>
+    let found ← try
+      let full ← attempt false
+      -- Only a cut reader can benefit from searching past the publication
+      -- bound. ClosureSection checks every retained C item, and the same
+      -- comparison must still prove that the new claim covers the old one.
+      if full.isSome || !further || !(← linkedRef.get).cut then pure full
+      else attempt true
+    catch error =>
       let some reason ← decisionLimit? error | throw error
       noteDropped (.mkSimple "certificate of the linked reader") reason
       pure none
@@ -770,16 +781,23 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
   let attempts := (context, none, Once.maxDeclarations, seen) :: (linking?.map fun link =>
     (link.context, some (linkedRef, link.source, none), Once.maxLinkedDeclarations,
       linkedSeen)).toList
-  for (context, linking, most, seen) in attempts do
-    let marks ← seen.get
-    let passes := ((marks.filter (·.holds)).map (·.1.text)).eraseDups
+  -- First exhaust the usual proofs, including links to other modules.
+  -- A callback body can stop the counted pass even in a small graph.
+  -- In that case retry just the reader and record its callback obligations.
+  let schedule := attempts.map (false, ·) ++ attempts.map (true, ·)
+  for (retry, context, linking, most, seen) in schedule do
     let wide := linking.isSome && (linked.cut || linked.declarations > Once.maxDeclarations)
+    if retry && (wide || !existing.isEmpty) then continue
+    let marks ← seen.get
+    let eligible := ((marks.filter (·.holds)).map (·.1.text)).eraseDups
+    let passes := if retry then [] else eligible
     -- A callback-only dependency may have exhausted the linker before
     -- it reached a direct call. In that case the ordinary pass had no
     -- complete graph on which to run its selection test.
-    let newSection := wide && existing.isEmpty && !passes.contains Verdict.Last.counted.text &&
-      marks.any (·.1 == .counted)
-    if passes.isEmpty then
+    let newSection := (wide || retry) && existing.isEmpty &&
+      !eligible.contains Verdict.Last.counted.text && marks.any (·.1 == .counted)
+    if retry && !newSection then continue
+    if !retry && passes.isEmpty then
       tried := tried ++ (Verdict.Last.untaken marks).map ({ · with linked := linking.isSome })
       unless newSection do continue
     if timings then
@@ -787,8 +805,8 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
       IO.eprintln s!"certify: {name} decided again at the last passes {planned}\
         {if linking.isSome then " with the linked functions of other modules" else ""}"
     let started ← allHeartbeats
-    -- The sum bounds discovery. Before any proof, `keepsReader` checks each table
-    -- independently. The linker's limit on imported functions stays unchanged.
+    -- The combined limit bounds discovery. Before any proof, `keepsReader` also
+    -- checks the body limit. The linker's cap on imported functions stays unchanged.
     let separate := linking.isSome && linked.cut && context.most?.isSome &&
       passes.contains Verdict.Last.counted.text
     let attempt (split : Bool) (section? : Option (IO.Ref Bool) := none) :
@@ -821,7 +839,7 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
         if timings then IO.eprintln s!"certify: {name} retrying a section with the ordinary table"
         linkedRef.set {}
         passed ← attempt false (some sectionTried)
-    if trySection && (linking.isSome || (← sectionTried.get)) then
+    if trySection && (retry || linking.isSome || (← sectionTried.get)) then
       if timings then IO.eprintln s!"certify: {name} tried a closure section"
       if let .rejected why := passed.1 then
         if timings then IO.eprintln s!"certify: {name} closure section: {why.reason}"
@@ -839,8 +857,21 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
         linkedRef.modify ({ · with kept := most })
       else
         let filled := name ++ `certified.refines_initial_cells
-        unless (passed.1 matches .certified _) && !certifying.any (·.contains filled) &&
-            passed.2.any (fun env => env.contains filled && (initializersRun env filled).isEmpty) do
+        -- Keep the portable reader even when evaluating its initializers
+        -- also produced a stronger claim specific to 64-bit targets.
+        let proved ← match passed.1, certifying, passed.2 with
+          | .certified _, some before, some after => do
+              if !before.contains filled && after.contains filled &&
+                  (initializersRun after filled).isEmpty then pure true
+              else
+                let target := name ++ `certified.refines_initial_cells_lp64
+                if !after.contains target then pure false
+                else
+                  let reader := name ++ `certified.refines
+                  let kept := (claimReport after reader).1.getD #[]
+                  pure (targetRun after before target (addedTheorems before after (← copied.get)) kept)
+          | _, _, _ => pure false
+        unless proved do
           if passed.1 matches .certified _ then
             work.drop "the larger recording did not prove the initializer runs"
           linkedRef.set {}
@@ -1532,6 +1563,10 @@ def run (arguments : Arguments) : IO UInt32 := do
           claimReachedInitial? env certified.refines (some added))
       | _, _ => (none, none, none, none, none)
     let warmTotal? := claims?.bind fun (env, _) => claimWarmTotal? env name added
+    let warmScope? := warmTotal?.map fun warm =>
+      if claims?.any fun (env, _) => (env.find? warm).any (·.type.isAppOf ``CertiLean.EndToEnd.OnceTotal.Correct)
+      then "every initialized caller, scalar result"
+      else "initialized memory, tagged arithmetic"
     let roles := claims?.elim [] (·.2.roles)
     let headerRow? := headerRow?.map fun row => certifying.elim row (row.ofClaims · roles)
     -- What the listed claims assume about the runs of the functions of closures.
@@ -1614,7 +1649,7 @@ def run (arguments : Arguments) : IO UInt32 := do
           assumingClaims env (roles.map (·.2) ++ added.toList)
         codeFront? := claims?.bind (·.2.codeFront?)
         listed := claims?.elim #[] (·.2.listed) ++ ofWorld
-        reachedInitial?, warmTotal?, headerRow?, statements?
+        reachedInitial?, warmTotal?, warmScope?, headerRow?, statements?
         layouts := match verdict, certifying with
           | .certified certified, some env => claimLayouts env certified.refines
           | _, _ => #[]

@@ -2778,6 +2778,8 @@ CertiLean.Tactic.Certify.ScalarArrayCall.size 74054f1f23ad67f5
 CertiLean.Tactic.Certify.ScalarExport.calls e32270037eabc479
 CertiLean.Tactic.Certify.StaticInitial.applied 8aaf44902cbdf463
 CertiLean.Tactic.Certify.StringTests.callsRefineAt c04b5613ac168034
+CertiLean.Tactic.Certify.TotalRepresentation 0738367801da9758
+CertiLean.Tactic.Certify.TotalRuntime fab65ab278f78e80
 CertiLean.Tactic.Certify.Verdict.Last.Stage.passes 2cb860deec264f31
 CertiLean.Tactic.Certify.WarmModule.closedCell be91a8b796360eee
 CertiLean.Tactic.Certify.WarmModule.closedCells e40b5a80d6faab1c

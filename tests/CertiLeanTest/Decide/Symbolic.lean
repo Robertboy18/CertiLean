@@ -174,6 +174,11 @@ info: 'CertiLean.Tactic.DecideTests.Symbolic.word_fact' depends on axioms: [prop
 #guard_msgs in
 #print axioms word_fact
 
+-- Debugging a surrounding symbolic proof must still allow a comparison at
+-- both word sizes. Lean 4.37's standalone cbv can panic on this comparison.
+set_option sym.debug true in
+example : decide ((1 : USize) < 2) = true := by by_route symbolic certified_decide +fast
+
 example : (-7 : ISize) / 2 = -3 := by by_route symbolic certified_decide
 example : #[true].any id 0 USize.size = true := by by_route symbolic certified_decide
 example : (Std.HashMap.ofList [(1, "one"), (2, "two")])[2]? = some "two" := by
@@ -193,5 +198,22 @@ example : sumBelow 10 = 45 := by by_route symbolic certified_decide
 /-- error: certified_decide: the proposition is false: symbolic evaluation proves that its decision is `false` -/
 #guard_msgs in
 example : (7 : USize) * 6 = 40 := by certified_decide
+
+/-- A structural loop with an arbitrary state space and update. -/
+private def iterate {α : Type} (update : α → α) (initial : α) : Nat → α
+  | 0 => initial
+  | n + 1 => update (iterate update initial n)
+
+/-- Collapse a fixed point and an identity loop in the same goal. The number of
+iterations exceeds the reduction budget of both direct evaluation paths. -/
+example : iterate (fun n => min (n + 1) 42) 42 100000000 =
+    iterate id 42 200000000 := by
+  by_route rewriting certified_decide
+
+/-- The result may contain objects. A failed proof of the step for a different
+loop must leave its value alone and restore ordinary evaluation. -/
+example : iterate id ["ok"] 100000000 = ["ok"] ∧ iterate Nat.succ 3 2 = 5 := by
+  fail_if_success have : iterate Nat.succ 3 2 = 3 := by certified_decide +fast
+  by_route rewriting certified_decide +fast
 
 end CertiLean.Tactic.DecideTests.Symbolic

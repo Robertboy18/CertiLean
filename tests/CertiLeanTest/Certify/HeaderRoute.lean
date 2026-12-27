@@ -266,13 +266,31 @@ example (program : CompCert.V318.Concrete.CheckedProgram)
 #guard_msgs in
 certilean Float32.toFloat
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean UInt32.ofNat
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+open Tactic.Header.Inline in
+/-- Callers can still compose the conversion with their own memory proofs. -/
+example : Refines (Step.unary UInt32.ofNat) CompCert.V318.Concrete.Runtime.MpzTied
+    (OfNat.code .nat (Word.kind UInt32)) := UInt32.ofNat.certified.refines
+
+open Tactic.Header.Inline in
+/-- Conversion computes the Lean result even on inputs larger than a machine word. -/
+example : (OfNat.code .nat (Word.kind UInt32)).Converts Numbers.nat id
+    (Word.output UInt32) UInt32.ofNat := UInt32.ofNat.certified.total
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Nat.add
+
+/-- The refinement still states the source step used to compose caller proofs. -/
+example : Tactic.Header.Inline.Refines (Source.Model.Prim ``Nat.add)
+    (Tactic.Header.Inline.NatArith.tie .add) (Tactic.Header.Inline.NatArith.code .add) :=
+  Nat.add.certified.refines
+
+/-- The header call now also computes the Lean value on every pair of naturals. -/
+example : (Tactic.Header.Inline.NatArith.code .add).ComputesNat Nat.add := Nat.add.certified.total
 
 /-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

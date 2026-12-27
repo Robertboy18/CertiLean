@@ -20,7 +20,7 @@ public meta section
 open Lean Elab Meta
 open CertiLean.EndToEnd
 open CertiLean.Tactic.Certify
-open CertiLean.Tactic.Header.Inline (scalarPremise?)
+open CertiLean.Tactic.Header.Inline (scalarPremise? taskPremise)
 
 namespace CertiLeanCertify
 
@@ -723,9 +723,7 @@ def routePremises (need : Expr) : Array String :=
       part (on 9) #["PayloadTie ExternalHeld caller (each file, lock or event-loop handle has its class \
         and a pointer to some C++ object at its block)"] ++
       part (on 10) #["RefsWritable caller (every reference that is not persistent is writable at its block)"] ++
-      part (on 11) #["TasksHeld caller (every task and every promise that is not persistent has its header \
-        and its words at its block, a task without a value and a thunk can be written there, and every array, \
-        thunk, reference and external object that is not persistent lies in a block of malloc)"]
+      part (on 11) #[taskPremise]
 
 /-- The contracts of the tables of standard externs, in words (`EndToEnd.routeTableEntries`, `EndToEnd.tableRunEntries`).
 The text says what an answer of a foreign call is and what the claim asks of the runtime for each answer

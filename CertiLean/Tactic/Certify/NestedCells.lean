@@ -10,6 +10,7 @@ public import CertiLean.EndToEnd.Closing.NestedCellInitial
 public import CertiLean.EndToEnd.Closing.Once.NestedCells
 public import CertiLean.Tactic.Certify.Contract.Module
 public import CertiLean.Tactic.Certify.Once.InitNested
+public import CertiLean.Tactic.Certify.Once.Total
 public import CertiLean.Tactic.Certify.Publication.Inputs
 
 /-!
@@ -620,8 +621,18 @@ def addNoPremise (noPremise : List Name → TermElabM KernelCost) (hooks : Modul
     TermElabM KernelCost := do
   let cost ← noPremise names
   let ns := context.f ++ `certified
-  if [`refines_initial_closed, `refines_initial_nested].any ((← getEnv).contains <| ns ++ ·) then
-    return cost
+  let env ← getEnv
+  if let some init := [ns ++ `refines_initial_closed, ns ++ `refines_initial_nested].find? env.contains then
+    -- Try source correctness only after the kernel accepts the initializer.
+    let total := ns ++ `total_warm
+    let some beats ← ContractCells.bounded total (do
+        let some proof ← Once.scalarTotal? context init | return 0
+        hooks.addTheorem total (← inferType proof) proof
+          s!"From the program's initial memory a call of `{context.f}` returns the Lean value. \
+             A compatible initialized memory exists. From every such memory, all executions \
+             at the dispatcher terminate and return that value.")
+      | return cost
+    return { cost with heartbeats := cost.heartbeats + beats }
   let added ← addOnce hooks context recording header arrayExternals?
     recording.internalized.declarations
     (ContractModule.moduleReads recording context.evaluation context.members)

@@ -154,42 +154,51 @@ def pred : Code where
   callees := (NatArith.code .sub).definitions
   contracts := (NatArith.code .sub).contracts
 
+/-- On any representation of `n` the call to subtraction returns `n.pred`.
+Keep the concrete return value for both the refinement and the source theorem. -/
+theorem pred_returned {program : CheckedProgram} {runtime : Interface}
+    {ids : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost} {memory : Memory.State}
+    (setting : Setting pred program runtime ids ghost memory) {n : Nat} {x : Value}
+    (passed : ∀ later : Memory.State, memory.PreservesExistingBlocks later →
+      ghost.natOf later x = some n) :
+    Returned program runtime pred.function [x] memory (ReturnsNat ghost memory n.pred) := by
+  have within := setting.within
+  have casts : ∀ m, (clightModel program runtime).cast x object object m = some x :=
+    NatArithBig.castedValue_of_natOf Program.GeneratedMainInlineHeader.identifiers
+      (passed memory (.refl _))
+  refine returned_of_bodyRuns (List.pairwise_singleton _ _)
+    (fun _ member => by cases List.mem_singleton.mp member; exact .pointer _ _) rfl
+    ⟨casts, trivial⟩ fun {_ temps bodyMemory} entered _ => ?_
+  obtain ⟨_, boxed, keptBox, rfl, runBox⟩ :=
+    (Bool.computes_box (program := program) (runtime := runtime) lp64InitializationIds 1).returned
+      bodyMemory (R := fun _ v => v = .long (taggedWord 1)) fun _ => rfl
+  have part : (NatArith.code .sub).In program :=
+    within.part (fun _ member => .tail _ member) (List.nil_subset _) (List.nil_subset _)
+  obtain ⟨v, after, keptSub, returns, runSub⟩ :=
+    ((NatArith.slice part).returnsApply setting.data.isScalar
+      (setting.contracts.mono fun _ member => List.mem_append_right _ member)
+      (setting.contracts.mono fun _ member => List.mem_append_left _ member) setting.framed
+      (by decide) boxed trivial fun later preserved =>
+        have reached := entered.trans (keptBox.trans preserved)
+        ⟨Contract.NatArith.family.admits_of_satisfiable (setting.ready later reached),
+          passed later reached, MpzGhost.natOf_taggedWord (n := 1) _ _ (by decide)⟩).returned
+  exact .sequence <| .sequence <| .sequence <| .next <|
+    .callBack ⟨within.nodup, part.callee (position% 4), by decide +kernel⟩
+      (HasValues.cons (.int 1 _) (fun _ => rfl) .nil bodyMemory (.refl _)) (keptBox.outside _)
+      runBox <| .next <|
+    .callBack ⟨within.nodup, within.callee (position% 0), by decide +kernel⟩
+      (HasValues.cons (.first ObjectBody.object_same) casts
+        (.cons (.temporary (ite_eq_left rfl)) (fun _ => rfl) .nil) boxed (.refl _))
+      (keptSub.outside _) runSub <| .next <|
+    .return (value?_set ..)
+      (NatArithBig.castedValue_of_natOf Program.GeneratedMainInlineHeader.identifiers returns.1 _)
+      fun final leaves => (returns.earlier keptBox).leaves setting.framed entered leaves
+
 /-- **`lean_nat_pred` implements `Nat.pred`**, on small and on big numbers, over the contracts of
 the big number functions. -/
 @[inline_row Nat.pred]
 theorem pred_refines : Refines (Step.unary Nat.pred) MpzTied pred :=
-  refines_unary ⟨by decide +kernel, by decide +kernel, by decide +kernel⟩ rfl rfl fun
-      {program runtime _ ghost memory} setting {n x} passed => by
-    have within := setting.within
-    have casts : ∀ m, (clightModel program runtime).cast x object object m = some x :=
-      NatArithBig.castedValue_of_natOf Program.GeneratedMainInlineHeader.identifiers
-        (passed memory (.refl _))
-    refine returned_of_bodyRuns (List.pairwise_singleton _ _)
-      (fun _ member => by cases List.mem_singleton.mp member; exact .pointer _ _) rfl
-      ⟨casts, trivial⟩ fun {_ temps bodyMemory} entered _ => ?_
-    obtain ⟨_, boxed, keptBox, rfl, runBox⟩ :=
-      (Bool.computes_box (program := program) (runtime := runtime) lp64InitializationIds 1).returned
-        bodyMemory (R := fun _ v => v = .long (taggedWord 1)) fun _ => rfl
-    have part : (NatArith.code .sub).In program :=
-      within.part (fun _ member => .tail _ member) (List.nil_subset _) (List.nil_subset _)
-    obtain ⟨v, after, keptSub, returns, runSub⟩ :=
-      ((NatArith.slice part).returnsApply setting.data.isScalar
-        (setting.contracts.mono fun _ member => List.mem_append_right _ member)
-        (setting.contracts.mono fun _ member => List.mem_append_left _ member) setting.framed
-        (by decide) boxed trivial fun later preserved =>
-          have reached := entered.trans (keptBox.trans preserved)
-          ⟨Contract.NatArith.family.admits_of_satisfiable (setting.ready later reached),
-            passed later reached, MpzGhost.natOf_taggedWord (n := 1) _ _ (by decide)⟩).returned
-    exact .sequence <| .sequence <| .sequence <| .next <|
-      .callBack ⟨within.nodup, part.callee (position% 4), by decide +kernel⟩
-        (HasValues.cons (.int 1 _) (fun _ => rfl) .nil bodyMemory (.refl _)) (keptBox.outside _)
-        runBox <| .next <|
-      .callBack ⟨within.nodup, within.callee (position% 0), by decide +kernel⟩
-        (HasValues.cons (.first ObjectBody.object_same) casts
-          (.cons (.temporary (ite_eq_left rfl)) (fun _ => rfl) .nil) boxed (.refl _))
-        (keptSub.outside _) runSub <| .next <|
-      .return (value?_set ..)
-        (NatArithBig.castedValue_of_natOf Program.GeneratedMainInlineHeader.identifiers returns.1 _)
-        fun final leaves => (returns.earlier keptBox).leaves setting.framed entered leaves
+  refines_unary ⟨by decide +kernel, by decide +kernel, by decide +kernel⟩ rfl rfl
+    fun setting _ _ passed => pred_returned setting passed
 
 end CertiLean.Tactic.Header.Inline

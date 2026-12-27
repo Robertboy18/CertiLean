@@ -34,7 +34,9 @@ def forwardErased? : Code .impure → Option Name
     | _ => none
   | _ => none
 
-private theorem readStored {globals : GlobalInfo} {P : List (Decl .impure)}
+/-- A persistent cell can be read directly or through the compiler's
+persistent increment. Neither path changes the caller's state. -/
+theorem readStored {globals : GlobalInfo} {P : List (Decl .impure)}
     {stored : Name → Option SourceValue} {name : Name}
     {code : Code .impure} (read : readReturn? code = some name)
     {state : CertiLean.Runtime.State} {value : SourceValue}

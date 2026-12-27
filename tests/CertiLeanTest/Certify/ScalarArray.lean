@@ -59,4 +59,26 @@ example : CertiLean.EndToEnd.FloatCallRefines word.certified.program
     word.certified.function word.certified.declaration word.certified.code :=
   word.certified.refines
 
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Runtime.Contract
+
+/- The registration must be visible to a client importing the ordinary checker. -/
+run_cmd do
+  unless (registeredFunctions (← Lean.getEnv)).contains ``FloatArray.push do
+    throwError "missing FloatArray.push contract"
+
+/-- Every sequence of pushes has the bits of Lean's list conversion. -/
+example {xs : List Float} {m out : Memory.State} {p v : Value} {c : Nat}
+    (start : ScalarArray.ArrayAt .float m p [] c)
+    (calls : ScalarArray.Appends .float (xs.map Float.toBits) m p out v) :
+    CertiLean.Source.Model.ScalarKind.float.rep.holds out
+      (xs.toFloatArray.data.toList.map Float.toBits) v :=
+  (ScalarArray.toFloatArray start calls).data
+
+/-- A size word with the same bits cannot replace the unboxed double argument. -/
+example (ghost : Runtime.MpzGhost) (m out : Memory.State) (p v : Value) (bits : UInt64) :
+    ¬floatArrayPushEntry.rule ghost [p, .long bits] m v out := by
+  rintro ⟨_, _, _, _, _, bad, -⟩
+  cases bad
+
 end CertiLeanTest.Certify.ScalarArray

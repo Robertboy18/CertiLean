@@ -45,11 +45,4 @@ theorem ByteWrite.empty (ghost : MpzGhost) (m : Memory.State) {c : Nat}
 attribute [contract_row "lean_mk_empty_byte_array" ByteWrite.empty ByteArray.emptyWithCapacity]
   byteArrayEmptyEntry
 
-/-- A counted byte buffer supplies the tag, element width and allocation size read at release. -/
-theorem ByteWrite.Buffer.special {m : Memory.State} {b : Block} {c : Nat} {rc : Int32}
-    (buf : Buffer m b c rc) (owned : rc ≠ 0) : SpecialHeader .scalarArray m b := by
-  obtain ⟨bytes, word⟩ := buf.tag
-  exact ScalarReserve.special .byte (bytes := bytes) word buf.capacity buf.fits
-    (buf.allocation owned) (buf.free owned)
-
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

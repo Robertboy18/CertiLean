@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 module
 
 public import CertiLean.Contract.Byte.Array
+public import CertiLean.Contract.Scalar.Append
 
 /-!
 # In-place stores of `lean_byte_array_push`
@@ -41,10 +42,6 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 open CertiLean.Source.Claim (arrayDataOffset byteArrayRep)
-
-/-- The `uint8_t` zero extension of a byte is its own `(uint8_t)` cast. -/
-theorem cast_uint8 (b : UInt8) : Word32.cast .i8 .unsigned b.toUInt32 = b.toUInt32 :=
-  Laws.cast_unsigned_of_lt (.inl ⟨rfl, rfl⟩) (by simpa using UInt8.toNat_lt b)
 
 /-- The stores of the in-place branch of `lean_byte_array_push` on the byte array at `block` of
 size `size`: the pushed byte `b` at offset `arrayDataOffset + size`, then `m_size = size + 1` at
@@ -83,35 +80,8 @@ theorem byteArrayRep_push {memory stored : Memory.State} {block : Block} {bytes 
     {b : UInt8} (holds : byteArrayRep.holds memory bytes (.pointer block Offset.zero))
     (fits : arrayDataOffset + (bytes.length + 1) < UInt64.size)
     (stores : byteArrayPushStores memory block bytes.length b = some stored) :
-    byteArrayRep.holds stored (bytes ++ [b]) (.pointer block Offset.zero) := by
-  obtain ⟨block', same, -, -, data⟩ := holds
-  obtain rfl : block = block' := by simpa using same
-  obtain ⟨filled, filledStore, finalStore⟩ : ∃ filled,
-      memory.store .int8Unsigned block ((arrayDataOffset + bytes.length : Nat) : Int)
-          (.int b.toUInt32) = some filled ∧
-        filled.store .int64 block 8 (.long (UInt64.ofNat (bytes.length + 1))) = some stored := by
-    simpa [byteArrayPushStores, Option.bind_eq_some_iff] using stores
-  refine ⟨block, rfl, by simpa using fits, ?_, fun index byte found => ?_⟩
-  · rw [Memory.State.load_store_same finalStore,
-      Memory.decode_encode_of_canonical (type := .long .unsigned Clight.noAttr)
-        (value := .long (UInt64.ofNat (bytes.length + 1))) (by rfl) trivial]
-    simp
-  · rw [Memory.State.load_store_other_same_block finalStore
-      (Or.inl (by simp [Memory.chunkSize, arrayDataOffset] <;> omega))]
-    by_cases old : index < bytes.length
-    · rw [Memory.State.load_store_other_same_block filledStore
-        (Or.inr (by simp [Memory.chunkSize, Source.Model.ScalarKind.offset]; omega))]
-      rw [List.getElem?_append_left old] at found
-      exact data index byte found
-    · have bound := (List.getElem?_eq_some_iff.mp found).1
-      simp only [List.length_append, List.length_singleton] at bound
-      obtain rfl : index = bytes.length := by omega
-      rw [List.getElem?_concat_length] at found
-      obtain rfl := Option.some.inj found
-      change filled.load .int8Unsigned block ((arrayDataOffset + bytes.length : Nat) : Int) = _
-      rw [Memory.State.load_store_same filledStore,
-        Memory.decode_encode_of_canonical (type := .int .i8 .unsigned Clight.noAttr)
-          (chunk := .int8Unsigned) (value := .int b.toUInt32) (by rfl) (cast_uint8 b)]
+    byteArrayRep.holds stored (bytes ++ [b]) (.pointer block Offset.zero) :=
+  ScalarArray.holds_append (k := .byte) (x := b) holds fits stores
 
 namespace ByteArrayPushInPlace
 

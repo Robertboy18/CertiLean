@@ -484,8 +484,10 @@ structure Entry where
   (`claimTrees?`), when its certification generated one; none otherwise. The plain report names it
   after the reached claim and the JSON report lists it in the field `theorems`. -/
   trees? : Option Name := none
-  /-- Total correctness at the dispatcher from one shared initialized memory. -/
+  /-- Total correctness at the dispatcher from initialized memory. -/
   warmTotal? : Option Name := none
+  /-- The caller and value domain of the initialized theorem. -/
+  warmScope? : Option String := none
   /-- The cold claim of a certified function of the once route, `f.certified.refines_cold`, with the
   last component of the name of its head and the premises of its statement (`claimCold?`), none
   otherwise; the JSON report has the theorem and the premises in the field `coldClaim`. -/
@@ -635,6 +637,7 @@ def Entry.aboutCode (entry : Entry) : Entry :=
   { entry with
     codeFront? := none
     warmTotal? := none
+    warmScope? := none
     listed := entry.listed.filter (!definition.contains ·.claim)
     otherAssumptions := entry.otherAssumptions.filter (!definition.contains ·.1)
     closuresRun := entry.closuresRun.filter (!definitionRoles.contains ·.role)
@@ -747,7 +750,7 @@ def Entry.line (entry : Entry) : String :=
           | none => ""}\
         {match certified.totalScope? with | some scope => s!" [{scope.text}]" | none => ""}\
         {match entry.warmTotal? with
-          | some warm => s!", {nameText warm} [initialized memory, tagged arithmetic]"
+          | some warm => s!", {nameText warm} [{entry.warmScope?.getD "initialized memory"}]"
           | none => ""}\
         {returnsAtCalls} \
         (fragment {certified.fragment}{headerText entry.headerRow?}){failure}{csimp}{linked}"
@@ -932,6 +935,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
           Json.mkObj ([("theorem", toJson claim.toString)] ++ assumptionField assumptions)))]) ++
     layoutFields entry.layouts ++ parameterFields entry.parameterLayouts ++
     (entry.warmTotal?.map fun warm => ("warmTotal", toJson warm.toString)).toList ++
+    (entry.warmScope?.map fun scope => ("warmScope", toJson scope)).toList ++
     (entry.coldClaim?.map fun (cold, _, premises) => ("coldClaim",
       Json.mkObj [("theorem", toJson cold.toString), ("premises", toJson premises)])).toList ++
     (entry.initialClaim?.map fun (initial, premises) => ("initialClaim",

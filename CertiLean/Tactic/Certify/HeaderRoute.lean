@@ -11,6 +11,7 @@ public import CertiLean.Contract.Rows.Inline.Row
 public import CertiLean.Tactic.Certify.Built.Inline
 public import CertiLean.Tactic.Certify.Counted.InitialClaim
 public import CertiLean.Tactic.Certify.Decision
+public import CertiLean.Tactic.Certify.HeaderNumbers
 
 /-!
 # The header route: an `@[extern]` function by the header row of its `lean.h` body
@@ -54,7 +55,8 @@ names the other functions that the body calls, which no covered call reaches
 (`HeaderRow.unreached`), and the conditions of the claim on the memory of the caller
 (`Header.Inline.tieText?`). With `certified.callerHeaps` a row with such conditions also gets
 `f.certified.refines_graph` (`graphProof?`), the claim on every caller graph of objects, whose
-memory the construction supplies.
+memory the construction supplies. Arithmetic and conversions with a proof on the full
+input domain also gets `f.certified.total`, including calls on big integers.
 -/
 
 public meta section
@@ -233,10 +235,8 @@ def graphProof? (refines : Name) (statement : Expr) : MetaM (Option Expr) :=
     mkLambdaFVars premises <| ← instantiateMVars <| mkAppN (mkConst ``Header.Inline.Refines.graph)
       #[step, tie, rest, code, built, mkAppN (mkConst refines) premises]
 
-/-- H for a row of `Tactic.Header.Inline` of `f` (`inlineClaim?`): the certificate
-`f.certified.refines`, the claim that the body of the C function implements the source step of `f`,
-after the audit of its axioms. There is no total correctness: the claim relates the call to the source step
-of `f` and not to a Lean definition. -/
+/-- Record the inline refinement, the caller graph proof where requested,
+and a Lean source theorem when the body has a total-correctness family. -/
 def inlineRoute (f : Name) (found : Header.Inline.Found) : DecisionM (Option Certified) := do
   let refines := f ++ `certified ++ `refines
   if (← getEnv).contains refines then
@@ -267,10 +267,27 @@ def inlineRoute (f : Name) (found : Header.Inline.Found) : DecisionM (Option Cer
       names := graph :: names
       kernels := kernels.push ("graph", checked.heartbeats)
       costs := costs.push (← StepCost.since start "graph" [graph] checked)
+  let mut total? := none
+  let mut totalScope? := none
+  if let some (type, proof, scope) ← inPhase "K (kernel)" (inlineTotal? f found) then
+    let total := f ++ `certified.total
+    if (← getEnv).contains total then
+      reject "R (record)" s!"{total} exists already; certilean adds it"
+    let start ← Mark.now
+    let checked ← inPhase "K (kernel)" do
+      addTheorem total type proof
+        s!"**Lean source → C correctness** of `{row.symbol}`. On every represented input, \
+          the Clight body terminates and returns the value of `{f}`. {scope.text}. \
+          This uses {row.trusted}."
+    total? := some total
+    totalScope? := some scope
+    names := total :: names
+    kernels := kernels.push ("total", checked.heartbeats)
+    costs := costs.push (← StepCost.since start "total" [total] checked)
   return some {
-    fragment := headerFragment, refines, kind := .refines, returns? := none, total? := none,
-    totalReason? := some s!"the claim relates the C function to the source step of {f}, \
-      not to a Lean definition"
+    fragment := headerFragment, refines, kind := .refines, returns? := none, total?, totalScope?,
+    totalReason? := if total?.isSome then none else
+      some s!"the claim relates the C function to the source step of {f}, not to a Lean definition"
     axioms := ← auditedAxioms names
     kernelHeartbeats := kernels, costs }
 
@@ -279,7 +296,8 @@ def inlineRoute (f : Name) (found : Header.Inline.Found) : DecisionM (Option Cer
 (`headerRowOf?`) the certificate `f.certified.computes` (kind `computes`) with
 `f.certified.total`, after the audit of their axioms; otherwise, at a total correctness row
 (`totalRowOf?`), the certificate `f.certified.total` alone (kind `total`, `totalRowRoute`), and at a
-row of `Tactic.Header.Inline` the certificate `f.certified.refines` (`inlineRoute`). -/
+row of `Tactic.Header.Inline` the certificate `f.certified.refines` and its source theorem
+when available (`inlineRoute`). -/
 def headerRoute? (f : Name) : DecisionM (Option Certified) := do
   let env ← getEnv
   let some symbol := getExternNameFor env `c f | return none

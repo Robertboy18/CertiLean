@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 module
 
 public import CertiLean.Contract.ObjectsTie
+public import CertiLean.Contract.TaskPart
 public import CertiLean.Contract.Rows.Inline.Claim
 public import CertiLean.Tactic.Certify.Scalar.ArrayCall
 
@@ -35,7 +36,8 @@ open Lean Meta
 def tieConditions : List Name :=
   [``CompCert.V318.Concrete.Runtime.MpzTied, ``CompCert.V318.Concrete.Runtime.CountsReady,
     ``Certify.ArrayCall.ArrayTieAt, ``Certify.StringCall.StringTie, ``Certify.ThunkCall.ThunkTie,
-    ``Certify.ByteArrayCall.PayloadTie, ``CompCert.V318.Concrete.Runtime.ObjectsTie]
+    ``Certify.ByteArrayCall.PayloadTie, ``CompCert.V318.Concrete.Runtime.ObjectsTie,
+    ``CompCert.V318.Concrete.Runtime.TasksHeld]
 
 /-- The conditions of the proposition `e` of a tie: its conjuncts, with `True → p` read as `p` and
 the definitions unfolded that are not in `tieConditions`. `none` when a part has another form. -/
@@ -111,6 +113,12 @@ def scalarPremise? (kind : Name) : Option String :=
     some (payloadPremise "(ScalarArrayCall.Held .float)" "every FloatArray")
   | _ => none
 
+/-- The caller premise shared by the counted route and the owning task read. -/
+def taskPremise : String :=
+  "TasksHeld caller (every task and every promise that is not persistent has its header \
+    and its words at its block, a task without a value and a thunk can be written there, and every array, \
+    thunk, reference and external object that is not persistent lies in a block of malloc)"
+
 /-- What a report says of the tie of a claim: the premises on the memory of the caller, and the ties
 that belong to the scope. `none` for a tie with a condition that has no text. -/
 def tieText? (env : Environment) (tie : Expr) : Option (Array String × Array String) := do
@@ -133,6 +141,7 @@ def tieText? (env : Environment) (tie : Expr) : Option (Array String × Array St
     | (``Certify.ByteArrayCall.PayloadTie, [held]) =>
       guard (held.isAppOfArity ``Certify.ScalarArrayCall.Held 1)
       premises := premises.push (← scalarPremise? (← held.appArg!.constName?))
+    | (``CompCert.V318.Concrete.Runtime.TasksHeld, []) => premises := premises.push taskPremise
     | (``CompCert.V318.Concrete.Runtime.ObjectsTie, [good]) =>
       premises := premises.push s!"ObjectsTie ({← predicateText? good}) caller"
     | _ => none

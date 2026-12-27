@@ -68,6 +68,25 @@ certilean OnceSigned.int32Min
 set_option maxHeartbeats 400000 in
 certilean OnceSigned.int64Min
 
+/-- The generated certificate has a genuine source result. Starting cold,
+the executable model can return the bit pattern of the Lean constant. -/
+example : CertiLean.EndToEnd.OnceTotal.First OnceSigned.int16Min.certified.program 2
+    OnceSigned.int16Min.certified.function (fun _ : Unit => [])
+    (fun b : Int16 => CertiLean.EndToEnd.scalarValue (.uint16 b.toUInt16))
+    (fun _ _ h => congrArg UInt16.toInt16 (CertiLean.Source.Claim.uint16Value_injective _ _ h))
+    (fun _ => OnceSigned.int16Min) :=
+  OnceSigned.int16Min.certified.total_warm.2.1
+
+/-- The initialized domain is inhabited. -/
+example := OnceSigned.int16Min.certified.total_warm.2.2.1
+
+/-- Every compatible initialized caller gets the Lean value. -/
+example := OnceSigned.int16Min.certified.total_warm.2.2.2
+
+/-- info: 'OnceSigned.int16Min.certified.total_warm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms OnceSigned.int16Min.certified.total_warm
+
 open Lean in
 /-- The functions of this module whose claim from the initial memory has no premise left. -/
 def OnceSigned.nestedClaims : CoreM (List Name) := do

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLeanTest.Certify.Everywhere
+import CertiLean.EndToEnd.Closing.Closure.Certificates
 
 /-!
 # A world without the functions that a module builds closures of
@@ -31,7 +32,7 @@ The module shows that the premises of this claim hold together, for a caller tha
 `beyond` applies its argument to a closure of `apply`, which is in another C file. Its claim over every
 closed world names this function, and the world of `apply` and `final` has it (`world_has_apply`).
 `needed_world`: the certificates of the two functions alone give a closed world of a program, for the
-one of `beyond` needs only `apply`, and the other one needs no function (`World.exists_closed`).
+one of `beyond` needs only `apply`, and the other one needs no function (`Callback.link`).
 
 The second part is a run over the world without functions. `next f xs` applies `f` and builds a closure
 of `keep`, which its C file certifies. The caller runs `next (keep []) []`, so the callback is a
@@ -247,26 +248,38 @@ inductive Needed : RouteFunction → Prop
   | beyond : Needed beyond.certified.route_function
   | apply : Needed applyIn
 
+/-- This caller builds a closure from another module. -/
+private noncomputable def beyondCallback : Callback :=
+  .ofClaims beyond.certified.input beyond.certified.certified_in beyond.certified.certifies_built
+
+/-- The certificate of `apply` comes from `relay`'s file. -/
+private noncomputable def applyCallback : Callback :=
+  .ofClaims relay.certified.input
+    relay.certified.callee.CertiLeanTest.Certify.ClosureWorld.apply.certified_in
+    (relay.certified.certifies_built.member _ _ _)
+
+/-- The check rejects an unresolved callback. -/
+example : Callback.check [beyondCallback] = false := by kernel_rfl
+
+/-- The union of the two files supplies exactly the required switches. -/
+example : Callback.switches [beyondCallback, applyCallback] = need := by kernel_rfl
+
 /-- **The certificates of `beyond` and `apply` give a closed world** of a program that contains their C
 files and has an initial memory, for any answers of foreign calls. -/
 theorem needed_world (gives : Source.Model.ForeignAnswers) :
     ∃ program : CheckedProgram, (∃ memory, Global.initialMemory program.input = some memory) ∧
       ∃ w : HeaderWorld need program (headerRouteBase (.tables gives) program),
         w.Closed ∧ ∀ ⦃f⦄, Needed f → w.functions f := by
-  obtain ⟨program, contains, starts, -⟩ :=
-    Closing.Input.exists_program [beyond.certified.input, relay.certified.input]
-      (List.cons_ne_nil _ _)
-      (List.forall_mem_cons.mpr ⟨by kernel_rfl, List.forall_mem_singleton.mpr (by kernel_rfl)⟩)
-      (List.pairwise_pair.mpr (by decide +kernel))
-  have own := contains _ List.mem_cons_self
-  have other := contains _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  exact ⟨program, starts, World.exists_closed starts (.base (fun _ => rfl) program) rfl Needed
-    (fun _ member on => absurd on (by cases member <;> exact Bool.false_ne_true)) fun
-    | _, .beyond => ⟨_, _, _, beyond.certified.certified_in, beyond.certified.certifies_built,
-        own.upToLocals, extends_own, List.forall_mem_singleton.mpr ⟨_, .apply, rfl⟩⟩
-    | _, .apply => ⟨_, _, _,
-        relay.certified.callee.CertiLeanTest.Certify.ClosureWorld.apply.certified_in,
-        relay.certified.certifies_built.member _ _ _, other.upToLocals, .refl _, nofun⟩⟩
+  obtain ⟨program, starts, _, _, w, closed, cert⟩ :=
+    Callback.link [beyondCallback, applyCallback] (List.cons_ne_nil _ _) (by kernel_rfl) (by kernel_rfl)
+      (List.pairwise_pair.mpr (by decide +kernel)) (.tables gives)
+      (List.forall_mem_cons.mpr ⟨fun h => absurd h Bool.false_ne_true,
+        List.forall_mem_singleton.mpr fun h => absurd h Bool.false_ne_true⟩)
+      (by kernel_rfl) (headerRouteBase (.tables gives))
+      (fun p => RouteRuntime.base (fun _ => rfl) p)
+  exact ⟨program, starts, w, closed, fun
+    | _, .beyond => (cert _ List.mem_cons_self).1
+    | _, .apply => (cert _ (List.mem_cons_of_mem _ List.mem_cons_self)).1⟩
 
 /-! ## The source run -/
 
