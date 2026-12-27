@@ -19,7 +19,7 @@
 <main id="site-main">
 <h1 class="page-title">Get started</h1>
 <p class="page-sub">Check the C for a function, then use the certificate in a Lean proof.</p>
-<p class="jump"><a href="#project">Your project</a> · <a href="#retry">HTTP retries</a> · <a href="#checkout">Fresh checkout</a> · <a href="#float">FloatLib</a> · <a href="#module">Module reports</a></p>
+<p class="jump"><a href="#project">Your project</a> · <a href="#sort">Bubble sort</a> · <a href="#retry">HTTP retries</a> · <a href="#checkout">Fresh checkout</a> · <a href="#float">FloatLib</a> · <a href="#module">Module reports</a></p>
 
 <h2 id="project">Add CertiLean to your project</h2>
 <p>The core library uses Lean 4.37.0 and has no Mathlib dependency. If your Lake project uses the same toolchain, add this to <code>lakefile.toml</code>.</p>
@@ -32,38 +32,81 @@ rev = &quot;main&quot;</code></pre></div>
 <div class="code"><pre><code>require certiLean from git
   &quot;https://github.com/Robertboy18/CertiLean.git&quot; @ &quot;main&quot;</code></pre></div>
 </details>
-<p>Save this as <code>CheckBytes.lean</code> in the project root. A <code>UTF-8</code> continuation byte starts with the bits <code>10</code>. This function tests whether a byte is outside that range.</p>
+<h2 id="sort">Run bubble sort on any list</h2>
+<p>Save this as <code>RunSort.lean</code> at your project root. It imports the <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CertiLeanExamples/BubbleSort/Correctness.lean">proof about the generated C</a> along with the <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CertiLeanExamples/BubbleSort.lean">Lean function</a>. Try changing the list or adding another call.</p>
+<div class="code"><pre><code><span class="kw">import</span> CertiLeanExamples.BubbleSort.Correctness
+
+<span class="kw">open</span> CertiLean.Examples.BubbleSort
+
+<span class="cm">-- Try any list. These commands evaluate the Lean definition.</span>
+<span class="kw">#eval</span> bubbleSort [<span class="nu">4</span>, <span class="nu">2</span>, <span class="nu">7</span>, <span class="nu">2</span>, <span class="nu">1</span>]
+<span class="kw">#eval</span> bubbleSort []
+
+<span class="cm">-- The first theorem connects Lean to C. The second says what C guarantees.</span>
+<span class="kw">#check</span> bubbleSortC
+<span class="kw">#check</span> sortedPermutationC
+<span class="kw">#print axioms</span> sortedPermutationC</code></pre></div>
+<p>Run these commands at the project root.</p>
+<div class="code"><pre><code>lake update certiLean
+lake build @certiLean/CertiLeanExamples.BubbleSort.Correctness
+lake env lean RunSort.lean</code></pre></div>
+<p>The first two commands in the Lean file print the results of sorting a list with duplicates and an empty list.</p>
+<div class="code"><pre><code>[1, 2, 2, 4, 7]
+[]</code></pre></div>
+<p>Now read the two theorems. <code>bubbleSortC</code> proves that for every list of <code>UInt32</code> values, the modeled C terminates and returns the Lean result. <code>sortedPermutationC</code> applies the Lean sorting proof to that result. Every output is in order and every input value occurs just as often.</p>
+<p>The last line lists the axioms <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>.</p>
+<p>Keep <code>lake-manifest.json</code> to record the revision that Lake resolved for <code>main</code>. You can also put a full commit hash in place of <code>main</code>.</p>
+
+<h2 id="your-sort">Check your own bubble sort</h2>
+<p>Start a new file <code>BubbleSort.lean</code>. This version runs a pass for each input element. A pass moves a largest value to the right.</p>
 <div class="code"><pre><code><span class="kw">import</span> CertiLean
 
-<span class="kw">def</span> notContinuation (b : UInt8) : Bool :=
-  b &amp;&amp;&amp; <span class="nu">0xC0</span> != <span class="nu">0x80</span>
+<span class="cm">-- Compare adjacent values. Equal values stay in their original order.</span>
+<span class="kw">def</span> outOfOrder (a b : UInt32) : Bool := a &gt; b
 
-<span class="kw">certilean</span> notContinuation
-<span class="kw">#check</span> notContinuation.certified.total
-<span class="kw">#print axioms</span> notContinuation.certified.total</code></pre></div>
-<p>Run these commands from the project root.</p>
-<div class="code"><pre><code>lake update certiLean
-lake build @certiLean/CertiLean
-lake env lean CheckBytes.lean</code></pre></div>
-<p>Keep <code>lake-manifest.json</code> to record the revision that Lake resolved for <code>main</code>. You can also put a full commit hash in place of <code>main</code>.</p>
-<p>Look for <code>TotalCorrect</code>. For every byte, the Clight model of the emitted C call terminates and returns the Boolean that <code>notContinuation</code> computes. The last line lists the axioms used in this proof, <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>.</p>
-<h3 id="use-proof">From one byte to every byte</h3>
-<p>Append these examples to <code>CheckBytes.lean</code> and rerun <code>lake env lean CheckBytes.lean</code>.</p>
-<div class="code"><pre><code><span class="kw">example</span> : notContinuation <span class="nu">0x80</span> = false := by
-  certified_decide
+<span class="cm">-- Emit the smaller value and carry the larger one to the next comparison.</span>
+<span class="kw">def</span> bubblePass (a : UInt32) : List UInt32 → List UInt32
+  | [] =&gt; [a]
+  | b :: rest =&gt;
+    if outOfOrder a b then b :: bubblePass a rest
+    else a :: bubblePass b rest
 
-<span class="kw">example</span> : CertiLean.EndToEnd.Returns
-    notContinuation.certified.program notContinuation.certified.function
-    [.uint8 <span class="nu">0x80</span>] (.uint8 <span class="nu">0</span>) := by
+<span class="cm">-- Run one pass per input element. Each pass settles another value on the right.</span>
+<span class="kw">def</span> bubbleSort (xs : List UInt32) : List UInt32 :=
+  xs.foldl (fun ys _ =&gt;
+    match ys with
+    | [] =&gt; []
+    | a :: rest =&gt; bubblePass a rest) xs
+
+<span class="kw">#eval</span> bubbleSort [<span class="nu">4</span>, <span class="nu">2</span>, <span class="nu">7</span>, <span class="nu">2</span>, <span class="nu">1</span>]</code></pre></div>
+<p>Running <code>lake env lean BubbleSort.lean</code> prints <code>[1, 2, 2, 4, 7]</code>. Now append the compiler checks and run it again.</p>
+<div class="code"><pre><code><span class="cm">-- Check the generated C for the comparison, one pass and the full loop.</span>
+<span class="kw">certilean</span> outOfOrder
+<span class="kw">certilean</span> bubblePass
+<span class="kw">certilean</span> bubbleSort
+
+<span class="cm">-- Level <span class="nu">1</span> covers the two loops after optimization.</span>
+<span class="kw">#check</span> bubbleSort.certified.refines
+<span class="kw">#check</span> bubblePass.certified.refines
+
+<span class="cm">-- Level <span class="nu">2</span> goes back to the Lean definition for every pair of inputs.</span>
+<span class="kw">#check</span> outOfOrder.certified.total</code></pre></div>
+<p><strong>Level 1 · Optimized Lean → C.</strong> Look for <code>HeaderRouteModuleCallRefines</code> on both loops. The proof covers each terminating execution of the optimized code under its memory and runtime conditions. The command generates these proofs automatically.</p>
+<p><strong>Level 2 · Lean source → C.</strong> Look for <code>TotalCorrect</code> on <code>outOfOrder</code>. For any pair of inputs, the C comparison terminates and gives the same answer as <code>a &gt; b</code>.</p>
+<p>The full sort needs another step. We prove how <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CertiLeanExamples/BubbleSort/Body.lean">each loop handles one list cell</a>. The <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CertiLeanExamples/BubbleSort/Correctness.lean">proof you imported above</a> uses those rules for lists of any length.</p>
+<h3 id="use-proof">Prove when the compiled comparison signals a swap</h3>
+<p>Append this theorem to <code>BubbleSort.lean</code> and rerun <code>lake env lean BubbleSort.lean</code>.</p>
+<div class="code"><pre><code><span class="kw">open</span> CertiLean.EndToEnd
+
+/-- Whenever the left value is larger, the compiled comparison returns <span class="nu">1</span> (true). -/
+<span class="kw">theorem</span> swapWhenLarger (a b : UInt32) (h : a &gt; b) :
+    Returns outOfOrder.certified.program outOfOrder.certified.function
+      [.uint32 a, .uint32 b] (.uint8 <span class="nu">1</span>) := by
   certified_run
-
-<span class="kw">open</span> CertiLean.EndToEnd
-
-<span class="kw">theorem</span> notContinuationC (b : UInt8) :
-    Returns notContinuation.certified.program notContinuation.certified.function
-      [.uint8 b] (.uint8 (if notContinuation b then <span class="nu">1</span> else <span class="nu">0</span>)) := by
-  certified_run</code></pre></div>
-<p>The first proof is about the Lean expression. The second uses the certificate to show that the modeled C call returns the byte <code>0</code> for <code>false</code>. The theorem <code>notContinuationC</code> covers every input byte. <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Returns.lean"><code>Returns</code></a> gives a returning execution. <a href="how.html#proof-scope"><code>TotalCorrect</code></a> covers every execution from a represented input.</p>
+  simp [outOfOrder, h]
+  rfl</code></pre></div>
+<p>If the left value is larger, the comparison should return <code>1</code> for true. The tactic <code>certified_run</code> uses the certificate, leaving just the Lean comparison to prove. The hypothesis <code>h</code> settles it.</p>
+<p><a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CertiLean/EndToEnd/Returns.lean"><code>Returns</code></a> gives a returning execution. <a href="how.html#proof-scope"><code>TotalCorrect</code></a> covers every execution from a represented input.</p>
 <p>Try <code>certilean f</code> after a definition of your own. If the command succeeds, check which theorem it added under <code>f.certified</code>. If it stops, the message tells you where and why. See <a href="how.html#verdicts">how to read the verdict</a>.</p>
 
 <h2 id="retry">Carry an HTTP retry rule from Lean to C</h2>
@@ -88,7 +131,7 @@ lake env lean CheckBytes.lean</code></pre></div>
   rw [retryServerError status lo hi]
   rfl</code></pre></div>
 <p><code>certified_run</code> matches the call to the return theorem and leaves the result to prove. Now we can use <code>retryServerError</code> directly. For <code>429</code> the tactic can close the corresponding goal on its own.</p>
-<p>The <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/README.md">README</a> links the full example. It uses <code>List.find?</code> and <code>List.foldl</code> to find and count retries. The predicate gets a Lean source → C proof. The two list traversals get compiler IR → C proofs. <a href="index.html#proofs">See the difference</a>.</p>
+<p>The <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/README.md">README</a> links the full example. It uses <code>List.find?</code> and <code>List.foldl</code> to find and count retries. The predicate reaches Level 2. The two list traversals reach Level 1. <a href="index.html#proofs">See the difference</a>.</p>
 
 <h2 id="flags">Prove that toggling a mask twice restores the word</h2>
 <p>In <code>Flags.lean</code> the specification gives the result directly. It should equal the original word for every pair of inputs.</p>
@@ -136,7 +179,7 @@ noncomputable abbrev files : List CallbackFile :=
 <p><code>CallbackFile.runGraphs</code> checks the required callbacks and constructs the caller memory. This proof relates terminating, well-typed compiler IR calls to C for supported argument graphs that use the certified callbacks. It leaves termination and the connection to the Lean definition open.</p>
 
 <h2 id="checkout">Try a fresh checkout</h2>
-<p>With Git and <a href="https://github.com/leanprover/elan">elan</a> installed, run the commands below. The <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">toolchain file</a> selects Lean 4.37.0. The default build includes the core library and examples.</p>
+<p>With Git and <a href="https://github.com/leanprover/elan">elan</a> installed, run the commands below. The <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/lean-toolchain">toolchain file</a> selects Lean 4.37.0. The default build includes the core library and examples.</p>
 <div class="code"><pre><code>git clone https://github.com/Robertboy18/CertiLean.git
 cd CertiLean
 lake build</code></pre></div>
@@ -155,7 +198,7 @@ lake build</code></pre></div>
 <p>The <code>example</code> proves wraparound at one input in Lean. The <code>TotalCorrect</code> theorem covers the Clight call for every <code>UInt32</code>. <a href="index.html#example">Compare the Lean, intermediate code, C and theorem.</a></p>
 </details>
 <h2 id="float">Use FloatLib to check a sum</h2>
-<p>The <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Float/README.md">optional FloatLib package</a> connects modeled operations to IEEE arithmetic. For every pair of binary64 values, does addition through the bit API agree with FloatLib after canonicalizing NaNs?</p>
+<p>The <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/packages/Float/README.md">optional FloatLib package</a> connects modeled operations to IEEE arithmetic. For every pair of binary64 values, does addition through the bit API agree with FloatLib after canonicalizing NaNs?</p>
 <p>In the checkout, save this as <code>packages/Float/CheckSum.lean</code>.</p>
 <div class="code"><pre><code><span class="kw">import</span> CertiLean
 <span class="kw">import</span> CertiLeanFloat
@@ -175,30 +218,30 @@ lake build</code></pre></div>
 <div class="code"><pre><code>cd packages/Float
 lake build
 lake env lean CheckSum.lean</code></pre></div>
-<p>The check reports one theorem within Lean’s three standard axioms. The equation covers canonicalized input and output bits. Exception flags and physical hardware conformance are separate questions. See <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Float/CertiLeanFloat/Export.lean"><code>export_binary</code></a> for the general theorem.</p>
+<p>The check reports one theorem within Lean’s three standard axioms. The equation covers canonicalized input and output bits. Exception flags and physical hardware conformance are separate questions. See <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/packages/Float/CertiLeanFloat/Export.lean"><code>export_binary</code></a> for the general theorem.</p>
 
-<h2 id="module">Check a module</h2>
+<h2 id="module">See what Lean proved for each function in a file</h2>
 <p>From the root of the CertiLean checkout, run</p>
 <div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Array.Basic</code></pre></div>
 <p>Find <a href="progress-Init.Data.Array.html#Array.allDiff"><code>Array.allDiff</code></a> in the report. Read <code>reported</code> to identify the principal claim. Check <code>premises</code> and <code>assumptions</code> to see what the caller needs. For a rejection, the report lists the phase and reason.</p>
-<p>The checker searches the working directory, <code>tests/</code> and the pinned toolchain’s Lean sources. <code>--strict</code> fails when a function lacks a certificate or the trust policy lists an unapproved axiom. A successful check can still have <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/docs/COVERAGE.md#reading-a-verdict">conditions</a>.</p>
+<p>The checker searches the working directory, <code>tests/</code> and the pinned toolchain’s Lean sources. <code>--strict</code> fails when a function lacks a certificate or the trust policy lists an unapproved axiom. A successful check can still have <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/docs/COVERAGE.md#reading-a-verdict">conditions</a>.</p>
 <h2>Run the tests and axiom audit</h2>
 <div class="code"><pre><code>lake test
 lake env lean audit/Axioms.lean</code></pre></div>
-<p>For assembly, follow the separate instructions for <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/README.md">CompCert4Lean</a> or <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/MetaAsm/README.md">Meta’s Lean CompCert</a>. The <a href="assembly.html">assembly guide</a> explains which evidence each route takes.</p>
-<p>Lean checks the generated proofs. Our audit permits <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/docs/TRUST.md">trust inventory</a> lists the modeling assumptions and the extra trust required for native execution.</p>
+<p>For assembly, follow the separate instructions for <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/packages/Asm/README.md">CompCert4Lean</a> or <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/packages/MetaAsm/README.md">Meta’s Lean CompCert</a>. The <a href="assembly.html">assembly guide</a> explains which evidence each route takes.</p>
+<p>Lean checks the generated proofs. Our audit permits <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/docs/TRUST.md">trust inventory</a> lists the modeling assumptions and the extra trust required for native execution.</p>
 <h2>Contribute a proof</h2>
-<p>If you find a function we can’t handle, I’d love to see a small example in a GitHub issue. If you’d like to work on a proof, pick an open problem on the <a href="roadmap.html">roadmap</a> or find a blocker shared by several functions in the <a href="progress.html">census</a>. <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CONTRIBUTING.md">CONTRIBUTING.md</a> and <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/AGENTS.md">AGENTS.md</a> describe how to check a change.</p>
+<p>If you find a function we can’t handle, I’d love to see a small example in a GitHub issue. If you’d like to work on a proof, pick an open problem on the <a href="roadmap.html">roadmap</a> or find a blocker shared by several functions in the <a href="progress.html">census</a>. <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CONTRIBUTING.md">CONTRIBUTING.md</a> and <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/AGENTS.md">AGENTS.md</a> describe how to check a change.</p>
 <details><summary>License and dependencies</summary>
 <p>The library and the assembly package are Apache-2.0, copyright Robert Joseph George. The thirteen files under <code>CertiLean/CompCert/V318</code> that transcribe CompCert's dual-licensed definitions are LGPL-3.0-or-later. Two files of the package adapt CompCert4Lean code under CompCert's INRIA Non-Commercial License Agreement, so they are under that agreement too: <code>packages/Asm/CertiLeanAsm/ClightAsm.lean</code> (a proof of <code>Driver/Compiler.lean</code>) and <code>packages/Asm/CertiLeanAsm/Entry/Switch.lean</code> (the switch compilation of <code>Prototype/RuntimeHelpers.lean</code>), for educational, research or evaluation use only.</p>
-<p>Building the assembly package needs CompCert4Lean, whose LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for its compiler passes, so that build is also for educational, research or evaluation use only. <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a> lists the files under each license and credits CompCert, CompCert4Lean and Lean.</p>
+<p>Building the assembly package needs CompCert4Lean, whose LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for its compiler passes, so that build is also for educational, research or evaluation use only. <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/NOTICE">NOTICE</a> lists the files under each license and credits CompCert, CompCert4Lean and Lean.</p>
 <p>The site's fonts are Noto Sans and Source Code Pro, both under the SIL Open Font License (<a href="assets/fonts/LICENSE-OFL-NotoSans.txt">assets/fonts</a>).</p>
 </details>
 
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6"><code>1f82ed5cede5</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

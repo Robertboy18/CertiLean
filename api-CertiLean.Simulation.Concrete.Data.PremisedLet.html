@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/PremisedLet.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CertiLean/Simulation/Concrete/Data/PremisedLet.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Simulation.Concrete.Data.PremisedLet</code></h1>
 <div class="api-import"><code>import CertiLean.Simulation.Concrete.Data.PremisedLet</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Literal <code>let</code>s under entry premises</h3><p>A <code>let</code> whose value is computed by no call, or by a call that preserves every existing block, and
@@ -32,7 +32,7 @@ objects) and <code>CountsReady</code> (the reference counts of the heap objects)
   <code>usize</code>), whose assignment follows no call.</p><p>They hold for every program, literal <code>let</code>, root frame, invariant, result relation, continuation
 and list of such premises. The small natural literal <code>let</code>s, the call of <code>lean_unsigned_to_nat</code>
 and the assignment of its result, are <code>premisedLet</code> at <code>LocatedEntryRelation.naturalLetSimulation</code>.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Data.ScalarProjLet.html"><code>CertiLean.Simulation.Concrete.Data.ScalarProjLet</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Body.Scalar.Shaped.html"><code>CertiLean.Simulation.Concrete.Body.Scalar.Shaped</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedLet">CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedLet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedScalarLet">CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedScalarLet</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedLet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedLet"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/PremisedLet.lean#L44-L159">Source ↗</a></h2><div class="lean-doc"><p>**A <code>let</code> run as a call and an assignment into a local block, under entry premises**, at the root
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedLet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedLet"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CertiLean/Simulation/Concrete/Data/PremisedLet.lean#L44-L159">Source ↗</a></h2><div class="lean-doc"><p>**A <code>let</code> run as a call and an assignment into a local block, under entry premises**, at the root
 frame of <code>reserved</code>, <code>rootMemory</code> and <code>returnType</code>, the invariant <code>invariant</code>, every result
 relation <code>resultRelation</code>, Clight tail <code>clightTail</code>, lexical root <code>root</code> and list of entry premises
 <code>premises</code> that survive such a step (<code>keeps</code>, <code>KeepsLetAssign</code>). <code>step</code> simulates the <code>let</code> from
@@ -176,7 +176,7 @@ them.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.
     (Option.some invariant) program runtime primitives projectionIds directContext lowered
     functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
     sourceResult resultRelation (Lean.Compiler.LCNF.Code.let declaration next) clightTail
-    root premises</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedScalarLet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedScalarLet"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedScalarLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/PremisedLet.lean#L161-L232">Source ↗</a></h2><div class="lean-doc"><p>**A scalar literal <code>let</code> under entry premises**: <code>premisedLet</code> at the scalar literal edge
+    root premises</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedScalarLet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedScalarLet"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.premisedScalarLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CertiLean/Simulation/Concrete/Data/PremisedLet.lean#L161-L232">Source ↗</a></h2><div class="lean-doc"><p>**A scalar literal <code>let</code> under entry premises**: <code>premisedLet</code> at the scalar literal edge
 (<code>LocatedEntryRelation.scalarLiteralLetSimulation</code>), whose assignment follows no call, so the
 world and the memory before it are those of the step. For every program, scalar literal, root
 frame, invariant kept by the <code>let</code> (<code>preserves</code>), result relation and list of entry premises that
@@ -255,8 +255,8 @@ survive the assignment (<code>keeps</code>).</p></div><pre class="type"><code>Ce
     root premises</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6"><code>1f82ed5cede5</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

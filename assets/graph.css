@@ -92,6 +92,9 @@ main.wide:has(.full-map) { max-width: 1460px; }
   .call-map .graphwrap { max-height: 55vh; }
   .dep-index pre { padding-inline: 0; }
 }
+@media (max-width: 540px) {
+  .dep-find input { flex-basis: 100%; }
+}
 @media print {
   .call-map .dep-controls, .call-map .dep-info, #dep-status { display: none; }
   .call-map .graphwrap { max-height: none; overflow: visible; }
