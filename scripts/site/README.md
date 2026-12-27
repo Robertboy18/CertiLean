@@ -71,7 +71,7 @@ modules in the census. An empty field means none. The site lists the names of th
 | `name` | the name |
 | `dec19` | its category on December 19: `green`, `conditional`, `red`, `noSource`, `missing` or `unreported` |
 | `now` | its category: `green`, `initializers` (certified if the initializers of its once cells terminate), `assumed` (green under stated assumptions), `conditional`, `red`, `never` (can never be proved), `missing` (not in its module's report) or `unreported` |
-| `level3` | `1` when certify proves Lean source → C correctness |
+| `level3` | `1` for a Lean source → C theorem (Level 2 on the site). This TSV field keeps its original name for compatibility |
 | `nolevel3` | `partial`, `opaque` or `unsafe` for a green or assumed name without a usable source equation for Lean source → C |
 | `memory` | `1` for a green name that lists additional memory premises |
 | `assumptions`, `premises` | JSON lists of the stated assumptions and of the premises left |
@@ -107,7 +107,7 @@ one of these functions has a value.
   builds the search index. `assets/` holds the styles, logo and browser controls.
 - `figures.py` and `figures/` draw the comparisons.
 - `pages/` contains templates with placeholders such as `{{num:green}}` and
-  `{{blob:README.md}}`. `{{example:CheckBytes.lean}}` takes the fenced example immediately
-  after the matching `<!-- example CheckBytes.lean -->` comment in the README.
+  `{{blob:README.md}}`. `{{example:RunSort.lean}}` takes the fenced example immediately
+  after the matching `<!-- example RunSort.lean -->` comment in the README.
   Keep each example name unique.
 - `classes.json` describes blockers. `sources.json` records figures quoted from documents.

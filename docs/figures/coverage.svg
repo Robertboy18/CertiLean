@@ -1,19 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="461" viewBox="0 0 800 461" role="img" font-family="DejaVu Sans, Arial, sans-serif">
-<title>What did Lean check in Init and Std?</title>
-<desc>Census at 17e17baa96. Each row shows all green claims and the subset with a Lean source to C proof. All areas has 11,275 green out of 11,470, including 842 from Lean. Init.Data has 3,666 green out of 3,685, including 395 from Lean. Std.Data has 2,521 green out of 2,542, including 7 from Lean. Std.Time has 1,201 green out of 1,248, including 152 from Lean. Std.Http has 739 green out of 779, including 73 from Lean. Init.Prelude has 353 green out of 355, including 50 from Lean. Std.Tactic has 279 green out of 289, including 20 from Lean. Other areas has 2,516 green out of 2,572, including 145 from Lean.</desc>
+<title>Compiler verification in Init and Std</title>
+<desc>Census at 17e17baa96. Each row shows all green claims and the subset with a Level 2 proof from Lean source to C. All areas: 11,275 of 11,470 green, including 842 at Level 2. Init.Data: 3,666 of 3,685 green, including 395 at Level 2. Std.Data: 2,521 of 2,542 green, including 7 at Level 2. Std.Time: 1,201 of 1,248 green, including 152 at Level 2. Std.Http: 739 of 779 green, including 73 at Level 2. Init.Prelude: 353 of 355 green, including 50 at Level 2. Std.Tactic: 279 of 289 green, including 20 at Level 2. Other areas: 2,516 of 2,572 green, including 145 at Level 2.</desc>
 <rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
-<text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">What did Lean check in Init and Std?</text>
+<text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">Compiler verification in Init and Std</text>
 <text x="776" y="38" font-size="15" fill="#455e6b" text-anchor="end" font-weight="400">17e17baa96</text>
 <rect x="24" y="58" width="15" height="15" rx="2" fill="#08664f"/>
-<text x="47" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Lean source → C</text>
-<rect x="244" y="58" width="15" height="15" rx="2" fill="#75b6a5"/>
-<text x="267" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Other green claims</text>
+<text x="47" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Level 2 · Lean source → C</text>
+<rect x="271" y="58" width="15" height="15" rx="2" fill="#75b6a5"/>
+<text x="294" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Level 1 only</text>
 <rect x="496" y="58" width="15" height="15" rx="2" fill="#dce5eb"/>
-<text x="519" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Remaining names</text>
+<text x="519" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Still open</text>
 <text x="24" y="109" font-size="14" fill="#455e6b" text-anchor="start" font-weight="400">Area</text>
 <text x="573" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Green / eligible</text>
 <text x="664" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Green</text>
-<text x="776" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">From Lean</text>
+<text x="776" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Source → C</text>
 <text x="24" y="141" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">All areas</text>
 <rect x="149" y="127" width="285.00" height="16" fill="#dce5eb"/>
 <rect x="149" y="127" width="280.15" height="16" fill="#75b6a5"/>
@@ -71,5 +71,5 @@
 <text x="664" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">97.82%</text>
 <text x="776" y="395" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">145</text>
 <path d="M24 156H776" stroke="#dce5eb"/>
-<text x="24" y="437" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Each bar covers its own area. The source proofs are part of green.</text>
+<text x="24" y="437" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Green counts all functions at Level 1 or higher. Dark green shows the Level 2 subset.</text>
 </svg>

@@ -9,12 +9,13 @@ module
 public import CertiLean.Simulation.Dispatcher
 
 /-!
-# The release calls of the dispatcher are functional
+# Release calls in generated runtimes
 
 `GeneratedRuntime.Payload` leaves out `lean_dec`, `lean_dec_ref` and `lean_dec_ref_known`, the release calls of the
 reference-count layer (`RefCountRuntimeLayer.Call.taggedDec`, `RefCountRuntimeLayer.Call.heapDec`;
-`RefCountRuntimeLayer.Payload` says why). At the dispatcher no other layer answers them, so their
-calls are functional there too:
+`RefCountRuntimeLayer.Payload` says why). No other layer answers them in a generated runtime
+over the empty interface. This holds for all projection identifiers, including the standalone
+dispatcher and the actual C header. We use the following results.
 
 * `ReleaseExternal`: `lean_dec`, `lean_dec_ref` and `lean_dec_ref_known` of the LP64 context;
 * `refCountCall_of_dispatcher_release`: a call of the dispatcher at a release external is a call
@@ -62,6 +63,33 @@ theorem ReleaseExternal.named {external : Clight.ExternalFunction}
         ToClight.externalFunction_eq]
       exact ⟨rfl, rfl⟩), fun nonRelease => by simp [NonReleaseName] at nonRelease⟩
 
+/-- No layer below the reference-count layer handles a release call.
+This holds for every choice of projection identifiers. -/
+theorem refCountCall_of_generated_release {program : CheckedProgram}
+    {ids : ProjectionHeaderClight.Identifiers}
+    {external : Clight.ExternalFunction} {arguments : List Value}
+    {memory finalMemory : Memory.State} {trace : Unit} {result : Value}
+    (release : ReleaseExternal external)
+    (h : (GeneratedRuntime Concrete.Runtime.Interface.empty program ids).externalCall
+      external arguments memory trace result finalMemory) :
+    RefCountRuntimeLayer.Call
+      (ScalarSetRuntimeLayer.extend
+        (IsScalarRuntimeLayer.extend
+          (ScalarBoxingRuntimeLayer.extend
+            (ConstructorRuntimeLayer.extend dispatcherBase program ids)))
+        program)
+      external arguments memory trace result finalMemory := by
+  obtain ⟨_, _, named, released⟩ := release.named
+  change (((((False ∨ _) ∨ _) ∨ _) ∨ _) ∨ _) ∨ _ at h
+  rcases h with (((((h | h) | h) | h) | h) | h) | h
+  · exact h.elim
+  · exact absurd (closure_nonReleaseName named h) released
+  · exact absurd (constructor_nonReleaseName named h) released
+  · exact absurd (scalarBoxing_nonReleaseName named h) released
+  · exact absurd (isScalar_nonReleaseName named h) released
+  · exact absurd (scalarSet_nonReleaseName named h) released
+  · exact h
+
 /-- A call of the dispatcher at `lean_dec`, `lean_dec_ref` or `lean_dec_ref_known` is a call of its reference-count
 layer: the calls of the other five layers are at a `NonReleaseName`
 (`externalCall_dispatcher_iff` and the per-layer name lemmas). -/
@@ -76,15 +104,22 @@ theorem refCountCall_of_dispatcher_release {program : CheckedProgram}
           (ScalarBoxingRuntimeLayer.extend
             (ConstructorRuntimeLayer.extend dispatcherBase program dispatcherIds)))
         program)
-      external arguments memory trace result finalMemory := by
-  obtain ⟨_, _, named, released⟩ := release.named
-  rcases externalCall_dispatcher_iff.mp h with h | h | h | h | h | h
-  · exact absurd (closure_nonReleaseName named h) released
-  · exact absurd (constructor_nonReleaseName named h) released
-  · exact absurd (scalarBoxing_nonReleaseName named h) released
-  · exact absurd (isScalar_nonReleaseName named h) released
-  · exact absurd (scalarSet_nonReleaseName named h) released
-  · exact h
+      external arguments memory trace result finalMemory :=
+  refCountCall_of_generated_release (ids := dispatcherIds) release h
+
+/-- For arbitrary projection identifiers, two releases of the same reference
+in the same memory agree on the trace, result and final memory. -/
+theorem externalsFunctional_generated_release (program' program : CheckedProgram)
+    (ids : ProjectionHeaderClight.Identifiers) :
+    ClightSemantics.ExternalsFunctional (clightModel program' (GeneratedRuntime Concrete.Runtime.Interface.empty program ids))
+      ReleaseExternal := fun release h h' =>
+  RefCountRuntimeLayer.Call.functional
+    (base := ScalarSetRuntimeLayer.extend
+      (IsScalarRuntimeLayer.extend
+        (ScalarBoxingRuntimeLayer.extend
+          (ConstructorRuntimeLayer.extend dispatcherBase program ids)))
+      program)
+    (refCountCall_of_generated_release release h) (refCountCall_of_generated_release release h')
 
 /-- **The release calls of the dispatcher are functional.** In `clightModel program'
 (dispatcher program)`, two calls of `lean_dec`, `lean_dec_ref` or `lean_dec_ref_known` on the same arguments and memory
@@ -92,14 +127,21 @@ have the same trace, result and final memory (`RefCountRuntimeLayer.Call.functio
 runtime-model fact, no compilation claim). -/
 theorem externalsFunctional_dispatcher_release (program' program : CheckedProgram) :
     ClightSemantics.ExternalsFunctional (clightModel program' (dispatcher program))
-      ReleaseExternal := fun release h h' =>
-  RefCountRuntimeLayer.Call.functional
-    (base := ScalarSetRuntimeLayer.extend
-      (IsScalarRuntimeLayer.extend
-        (ScalarBoxingRuntimeLayer.extend
-          (ConstructorRuntimeLayer.extend dispatcherBase program dispatcherIds)))
-      program)
-    (refCountCall_of_dispatcher_release release h) (refCountCall_of_dispatcher_release release h')
+      ReleaseExternal :=
+  externalsFunctional_generated_release program' program dispatcherIds
+
+/-- Combining an allocation, a field update or retain with the release
+of a reference still leaves just one possible result at every external call. -/
+theorem externalsFunctional_generated_payloadRelease (program' program : CheckedProgram)
+    (ids : ProjectionHeaderClight.Identifiers) :
+    ClightSemantics.ExternalsFunctional (clightModel program'
+        (GeneratedRuntime Concrete.Runtime.Interface.empty program ids))
+      fun external => GeneratedRuntime.Payload external ∨ ReleaseExternal external := by
+  intro _ _ _ _ _ _ _ _ _ external h h'
+  rcases external with payload | release
+  · exact GeneratedRuntime.externalsFunctional (ids := ids) (program' := program')
+      (program := program) excludesOn_empty payload h h'
+  · exact externalsFunctional_generated_release program' program ids release h h'
 
 /-- **The payload and release calls of the dispatcher are functional.** In `clightModel program'
 (dispatcher program)`, two calls of an external function of `GeneratedRuntime.Payload` or of
@@ -108,10 +150,7 @@ trace, result and final memory: the `ExternalsFunctional` premise of total corre
 releases objects (a runtime-model fact, no compilation claim). -/
 theorem externalsFunctional_dispatcher_payloadRelease (program' program : CheckedProgram) :
     ClightSemantics.ExternalsFunctional (clightModel program' (dispatcher program))
-      fun external => GeneratedRuntime.Payload external ∨ ReleaseExternal external := by
-  intro _ _ _ _ _ _ _ _ _ external h h'
-  rcases external with payload | release
-  · exact externalsFunctional_dispatcher program' program payload h h'
-  · exact externalsFunctional_dispatcher_release program' program release h h'
+      fun external => GeneratedRuntime.Payload external ∨ ReleaseExternal external :=
+  externalsFunctional_generated_payloadRelease program' program dispatcherIds
 
 end CertiLean.EndToEnd

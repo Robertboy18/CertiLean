@@ -1,6 +1,6 @@
 <h1 class="page-title">Get started</h1>
 <p class="page-sub">Check the C for a function, then use the certificate in a Lean proof.</p>
-<p class="jump"><a href="#project">Your project</a> · <a href="#retry">HTTP retries</a> · <a href="#checkout">Fresh checkout</a> · <a href="#float">FloatLib</a> · <a href="#module">Module reports</a></p>
+<p class="jump"><a href="#project">Your project</a> · <a href="#sort">Bubble sort</a> · <a href="#retry">HTTP retries</a> · <a href="#checkout">Fresh checkout</a> · <a href="#float">FloatLib</a> · <a href="#module">Module reports</a></p>
 
 <h2 id="project">Add CertiLean to your project</h2>
 <p>The core library uses Lean {{block:lean}} and has no Mathlib dependency. If your Lake project uses the same toolchain, add this to <code>lakefile.toml</code>.</p>
@@ -9,16 +9,31 @@
 <p>Add this alongside your other <code>require</code> declarations.</p>
 {{example:lakefile.lean}}
 </details>
-<p>Save this as <code>CheckBytes.lean</code> in the project root. A <code>UTF-8</code> continuation byte starts with the bits <code>10</code>. This function tests whether a byte is outside that range.</p>
-{{example:CheckBytes.lean}}
-<p>Run these commands from the project root.</p>
+<h2 id="sort">Run bubble sort on any list</h2>
+<p>Save this as <code>RunSort.lean</code> at your project root. It imports the <a href="{{blob:CertiLeanExamples/BubbleSort/Correctness.lean}}">proof about the generated C</a> along with the <a href="{{blob:CertiLeanExamples/BubbleSort.lean}}">Lean function</a>. Try changing the list or adding another call.</p>
+{{example:RunSort.lean}}
+<p>Run these commands at the project root.</p>
 {{example:build.sh}}
+<p>The first two commands in the Lean file print the results of sorting a list with duplicates and an empty list.</p>
+<div class="code"><pre><code>[1, 2, 2, 4, 7]
+[]</code></pre></div>
+<p>Now read the two theorems. <code>bubbleSortC</code> proves that for every list of <code>UInt32</code> values, the modeled C terminates and returns the Lean result. <code>sortedPermutationC</code> applies the Lean sorting proof to that result. Every output is in order and every input value occurs just as often.</p>
+<p>The last line lists the axioms <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>.</p>
 <p>Keep <code>lake-manifest.json</code> to record the revision that Lake resolved for <code>main</code>. You can also put a full commit hash in place of <code>main</code>.</p>
-<p>Look for <code>TotalCorrect</code>. For every byte, the Clight model of the emitted C call terminates and returns the Boolean that <code>notContinuation</code> computes. The last line lists the axioms used in this proof, <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>.</p>
-<h3 id="use-proof">From one byte to every byte</h3>
-<p>Append these examples to <code>CheckBytes.lean</code> and rerun <code>lake env lean CheckBytes.lean</code>.</p>
+
+<h2 id="your-sort">Check your own bubble sort</h2>
+<p>Start a new file <code>BubbleSort.lean</code>. This version runs a pass for each input element. A pass moves a largest value to the right.</p>
+{{example:BubbleSort.lean}}
+<p>Running <code>lake env lean BubbleSort.lean</code> prints <code>[1, 2, 2, 4, 7]</code>. Now append the compiler checks and run it again.</p>
+{{example:check-sort.lean}}
+<p><strong>Level 1 · Optimized Lean → C.</strong> Look for <code>HeaderRouteModuleCallRefines</code> on both loops. The proof covers each terminating execution of the optimized code under its memory and runtime conditions. The command generates these proofs automatically.</p>
+<p><strong>Level 2 · Lean source → C.</strong> Look for <code>TotalCorrect</code> on <code>outOfOrder</code>. For any pair of inputs, the C comparison terminates and gives the same answer as <code>a &gt; b</code>.</p>
+<p>The full sort needs another step. We prove how <a href="{{blob:CertiLeanExamples/BubbleSort/Body.lean}}">each loop handles one list cell</a>. The <a href="{{blob:CertiLeanExamples/BubbleSort/Correctness.lean}}">proof you imported above</a> uses those rules for lists of any length.</p>
+<h3 id="use-proof">Prove when the compiled comparison signals a swap</h3>
+<p>Append this theorem to <code>BubbleSort.lean</code> and rerun <code>lake env lean BubbleSort.lean</code>.</p>
 {{example:returns.lean}}
-<p>The first proof is about the Lean expression. The second uses the certificate to show that the modeled C call returns the byte <code>0</code> for <code>false</code>. The theorem <code>notContinuationC</code> covers every input byte. <a href="{{blob:CertiLean/EndToEnd/Returns.lean}}"><code>Returns</code></a> gives a returning execution. <a href="how.html#proof-scope"><code>TotalCorrect</code></a> covers every execution from a represented input.</p>
+<p>If the left value is larger, the comparison should return <code>1</code> for true. The tactic <code>certified_run</code> uses the certificate, leaving just the Lean comparison to prove. The hypothesis <code>h</code> settles it.</p>
+<p><a href="{{blob:CertiLean/EndToEnd/Returns.lean}}"><code>Returns</code></a> gives a returning execution. <a href="how.html#proof-scope"><code>TotalCorrect</code></a> covers every execution from a represented input.</p>
 <p>Try <code>certilean f</code> after a definition of your own. If the command succeeds, check which theorem it added under <code>f.certified</code>. If it stops, the message tells you where and why. See <a href="how.html#verdicts">how to read the verdict</a>.</p>
 
 <h2 id="retry">Carry an HTTP retry rule from Lean to C</h2>
@@ -27,7 +42,7 @@
 <p>Now add the compiler check and a proof about the return value. Run <code>lake env lean Retry.lean</code>.</p>
 {{example:retryC.lean}}
 <p><code>certified_run</code> matches the call to the return theorem and leaves the result to prove. Now we can use <code>retryServerError</code> directly. For <code>429</code> the tactic can close the corresponding goal on its own.</p>
-<p>The <a href="{{blob:README.md}}">README</a> links the full example. It uses <code>List.find?</code> and <code>List.foldl</code> to find and count retries. The predicate gets a Lean source → C proof. The two list traversals get compiler IR → C proofs. <a href="index.html#proofs">See the difference</a>.</p>
+<p>The <a href="{{blob:README.md}}">README</a> links the full example. It uses <code>List.find?</code> and <code>List.foldl</code> to find and count retries. The predicate reaches Level 2. The two list traversals reach Level 1. <a href="index.html#proofs">See the difference</a>.</p>
 
 <h2 id="flags">Prove that toggling a mask twice restores the word</h2>
 <p>In <code>Flags.lean</code> the specification gives the result directly. It should equal the original word for every pair of inputs.</p>
@@ -58,7 +73,7 @@ lake build</code></pre></div>
 {{example:float.sh}}
 <p>The check reports one theorem within Lean’s three standard axioms. The equation covers canonicalized input and output bits. Exception flags and physical hardware conformance are separate questions. See <a href="{{blob:packages/Float/CertiLeanFloat/Export.lean}}"><code>export_binary</code></a> for the general theorem.</p>
 
-<h2 id="module">Check a module</h2>
+<h2 id="module">See what Lean proved for each function in a file</h2>
 <p>From the root of the CertiLean checkout, run</p>
 <div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Array.Basic</code></pre></div>
 <p>Find <a href="{{name:Array.allDiff}}"><code>Array.allDiff</code></a> in the report. Read <code>reported</code> to identify the principal claim. Check <code>premises</code> and <code>assumptions</code> to see what the caller needs. For a rejection, the report lists the phase and reason.</p>

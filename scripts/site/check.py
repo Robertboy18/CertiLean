@@ -49,8 +49,8 @@ FIXED = {
     "*": {"1", "2", "3", "19", "2026", "2.0"},
     "index.html": {"63", "4", "1998", "2006", "2021", "2024"},
     "how.html": {"3.18"},
-    "assembly.html": {"32", "64", "4.35", "4.36"},
-    "start.html": {"3.0"},
+    "assembly.html": {"0", "4", "7", "32", "64", "4.35", "4.36"},
+    "start.html": {"3.0", "4", "7"},
     "never.html": {"4.35", "4.36"},
 }
 # The pages that show a document, and the document (the descriptions of the red classes are classes.json's).

@@ -1,42 +1,63 @@
 # CertiLean — Verifying Lean’s compiler in Lean
 
-[Website](https://robertboy18.github.io/CertiLean/) · [Use it in your project](#use-certilean-in-your-project) · [HTTP retry rule](#carry-a-retry-rule-from-lean-to-c) · [FloatLib](#a-floatlib-example) · [Lean API](https://robertboy18.github.io/CertiLean/api.html) · [Search](https://robertboy18.github.io/CertiLean/search.html) · [Call graph](https://robertboy18.github.io/CertiLean/graph.html) · [Contribute](CONTRIBUTING.md)
+[Website](https://robertboy18.github.io/CertiLean/) · [Use it in your project](#use-certilean-in-your-project) · [Bubble sort](#what-does-certilean-add-to-bubble-sort) · [HTTP retry rule](#carry-a-retry-rule-from-lean-to-c) · [FloatLib](#a-floatlib-example) · [Lean API](https://robertboy18.github.io/CertiLean/api.html) · [Search](https://robertboy18.github.io/CertiLean/search.html) · [Call graph](https://robertboy18.github.io/CertiLean/graph.html) · [Contribute](CONTRIBUTING.md)
 
-**Our goal is to certify any Lean program, from the source you wrote down to the machine code that runs.**
+**Our goal is to certify any Lean program, from the source you write to the machine code that runs.**
 
-Suppose you’re writing a UTF-8 parser in Lean. You’ve proved which bytes can continue a
-character. Does the code that Lean’s compiler emits make the same decision?
+You can prove a sorting algorithm correct in Lean. Then Lean optimizes it, changes how it
+uses memory and emits C. Does that C still do what you proved? CertiLean checks the output
+of Lean’s own compiler, one function at a time. You get a theorem that Lean’s kernel checks
+and that you can use in another proof.
 
-<!-- example CheckBytes.lean -->
+<!-- census -->
+
+**Compiler verification in Init and Std · Lean 4.37.0 · [17e17baa96](https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb)**
+
+- **Level 1 · Optimized Lean → C.** We verified **11,275 of 11,470 eligible functions (98.30%)**
+  under their stated conditions. Each terminating run of the optimized code has a matching run in the C model.
+- **Level 2 · Lean source → C.** For **842 of those functions** (7.34% of all eligible functions),
+  we proved the C terminates and returns the Lean result on every input the theorem covers.
+- **Level 3 · Lean source → assembly.** We verify selected calls down to the x86-64 model.
+  These have separate compilation proofs.
+
+The census excludes 247 names with no declaration or no code of their own.
+
+Among the green results, 8,319 have extra memory conditions and
+3,737 require callbacks supplied by the caller to run correctly.
+A function can have both conditions.
+
+<!-- /census -->
+
+[Coverage plot](#how-far-does-it-get-on-init-and-std) · [Find a function](https://robertboy18.github.io/CertiLean/progress.html) · [Replace `native_decide`](#what-does-certified_decide-prove)
+
+## What does CertiLean add to bubble sort?
+
+Suppose the compiler accidentally drops one of the two copies of `2`. The answer would
+still be sorted. How do we know the program kept every element?
+
+| | Before CertiLean | With CertiLean |
+| --- | --- | --- |
+| What we prove correct | The Lean definition of `bubbleSort` | The C that Lean emits for the same function |
+| Example input | `[4, 2, 7, 2, 1]` | `[4, 2, 7, 2, 1]` |
+| Output | `[1, 2, 2, 4, 7]` | `[1, 2, 2, 4, 7]` in the C memory model |
+| For every list of `UInt32` values | The result is in order and contains every input value exactly as often. | The modeled C terminates and returns that same list, even when the compiler reuses memory. |
+
+**There’s no length bound.** The [Lean proof](CertiLeanExamples/BubbleSort.lean) covers
+empty lists, duplicates and lists of any length. CertiLean checks the compiler’s output
+for both loops. We then prove that the optimized loops implement the Lean definition,
+including when a list cell is shared and the code has to allocate a new one.
+
+That gives us [`bubbleSortC`](CertiLeanExamples/BubbleSort/Correctness.lean), a Level 2
+proof. Now the sorting guarantee follows in one line.
+
 ```lean
-import CertiLean
-
-def notContinuation (b : UInt8) : Bool :=
-  b &&& 0xC0 != 0x80
-
-certilean notContinuation
-#check notContinuation.certified.total
-#print axioms notContinuation.certified.total
+-- Transfer the Lean proof of sortedness and preservation of every occurrence to C.
+#check bubbleSortC.ensures (post := fun xs ys => ys.Pairwise (· ≤ ·) ∧ ys.Perm xs) bubbleSort_correct
 ```
 
-**For this function, yes.** Lean’s kernel checks that for every byte the generated C, in our
-model of C execution, terminates and returns the Boolean your Lean definition computes.
-You can use that theorem in another proof.
-
-## What can I do with CertiLean today?
-
-- **Check the code your compiler produced.** Write `certilean f` after a definition. Inspect the
-  [theorem and its assumptions](#which-part-of-the-compiler-did-we-check). Some proofs start at
-  the Lean definition, others at the compiler’s final intermediate code.
-- **Check a module after a change.** Run [`lake exe certify`](#tests-and-module-reports) to see
-  which functions have proofs, what a caller must guarantee and where certification stopped.
-  [Browse the results for Init and Std](#how-far-does-it-get-on-init-and-std).
-- **Prove a closed goal without trusting a native result.** Try
-  [`certified_decide`](#what-does-certified_decide-prove). It proved every sampled goal at
-  **284 of 344 uses** of `native_decide` in [selected public files](audit/decide/native/results.md#replacement-by-project).
-- **Follow a call to assembly.** See why [`identity 7`](#lean-source--assembly) can only return
-  `7` with an empty trace in the x86-64 model. That proof needs separate entry and compilation
-  checks. A certificate for C alone leaves the binary open.
+[`ensures`](CertiLean/Source/Claim/Transfer.lean) works for any input-output property
+of a function with a total correctness certificate. [Run the example](#run-bubble-sort)
+or see [the comparison all the way to x86-64](#down-to-assembly).
 
 ## Use CertiLean in your project
 
@@ -64,56 +85,120 @@ require certiLean from git
 
 </details>
 
-Save [the byte example above](#certilean--verifying-leans-compiler-in-lean) as
-`CheckBytes.lean` in your project root. Run these commands there.
+### Run bubble sort
+
+Save this as `RunSort.lean` at the root of your project. It imports the verified example.
+
+<!-- example RunSort.lean -->
+```lean
+import CertiLeanExamples.BubbleSort.Correctness
+
+open CertiLean.Examples.BubbleSort
+
+-- Try any list. These commands evaluate the Lean definition.
+#eval bubbleSort [4, 2, 7, 2, 1]
+#eval bubbleSort []
+
+-- The first theorem connects Lean to C. The second says what C guarantees.
+#check bubbleSortC
+#check sortedPermutationC
+#print axioms sortedPermutationC
+```
 
 <!-- example build.sh -->
 ```sh
 lake update certiLean
-lake build @certiLean/CertiLean
-lake env lean CheckBytes.lean
+lake build @certiLean/CertiLeanExamples.BubbleSort.Correctness
+lake env lean RunSort.lean
 ```
 
-Keep `lake-manifest.json` with your project. It records the revision Lake resolved for
-`main`. You can also put a full commit hash in place of `main`.
+The two results are `[1, 2, 2, 4, 7]` and `[]`. The theorem `sortedPermutationC` covers
+every list. The last line lists `propext`, `Classical.choice` and `Quot.sound`.
 
-Look for `TotalCorrect` in the output. The last line lists the axioms of this proof,
-`propext`, `Classical.choice` and `Quot.sound`. For your own function, try `certilean f`.
-If the command succeeds, inspect the declarations under `f.certified`. If it stops,
-the message gives the phase and reason. [Reading a verdict](docs/COVERAGE.md#reading-a-verdict)
-explains how to tell which inputs and runtime a theorem covers.
+Keep `lake-manifest.json` to record the revision Lake resolved for `main`. You can
+also put a full commit hash in place of `main`.
+
+### Check your own implementation
+
+Save this as `BubbleSort.lean`. It works on lists of any length.
+
+<!-- example BubbleSort.lean -->
+```lean
+import CertiLean
+
+-- Compare adjacent values. Equal values stay in their original order.
+def outOfOrder (a b : UInt32) : Bool := a > b
+
+-- Emit the smaller value and carry the larger one to the next comparison.
+def bubblePass (a : UInt32) : List UInt32 → List UInt32
+  | [] => [a]
+  | b :: rest =>
+    if outOfOrder a b then b :: bubblePass a rest
+    else a :: bubblePass b rest
+
+-- Run one pass per input element. Each pass settles another value on the right.
+def bubbleSort (xs : List UInt32) : List UInt32 :=
+  xs.foldl (fun ys _ =>
+    match ys with
+    | [] => []
+    | a :: rest => bubblePass a rest) xs
+
+#eval bubbleSort [4, 2, 7, 2, 1]
+```
+
+**Output** `[1, 2, 2, 4, 7]`. Now append these lines and run `lake env lean BubbleSort.lean`.
+
+<!-- example check-sort.lean -->
+```lean
+-- Check the generated C for the comparison, one pass and the full loop.
+certilean outOfOrder
+certilean bubblePass
+certilean bubbleSort
+
+-- Level 1 covers the two loops after optimization.
+#check bubbleSort.certified.refines
+#check bubblePass.certified.refines
+
+-- Level 2 goes back to the Lean definition for every pair of inputs.
+#check outOfOrder.certified.total
+```
+
+Look for `HeaderRouteModuleCallRefines` on the loops and `TotalCorrect` on the comparison.
+A Level 1 proof can already cover recursive calls, allocation, reuse and reference counts.
+The Level 2 theorem for `outOfOrder` also rules out a mistake in an earlier optimization.
+To get the same guarantee for the full sort, we also prove how the
+[generated loops](CertiLeanExamples/BubbleSort/Body.lean) read, share and update cells.
+The [general list lemmas](CertiLean/EndToEnd/Claim/TaggedList/Sweep.lean) then cover
+the recursion for all input lengths. These proofs supply the part of Level 2 that `certilean bubbleSort` leaves open.
+
+Try `certilean f` after a definition of your own. If the command stops, it tells you
+where and why. [Reading a verdict](docs/COVERAGE.md#reading-a-verdict) explains the input
+and runtime conditions.
 
 ### Use the certificate in another proof
 
-The byte `0x80` begins with `10` in binary, so `notContinuation` should return `false`.
-Append this to `CheckBytes.lean` and run `lake env lean CheckBytes.lean` again.
+When the left value is larger, the comparison should tell the loop to swap the pair.
+Append this to `BubbleSort.lean` and run `lake env lean BubbleSort.lean` again.
 
 <!-- example returns.lean -->
 ```lean
-example : notContinuation 0x80 = false := by
-  certified_decide
-
-example : CertiLean.EndToEnd.Returns
-    notContinuation.certified.program notContinuation.certified.function
-    [.uint8 0x80] (.uint8 0) := by
-  certified_run
-
 open CertiLean.EndToEnd
 
-theorem notContinuationC (b : UInt8) :
-    Returns notContinuation.certified.program notContinuation.certified.function
-      [.uint8 b] (.uint8 (if notContinuation b then 1 else 0)) := by
+/-- Whenever the left value is larger, the compiled comparison returns 1 (true). -/
+theorem swapWhenLarger (a b : UInt32) (h : a > b) :
+    Returns outOfOrder.certified.program outOfOrder.certified.function
+      [.uint32 a, .uint32 b] (.uint8 1) := by
   certified_run
+  simp [outOfOrder, h]
+  rfl
 ```
 
-The first proof settles the Lean expression. The second shows that the modeled C call
-returns the byte `0` for `false`. The last proof works for **every byte**. The tactic
-`certified_run` applies the return theorem generated by `certilean`.
+`certified_run` applies the generated theorem about the C return value. The remaining
+goal is about the Lean comparison, so we can use the hypothesis `h`.
 
 [`Returns`](CertiLean/EndToEnd/Returns.lean) gives a returning execution.
 [`TotalCorrect`](CertiLean/Source/Claim.lean) covers every execution from a represented
-input. This checks the byte test. Validating a whole parser also requires proofs for its
-loops, memory accesses and calls.
+input. To see which axioms Lean used, add `#print axioms outOfOrder.certified.total`.
 
 ### Carry a retry rule from Lean to C
 
@@ -342,10 +427,11 @@ flowchart TD
     C --> M[Compare the two texts]
     R --> M
     M --> P[Lower to Clight]
-    I -. IR refinement .-> P
-    F -. Total correctness .-> P
+    I -. Level 1 .-> P
+    F -. Level 2 .-> P
     P --> E[Check the entry and compilation]
     E --> A[x86-64 assembly model]
+    F -. Level 3 .-> A
 ```
 
 `certilean f` records the compiler’s impure LCNF for `f` and reconstructs the C
@@ -362,11 +448,11 @@ That’s why **where the proof starts** matters.
 
 | Proof | What it establishes | What remains open |
 | --- | --- | --- |
-| **Compiler IR → C** (`refines`) | Clight can match each execution of Lean’s final intermediate representation, impure LCNF, and reach a related state. | Earlier passes, including the hypothetical optimizer bug, and whether the IR runs at all. |
-| **Lean source → C** (`total`) | Every Clight execution from a represented input terminates and returns the value of the Lean definition. The `addOne` proof would rule out that bug. | Compiling that C and running it on a machine, with enough memory and stack. |
-| **Lean source → assembly** ([`CertiLean.computes`](packages/Asm/CertiLeanAsm/Computes.lean)) | For a supported call with a return proof, checked entry and successful compilation, the x86-64 model terminates with the encoded Lean result and an empty trace. | Printing, assembling, linking and running a binary. |
+| **Level 1 · Optimized Lean → C** (`refines`) | Clight can match each execution of Lean’s final intermediate representation, impure LCNF, and reach a related state. | Earlier passes, including the hypothetical optimizer bug, and whether the IR runs at all. |
+| **Level 2 · Lean source → C** (`total`) | Every Clight execution from a represented input terminates and returns the value of the Lean definition. The `addOne` proof would rule out that bug. | Compiling that C and running it on a machine, with enough memory and stack. |
+| **Level 3 · Lean source → assembly** ([`CertiLean.computes`](packages/Asm/CertiLeanAsm/Computes.lean)) | For a supported call with a return proof, checked entry and successful compilation, the x86-64 model terminates with the encoded Lean result and an empty trace. | Printing, assembling, linking and running a binary. |
 
-These are different theorems. A proof about one compilation can connect its endpoints
+A proof about one compilation can connect its endpoints
 without proving each compiler pass correct for every program. Here **C** means the
 Clight model of the emitted code. See [what we trust](#what-is-trusted) for the text
 comparison, lowering and runtime assumptions.
@@ -377,25 +463,11 @@ the source model alone says nothing about the generated C or termination.
 
 ## How far does it get on Init and Std?
 
-**Green** means that Lean checked the reported claim under its stated conditions. The proof
-may start at the compiler’s intermediate code, after optimization. For a guarantee about
-your definition, look for [Lean source → C](https://robertboy18.github.io/CertiLean/source.html).
+**What would 100% green mean?** At least Level 1 for every eligible function, under the
+conditions of its theorem. The dark part of each bar counts the [Level 2 functions](https://robertboy18.github.io/CertiLean/source.html)
+within that total. Level 3 covers selected calls and has its own compilation checks.
 
-<!-- census -->
-
-**Lean 4.37.0 · [17e17baa96](https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb)**
-
-Of **11,470 eligible names**, **11,275 (98.30%)** are green.
-Of these, **842 have a Lean source → C proof**.
-The census excludes 247 names with no declaration or no code of their own.
-
-Among the green results, 8,319 have extra memory conditions and
-3,737 require callbacks supplied by the caller to run correctly.
-A function can have both conditions.
-
-<!-- /census -->
-
-![Green claims and the subset that start at Lean source, by area of Init and Std](docs/figures/coverage.svg)
+![Level 1 and Level 2 coverage by area of Init and Std](docs/figures/coverage.svg)
 
 Compare [`Char.isDigit`](https://robertboy18.github.io/CertiLean/progress-Init.Data.Char.html#Char.isDigit)
 with [`Array.allDiff`](https://robertboy18.github.io/CertiLean/progress-Init.Data.Array.html#Array.allDiff).
@@ -423,7 +495,9 @@ for functions whose proof covered memory just after initialization.
 ## What does `certified_decide` prove?
 
 Try replacing `native_decide` with `certified_decide`. Lean’s kernel checks the proof.
-We tried it on 350 goals that `native_decide` proves
+It proved every sampled goal at **284 of 344 uses** in
+[the public benchmark](audit/decide/native/results.md#replacement-by-project).
+Some uses have several goals. We tried it on 350 goals that `native_decide` proves
 in the tests of Lean and Mathlib and in 31 other public projects. Two of them are false for their
 Lean definitions, and 36 compute with partial or opaque operations, for which Lean states no
 equation, so we know of no proof. `certified_decide` proves **290 of the other 312 (93%)**. 108 of
@@ -550,10 +624,15 @@ count whole goals separately.
 
 ## Lean source → assembly
 
-Take [`identity 7`](packages/Asm/CertiLeanAsm/Witness/Computes.lean). We already know what
-`identity` does in Lean. What takes work is proving that the x86-64 program
-CompCert4Lean produces for this call has exactly one behavior. It terminates,
-produces no observable events and returns `7`.
+Should the sort swap two neighboring values? For **every** pair of `UInt32` values
+`a` and `b`, the [compiled comparison](packages/Asm/CertiLeanAsm/Witness/Comparison.lean)
+terminates without external events and returns `1` if `a > b` and `0` otherwise.
+In particular, equal values stay in place.
+
+Each pair determines an entry point with the two arguments embedded. One symbolic proof
+checks that every entry compiles to x86-64 and has the behavior above. The
+[proof for the entire sort](CertiLeanExamples/BubbleSort/Correctness.lean) reaches C.
+The assembly proof covers the comparison. Assembling and linking a binary are separate steps.
 
 <details>
 <summary>How the assembly proofs work, including 64-bit results</summary>

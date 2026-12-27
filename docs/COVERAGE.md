@@ -2,10 +2,15 @@
 
 <!-- census -->
 
-**Lean 4.37.0 · [17e17baa96](https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb)**
+**Compiler verification in Init and Std · Lean 4.37.0 · [17e17baa96](https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb)**
 
-Of **11,470 eligible names**, **11,275 (98.30%)** are green.
-Of these, **842 have a Lean source → C proof**.
+- **Level 1 · Optimized Lean → C.** We verified **11,275 of 11,470 eligible functions (98.30%)**
+  under their stated conditions. Each terminating run of the optimized code has a matching run in the C model.
+- **Level 2 · Lean source → C.** For **842 of those functions** (7.34% of all eligible functions),
+  we proved the C terminates and returns the Lean result on every input the theorem covers.
+- **Level 3 · Lean source → assembly.** We verify selected calls down to the x86-64 model.
+  These have separate compilation proofs.
+
 The census excludes 247 names with no declaration or no code of their own.
 
 | Result | Functions | What it means |

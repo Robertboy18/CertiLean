@@ -3,39 +3,66 @@
 <p class="byline">Robert Joseph George · Caltech</p>
 <h1 id="title">CertiLean</h1>
 <p class="sub">Verifying Lean’s compiler in Lean</p>
-<p id="kernels">Our goal is to certify any Lean program, from the source you wrote down to the machine code that runs.</p>
-<p>Today you can ask Lean to check the C its own compiler emits for a function. You get a theorem you can use in another proof, or a reason the check stopped.</p>
-<div class="buttons"><a class="btn primary" href="start.html">Use it in your project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/">View on GitHub</a></div>
-<p class="sample-links">More examples · <a href="start.html#retry">HTTP retries</a> · <a href="start.html#float">FloatLib</a></p>
+<p>You proved your program correct in Lean. Does the C that Lean generates still do what you proved?</p>
+<p id="kernels">CertiLean checks each compilation and gives you a theorem you can use in Lean. Our goal is to certify any Lean program from source to machine code.</p>
+<div class="buttons"><a class="btn primary" href="start.html">Try it in your project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/">GitHub</a></div>
 </div>
-<figure class="demo">
-<figcaption>CheckBytes.lean</figcaption>
-{{example:CheckBytes.lean}}
-<p><strong>Lean source → C</strong> For every byte, this UTF-8 test terminates and returns the same Boolean in our C model as in Lean.</p>
-<a href="start.html#use-proof">Use the proof for <code>0x80</code> →</a>
-</figure>
+<aside class="coverage-lead" aria-label="Coverage of Lean’s core and standard libraries">
+<p>Lean’s core and standard libraries</p>
+<div class="share">{{pct:green/names}}</div>
+<p><strong>{{num:green}} of {{num:names}} eligible functions</strong> have a proof from optimized Lean to C under the stated conditions.</p>
+<p>For <a href="source.html">{{num:green_source}} of these functions</a>, we’ve proved the full path from the original Lean definition to C.</p>
+<a href="#now">See the three proof levels ↓</a>
+</aside>
+</section>
+
+<section class="sort" aria-labelledby="sort-title">
+<h2 id="sort-title">What does CertiLean add to bubble sort?</h2>
+<p>If the compiler lost one copy of <code>2</code>, the output would still be in order. How do we know the generated code keeps both?</p>
+<div class="sort-flow">
+<div><span>Input</span><code>[4, 2, 7, 2, 1]</code></div>
+<span aria-hidden="true">→</span>
+<div><span>Output</span><code>[1, 2, 2, 4, 7]</code></div>
+</div>
+<div class="proof-pair">
+<article>
+<h3>Before CertiLean</h3>
+<p class="scope">We proved the Lean function correct</p>
+<div class="code"><pre><code><span class="kw">#eval</span> bubbleSort [4, 2, 7, 2, 1]
+<span class="kw">#check</span> bubbleSort_correct</code></pre></div>
+<p>Run the function and you get the list above. Our <a href="{{blob:CertiLeanExamples/BubbleSort.lean}}">Lean proof</a> covers every list of <code>UInt32</code> values. The result is in order and each value appears just as often as it did in the input.</p>
+<p>That proof ends at the definition. Can the compiler reuse list cells without losing a value?</p>
+</article>
+<article>
+<h3>With CertiLean</h3>
+<p class="scope">We proved the generated C correct too</p>
+<div class="code"><pre><code><span class="kw">#check</span> bubbleSortC
+<span class="kw">#check</span> sortedPermutationC</code></pre></div>
+<p>Lean checks how the compiled loops read, copy and reuse cells. We prove that the generated C terminates and returns exactly the list that the Lean function computes.</p>
+<p>Now we can <a href="{{blob:CertiLeanExamples/BubbleSort/Correctness.lean}}">apply the sorting proof to C</a>. The output is in order, and both copies of <code>2</code> are there.</p>
+</article>
+</div>
+<p class="takeaway"><strong>One proof covers lists of any length.</strong> The command <code>certilean bubbleSort</code> checks the optimized loop against C. We connect the loop to the Lean definition with <a href="{{blob:CertiLean/EndToEnd/Claim/TaggedList/Sweep.lean}}">general proofs about list traversal</a>. This last step is what lets us carry the sorting guarantee through compilation.</p>
+<p class="sample-links"><a href="start.html#sort">Run bubble sort</a> · <a href="start.html#use-proof">Use a certificate in a proof</a> · <a href="start.html#retry">HTTP retries</a> · <a href="start.html#float">FloatLib</a></p>
 </section>
 
 <section class="applications" aria-labelledby="now">
-<h2 id="now">What can I do with CertiLean today?</h2>
-<div class="tasks">
-<article>
-<h3><a href="start.html#module">Check a module</a></h3>
-<p class="result">{{num:green}} <span>of {{num:names}}</span></p>
-<p>eligible functions in <a href="#census">Init and Std</a> are green. See what callers must guarantee and what blocks the rest.</p>
-</article>
-<article>
-<h3><a href="source.html">Find a source proof</a></h3>
-<p class="result">{{num:green_source}}</p>
-<p>green results connect C to the Lean definition. Other proofs can start <a href="#proofs">after optimization</a>.</p>
-</article>
-<article>
-<h3><a href="#what-does-certified_decide-prove">Replace <code>native_decide</code></a></h3>
-<p class="result">{{num:src:replaced}} <span>of {{num:src:uses}}</span></p>
-<p>sampled uses had every goal proved by Lean without trusting a native result. See the <a href="#plot-replacement">project breakdown</a>.</p>
-</article>
+<h2 id="now">Three levels of compiler verification</h2>
+<p>Where does the proof start, and how far does it go? Each arrow shows the part we verified. Here C means <a href="how.html#proof-scope">Clight</a>, our model of the generated C.</p>
+<div class="pipeline">
+<div class="stages" aria-hidden="true"><span>Lean source</span><span>Optimized Lean</span><span>C</span><span>Assembly</span></div>
+<div class="span-ir" aria-hidden="true"></div>
+<h3>Level 1 · Optimized Lean → C</h3>
+<p>Lean has already turned a list operation into loops, pointer accesses and reference counts. For each terminating run of that optimized code, the C can match its result and memory changes under the theorem’s conditions. <a href="#census">See all {{num:green}} green functions</a>.</p>
+<div class="span-source" aria-hidden="true"></div>
+<h3>Level 2 · Lean source → C</h3>
+<p>We go back to the definition you wrote. On every input covered by the proof, the C terminates and returns the Lean result. The entire list sort reaches this level. <a href="source.html">Explore the {{num:green_source}} Level 2 functions in Init and Std</a>.</p>
+<div class="span-asm" aria-hidden="true"></div>
+<h3>Level 3 · Lean source → assembly</h3>
+<p>Take the <a href="assembly.html#sort">comparison inside the sort</a>. For every pair of values, the entry that calls it compiles to x86-64. The assembly model returns <code>1</code> when the left value is larger and <code>0</code> otherwise. Assembling and linking a binary remain outside the proof.</p>
 </div>
-<p class="source-note">Init and Std at {{block:census}} · <a href="{{blob:audit/decide/native/results.md}}">Decision benchmark and revisions</a></p>
+<p class="threshold"><strong>What would 100% green mean?</strong> Every eligible function in Init and Std would have at least Level 1. We track Level 2 separately. Level 3 covers selected calls and families of calls.</p>
+<p class="source-note">Init and Std at {{block:census}} · <a href="how.html#verdicts">Caller and runtime conditions</a> · <a href="#what-does-certified_decide-prove">Replacing <code>native_decide</code></a></p>
 </section>
 
 <div class="reading">
@@ -72,35 +99,24 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
       (<span class="kw">fun</span> a =&gt; addOne a) :=
   addOne.certified.total runtime</code></pre></div><p class="say">The Clight call terminates and returns the word for <code>addOne a</code> for every <code>UInt32</code>. That includes the wraparound case.</p></div></div></div>
 
-<h2 id="proofs">Which part of the compiler did we check?</h2>
-<p>Imagine a buggy optimization changed <code>x + 1</code> to <code>x + 2</code>. The C could agree perfectly with the optimized program and still give the wrong answer. So where does the proof start?</p>
-
-<figure class="pipeline">
-<figcaption>Each line spans the part covered by one kind of proof. C refers to the Clight model of the emitted code.</figcaption>
-<div class="stages" aria-hidden="true"><span>Lean source</span><span>Compiler IR</span><span>C</span><span>Assembly</span></div>
-<div class="span-ir" aria-hidden="true"></div>
-<p><strong>Compiler IR → C</strong> checks that C can follow an execution of Lean’s final intermediate representation, called impure LCNF. The optimizer has already run, so this proof could miss the bug.</p>
-<div class="span-source" aria-hidden="true"></div>
-<p><strong>Lean source → C</strong> rules out that bug. For <code>addOne</code>, the <a href="#example">theorem above</a> says the Clight call terminates and returns the Lean result for every <code>UInt32</code>.</p>
-<div class="span-asm" aria-hidden="true"></div>
-<p><strong>Lean source → assembly</strong> goes further for selected calls. For <a href="assembly.html"><code>identity 7</code></a>, the only behavior in the x86-64 model is to terminate with an empty trace and return <code>7</code>. Assembling and linking the binary are still outside that proof.</p>
-</figure>
+<h2 id="proofs">Would the proof catch a bad optimization?</h2>
+<p>Suppose an optimizer changed <code>x + 1</code> to <code>x + 2</code>. The C could still agree with the optimized code. A Level 1 check could pass. The Level 2 theorem for <code>addOne</code> compares the C with the original definition, so it rules out that mistake for every <code>UInt32</code>. <a href="#now">Compare the three levels</a>.</p>
 
 <section id="census" aria-labelledby="init-std">
 <h2 id="init-std">How far does it get on Init and Std?</h2>
-<p>Green means Lean checked the reported claim under its stated conditions. The dark segment shows the green claims that establish total correctness against the Lean definition. Each row counts functions once.</p>
+<p>The green part of each bar shows functions with at least a Level 1 proof under their stated conditions. Dark green marks the Level 2 subset. We count each function once.</p>
 {{block:coverage}}
 <p>Of the {{num:names}} eligible names, {{pct:green/names}} are green.{{block:pending}} The <a href="never.html">{{num:never}} excluded names</a> have no declaration or no code of their own. The chart shows the largest areas by number of eligible names. The <a href="progress.html#areas">full table</a> lists each area.</p>
 <details class="more"><summary>See all verdicts and conditions at {{block:census}}</summary>
 {{block:stats}}
 <p><a href="how.html#verdicts">How to read the results</a> · <a href="progress.html#graph">See module dependencies</a> · <a href="census.tsv">Download the table</a></p>
 </details>
-<div class="buttons"><a class="btn primary" href="source.html">Browse source proofs</a><a class="btn" href="names-A.html">Find a function</a><a class="btn" href="progress.html">All results</a></div>
+<div class="buttons"><a class="btn primary" href="source.html">See Level 2 functions</a><a class="btn" href="names-A.html">Find a function</a><a class="btn" href="progress.html">All results</a></div>
 </section>
 
 <section id="applications">
 <h2 id="what-does-certified_decide-prove">Can I replace <code>native_decide</code>?</h2>
-<p>Try changing the tactic name. With <code>native_decide</code>, Lean accepts the result of a compiled run as an axiom. With <code>certified_decide</code>, Lean’s kernel checks a proof of the proposition.</p>
+<p>At <strong>{{num:src:replaced}} of {{num:src:uses}} sampled uses</strong>, changing the tactic to <code>certified_decide</code> proved every goal. Lean’s kernel checked the proofs without taking the compiled result as an axiom. This benchmark measures proof automation separately from compiler coverage.</p>
 <div class="code"><pre><code><span class="kw">import</span> CertiLean
 
 <span class="kw">example</span> : (4294967295 : UInt32) + 1 = 0 := <span class="kw">by</span>
@@ -111,7 +127,7 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 {{block:goals}}
 <p>The default and <code>+fast</code> runs measured revision <code>5e4f218745</code>. All the default proofs succeeded in Lean. In a separate run on earlier code, forcing the C route with <code>(share := 0)</code> proved {{num:src:compiled}} of the eligible goals.</p>
 <h3>What if a single use has several goals?</h3>
-<p>We count a use as replaced only when every sampled goal there passes. That happened at <strong>{{num:src:replaced}} of {{num:src:uses}} sampled uses</strong>. This time the denominator includes locations with excluded goals. These samples come from selected files in each project.</p>
+<p>A use counts as replaced only if every goal at that location passes. The plot includes uses with excluded goals. It covers selected files in each project.</p>
 {{block:replacement}}
 <div class="buttons"><a class="btn primary" href="{{blob:audit/decide/native/results.md}}#replacement-by-project">Results by project</a><a class="btn" href="{{blob:audit/decide/native/results.md}}#every-goal">Every goal</a><a class="btn" href="{{blob:audit/comparator/README.md}}">Check with Comparator</a></div>
 <h3>How much does checking the proof cost?</h3>

@@ -3,11 +3,14 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLeanExamples.BubbleSort
+import CertiLeanExamples.BubbleSort.Correctness
 import CertiLeanExamples.CallChain.Certificate
 import CertiLeanExamples.CallChain.IncludesFor
 import CertiLeanExamples.CallChain.Leaf
 import CertiLeanExamples.CallChain.Mid
 import CertiLeanExamples.CallChain.Source
+import CertiLeanExamples.DropEmptyRows
 import CertiLeanExamples.DropExport.Certificate
 import CertiLeanExamples.DropExport.Source
 import CertiLeanExamples.EmptyByte

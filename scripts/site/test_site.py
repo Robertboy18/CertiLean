@@ -142,12 +142,18 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(check.Checker(self.site, self.tsv, REPO).run(), [])
 
     def test_proof_scope_labels(self):
-        for name, html in self.pages.items():
-            self.assertNotRegex(html, r"(?i)\blevel[ -]\(?[123]\b", name)
+        scopes = ("Level 1 · Optimized Lean → C", "Level 2 · Lean source → C", "Level 3 · Lean source → assembly")
         for page in ("index.html", "how.html"):
-            for scope in ("Compiler IR → C", "Lean source → C", "Lean source → assembly"):
-                self.assertIn(scope, self.pages[page])
-        self.assertIn("Lean source → C", self.pages["progress-Init.Data.Array.html"])
+            for label in scopes:
+                self.assertIn(label, self.pages[page])
+        for name, html in self.pages.items():
+            # A number must never label the wrong span, especially in a generated verdict.
+            for i, path in enumerate(scopes, start=1):
+                label = path.split(" · ", 1)[1]
+                for number in re.findall(rf"Level (\d+) · {label}", html):
+                    self.assertEqual(number, str(i), name)
+            self.assertNotRegex(html, r"(?i)>(?:level[ -]\(?[123]\)?)</", name)
+        self.assertIn(scopes[1], self.pages["progress-Init.Data.Array.html"])
 
     def test_green_and_assumed_apart(self):
         for page in ("index.html", "how.html", "progress.html"):
@@ -284,10 +290,17 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(c.facts["a:Init.Core:green_source"], 1)
 
     def test_readme_examples(self):
-        for page in ("index.html", "start.html"):
-            text = re.sub(r"<[^>]*>", "", self.pages[page])
-            self.assertIn("certilean notContinuation", text)
-            self.assertIn("#check notContinuation.certified.total", text)
+        home, start = [re.sub(r"<[^>]*>", "", self.pages[page]) for page in ("index.html", "start.html")]
+        for text in ("Before CertiLean", "With CertiLean", "certilean bubbleSort",
+                     "#check bubbleSort_correct", "#check bubbleSortC", "#check sortedPermutationC"):
+            self.assertIn(text, home)
+        for text in ("certilean bubbleSort", "#check bubbleSort.certified.refines",
+                     "#check outOfOrder.certified.total", "#check bubbleSortC", "#check sortedPermutationC"):
+            self.assertIn(text, start)
+        for page in (home, start):
+            self.assertIn("[1, 2, 2, 4, 7]", page)
+        self.assertIn("lists of any length", home)
+        self.assertIn("every pair", self.pages["assembly.html"])
         for snippet in ("lake update certiLean", "certified_run", "#assert_axioms checkSum64"):
             self.assertIn(snippet, self.pages["start.html"])
 

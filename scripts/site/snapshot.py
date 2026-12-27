@@ -32,20 +32,20 @@ def figure(count, areas, commit):
                 f'{escape(str(label))}</text>')
 
     rows = list(area_counts(count, areas))
-    title = "What did Lean check in Init and Std?"
+    title = "Compiler verification in Init and Std"
     desc = [f"Census at {commit[:10]}. Each row shows all green claims and the subset "
-            "with a Lean source to C proof."]
+            "with a Level 2 proof from Lean source to C."]
     body = [text(24, 38, title, 22, weight=700), text(776, 38, commit[:10], 15, MUTED, end=True)]
-    for x, label, color in ((24, "Lean source → C", GREEN), (244, "Other green claims", LIGHT),
-                            (496, "Remaining names", RULE)):
+    for x, label, color in ((24, "Level 2 · Lean source → C", GREEN), (271, "Level 1 only", LIGHT),
+                            (496, "Still open", RULE)):
         body += [f'<rect x="{x}" y="58" width="15" height="15" rx="2" fill="{color}"/>',
                  text(x + 23, 71, label, 15)]
     body += [text(24, 109, "Area", 14, MUTED), text(573, 109, "Green / eligible", 14, MUTED, True),
-             text(664, 109, "Green", 14, MUTED, True), text(776, 109, "From Lean", 14, MUTED, True)]
+             text(664, 109, "Green", 14, MUTED, True), text(776, 109, "Source → C", 14, MUTED, True)]
     for i, (name, (green, source, n)) in enumerate(rows):
         y = 141 + i * 35 + (9 if i else 0)
         weight = 400 if i else 700
-        desc.append(f"{name} has {green:,} green out of {n:,}, including {source:,} from Lean.")
+        desc.append(f"{name}: {green:,} of {n:,} green, including {source:,} at Level 2.")
         body.append(text(24, y, name, 15, weight=weight))
         for value, color in ((n, RULE), (green, LIGHT), (source, GREEN)):
             if value:
@@ -56,7 +56,7 @@ def figure(count, areas, commit):
                  text(776, y, f"{source:,}", 16, GREEN, True, 700)]
     bottom = 157 + 35 * len(rows)
     body += [f'<path d="M24 156H776" stroke="{RULE}"/>',
-             text(24, bottom, "Each bar covers its own area. The source proofs are part of green.", 15, MUTED)]
+             text(24, bottom, "Green counts all functions at Level 1 or higher. Dark green shows the Level 2 subset.", 15, MUTED)]
     height = bottom + 24
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="{height}" '
@@ -69,9 +69,14 @@ def summary(facts, commit, lean, detail):
     f = facts
     link = f"[{commit[:10]}](https://github.com/Robertboy18/CertiLean/commit/{commit})"
     share = percent(f["green"], f["names"])
-    out = [f"**Lean {lean} · {link}**", "",
-           f"Of **{f['names']:,} eligible names**, **{f['green']:,} ({share})** are green.",
-           f"Of these, **{f['green_source']:,} have a Lean source → C proof**.",
+    source_share = percent(f["green_source"], f["names"])
+    out = [f"**Compiler verification in Init and Std · Lean {lean} · {link}**", "",
+           f"- **Level 1 · Optimized Lean → C.** We verified **{f['green']:,} of {f['names']:,} eligible functions ({share})**",
+           "  under their stated conditions. Each terminating run of the optimized code has a matching run in the C model.",
+           f"- **Level 2 · Lean source → C.** For **{f['green_source']:,} of those functions** ({source_share} of all eligible functions),",
+           "  we proved the C terminates and returns the Lean result on every input the theorem covers.",
+           "- **Level 3 · Lean source → assembly.** We verify selected calls down to the x86-64 model.",
+           "  These have separate compilation proofs.", "",
            f"The census excludes {f['never']:,} names with no declaration or no code of their own."]
     if f["unreported"]:
         out += [f"The denominator includes {f['unreported']:,} names still waiting for a module report."]

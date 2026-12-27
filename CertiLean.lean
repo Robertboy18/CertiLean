@@ -89,6 +89,7 @@ public import CertiLean.EmitC.Upstream
 public import CertiLean.EndToEnd.Certify.ArrayCallLet
 public import CertiLean.EndToEnd.Certify.StringWritable
 public import CertiLean.EndToEnd.Claim.Retained.Bounds
+public import CertiLean.EndToEnd.Claim.Retained.Traversal
 public import CertiLean.EndToEnd.Clight
 public import CertiLean.EndToEnd.Closing.ApplicationDepth
 public import CertiLean.EndToEnd.Closing.BuiltClosures
@@ -271,6 +272,7 @@ public import CertiLean.Simulation.Ownership.ResetReuseTyped
 public import CertiLean.Simulation.RefCount.RunFrame
 public import CertiLean.Source.Claim.ArrayCall
 public import CertiLean.Source.Claim.ArrayToListStep
+public import CertiLean.Source.Claim.Transfer
 public import CertiLean.Source.Claim.ExactCall
 public import CertiLean.Source.Claim.NumberSteps
 public import CertiLean.Source.Claim.ScalarPayload
@@ -309,6 +311,7 @@ public import CertiLean.Tactic.Certify.ReadyReleases
 public import CertiLean.Tactic.Certify.RecordingOf
 public import CertiLean.Tactic.Certify.Route.EntryDigits
 public import CertiLean.Tactic.Certify.Route.Everywhere
+public import CertiLean.Tactic.Certify.Route.ListEntry
 public import CertiLean.Tactic.Certify.String.Release
 public import CertiLean.Tactic.Certify.Tagged.Call
 public import CertiLean.Tactic.Certify.WholeModule

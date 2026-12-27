@@ -1,5 +1,15 @@
-<h1 class="page-title">Lean source → assembly</h1>
-<p class="page-sub">How much work does it take to prove that the identity function returns <code>7</code>?</p>
+<h1 class="page-title">Level 3 · Lean source → assembly</h1>
+<p class="page-sub">Should bubble sort swap these two values? Follow one decision from the Lean code to x86-64.</p>
+<h2 id="sort">A comparison for every pair of values</h2>
+<p>In our <a href="{{blob:CertiLeanExamples/BubbleSort.lean}}">sort</a>, <code>outOfOrder a b</code> asks whether <code>a &gt; b</code>. For <code>4</code> and <code>2</code> the answer is true, so we swap. For two copies of <code>2</code> the answer is false and we keep their order.</p>
+<p>The <a href="{{blob:packages/Asm/CertiLeanAsm/Witness/Comparison.lean}}">assembly proof</a> covers every pair of <code>UInt32</code> values. Each pair gives an entry point with those arguments embedded.</p>
+<ul>
+<li><strong>Every entry compiles.</strong> Lean checks the translation to CompCert4Lean’s Clight and the compilation to x86-64. The proof <code>allPairs</code> checks the same register assignment and block order for all inputs.</li>
+<li><strong>The result is correct.</strong> The theorem <code>compares</code> says the only behavior in the assembly model is to terminate without external events and return <code>1</code> if <code>a &gt; b</code> and <code>0</code> otherwise.</li>
+</ul>
+<p>How can we check all pairs at once? We keep the two inputs as variables while the kernel checks the compilation. We <a href="{{blob:packages/Asm/CertiLeanAsm/Replay.lean}}">proved that the symbolic check</a> gives exactly the same result as CompCert4Lean’s register allocation validator. <a href="{{blob:packages/Asm/CertiLeanAsm/Family.lean}}">The same method</a> applies to other calls whose entries share a register assignment and block order.</p>
+<p>The <a href="start.html#sort">entire list sort</a> reaches Level 2. Its comparison reaches Level 3. Printing, assembling, linking and running the executable are separate steps.</p>
+<h2>What does the entry point do?</h2>
 <p>In Lean, <code>rfl</code> settles <code>id 7 = 7</code>. Now look at the compiled call to <a href="{{blob:packages/Asm/CertiLeanAsm/Witness/Computes.lean}}"><code>identity 7</code></a>. We have to show that the entry point calls the right function with the right argument and that compilation succeeds. Only then do we get the result we wanted. In the x86-64 model, the program can only terminate with an empty trace and return <code>7</code>.</p>
 <h2 id="functions">Two routes to x86-64</h2>
 <p>Both packages build separately from the main library. CertiLean models Clight from CompCert <code>3.18</code>. Both Lean ports of CompCert use <code>3.17</code>. Each route needs a proof connecting the program it receives to the CertiLean call.</p>

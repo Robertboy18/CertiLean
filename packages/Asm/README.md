@@ -9,6 +9,39 @@ The [assembly toolchain](lean-toolchain) and [root toolchain](../../lean-toolcha
 linking and running a binary are outside its scope, except in
 [`certified_decide +native`](#certified_decide-native), which trusts them for one run.
 
+## A compiled comparison for every pair of inputs
+
+[Bubble sort](../../CertiLeanExamples/BubbleSort.lean) compares neighboring values.
+For any two `UInt32` values, the x86-64 code for its comparison must return `1` if
+the first value is larger and `0` otherwise. From this package, run
+`lake build CertiLeanAsm.Witness.Comparison` and inspect the theorem.
+
+```lean
+import CertiLeanAsm.Witness.Comparison
+
+open CertiLean.Computes.outOfOrder
+
+#check allPairs
+#check compares
+```
+
+[`allPairs`](CertiLeanAsm/Witness/Comparison.lean) proves that the entry with
+each pair of arguments embedded compiles successfully. `compares` proves that
+its only behavior is to terminate silently with the expected result.
+The [whole list algorithm](../../CertiLeanExamples/BubbleSort/Correctness.lean)
+has a separate source-to-C proof.
+
+### Use the same proof for another function
+
+Start with the `every` theorem from `computes_witness`. Use
+[`Replay.call`](CertiLeanAsm/Family.lean) to package its translation and behavior
+for each input. The input type can be a tuple of any arity. Prove `Valid` with
+`replay_compilation` when the same register assignment and block order work for
+the whole family. [`Replay.run_eq`](CertiLeanAsm/Replay.lean) proves the symbolic
+check agrees with CompCert4Lean’s allocation validator, including on failure.
+`Valid.linked` gives successful translation and compilation. `Valid.computes`
+gives the behavior with no remaining compilation premise.
+
 ## The theorem
 
 `CertiLean.computes` (CertiLeanAsm/Computes.lean) is stated at the Lean definition, for every pipeline input

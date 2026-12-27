@@ -129,8 +129,9 @@ class Build:
             raise ValueError(f"expected one README example named {name}")
         code = esc(blocks[0])
         if name.endswith(".lean"):
-            code = re.sub(r"^(import|open|theorem|def|example|certilean|certilean_everywhere|#check|#print axioms)\b",
+            code = re.sub(r"^(import|open|theorem|def|example|certilean|certilean_everywhere|#eval|#check|#print axioms)\b",
                           r'<span class="kw">\1</span>', code, flags=re.M)
+            code = re.sub(r"^([ \t]*--[^\n]*)$", r'<span class="cm">\1</span>', code, flags=re.M)
             code = re.sub(r"\b(0x[A-F0-9]+|[0-9]+)\b", r'<span class="nu">\1</span>', code)
         return f'<div class="code"><pre><code>{code}</code></pre></div>'
 
@@ -269,17 +270,17 @@ class Build:
                  f'<p class="page-sub">Lean {esc(self.lean)} · {self.census_link()} · {esc(day(self.census_date))}</p>',
                  f"<p><strong>{n('green')} of {n('names')} eligible functions are green "
                  f"({self.site.pct('green', 'names')}).</strong> Of these green results, "
-                 f"<a href='#level3'>{n('green_source')} have Lean source → C proofs</a>. We count each function once, "
+                 f"<a href='#source-c'>{n('green_source')} reach Level 2 (Lean source → C)</a>. We count each function once, "
                  f"even when the checker proves several theorems about it.</p>",
                  '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
-                 '<p><a href="names-A.html">Find a function</a> · <a href="source.html">Browse source proofs</a> · '
+                 '<p><a href="names-A.html">Find a function</a> · <a href="source.html">See Level 2 functions</a> · '
                  '<a href="#areas">Browse by area</a> · '
                  '<a href="#graph">See dependencies</a> · <a href="census.tsv">Download the census</a></p>',
                  '<h2 id="categories">Reading the results</h2>', self.categories_table(), self.green_conditions(),
                  f"<p>The census spans {n('modules')} modules. The reports omit {n('unmeasured')} eligible names. "
                  f"Another <a href=\"never.html\">{n('never')} names fall outside the census denominator</a>.</p>"]
         parts += self.assumptions_section()
-        parts += self.level3_section()
+        parts += self.source_section()
         parts += self.changes_section()
         parts += self.areas_section()
         parts += self.graph_section(out)
@@ -301,10 +302,10 @@ class Build:
                    f"<th>Other names that state it</th></tr></thead><tbody>{rows}</tbody></table></div>")
         return out
 
-    def level3_section(self):
+    def source_section(self):
         n = self.site.num
         kinds = ", ".join(f"{n(f'nolevel3:{k}')} {k}" for k in NO_LEVEL3)
-        return ['<h2 id="level3">Lean source → C correctness</h2>',
+        return ['<h2 id="source-c"><span id="level3"></span>Level 2 · Lean source → C</h2>',
                 f"<p>For {n('level3')} functions in the green and assumed categories, the checker also proves "
                 f'that the C computes the Lean definition (<a href="how.html#proof-scope">total correctness</a>). '
                 f'In those categories, <a href="never.html#level3">{n("nolevel3")} functions</a> lack a usable '
@@ -319,7 +320,7 @@ class Build:
                 by_area[area(row.module)].append(row)
         areas = sorted(by_area)
         parts = ['<p class="crumb"><a href="progress.html">Coverage</a></p>',
-                 '<h1 class="page-title">Lean source → C proofs</h1>',
+                 '<h1 class="page-title">Level 2 · Lean source → C</h1>',
                  f'<p class="page-sub">{self.site.num("green_source")} green functions in Init and Std · '
                  f'{self.census_link()}</p>',
                  '<p>For each name here, the modeled C call terminates and returns the Lean result for '
@@ -442,7 +443,9 @@ class Build:
                         + (", with a second claim for closures of certified functions" + SECOND_CLAIM.get(r.callbacks, "")
                            if r.worlds == "1" else ""))
         if r.level3:
-            said.append("Lean source → C")
+            said.append("Level 2 · Lean source → C")
+        elif r.now == "green":
+            said.append("Level 1 · Optimized Lean → C")
         if r.nolevel3:
             said.append(f"no Lean source → C proof for {esc(NO_LEVEL3[r.nolevel3])}")
         if r.memory:
