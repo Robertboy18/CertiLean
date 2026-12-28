@@ -24,7 +24,7 @@ The second compares the Clight result directly with the Lean definition.
 **Lean source → assembly** requires additional evidence. The [assembly package](../packages/Asm/README.md) has two routes to the x86-64 assembly model.
 `CertiLean.computes` needs a closed Clight `Returns` proof for every encoded input, available for compatible
 Lean source → C claims. `CertiLean.headline` uses the entry check's run of a `main` at fixed arguments
-(`EndToEnd.EntryCheck.check_sound`). Both use Clight agreement (H1, `ClightAgrees`) for closed runs of
+(`Declarations.runs`). Both use Clight agreement (H1, `ClightAgrees`) for closed runs of
 checked programs and require successful translation and compilation.
 
 ## What is proved for every function that certify accepts
@@ -2129,7 +2129,7 @@ contracts.
   `none`, which a dropped promise gives, the last function reports a panic and then sleeps for ever or ends the process.
   The program above compares these contracts too, with tasks that have their value and with some that another thread
   finishes during the call.
-  The [inline proof of `Task.get`](../CertiLean/Contract/Rows/Inline/Task.lean) checks
+  The [inline proof of `Task.get`](../CertiLean/Contract/Rows/Inline/TaskBody.lean) checks
   `lean_task_get_own` itself. It uses the contract of `lean_task_get` on a finished task
   (object.cpp:1247–1249), `lean_inc` and the task cases of `lean_dec` (lean.h:748,750).
   [The transfer proof](../CertiLean/Contract/TaskValue.lean) also applies to `IO.wait`. It accounts for the

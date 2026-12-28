@@ -571,6 +571,23 @@ class RunCensus(unittest.TestCase):
         self.assertRegex((self.out / "missing.tsv").read_text(), "^M\tall\t.*do not fit together.*shard 3/4\n$")
         self.assertEqual(self.report("N"), self.whole("N"))
 
+    def test_toolchain_libraries(self):
+        """Selecting Lake or Lean leaves the default census intact. Lake source edits invalidate reports."""
+        lake = self.toolchain.parents[1] / "src/lean/lake/Lake/Build/Trace.lean"
+        self.write({self.toolchain / "Lake.olean": compiled(), self.toolchain / "Lean.olean": compiled(),
+                    self.toolchain / "Lake/Build/Trace.olean": compiled(), lake: b"import Init"})
+        self.assertEqual(run_census.toolchain_modules(self.env, ["Lake"]), ["Lake", "Lake.Build.Trace"])
+        self.assertEqual(run_census.toolchain_modules(self.env, ["Lean"]), ["Lean"])
+        self.assertEqual(run_census.toolchain_modules(self.env), ["Init", "Init.B", "Std", "Std.C"])
+
+        def digest():
+            files = run_census.Files(self.temp, self.env, self.temp / "certify.py")
+            return files.digest("Lake/Build/Trace.lean")
+
+        before = digest()
+        lake.write_bytes(b"import Init.B")
+        self.assertNotEqual(before, digest())
+
     def test_choice_of_modules_and_functions(self):
         """The list is that of the toolchain, not of the table. No option of the caller leaves functions out."""
         self.assertEqual(run_census.toolchain_modules(self.env), ["Init", "Init.B", "Std", "Std.C"])

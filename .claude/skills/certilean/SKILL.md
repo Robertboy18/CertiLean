@@ -50,7 +50,7 @@ Use `by certified_decide` on the original goal. It can finish in Lean before che
 
 ## Extend CertiLean
 
-Only when working in the CertiLean repository, read [AGENTS.md](../../../AGENTS.md) first.
+Only when working in the CertiLean repository, read [CONTRIBUTING.md](../../../CONTRIBUTING.md) first.
 
 1. **Pick by impact, not by function.** Run certify with `--blockers` on the modules you care about and count, over
    all their not-certified functions, which construct blocks most often, and which premises the certified ones
@@ -70,7 +70,7 @@ Only when working in the CertiLean repository, read [AGENTS.md](../../../AGENTS.
    the certified output in the same change. Add a test of the general statement (an `example` restating it), and a
    negative test where the construct must still be refused.
 5. **Check, then hand over.** `lake build`, `lake test`, `lake env lean audit/Axioms.lean`, and the package build if
-   you touched `packages/Asm/`. Report as [AGENTS.md](../../../AGENTS.md) says, with the counts your change moved: the
+   you touched `packages/Asm/`. Report as [CONTRIBUTING.md](../../../CONTRIBUTING.md) says, with the counts your change moved: the
    functions certified, the premises discharged, and the inventory line of `Coverage/Inventory.lean`.
 
 If you get stuck on a construct, leave the open goal, say what's missing in one paragraph, and suggest a minimal reproducer. That's

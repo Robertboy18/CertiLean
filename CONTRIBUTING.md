@@ -2,8 +2,6 @@
 
 Thanks for helping! [docs/ROADMAP.md](docs/ROADMAP.md) lists the open work, with a check for each item and a list of
 good first tasks. This file says how to build and test, and the rules every contribution keeps.
-[AGENTS.md](AGENTS.md) is the checklist for coding agents, which are very welcome here. An agent doesn't change an
-existing statement or a trusted definition. It reports what looks wrong.
 
 ## Building and checking
 
@@ -24,8 +22,27 @@ set `LAKE_CACHE_DIR` to a persistent private directory shared by your jobs.
 
 `lake exe certify --json --blockers <Module>` prints the report as JSON, with a blocker class for each node of a
 function it doesn't certify. With `--strict` it exits with 1 when a function isn't certified or the trust policy names
-anything beyond the three axioms. There's no CI: run these locally before you open a pull request, and say in the pull
+anything beyond the three standard axioms. Use `--allow-axiom <name>` to allow a specific extra axiom
+for that run. There's no CI: run these locally before you open a pull request, and say in the pull
 request which ones you ran.
+
+Run these checks from the repository root. Save the base statements before editing the library.
+
+```bash
+STATEMENTS_OUT=base.tsv lake env lean scripts/Statements.lean
+# After rebuilding the changed library and examples
+STATEMENTS_OUT=head.tsv lake env lean scripts/Statements.lean
+python3 scripts/statements.py base.tsv head.tsv
+python3 scripts/dups.py
+python3 -m unittest discover -s audit/corpus
+```
+
+Use `module` for new library files. Group public and private imports separately and put the module
+docstring above the section. Use `import all` on the defining module when a proof needs a hidden
+reduction. Keep helpers private. A public definition may use `@[no_expose]` to hide its body.
+In a client with a module header, use `import all CertiLean` for `certilean` and
+`public import CertiLean` to re-export the library. A plain file can use `import CertiLean`.
+See the [HTTP example](CertiLeanExamples/Retry.lean).
 
 A step of certify that fails costs a claim and no error of the build. After a change to certify, compare its
 certificates in the tests and examples with those of an older build:
@@ -99,6 +116,6 @@ lists the files under each.
 
 ## Coding agents
 
-Agents are welcome, and most of this repository was written with them. Point yours at [AGENTS.md](AGENTS.md) and at an
-item of the roadmap. You're responsible for what you submit: run the checks above yourself, and say in the pull request
+Agents are welcome, and most of this repository was written with them. Point yours at the
+[CertiLean skill](.claude/skills/certilean/SKILL.md) and an item of the roadmap. You're responsible for what you submit: run the checks above yourself, and say in the pull request
 what the agent did and what you checked.

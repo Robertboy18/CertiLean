@@ -5,7 +5,8 @@
     python3 scripts/run_census.py census
 
 writes census/<Module>.json, the report of `certify --json --blockers`, for every module of Init and Std
-that the toolchain has. `--modules FILE` names other modules, one on each line. Everything after `--` goes
+that the toolchain has. Use `--library Lean` or `--library Lake` in separate output directories
+to measure those libraries instead. `--modules FILE` names other modules, one on each line. Everything after `--` goes
 to certify, except `--shard` and `--functions`, which would leave functions out.
 
 The longest modules start first. Their times come from scripts/census-times.tsv, which has the processor
@@ -276,10 +277,10 @@ def environment(root):
     return {"LEAN_NUM_THREADS": "1", **env, "LEAN_BACKTRACE": "0"}
 
 
-def toolchain_modules(env):
-    """Every module under Init and Std that the toolchain has."""
+def toolchain_modules(env, roots=("Init", "Std")):
+    """Every module under the requested toolchain roots."""
     library = Path(env["LEAN_SYSROOT"]) / "lib/lean"
-    return sorted(".".join(path.relative_to(library).with_suffix("").parts) for root in ("Init", "Std")
+    return sorted(".".join(path.relative_to(library).with_suffix("").parts) for root in roots
                   for path in [library / f"{root}.olean", *(library / root).rglob("*.olean")])
 
 
@@ -412,7 +413,8 @@ class Files:
 
         self.compiled_places = [*listed("LEAN_PATH"), *(path / "lib/lean" for path in toolchain)]
         self.source_places = list(dict.fromkeys([
-            self.root, self.root / "tests", *(path / "src/lean" for path in toolchain), *listed("LEAN_SRC_PATH")]))
+            self.root, self.root / "tests", *(path / "src/lean/lake" for path in toolchain),
+            *(path / "src/lean" for path in toolchain), *listed("LEAN_SRC_PATH")]))
         self.stamps, self.digests, self.place, self.known = {}, {}, {}, {}
 
     def read(self, path):
@@ -887,7 +889,10 @@ class Census:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("directory", type=Path, help="for the reports")
-    parser.add_argument("--modules", type=Path, help="one module name on each line (default: all of Init and Std)")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--library", choices=("Init", "Std", "Lean", "Lake"),
+                           help="measure just this library, keeping the default Init and Std census separate")
+    selection.add_argument("--modules", type=Path, help="one module name on each line (default: all of Init and Std)")
     parser.add_argument("--times", type=Path, default=HERE / "census-times.tsv", help="the times of an earlier run")
     try:
         processors = len(os.sched_getaffinity(0))
@@ -912,7 +917,12 @@ def main():
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         env = environment(args.root)
-        names = args.modules.read_text(encoding="utf-8").split() if args.modules else toolchain_modules(env)
+        if args.modules:
+            names = args.modules.read_text(encoding="utf-8").split()
+        elif args.library:
+            names = toolchain_modules(env, [args.library])
+        else:
+            names = toolchain_modules(env)
         names = list(dict.fromkeys(names))
         census = Census(args.directory, names, read_times(args.times), [str(certify)], args.options, args.root, env,
                         args.workers, args.memory, args.part_memory, args.part_seconds, args.wall)

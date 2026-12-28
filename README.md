@@ -94,15 +94,27 @@ Run `lake update certiLean` once, then `lake build @certiLean/CertiLean`. Keep
 
 | Library or tool | What it contains | Coverage |
 | --- | --- | --- |
-| `Init` | Lean’s core library, including natural numbers, lists and arrays | Included in the census |
-| `Std` | The standard library, including maps, time and HTTP | Included in the census |
-| `Lean` | The elaborator, tactics and compiler implementation | Outside the census |
-| `Lake` | Lean’s build tool | Outside the census |
+| `Init` | Lean’s core library, including natural numbers, lists and arrays | Published census |
+| `Std` | The standard library, including maps, time and HTTP | Published census |
+| `Lean` | The elaborator, tactics and compiler implementation | Separate run with `--library Lean` |
+| `Lake` | Lean’s build tool | Separate run with `--library Lake` |
 
-The [census](docs/COVERAGE.md) tracks a fixed set of functions. It excludes names without
+The [published census](docs/COVERAGE.md) tracks a fixed set of functions in `Init` and `Std`. It excludes names without
 a declaration or code of their own. Some proofs require particular memory states or
 callbacks that behave correctly. [Look up a function](https://robertboy18.github.io/CertiLean/search.html)
 to see its conditions.
+
+To check code in the compiler and build tool, start with one module from each.
+
+```bash
+lake exe certify --json --blockers Lean.Compiler.IR.Basic
+lake exe certify --json --blockers Lake.Build.Trace
+```
+
+Each report lists the functions that received a certificate, the conditions on each proof
+and the reasons for any failures. A certificate for a function in the compiler checks how
+Lean compiled that function. Proving that the compiler translates every program correctly
+would also require proving the compiler’s algorithms correct.
 
 ### How does this compare with CertiRocq?
 
@@ -916,7 +928,8 @@ lake exe certify <Module>        # a verdict and the theorems for each function 
 <summary>JSON reports, function selection and parallel runs</summary>
 
 - `lake exe certify --json <Module>` prints the report as JSON. The checker looks for source files in
-  the working directory, `tests/`, then the pinned toolchain’s `src/lean/`. For example, run
+  the working directory, `tests/`, the toolchain’s `src/lean/lake/` and `src/lean/`, then
+  `LEAN_SRC_PATH`. This includes project source directories such as `src/`. For example, run
   `lake exe certify --json --blockers Init.Data.Option.Basic` from the repository root.
 - `--functions FILE` selects one name per line. Use the names from the plain report.
   You can also list a compiler-generated helper by its name from the defining module’s
@@ -925,7 +938,8 @@ lake exe certify <Module>        # a verdict and the theorems for each function 
   functions pass the listed ones as callbacks: then a function that applies no closures also gets the
   theorem that it can be [one of the certified callbacks](docs/COVERAGE.md#reading-a-verdict).
 - `python3 scripts/run_census.py DIR` certifies all modules of Init and Std side by side and writes
-  `DIR/<Module>.json` for each. `--modules FILE` gives another list, one name per line. The longest modules
+  `DIR/<Module>.json` for each. Use `--library Lean` or `--library Lake` to measure one of those
+  libraries in its own directory. Use `--modules FILE` for a custom list, one name per line. The longest modules
   start first, by the times in `scripts/census-times.tsv`, and run in shards. A part that needs too much time
   or memory is divided further, so a large function doesn’t cost the rest of its module. You can stop the run
   and start it again with the same build. The script refuses to go on, and a run stops, when certify, the

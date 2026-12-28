@@ -17,7 +17,7 @@ public import CertiLeanCertify.Supplier
 [--kernel-heartbeats <n>] [--large-recordings] [--package <Package>] <Module>`
 elaborates
 the source of the module `<Module>` (found under the working directory, then `tests/`, then the
-toolchain's `src/lean/`) with the module's own imports, as a module of the Lake package
+toolchain's `src/lean/lake/` and `src/lean/`, then `LEAN_SRC_PATH`) with the module's own imports, as a module of the Lake package
 `<Package>` when given. Only local sources default to the root package of the Lake manifest `lake-manifest.json` of the working directory, when there
 is one (`manifestPackage?`; Lake elaborates a module of a package with the package set, which the
 compiler's C symbol names depend on, and the `#guard_msgs` of a test that prints them), then
@@ -488,6 +488,26 @@ def manifestPackage? : IO (Option String) := do
   unless ← path.pathExists do return none
   let some json := (Json.parse (← IO.FS.readFile path)).toOption | return none
   return (json.getObjValAs? String "name").toOption
+
+/-- Keep source selection in sync with `Files.source_places` in the census driver.
+A source root such as `src/` can belong to this project, while Lake also puts
+dependency roots on the search path. Never give those the project's C symbol prefix. -/
+private def moduleSource? (name : Name) (sysroot : System.FilePath) :
+    IO (Option (System.FilePath × Bool)) := do
+  if let some file ← sourceOf name then return some (file, true)
+  let src := sysroot / "src" / "lean"
+  if let some file ← sourceOf name [src / "lake", src] then return some (file, false)
+  let roots := (← IO.getEnv "LEAN_SRC_PATH").map System.SearchPath.parse |>.getD []
+  let some file ← sourceOf name roots | return none
+  let cwd ← IO.FS.realPath (← IO.currentDir)
+  let actual ← IO.FS.realPath file
+  unless cwd.components.isPrefixOf actual.components do return some (file, false)
+  let mut dir := cwd
+  for part in (actual.components.drop cwd.components.length).dropLast do
+    dir := dir / part
+    if part == ".lake" || (← (dir / "lakefile.lean").pathExists) ||
+        (← (dir / "lakefile.toml").pathExists) then return some (file, false)
+  return some (file, true)
 
 /--
 The second line of the plain report, after `module <Module>`: what certify assumes about the
@@ -1207,10 +1227,7 @@ private def cDigest (text : String) : String :=
 def run (arguments : Arguments) : IO UInt32 := do
   let some selection ← arguments.selection.read | return 2
   let sysroot ← findSysroot
-  let localPath ← sourceOf arguments.module
-  let some path ← (match localPath with
-      | some path => pure (some path)
-      | none => sourceOf arguments.module [sysroot / "src" / "lean"])
+  let some (path, isLocal) ← moduleSource? arguments.module sysroot
     | IO.eprintln s!"certify: no source file for {arguments.module}"; return 2
   initSearchPath sysroot
   enableInitializers
@@ -1230,7 +1247,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     commandLineOptions messages inputCtx (mainModule := arguments.module)
     (package? := ← match arguments.package? with
       | some package => pure (some package)
-      | none => if localPath.isSome then manifestPackage? else pure none)
+      | none => if isLocal then manifestPackage? else pure none)
     (headerStx? := header)
   let context : Context :=
     { fileName := path.toString, fileMap := inputCtx.fileMap, options := decisionOptions }

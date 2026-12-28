@@ -29,9 +29,9 @@ open CertiLean.Tactic.Certify (stoppedAtOption)
 /-- Find the source file of `module` under the first matching root. -/
 def sourceOf (module : Name) (roots : List System.FilePath := [".", "tests"]) :
     IO (Option System.FilePath) := do
-  let relative := System.mkFilePath (module.components.map toString) |>.addExtension "lean"
   for root in roots do
-    if ← (root / relative).pathExists then return some (root / relative)
+    let path := modToFilePath root module "lean"
+    if ← path.pathExists then return some path
   return none
 
 /-- Allow the next import to run the imported modules' initializers; each import disallows it. -/
