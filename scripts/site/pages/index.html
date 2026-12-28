@@ -15,7 +15,7 @@
 <p>Every function in our core and standard library census has a proof under its stated conditions.</p>
 <ul class="features">
 <li><a href="start.html#function"><code>#certilean</code></a> checks your function and reports its proofs.</li>
-<li><a href="#what-does-certified_decide-prove"><code>certified_decide</code></a> proves supported goals without trusting native execution. All six <a href="{{blob:audit/comparator/README.md}}">Comparator checkers</a> accepted our exported proofs.</li>
+<li><a href="#what-does-certified_decide-prove"><code>certified_decide</code></a> replaced most sampled uses of <code>native_decide</code> without trusting the native result.</li>
 <li><a href="source.html">Source-to-C proofs</a> carry properties of Lean functions to C.</li>
 <li><a href="assembly.html">x86-64 proofs</a> cover selected calls. Our goal is to extend them to arbitrary programs.</li>
 </ul>
@@ -109,6 +109,8 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <section id="applications">
 <h2 id="what-does-certified_decide-prove">Can I replace <code>native_decide</code>?</h2>
 <p>At <strong>{{num:src:replaced}} of {{num:src:uses}} sampled uses</strong>, changing the tactic to <code>certified_decide</code> proved every goal. Lean’s kernel checked the proofs without taking the compiled result as an axiom. This benchmark measures proof automation separately from compiler coverage.</p>
+<p>Most remaining uses rely on partial or opaque operations. Others exceeded the time limit or needed proofs the tactic could not find. Two propositions are <a href="{{blob:audit/decide/native/results.md}}#goals-that-do-not-count">false under their Lean definitions</a>.</p>
+<p><a href="{{blob:audit/comparator/README.md}}">Comparator</a> checks exported proofs independently. All six checkers accepted the proofs in that separate test.</p>
 <div class="code"><pre><code><span class="kw">import</span> CertiLean
 
 <span class="kw">example</span> : (4294967295 : UInt32) + 1 = 0 := <span class="kw">by</span>

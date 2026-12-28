@@ -8,7 +8,7 @@ the proofs. Our goal is to cover any Lean program from source to machine code.
 
 - **Verify the compiler’s output.** For every function in our [census of Lean’s core and standard libraries](https://robertboy18.github.io/CertiLean/progress.html), we proved that modeled C can match optimized Lean under each theorem’s conditions.
 - **Check your code with `#certilean f`.** Get kernel-checked theorems, their scope and the axioms used in one Infoview message.
-- **Replace `native_decide` where supported.** `certified_decide` proves the proposition without trusting a native answer. All six [Comparator checkers](audit/comparator/README.md) accepted the exported proofs in both tested modes.
+- **Replace most sampled uses of `native_decide`.** In our [public benchmark](#how-often-can-certified_decide-replace-native_decide), `certified_decide` proved every goal at 290 of 344 uses without trusting the native result.
 - **Carry Lean proofs through compilation.** A [source-to-C proof](#what-does-certilean-add-to-bubble-sort) lets you transfer properties like sortedness to the compiled program.
 - **Follow selected calls to [x86-64 assembly](#lean-source--assembly).** CompCert4Lean connects checked C programs to modeled assembly. Automating this for arbitrary programs is a goal.
 
@@ -618,7 +618,15 @@ folds.
 
 ### How often can `certified_decide` replace `native_decide`?
 
-**A use counts only when every sampled goal at the same location succeeds.** We count
+**We replaced 290 of 344 sampled uses (84.3%).** Of the 54 remaining uses,
+36 rely on partial or opaque operations with no known proof for these goals,
+14 failed proof search and two hit the time limit. The last two propositions
+are [false under their Lean definitions](audit/decide/native/results.md#goals-that-do-not-count).
+A sound replacement must reject them.
+
+Comparator checks the proofs we export. It does not measure how often the tactic finds one.
+
+A use counts only when every sampled goal at the same location succeeds. We count
 all sampled uses here, including those with a false goal or a partial definition.
 The sample covers selected files. Results can vary even between uses in the same project.
 
