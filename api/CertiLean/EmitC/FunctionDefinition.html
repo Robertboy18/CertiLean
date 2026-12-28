@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLean.EmitC">CertiLean.EmitC</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/CertiLean/EmitC/FunctionDefinition.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EmitC/FunctionDefinition.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EmitC.FunctionDefinition</code></h1>
 <div class="api-import"><code>import CertiLean.EmitC.FunctionDefinition</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Inversion of the function-definition emitter</h3><p><code>emitFunctionDefinition_components</code> inverts a successful
@@ -29,7 +29,7 @@ definition is assembled from them with the linkage, name and empty-parameter sty
 fixed by the parameter count. The facts about an emitted definition (its result
 type, parameters and body, the rendered text, the names it declares) are proved
 from this one inversion.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../api/CertiLean/EmitC/Direct.html"><code>CertiLean.EmitC.Direct</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../api/CertiLean/EmitC/ModuleInitializer.html"><code>CertiLean.EmitC.ModuleInitializer</code></a></li><li><a href="../../../api/CertiLean/EmitC/Text.html"><code>CertiLean.EmitC.Text</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.SemanticBridge.emitFunctionDefinition_components">EmitC.SemanticBridge.emitFunctionDefinition_components</a></li></ul></details></div>
-<article id="d-CertiLean.EmitC.SemanticBridge.emitFunctionDefinition_components" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SemanticBridge.emitFunctionDefinition_components"><code>CertiLean.EmitC.SemanticBridge.emitFunctionDefinition_components</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/CertiLean/EmitC/FunctionDefinition.lean#L31-L149">Source ↗</a></h2><div class="lean-doc"><p>A successful emission of an active function with code (no <code>[init]</code> attribute,
+<article id="d-CertiLean.EmitC.SemanticBridge.emitFunctionDefinition_components" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SemanticBridge.emitFunctionDefinition_components"><code>CertiLean.EmitC.SemanticBridge.emitFunctionDefinition_components</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EmitC/FunctionDefinition.lean#L31-L149">Source ↗</a></h2><div class="lean-doc"><p>A successful emission of an active function with code (no <code>[init]</code> attribute,
 not a simple ground value) returns the definition built from the emitted result
 type, parameters, boxed-argument unpacking and code body: internal with the
 initializer name and a <code>void</code> parameter list for a function without parameters,
@@ -86,7 +86,7 @@ label <code>_start</code> around the code.</p></div><pre class="type"><code>Cert
                     else <a href="../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.EmptyParameterStyle.unspecified">CertiLean.EmitC.Surface.EmptyParameterStyle.unspecified</a>,
                   body :=
                     unpack ++
-                      [<a href="../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Statement.label">CertiLean.EmitC.Surface.Statement.label</a> &quot;_start&quot; [codeStatement]] }</code></pre></article><details class="api-generated"><summary>Generated declarations <code>3</code></summary><article id="d-CertiLean.EmitC.Direct.Context.mk.congr_simp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Direct.Context.mk.congr_simp"><code>CertiLean.EmitC.Direct.Context.mk.congr_simp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/CertiLean/EmitC/FunctionDefinition.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Direct.Context.mk.congr_simp
+                      [<a href="../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Statement.label">CertiLean.EmitC.Surface.Statement.label</a> &quot;_start&quot; [codeStatement]] }</code></pre></article><details class="api-generated"><summary>Generated declarations <code>3</code></summary><article id="d-CertiLean.EmitC.Direct.Context.mk.congr_simp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Direct.Context.mk.congr_simp"><code>CertiLean.EmitC.Direct.Context.mk.congr_simp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EmitC/FunctionDefinition.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Direct.Context.mk.congr_simp
   (localName localName✝ : Lean.FVarId → Option String)
   (e_localName : localName = localName✝)
   (localType localType✝ : Lean.FVarId → Option Lean.Expr)
@@ -120,7 +120,7 @@ label <code>_start</code> around the code.</p></div><pre class="type"><code>Cert
     { localName := localName✝, localType := localType✝, functionInfo := functionInfo✝,
       joinInfo := joinInfo✝, currentFunction := currentFunction✝,
       currentParameters := currentParameters✝, closureMaxArgs := closureMaxArgs✝,
-      target := target✝, targetValid := ⋯, inlineExpansion := inlineExpansion✝ }</code></pre></article><article id="d-CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_1"><code>CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/CertiLean/EmitC/FunctionDefinition.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_1.{u_1}
+      target := target✝, targetValid := ⋯, inlineExpansion := inlineExpansion✝ }</code></pre></article><article id="d-CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_1"><code>CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EmitC/FunctionDefinition.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_1.{u_1}
   (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
   (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
   (h_1 :
@@ -132,7 +132,7 @@ label <code>_start</code> around the code.</p></div><pre class="type"><code>Cert
   (match x✝ with
     | Lean.Compiler.LCNF.DeclValue.code code =&gt; h_1 code
     | x =&gt; h_2 x) ≍
-    h_1 code</code></pre></article><article id="d-CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_2"><code>CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/CertiLean/EmitC/FunctionDefinition.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_2.{u_1}
+    h_1 code</code></pre></article><article id="d-CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_2"><code>CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EmitC/FunctionDefinition.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Direct.emitFunctionDefinition.match_1.congr_eq_2.{u_1}
   (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
   (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
   (h_1 :
@@ -149,8 +149,8 @@ label <code>_start</code> around the code.</p></div><pre class="type"><code>Cert
       h_2 x✝¹</code></pre></article></details></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/bcaa1b9b1365d30e96b27039953985a401f31f2c"><code>bcaa1b9b1365</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/ce5ed3dfa53165695e502ed487d80fff2cfd58a6"><code>ce5ed3dfa531</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

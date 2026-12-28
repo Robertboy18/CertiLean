@@ -1,9 +1,9 @@
 {
- "reference": "a6b038b398de5604ff08086bea2fbc23171ca215a97be38f51e3dc7e28ed7f0b",
+ "reference": "83d0eb828891c66a398bdefda9536d712de3c0632bae32057e0dc5e1b853b15d",
  "search": "c5cec46440d108ef75dc1b13812fdb9bd4dd9d3c22545b4c0ca21f08c4b9f49f",
  "census": "ce8b9dcdd8d95287170bbc5478918010c8941556",
  "date": "2026-12-27",
- "commit": "bcaa1b9b1365d30e96b27039953985a401f31f2c",
+ "commit": "ce5ed3dfa53165695e502ed487d80fff2cfd58a6",
  "lean": "4.37.0",
  "sha256": "92dea8ab03959b4c49b63269b46c9a8a15520a9ec5758e40ea5de8dae5ec0491"
 }
