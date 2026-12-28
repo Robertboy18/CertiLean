@@ -12,7 +12,7 @@
 <aside class="coverage-lead" aria-label="Coverage of Lean’s core and standard libraries">
 <p>Level 1 · Optimized Lean → C</p>
 <div class="share">{{pct:green/names}} verified</div>
-<p>Every function in our core and standard library census has a proof under its stated conditions.</p>
+<p>Every function in scope in Lean’s core and standard libraries has a proof. Checks of the compiler and Lake are underway.</p>
 <ul class="features">
 <li><a href="start.html#function"><code>#certilean</code></a> checks your function and reports its proofs.</li>
 <li><a href="#what-does-certified_decide-prove"><code>certified_decide</code></a> replaced most sampled uses of <code>native_decide</code> without trusting the native result.</li>
@@ -79,7 +79,7 @@
 
 <span class="kw">def</span> addOne (x : UInt32) : UInt32 := x + <span class="nu">1</span>
 
-#certilean addOne</code></pre></div>
+<span class="kw">#certilean</span> addOne</code></pre></div>
 <p class="say"><code>#certilean addOne</code> generates a theorem about the compiled function. See the <a href="{{blob:tests/CertiLeanTest/Certify/Calls.lean}}">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
   <span class="kw">let</span> _x.1 := <span class="nu">1</span>;
   <span class="kw">let</span> _x.2 := UInt32.add x _x.1;

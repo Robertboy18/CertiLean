@@ -72,9 +72,9 @@ def summary(facts, commit, lean, detail):
     link = f"[{commit[:10]}](https://github.com/Robertboy18/CertiLean/commit/{commit})"
     complete = f["green"] == f["names"] > 0
     covered = "All" if complete else percent(f["green"], f["names"])
-    source = f"{f['green_source']:,} functions" if detail else "A subset of the census"
-    scope = "Every function in the census" if complete else f"{covered} of the census"
-    out = [f"**Compiler verification · Lean {lean} · Census at {link}**", "",
+    source = f"{f['green_source']:,} functions" if detail else "Functions with source proofs"
+    scope = "All functions in scope" if complete else f"{covered} of functions in scope"
+    out = [f"**Init and Std coverage · Lean {lean} · {link}**", "",
            "| Proof | What Lean checked | Coverage |",
            "| --- | --- | --- |",
            f"| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | {scope} |",

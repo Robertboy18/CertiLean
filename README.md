@@ -6,7 +6,7 @@
 CertiLean checks the compiler’s output one function at a time. Lean’s kernel checks
 the proofs. Our goal is to cover any Lean program from source to machine code.
 
-- **Verify the compiler’s output.** For every function in our [census of Lean’s core and standard libraries](https://robertboy18.github.io/CertiLean/progress.html), we proved that modeled C can match optimized Lean under each theorem’s conditions.
+- **Verify the compiler’s output.** We checked [Lean’s core and standard libraries](https://robertboy18.github.io/CertiLean/progress.html). Every function in scope has a proof connecting optimized Lean to the generated C model.
 - **Check your code with `#certilean f`.** Get kernel-checked theorems, their scope and the axioms used in one Infoview message.
 - **Replace most sampled uses of `native_decide`.** In our [public benchmark](#how-often-can-certified_decide-replace-native_decide), `certified_decide` proved every goal at 290 of 344 uses without trusting the native result.
 - **Carry Lean proofs through compilation.** A [source-to-C proof](#what-does-certilean-add-to-bubble-sort) lets you transfer properties like sortedness to the compiled program.
@@ -44,18 +44,18 @@ body can leave no operations to list.
 You can use the generated theorems directly in later proofs. [See a real Infoview report](#certify-a-lean-function). To check an existing file without editing it, import its
 module and CertiLean in a new file and write `#certilean MyNamespace.f`.
 
-**Using Claude Code or Codex?** Point it at the [CertiLean skill](.claude/skills/certilean/SKILL.md)
+**Using Claude Code or Codex?** Point it at the [CertiLean skill](.agents/skills/certilean/SKILL.md)
 and ask “Certify my function in this project. Show me the checked theorems, their
 conditions and the axioms used. Keep my implementation unchanged.”
 
 <!-- census -->
 
-**Compiler verification · Lean 4.37.0 · Census at [ce8b9dcdd8](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)**
+**Init and Std coverage · Lean 4.37.0 · [ce8b9dcdd8](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)**
 
 | Proof | What Lean checked | Coverage |
 | --- | --- | --- |
-| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | Every function in the census |
-| Level 2 · Lean source → C | The C terminates and returns the result of the original Lean definition on every input the proof covers. | [A subset of the census](https://robertboy18.github.io/CertiLean/source.html) |
+| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | All functions in scope |
+| Level 2 · Lean source → C | The C terminates and returns the result of the original Lean definition on every input the proof covers. | [Functions with source proofs](https://robertboy18.github.io/CertiLean/source.html) |
 | Level 3 · Lean source → assembly | The compiled entry returns the expected result in the x86-64 model. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |
 
 <!-- /census -->
@@ -90,19 +90,18 @@ Run `lake update certiLean` once, then `lake build @certiLean/CertiLean`. Keep
 `lake-manifest.json` to pin the resolved revision. Open your file in Lean or run
 `lake env lean YourFile.lean` at the project root.
 
-## Which parts of Lean did we check?
+## Library coverage
 
-| Library or tool | What it contains | Coverage |
+| Library | What it contains | Optimized Lean → C |
 | --- | --- | --- |
-| `Init` | Lean’s core library, including natural numbers, lists and arrays | Published census |
-| `Std` | The standard library, including maps, time and HTTP | Published census |
-| `Lean` | The elaborator, tactics and compiler implementation | Separate run with `--library Lean` |
-| `Lake` | Lean’s build tool | Separate run with `--library Lake` |
+| `Init` | Lean’s core library, including natural numbers, lists and arrays | All functions in scope verified |
+| `Std` | The standard library, including maps, time and HTTP | All functions in scope verified |
+| `Lean` | The elaborator, tactics and compiler | In progress |
+| `Lake` | Lean’s build tool | In progress |
 
-The [published census](docs/COVERAGE.md) tracks a fixed set of functions in `Init` and `Std`. It excludes names without
-a declaration or code of their own. Some proofs require particular memory states or
-callbacks that behave correctly. [Look up a function](https://robertboy18.github.io/CertiLean/search.html)
-to see its conditions.
+[Look up a function](https://robertboy18.github.io/CertiLean/search.html) to see what Lean proved
+and what the caller must guarantee. The [coverage report](docs/COVERAGE.md) explains which
+functions have compiled code to check.
 
 To check code in the compiler and build tool, start with one module from each.
 
@@ -551,7 +550,7 @@ with [`Array.allDiff`](https://robertboy18.github.io/CertiLean/coverage/Init/Dat
 For the character test, look for the result about the Lean definition. For the array function,
 check what the caller must guarantee about memory and callbacks.
 
-[All verdicts and exclusions](docs/COVERAGE.md) · [Find a function](https://robertboy18.github.io/CertiLean/names/A.html) · [Download the census](https://robertboy18.github.io/CertiLean/census.tsv)
+[All verdicts and exclusions](docs/COVERAGE.md) · [Find a function](https://robertboy18.github.io/CertiLean/names/A.html) · [Download coverage data](https://robertboy18.github.io/CertiLean/census.tsv)
 
 <details>
 <summary>How do conditions affect the result?</summary>
@@ -728,7 +727,7 @@ We excluded imports. This sample includes 25 held-out goals from the same files.
 The default tactic proved 29 goals by direct evaluation, 14 by symbolic evaluation and two by rewriting.
 Both certified modes stopped on all eight separate JSON controls at partial definitions.
 
-The Init and Std census above counts individual functions. The [decision procedure results](docs/COVERAGE.md#decision-procedures)
+Library coverage counts individual functions. The [decision procedure results](docs/COVERAGE.md#decision-procedures)
 count whole goals separately.
 
 <a id="down-to-assembly"></a>

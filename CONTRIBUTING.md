@@ -117,5 +117,5 @@ lists the files under each.
 ## Coding agents
 
 Agents are welcome, and most of this repository was written with them. Point yours at the
-[CertiLean skill](.claude/skills/certilean/SKILL.md) and an item of the roadmap. You're responsible for what you submit: run the checks above yourself, and say in the pull request
+[CertiLean skill](.agents/skills/certilean/SKILL.md) and an item of the roadmap. You're responsible for what you submit: run the checks above yourself, and say in the pull request
 what the agent did and what you checked.

@@ -2,11 +2,11 @@
 
 <!-- census -->
 
-**Compiler verification · Lean 4.37.0 · Census at [ce8b9dcdd8](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)**
+**Init and Std coverage · Lean 4.37.0 · [ce8b9dcdd8](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)**
 
 | Proof | What Lean checked | Coverage |
 | --- | --- | --- |
-| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | Every function in the census |
+| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | All functions in scope |
 | Level 2 · Lean source → C | The C terminates and returns the result of the original Lean definition on every input the proof covers. | [1,753 functions](https://robertboy18.github.io/CertiLean/source.html) |
 | Level 3 · Lean source → assembly | The compiled entry returns the expected result in the x86-64 model. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |
 
