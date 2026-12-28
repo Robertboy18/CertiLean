@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/WordAllocator.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/WordAllocator.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Evaluation.WordAllocator</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Evaluation.WordAllocator</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Reaching the big-number allocator from the word wrapper</h3><p>For a recording linked with the 64-bit <code>clight1</code> configuration whose file demands the word
@@ -27,7 +27,7 @@ boundary, at any runtime, and for a word at or above <code>2 ^ 63</code>: <code>
 that the wrapper body reaches the call of the external <code>lean_big_uint64_to_nat</code> on the same word
 in 4 steps with empty traces and preserves existing blocks. The behavior of the external itself is
 not covered here.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/Assembly.html"><code>CertiLean.EndToEnd.Evaluation.Assembly</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/WordAssignment.html"><code>CertiLean.EndToEnd.Evaluation.WordAssignment</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/WordAllocation.html"><code>CertiLean.EndToEnd.Evaluation.WordAllocation</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Config.WordLinked.largeWordEntersAllocator">EndToEnd.Config.WordLinked.largeWordEntersAllocator</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.Config.WordLinked.largeWordEntersAllocator" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Config.WordLinked.largeWordEntersAllocator"><code>CertiLean.EndToEnd.Config.WordLinked.largeWordEntersAllocator</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/WordAllocator.lean#L48-L81">Source ↗</a></h2><div class="lean-doc"><p>On the allocating branch the linked wrapper forwards its original word to the typed external.</p></div><pre class="type"><code>CertiLean.EndToEnd.Config.WordLinked.largeWordEntersAllocator {initializers : List String}
+<article id="d-CertiLean.EndToEnd.Config.WordLinked.largeWordEntersAllocator" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Config.WordLinked.largeWordEntersAllocator"><code>CertiLean.EndToEnd.Config.WordLinked.largeWordEntersAllocator</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/WordAllocator.lean#L48-L81">Source ↗</a></h2><div class="lean-doc"><p>On the allocating branch the linked wrapper forwards its original word to the typed external.</p></div><pre class="type"><code>CertiLean.EndToEnd.Config.WordLinked.largeWordEntersAllocator {initializers : List String}
   {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} {e : <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>}
   {r : <a href="../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>}
   (linked :
@@ -95,8 +95,8 @@ not covered here.</p></div><div class="api-edges"><details><summary>Imports <cod
         memory.PreservesExistingBlocks entryMemory</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

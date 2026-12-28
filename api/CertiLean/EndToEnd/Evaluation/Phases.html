@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Evaluation.Phases</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Evaluation.Phases</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Checking the pipeline one stage at a time</h3><p>Each equality below can be proved by kernel reduction independently of the
@@ -27,7 +27,7 @@ others. The definitions stage checks the exact sequence of bodies and their
 string tables. Emission and both lowerings can reuse the checked results. The
 equations may use other forms of the parts of the pipeline, each with a
 theorem that it is the same function.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/Reuse.html"><code>CertiLean.EndToEnd.Evaluation.Reuse</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/KernelForm.html"><code>CertiLean.EndToEnd.Evaluation.KernelForm</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.evaluate_of_phases">EndToEnd.evaluate_of_phases</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.evaluate_of_phases" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluate_of_phases"><code>CertiLean.EndToEnd.evaluate_of_phases</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean#L31-L99">Source ↗</a></h2><div class="lean-doc"><p>Assemble the pipeline&#x27;s original equation from its exact stages. The
+<article id="d-CertiLean.EndToEnd.evaluate_of_phases" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluate_of_phases"><code>CertiLean.EndToEnd.evaluate_of_phases</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean#L31-L99">Source ↗</a></h2><div class="lean-doc"><p>Assemble the pipeline&#x27;s original equation from its exact stages. The
 two levels of lowering use the emitted unit and that unit with the checked
 initialization sections. Each group can be checked separately by the kernel.
 The stages use the forms <code>ready</code>, <code>functions</code>, <code>text</code>, <code>build</code> and <code>lower</code>, which
@@ -95,7 +95,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
           e.definitions
           (e.sections.nonWindowsSurfaceUnit cfg.context.target.charSignedness).items) =
       (Bool.true, Except.ok e.lowered)) :
-  <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.evaluate">CertiLean.EndToEnd.evaluate</a> cfg r = Except.ok e</code></pre></article><details class="api-generated"><summary>Generated declarations <code>15</code></summary><article id="d-CertiLean.EndToEnd.Recording.functionSection.congr_simp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Recording.functionSection.congr_simp"><code>CertiLean.EndToEnd.Recording.functionSection.congr_simp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Recording.functionSection.congr_simp
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.evaluate">CertiLean.EndToEnd.evaluate</a> cfg r = Except.ok e</code></pre></article><details class="api-generated"><summary>Generated declarations <code>15</code></summary><article id="d-CertiLean.EndToEnd.Recording.functionSection.congr_simp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Recording.functionSection.congr_simp"><code>CertiLean.EndToEnd.Recording.functionSection.congr_simp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Recording.functionSection.congr_simp
   (r r✝ : <a href="../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>) (e_r : r = r✝)
   (functions functions✝ : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionTable">CertiLean.EmitC.Resolve.FunctionTable</a>)
   (e_functions : functions = functions✝)
@@ -103,7 +103,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
     <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.resolveFunctionTable">CertiLean.EmitC.Resolve.resolveFunctionTable</a> r.emitEnvironment
         r.internalized.declarations r.otherModuleDeclarations =
       Except.ok functions) :
-  r.functionSection functions functions_eq = r✝.functionSection functions✝ ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_1.{u_1}
+  r.functionSection functions functions_eq = r✝.functionSection functions✝ ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_1.{u_1}
   (motive :
     <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.Result">CertiLean.EmitC.ToClight.Result</a> <a href="../../../../api/CertiLean/ToClight/Function.html#d-CertiLean.EmitC.ToClight.LoweredTranslationUnit">CertiLean.EmitC.ToClight.LoweredTranslationUnit</a> →
       Sort u_1)
@@ -116,7 +116,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Except.error error =&gt; h_1 error
     | Except.ok lowered =&gt; h_2 lowered) ≍
-    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_2.{u_1}
+    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_1.congr_eq_2.{u_1}
   (motive :
     <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.Result">CertiLean.EmitC.ToClight.Result</a> <a href="../../../../api/CertiLean/ToClight/Function.html#d-CertiLean.EmitC.ToClight.LoweredTranslationUnit">CertiLean.EmitC.ToClight.LoweredTranslationUnit</a> →
       Sort u_1)
@@ -130,7 +130,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Except.error error =&gt; h_1 error
     | Except.ok lowered =&gt; h_2 lowered) ≍
-    h_2 lowered</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_1.{u_1}
+    h_2 lowered</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_1.{u_1}
   (motive :
     Except <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.TranslationUnit">CertiLean.EmitC.Surface.TranslationUnit</a> →
       Sort u_1)
@@ -141,7 +141,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Except.error error =&gt; h_1 error
     | Except.ok unit =&gt; h_2 unit) ≍
-    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_2.{u_1}
+    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_11.congr_eq_2.{u_1}
   (motive :
     Except <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.TranslationUnit">CertiLean.EmitC.Surface.TranslationUnit</a> →
       Sort u_1)
@@ -152,7 +152,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Except.error error =&gt; h_1 error
     | Except.ok unit =&gt; h_2 unit) ≍
-    h_2 unit</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_1.{u_1}
+    h_2 unit</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_1.{u_1}
   (r : <a href="../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>) (resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>)
   (motive :
     Option (<a href="../../../../api/CertiLean/ToClight/Ready/Section.html#d-CertiLean.EmitC.FunctionSectionReadiness.Certificate">CertiLean.EmitC.FunctionSectionReadiness.Certificate</a> resolved r.runtime) →
@@ -166,7 +166,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Option.none =&gt; h_1 ()
     | Option.some val =&gt; h_2 val) ≍
-    h_1 ()</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_2.{u_1}
+    h_1 ()</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_13.congr_eq_2.{u_1}
   (r : <a href="../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>) (resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>)
   (motive :
     Option (<a href="../../../../api/CertiLean/ToClight/Ready/Section.html#d-CertiLean.EmitC.FunctionSectionReadiness.Certificate">CertiLean.EmitC.FunctionSectionReadiness.Certificate</a> resolved r.runtime) →
@@ -181,7 +181,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Option.none =&gt; h_1 ()
     | Option.some val =&gt; h_2 val) ≍
-    h_2 val✝</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_1.{u_1}
+    h_2 val✝</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_1.{u_1}
   (context : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>) (r : <a href="../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>)
   (resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>)
   (unit : <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.TranslationUnit">CertiLean.EmitC.Surface.TranslationUnit</a>)
@@ -208,7 +208,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Except.error error =&gt; h_1 error
     | Except.ok a =&gt; h_2 a) ≍
-    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_2.{u_1}
+    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_3.congr_eq_2.{u_1}
   (context : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>) (r : <a href="../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>)
   (resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>)
   (unit : <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.TranslationUnit">CertiLean.EmitC.Surface.TranslationUnit</a>)
@@ -237,7 +237,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Except.error error =&gt; h_1 error
     | Except.ok a =&gt; h_2 a) ≍
-    h_2 a✝</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_1.{u_1}
+    h_2 a✝</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_1.{u_1}
   (motive :
     Except <a href="../../../../api/CertiLean/Program/Unit.html#d-CertiLean.EmitC.Clight.Error">CertiLean.EmitC.Clight.Error</a> <a href="../../../../api/CertiLean/Program/Unit.html#d-CertiLean.EmitC.Clight.GeneratedSections">CertiLean.EmitC.Clight.GeneratedSections</a> →
       Sort u_1)
@@ -249,7 +249,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Except.error error =&gt; h_1 error
     | Except.ok sections =&gt; h_2 sections) ≍
-    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_2.{u_1}
+    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_5.congr_eq_2.{u_1}
   (motive :
     Except <a href="../../../../api/CertiLean/Program/Unit.html#d-CertiLean.EmitC.Clight.Error">CertiLean.EmitC.Clight.Error</a> <a href="../../../../api/CertiLean/Program/Unit.html#d-CertiLean.EmitC.Clight.GeneratedSections">CertiLean.EmitC.Clight.GeneratedSections</a> →
       Sort u_1)
@@ -262,7 +262,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Except.error error =&gt; h_1 error
     | Except.ok sections =&gt; h_2 sections) ≍
-    h_2 sections</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_1.{u_1}
+    h_2 sections</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_1.{u_1}
   (motive : Except <a href="../../../../api/CertiLean/ToClight/Init.html#d-CertiLean.EmitC.Initialization.Error">CertiLean.EmitC.Initialization.Error</a> String → Sort u_1)
   (x✝ : Except <a href="../../../../api/CertiLean/ToClight/Init.html#d-CertiLean.EmitC.Initialization.Error">CertiLean.EmitC.Initialization.Error</a> String)
   (h_1 : (error : <a href="../../../../api/CertiLean/ToClight/Init.html#d-CertiLean.EmitC.Initialization.Error">CertiLean.EmitC.Initialization.Error</a>) → motive (Except.error error))
@@ -271,7 +271,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Except.error error =&gt; h_1 error
     | Except.ok a =&gt; h_2 a) ≍
-    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_2.{u_1}
+    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_7.congr_eq_2.{u_1}
   (motive : Except <a href="../../../../api/CertiLean/ToClight/Init.html#d-CertiLean.EmitC.Initialization.Error">CertiLean.EmitC.Initialization.Error</a> String → Sort u_1)
   (x✝ : Except <a href="../../../../api/CertiLean/ToClight/Init.html#d-CertiLean.EmitC.Initialization.Error">CertiLean.EmitC.Initialization.Error</a> String)
   (h_1 : (error : <a href="../../../../api/CertiLean/ToClight/Init.html#d-CertiLean.EmitC.Initialization.Error">CertiLean.EmitC.Initialization.Error</a>) → motive (Except.error error))
@@ -279,7 +279,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Except.error error =&gt; h_1 error
     | Except.ok a =&gt; h_2 a) ≍
-    h_2 a✝</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_1.{u_1}
+    h_2 a✝</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_1"><code>CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_1.{u_1}
   (r : <a href="../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>) (resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>)
   (unit : <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.TranslationUnit">CertiLean.EmitC.Surface.TranslationUnit</a>)
   (motive :
@@ -304,7 +304,7 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
   (match x✝ with
     | Except.error error =&gt; h_1 error
     | Except.ok a =&gt; h_2 a) ≍
-    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_2.{u_1}
+    h_1 error</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_2"><code>CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Evaluation/Phases.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.evaluateSection.match_9.congr_eq_2.{u_1}
   (r : <a href="../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>) (resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>)
   (unit : <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.TranslationUnit">CertiLean.EmitC.Surface.TranslationUnit</a>)
   (motive :
@@ -334,8 +334,8 @@ are the parts of the pipeline themselves when the five equations are <code>rfl</
     h_2 a✝</code></pre></article></details></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

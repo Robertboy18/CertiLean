@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../api.html">Lean API</a> / <a href="../../api.html#CertiLeanAsm">CertiLeanAsm</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/Headline.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/packages/Asm/CertiLeanAsm/Headline.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLeanAsm.Headline</code></h1>
 <div class="api-import"><code>import CertiLeanAsm.Headline</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The headline theorem: CompCert&#x27;s assembly of a checked entry returns its word</h3><p><code>headline</code>, for every entry whose check passes (<code>EntryCheck.check … = true</code>, every entry and
@@ -49,7 +49,7 @@ that proof: H1 is discharged. The checks, the program identity (<code>entryProgr
 (<code>translated</code>) and the successful compilation (<code>compiled</code>) remain premises. <code>Witness</code>,
 <code>Witness.Identity</code> and <code>Witness.Classify</code> prove all of them together for <code>headline</code>, and
 <code>Witness.AddOne</code> for <code>headlineCalls</code>, at one example each.</p></div><div class="api-edges"><details><summary>Imports <code>7</code></summary><ul><li><a href="../../api/CertiLean/EndToEnd/EntryCheck/Calls.html"><code>CertiLean.EndToEnd.EntryCheck.Calls</code></a></li><li><a href="../../api/CertiLeanAsm/ClightAsm.html"><code>CertiLeanAsm.ClightAsm</code></a></li><li><a href="../../api/CertiLeanAsm/Declarations.html"><code>CertiLeanAsm.Declarations</code></a></li><li><a href="../../api/CertiLeanAsm/Hypotheses.html"><code>CertiLeanAsm.Hypotheses</code></a></li><li><a href="../../api/CertiLeanAsm/Initial.html"><code>CertiLeanAsm.Initial</code></a></li><li><a href="../../api/CertiLeanAsm/Lockstep.html"><code>CertiLeanAsm.Lockstep</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../api/CertiLeanAsm/Computes.html"><code>CertiLeanAsm.Computes</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.behaves_of_runs">behaves_of_runs</a></li><li><a href="#d-CertiLean.headline">headline</a></li><li><a href="#d-CertiLean.headlineCalls">headlineCalls</a></li></ul></details></div>
-<article id="d-CertiLean.behaves_of_runs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.behaves_of_runs"><code>CertiLean.behaves_of_runs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/Headline.lean#L86-L101">Source ↗</a></h2><div class="lean-doc"><p>**CompCert&#x27;s assembly of a Clight program that runs to a word returns the word (every checked
+<article id="d-CertiLean.behaves_of_runs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.behaves_of_runs"><code>CertiLean.behaves_of_runs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/packages/Asm/CertiLeanAsm/Headline.lean#L86-L101">Source ↗</a></h2><div class="lean-doc"><p>**CompCert&#x27;s assembly of a Clight program that runs to a word returns the word (every checked
 program).** If <code>program</code> is a checked program whose initial-state check passes, every initial
 state of <code>program</code> at the runtime interface <code>closed</code> runs by the Clight steps of <code>clightModel</code> to
 a final state with result <code>w</code> (<code>RunsToFinal</code>), the Clight of <code>program</code> translates to <code>q</code>, and
@@ -87,7 +87,7 @@ H1 is <code>Lockstep.hypotheses</code>; the assembly part is <code>ClightAsm.asm
       (CompCert4Lean.X86.Asm.semantics cfg xi tp) b ↔
     b =
       CompCert4Lean.Common.Behaviors.program_behavior.Terminates
-        CompCert4Lean.Common.Events.E0 (<a href="../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> w)</code></pre></article><article id="d-CertiLean.headline" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.headline"><code>CertiLean.headline</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/Headline.lean#L106-L120">Source ↗</a></h2><div class="lean-doc"><p>**The headline theorem (every checked entry, every list of fresh definitions).** If the check
+        CompCert4Lean.Common.Events.E0 (<a href="../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> w)</code></pre></article><article id="d-CertiLean.headline" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.headline"><code>CertiLean.headline</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/packages/Asm/CertiLeanAsm/Headline.lean#L106-L120">Source ↗</a></h2><div class="lean-doc"><p>**The headline theorem (every checked entry, every list of fresh definitions).** If the check
 of an entry passes, the definitions <code>extra</code> have distinct names that are neither names of
 definitions of <code>input</code> nor <code>entry</code> (<code>Declarations.freshCheck</code>), <code>program</code> is a checked program of
 the entry program of <code>input</code> with <code>extra</code> appended to its definitions (<code>Declarations.extend</code>)
@@ -134,7 +134,7 @@ of <code>extra</code> are any fresh definitions, for example the imported module
       (CompCert4Lean.X86.Asm.semantics cfg xi tp) b ↔
     b =
       CompCert4Lean.Common.Behaviors.program_behavior.Terminates
-        CompCert4Lean.Common.Events.E0 (<a href="../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> w)</code></pre></article><article id="d-CertiLean.headlineCalls" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.headlineCalls"><code>CertiLean.headlineCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/Headline.lean#L122-L136">Source ↗</a></h2><div class="lean-doc"><p>**The headline theorem for an entry checked with calls (every checked entry, every list of
+        CompCert4Lean.Common.Events.E0 (<a href="../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> w)</code></pre></article><article id="d-CertiLean.headlineCalls" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.headlineCalls"><code>CertiLean.headlineCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/packages/Asm/CertiLeanAsm/Headline.lean#L122-L136">Source ↗</a></h2><div class="lean-doc"><p>**The headline theorem for an entry checked with calls (every checked entry, every list of
 fresh definitions).** <code>headline</code> at the check of an entry whose function calls internal functions
 (<code>EntryCheck.Calls.check</code>, certificate <code>EntryCheck.Calls.Certificate</code> with a fuel): if that check
 passes, the definitions <code>extra</code> are fresh for <code>input</code> and <code>entry</code> (<code>Declarations.freshCheck</code>),
@@ -183,8 +183,8 @@ It is <code>behaves_of_runs</code> at <code>Declarations.runsCalls</code>.</p></
         CompCert4Lean.Common.Events.E0 (<a href="../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> w)</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

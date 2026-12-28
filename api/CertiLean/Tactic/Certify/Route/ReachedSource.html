@@ -19,11 +19,11 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/ReachedSource.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Tactic/Certify/Route/ReachedSource.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.Route.ReachedSource</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.Route.ReachedSource</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Closed source calls at reached memories of a larger checked module</h3></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/Reached.html"><code>CertiLean.EndToEnd.Closing.Counted.Reached</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/Submodule.html"><code>CertiLean.Tactic.Certify.Route.Submodule</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Counted/Header.html"><code>CertiLean.Tactic.Certify.Counted.Header</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Counted/Source.html"><code>CertiLean.Tactic.Certify.Counted.Source</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.submodule">EndToEnd.CountedReachedRuns.submodule</a></li><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.keepAll">EndToEnd.CountedReachedRuns.keepAll</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.CountedReachedRuns.submodule" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.submodule"><code>CertiLean.EndToEnd.CountedReachedRuns.submodule</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/ReachedSource.lean#L23-L46">Source ↗</a></h2><div class="lean-doc"><p>Use a counted execution at the very same declaration and program.
+<article id="d-CertiLean.EndToEnd.CountedReachedRuns.submodule" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.submodule"><code>CertiLean.EndToEnd.CountedReachedRuns.submodule</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Tactic/Certify/Route/ReachedSource.lean#L23-L46">Source ↗</a></h2><div class="lean-doc"><p>Use a counted execution at the very same declaration and program.
 A source call on the smaller module still runs with the larger table of
 callees when their definitions and partial application arities agree.
 The original primitives include the full range of scalar tags.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedReachedRuns.submodule
@@ -47,7 +47,7 @@ The original primitives include the full range of scalar tags.</p></div><pre cla
   (allows : (nat &amp;&amp; !tables.on) = Bool.false) :
   <a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program runtime ids
     (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P (<a href="../../../../../api/CertiLean/Tactic/Certify/Route/Submodule.html#d-CertiLean.EndToEnd.Submodule.source">CertiLean.EndToEnd.Submodule.source</a> nat))
-    entries function declaration code</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.keepAll" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.keepAll"><code>CertiLean.EndToEnd.CountedReachedRuns.keepAll</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/ReachedSource.lean#L48-L62">Source ↗</a></h2><div class="lean-doc"><p>At a declaration without void parameters, every argument of the
+    entries function declaration code</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.keepAll" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.keepAll"><code>CertiLean.EndToEnd.CountedReachedRuns.keepAll</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Tactic/Certify/Route/ReachedSource.lean#L48-L62">Source ↗</a></h2><div class="lean-doc"><p>At a declaration without void parameters, every argument of the
 source call is passed to the Clight function, in the original order.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedReachedRuns.keepAll
   {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
   {runtime :
@@ -67,8 +67,8 @@ source call is passed to the Clight function, in the original order.</p></div><p
     declaration code</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

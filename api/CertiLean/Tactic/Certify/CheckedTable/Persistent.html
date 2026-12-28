@@ -19,12 +19,12 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/CheckedTable/Persistent.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Tactic/Certify/CheckedTable/Persistent.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.CheckedTable.Persistent</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.CheckedTable.Persistent</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The zero count store for a runtime root</h3><p>This is a fact about heap representation at one object. Publication of
 a closed term and any marks on its children remain separate obligations.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Built/Graph.html"><code>CertiLean.Tactic.Certify.Built.Graph</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Directory/Install.html"><code>CertiLean.Tactic.Certify.Directory.Install</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/LiveRoot/Graph.html"><code>CertiLean.Tactic.Certify.LiveRoot.Graph</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Process/Publish.html"><code>CertiLean.Tactic.Certify.Process.Publish</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapHeld.makePersistent">CompCert.V318.Concrete.Runtime.HeapHeld.makePersistent</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HeapHeld.makePersistent" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapHeld.makePersistent"><code>CertiLean.CompCert.V318.Concrete.Runtime.HeapHeld.makePersistent</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/CheckedTable/Persistent.lean#L23-L52">Source ↗</a></h2><div class="lean-doc"><p>Store zero at the count of a single-threaded object. Its payload and
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HeapHeld.makePersistent" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapHeld.makePersistent"><code>CertiLean.CompCert.V318.Concrete.Runtime.HeapHeld.makePersistent</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Tactic/Certify/CheckedTable/Persistent.lean#L23-L52">Source ↗</a></h2><div class="lean-doc"><p>Store zero at the count of a single-threaded object. Its payload and
 all reserved blocks survive, as do the storage facts of the scalar arrays.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HeapHeld.makePersistent
   {need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>}
   {codes : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {strings : Prop}
@@ -61,8 +61,8 @@ all reserved blocks survive, as do the storage facts of the scalar arrays.</p></
                   later</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
