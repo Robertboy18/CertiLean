@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Claim.Object · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Claim.Object · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Claim/Object.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Claim.Object</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Claim.Object</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The existential form at Clight for an <code>Option UInt32</code> argument</h3><p><code>certilean</code> certifies a function of one <code>Option UInt32</code> object through the object path
+(<code>EndToEnd.Closing.Object</code>): <code>f.certified.refines</code>, an <code>ObjectRefines</code> (compiler IR → C refinement), and
+<code>f.certified.returns</code>, an <code>ObjectReturns</code> for <code>none</code> and for every <code>some n</code>. The caller places the
+argument in its memory (<code>objectArgument</code>: <code>lean_box(0)</code> for <code>none</code>, a fresh <code>Option.some</code> block
+for <code>some n</code>), and the runtime interface is <code>IsScalarRuntimeLayer.extend base</code>.</p><p>* <code>returnsCorrectly_of_objectReturns</code>: <code>ObjectReturns</code> for <code>res (f o)</code> on every <code>o</code> gives the
+  existential form <code>ReturnsCorrectly</code> against <code>f</code>, for every base runtime interface;
+* <code>returnsCorrectly_of_objectRefines_denote</code>: the same from compiler IR → C refinement and the readback equation that
+  the denotation of the body with <code>literalSummaries</code> from <code>objectEntryState parameter o</code> returns
+  the scalar <code>res (f o)</code>. <code>Readback.denote</code> has no projection or unboxing, so this covers bodies
+  that only examine the tag of the object (the fragment <code>objectTag</code>).</p><p>These are the existential form. Total correctness (<code>TotalCorrect</code> over <code>clightSystem</code>) holds in
+<code>IsScalarRuntimeLayer.extend base</code> for every <code>base</code> without a transition of <code>lean_is_scalar</code>:</p><p>* <code>isScalar_externalsFunctional</code>: the calls of <code>lean_is_scalar</code> in such a runtime interface are
+  functional;
+* <code>isScalarExternals_of_check</code>: a program whose <code>lean_is_scalar</code> passes <code>isScalarCheck</code> defines it
+  as the external function <code>AdaptedHeader.isScalar</code>, the <code>external</code> premise of
+  <code>externalCallsClosed_of_names</code> for the externals <code>[&quot;lean_is_scalar&quot;]</code>;
+* <code>totalCorrect_of_objectReturns</code>: <code>ObjectReturns</code> for <code>res (f o)</code> on every <code>o</code>, a body whose
+  C function is closed under calls into itself and <code>lean_is_scalar</code> (<code>namesClosedCheck</code>), and
+  <code>isScalarCheck</code> give total correctness, by <code>totalCorrect_of_externalCallsClosed</code>;
+* <code>totalCorrect_of_objectRefines_denote</code>: the same from compiler IR → C refinement and the readback equation of
+  <code>returnsCorrectly_of_objectRefines_denote</code>.</p><p>Instances of the existential form: <code>isSome&#x27;</code> (both theorems) and <code>getOr0</code> (the first) in
+<code>tests/CertiLeanTest/Readback/Claim.lean</code>. <code>certilean</code> states <code>f.certified.total</code> by
+<code>totalCorrect_of_objectReturns</code> from <code>f.certified.returns</code> (<code>Tactic.Certify.objectTotalTheorem?</code>).</p></div><div class="lean-doc"><h3>Total correctness</h3></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Object.html"><code>CertiLean.EndToEnd.Closing.Object</code></a></li><li><a href="../../../../api/CertiLean/Source/ClaimExternal.html"><code>CertiLean.Source.ClaimExternal</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Total/Option.html"><code>CertiLean.Tactic.Certify.Total.Option</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Claim.objectInputs">Source.Claim.objectInputs</a></li><li><a href="#d-CertiLean.Source.Claim.returnsCorrectly_of_objectReturns">Source.Claim.returnsCorrectly_of_objectReturns</a></li><li><a href="#d-CertiLean.Source.Claim.returnsCorrectly_of_objectRefines_denote">Source.Claim.returnsCorrectly_of_objectRefines_denote</a></li><li><a href="#d-CertiLean.Source.Claim.isScalar_externalsFunctional">Source.Claim.isScalar_externalsFunctional</a></li><li><a href="#d-CertiLean.Source.Claim.isScalarCheck">Source.Claim.isScalarCheck</a></li><li><a href="#d-CertiLean.Source.Claim.isScalarExternals_of_check">Source.Claim.isScalarExternals_of_check</a></li><li><a href="#d-CertiLean.Source.Claim.totalCorrect_of_objectReturns">Source.Claim.totalCorrect_of_objectReturns</a></li><li><a href="#d-CertiLean.Source.Claim.totalCorrect_of_objectRefines_denote">Source.Claim.totalCorrect_of_objectRefines_denote</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Claim.objectInputs" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Claim.objectInputs"><code>CertiLean.Source.Claim.objectInputs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Claim/Object.lean#L58-L62">Source ↗</a></h2><div class="lean-doc"><p>The inputs of a function of one <code>Option UInt32</code> object: <code>objectArgument m o</code> places <code>o</code> in
+the caller&#x27;s memory <code>m</code>, and the call passes its pointer (or <code>lean_box(0)</code>).</p></div><pre class="type"><code>CertiLean.Source.Claim.objectInputs
+  (program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.Inputs">CertiLean.Source.Claim.Inputs</a> (Option UInt32)
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> program runtime)</code></pre></article><article id="d-CertiLean.Source.Claim.returnsCorrectly_of_objectReturns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.returnsCorrectly_of_objectReturns"><code>CertiLean.Source.Claim.returnsCorrectly_of_objectReturns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Claim/Object.lean#L64-L78">Source ↗</a></h2><div class="lean-doc"><p>**The existential form at Clight for an <code>Option UInt32</code> argument, from <code>ObjectReturns</code>.** If
+the call of <code>function</code> on the C representation of every <code>o</code> returns <code>scalarValue (res (f o))</code>
+(<code>ObjectReturns</code>), and <code>scalarValue ∘ res</code> is injective, then in <code>IsScalarRuntimeLayer.extend base</code>
+for every <code>base</code> every represented call of <code>function</code> has a run that returns
+<code>scalarValue (res (f o))</code>.</p></div><pre class="type"><code>CertiLean.Source.Claim.returnsCorrectly_of_objectReturns {B : Type}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {res : B → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  (inj :
+    ∀ (b b&#x27; : B),
+      <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b) = <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b&#x27;) →
+        b = b&#x27;)
+  {f : Option UInt32 → B}
+  (h :
+    ∀ (o : Option UInt32),
+      <a href="../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.ObjectReturns">CertiLean.EndToEnd.ObjectReturns</a> program function o (res (f o)))
+  (base : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ReturnsCorrectly">CertiLean.Source.Claim.ReturnsCorrectly</a>
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightRun">CertiLean.Source.Claim.clightRun</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      function)
+    (<a href="../../../../api/CertiLean/EndToEnd/Claim/Object.html#d-CertiLean.Source.Claim.objectInputs">CertiLean.Source.Claim.objectInputs</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightOutputs">CertiLean.Source.Claim.clightOutputs</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      (fun b =&gt; <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b)) inj)
+    f</code></pre></article><article id="d-CertiLean.Source.Claim.returnsCorrectly_of_objectRefines_denote" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.returnsCorrectly_of_objectRefines_denote"><code>CertiLean.Source.Claim.returnsCorrectly_of_objectRefines_denote</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Claim/Object.lean#L80-L106">Source ↗</a></h2><div class="lean-doc"><p>**The existential form at Clight for an <code>Option UInt32</code> argument, from compiler IR → C refinement and a readback
+equation.** An object refinement whose contract holds for <code>literalPrimitives</code> and some
+projection-helper identifiers, a body whose join points are lexically scoped (<code>Guard.scopedOk</code>),
+and the equation that the denotation of the body with <code>literalSummaries</code> from
+<code>objectEntryState parameter o</code> returns the scalar <code>res (f o)</code> for every <code>o</code>, give the conclusion of
+<code>returnsCorrectly_of_objectReturns</code>.</p></div><pre class="type"><code>CertiLean.Source.Claim.returnsCorrectly_of_objectRefines_denote {B : Type}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {contract :
+    <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a> →
+      <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a> → Prop}
+  (refines : <a href="../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.ObjectRefines">CertiLean.EndToEnd.ObjectRefines</a> program function parameter code contract)
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (holds : contract <a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.literalPrimitives">CertiLean.EndToEnd.literalPrimitives</a> projectionIds)
+  {res : B → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  (inj :
+    ∀ (b b&#x27; : B),
+      <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b) = <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b&#x27;) →
+        b = b&#x27;)
+  {f : Option UInt32 → B} (hscoped : <a href="../../../../api/CertiLean/Source/Guard.html#d-CertiLean.Source.Guard.scopedOk">CertiLean.Source.Guard.scopedOk</a> [] code = Bool.true)
+  (readback :
+    ∀ (o : Option UInt32),
+      Option.map Prod.fst
+          (<a href="../../../../api/CertiLean/Source/Readback.html#d-CertiLean.Source.Readback.denote">CertiLean.Source.Readback.denote</a> <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.literalSummaries">CertiLean.Source.Claim.literalSummaries</a> code
+            <a href="../../../../api/CertiLean/Source/Readback.html#d-CertiLean.Source.Readback.JoinDen.empty">CertiLean.Source.Readback.JoinDen.empty</a>
+            (<a href="../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.objectEntryState">CertiLean.EndToEnd.objectEntryState</a> parameter o)) =
+        Option.some (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> (res (f o))))
+  (base : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ReturnsCorrectly">CertiLean.Source.Claim.ReturnsCorrectly</a>
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightRun">CertiLean.Source.Claim.clightRun</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      function)
+    (<a href="../../../../api/CertiLean/EndToEnd/Claim/Object.html#d-CertiLean.Source.Claim.objectInputs">CertiLean.Source.Claim.objectInputs</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightOutputs">CertiLean.Source.Claim.clightOutputs</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      (fun b =&gt; <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b)) inj)
+    f</code></pre></article><article id="d-CertiLean.Source.Claim.isScalar_externalsFunctional" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.isScalar_externalsFunctional"><code>CertiLean.Source.Claim.isScalar_externalsFunctional</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Claim/Object.lean#L110-L129">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_is_scalar</code> is functional in <code>IsScalarRuntimeLayer.extend base</code>.** When <code>base</code> has no
+transition of <code>lean_is_scalar</code>, two calls of it in `clightModel program
+(IsScalarRuntimeLayer.extend base)` on the same arguments and memory have the same trace, result
+and final memory (<code>IsScalarRuntimeLayer.call_deterministic</code>): the <code>ExternalsFunctional</code> premise of
+total correctness (a runtime-model fact, no compilation claim).</p></div><pre class="type"><code>CertiLean.Source.Claim.isScalar_externalsFunctional
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {base : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (excluded :
+    ∀ {arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {trace : base.Trace}
+      {result : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {finalMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      ¬base.externalCall <a href="../../../../api/CertiLean/Runtime/Header/IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a> arguments memory trace
+          result finalMemory) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+    (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+    fun x =&gt; x = <a href="../../../../api/CertiLean/Runtime/Header/IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a></code></pre></article><article id="d-CertiLean.Source.Claim.isScalarCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Claim.isScalarCheck"><code>CertiLean.Source.Claim.isScalarCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Claim/Object.lean#L131-L138">Source ↗</a></h2><div class="lean-doc"><p>Whether <code>program</code> defines <code>lean_is_scalar</code> as an external function named <code>lean_is_scalar</code>
+with the signature <code>uint8_t (lean_object *)</code> and the default calling convention, the external
+function <code>AdaptedHeader.isScalar</code>.</p></div><pre class="type"><code>CertiLean.Source.Claim.isScalarCheck
+  (program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>) : Bool</code></pre></article><article id="d-CertiLean.Source.Claim.isScalarExternals_of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.isScalarExternals_of_check"><code>CertiLean.Source.Claim.isScalarExternals_of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Claim/Object.lean#L140-L160">Source ↗</a></h2><div class="lean-doc"><p>**The external <code>lean_is_scalar</code>.** If <code>program</code> passes <code>isScalarCheck</code>, the name
+<code>lean_is_scalar</code> defines the external function <code>AdaptedHeader.isScalar</code>: the <code>external</code> premise of
+<code>externalCallsClosed_of_names</code> for the externals <code>[&quot;lean_is_scalar&quot;]</code> (no compilation claim).</p></div><pre class="type"><code>CertiLean.Source.Claim.isScalarExternals_of_check
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (check : <a href="../../../../api/CertiLean/EndToEnd/Claim/Object.html#d-CertiLean.Source.Claim.isScalarCheck">CertiLean.Source.Claim.isScalarCheck</a> program = Bool.true) (name : String) :
+  name ∈ [&quot;lean_is_scalar&quot;] →
+    ∀ {fundef : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>},
+      <a href="../../../../api/CertiLean/Source/ClaimExternal.html#d-CertiLean.Source.Claim.namedFundef">CertiLean.Source.Claim.namedFundef</a> program name = Option.some fundef →
+        ∃ function argumentTypes resultType convention,
+          fundef =
+              <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a> function argumentTypes
+                resultType convention ∧
+            function = <a href="../../../../api/CertiLean/Runtime/Header/IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a></code></pre></article><article id="d-CertiLean.Source.Claim.totalCorrect_of_objectReturns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.totalCorrect_of_objectReturns"><code>CertiLean.Source.Claim.totalCorrect_of_objectReturns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Claim/Object.lean#L162-L191">Source ↗</a></h2><div class="lean-doc"><p>**Lean source → C correctness for an <code>Option UInt32</code> argument, from <code>ObjectReturns</code>.** If the call of
+<code>function</code> on the C representation of every <code>o</code> returns <code>scalarValue (res (f o))</code>
+(<code>ObjectReturns</code>), <code>scalarValue ∘ res</code> is injective, the program&#x27;s definition names are
+distinct, the C functions named by <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> are closed under calls into themselves and
+<code>lean_is_scalar</code> (<code>namesClosedCheck</code>), <code>lean_is_scalar</code> is the external function
+<code>AdaptedHeader.isScalar</code> (<code>isScalarCheck</code>) and <code>function</code> is named by <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a>, then in
+<code>IsScalarRuntimeLayer.extend base</code> for every <code>base</code> without a transition of <code>lean_is_scalar</code>
+every execution of <code>clightSystem</code> from a call on the C representation of <code>o</code> (<code>objectInputs</code>)
+with a call continuation, from every memory, ends, and every value at which it ends is
+<code>scalarValue (res (f o))</code>: <code>totalCorrect_of_externalCallsClosed</code> with
+<code>isScalar_externalsFunctional</code>.</p></div><pre class="type"><code>CertiLean.Source.Claim.totalCorrect_of_objectReturns {B : Type}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {res : B → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  (inj :
+    ∀ (b b&#x27; : B),
+      <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b) = <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b&#x27;) →
+        b = b&#x27;)
+  {f : Option UInt32 → B}
+  (h :
+    ∀ (o : Option UInt32),
+      <a href="../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.ObjectReturns">CertiLean.EndToEnd.ObjectReturns</a> program function o (res (f o)))
+  {<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List String} (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (closed :
+    <a href="../../../../api/CertiLean/Source/ClaimExternal.html#d-CertiLean.Source.Claim.namesClosedCheck">CertiLean.Source.Claim.namesClosedCheck</a> program [&quot;lean_is_scalar&quot;] <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> = Bool.true)
+  (isScalar : <a href="../../../../api/CertiLean/EndToEnd/Claim/Object.html#d-CertiLean.Source.Claim.isScalarCheck">CertiLean.Source.Claim.isScalarCheck</a> program = Bool.true)
+  (named : <a href="../../../../api/CertiLean/Source/ClaimExternal.html#d-CertiLean.Source.Claim.NamedFunctions">CertiLean.Source.Claim.NamedFunctions</a> program <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> function)
+  (base : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (excluded :
+    ∀ {arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {trace : base.Trace}
+      {result : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {finalMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      ¬base.externalCall <a href="../../../../api/CertiLean/Runtime/Header/IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a> arguments memory trace
+          result finalMemory) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      function)
+    ((<a href="../../../../api/CertiLean/EndToEnd/Claim/Object.html#d-CertiLean.Source.Claim.objectInputs">CertiLean.Source.Claim.objectInputs</a> program
+          (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+            base)).atCalls
+      ⋯)
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightOutputs">CertiLean.Source.Claim.clightOutputs</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      (fun b =&gt; <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b)) inj)
+    f</code></pre></article><article id="d-CertiLean.Source.Claim.totalCorrect_of_objectRefines_denote" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.totalCorrect_of_objectRefines_denote"><code>CertiLean.Source.Claim.totalCorrect_of_objectRefines_denote</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Claim/Object.lean#L193-L223">Source ↗</a></h2><div class="lean-doc"><p>**Lean source → C correctness for an <code>Option UInt32</code> argument, from compiler IR → C refinement and a readback equation.**
+The premises of <code>returnsCorrectly_of_objectRefines_denote</code> and the closure premises of
+<code>totalCorrect_of_objectReturns</code> give its conclusion: in <code>IsScalarRuntimeLayer.extend base</code> for
+every <code>base</code> without a transition of <code>lean_is_scalar</code>, every execution of <code>clightSystem</code> from a
+call on the C representation of <code>o</code> with a call continuation ends with
+<code>scalarValue (res (f o))</code>.</p></div><pre class="type"><code>CertiLean.Source.Claim.totalCorrect_of_objectRefines_denote {B : Type}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {contract :
+    <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a> →
+      <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a> → Prop}
+  (refines : <a href="../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.ObjectRefines">CertiLean.EndToEnd.ObjectRefines</a> program function parameter code contract)
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (holds : contract <a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.literalPrimitives">CertiLean.EndToEnd.literalPrimitives</a> projectionIds)
+  {res : B → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  (inj :
+    ∀ (b b&#x27; : B),
+      <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b) = <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b&#x27;) →
+        b = b&#x27;)
+  {f : Option UInt32 → B} (hscoped : <a href="../../../../api/CertiLean/Source/Guard.html#d-CertiLean.Source.Guard.scopedOk">CertiLean.Source.Guard.scopedOk</a> [] code = Bool.true)
+  (readback :
+    ∀ (o : Option UInt32),
+      Option.map Prod.fst
+          (<a href="../../../../api/CertiLean/Source/Readback.html#d-CertiLean.Source.Readback.denote">CertiLean.Source.Readback.denote</a> <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.literalSummaries">CertiLean.Source.Claim.literalSummaries</a> code
+            <a href="../../../../api/CertiLean/Source/Readback.html#d-CertiLean.Source.Readback.JoinDen.empty">CertiLean.Source.Readback.JoinDen.empty</a>
+            (<a href="../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.objectEntryState">CertiLean.EndToEnd.objectEntryState</a> parameter o)) =
+        Option.some (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> (res (f o))))
+  {<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List String} (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (closed :
+    <a href="../../../../api/CertiLean/Source/ClaimExternal.html#d-CertiLean.Source.Claim.namesClosedCheck">CertiLean.Source.Claim.namesClosedCheck</a> program [&quot;lean_is_scalar&quot;] <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> = Bool.true)
+  (isScalar : <a href="../../../../api/CertiLean/EndToEnd/Claim/Object.html#d-CertiLean.Source.Claim.isScalarCheck">CertiLean.Source.Claim.isScalarCheck</a> program = Bool.true)
+  (named : <a href="../../../../api/CertiLean/Source/ClaimExternal.html#d-CertiLean.Source.Claim.NamedFunctions">CertiLean.Source.Claim.NamedFunctions</a> program <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> function)
+  (base : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (excluded :
+    ∀ {arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {trace : base.Trace}
+      {result : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {finalMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      ¬base.externalCall <a href="../../../../api/CertiLean/Runtime/Header/IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a> arguments memory trace
+          result finalMemory) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      function)
+    ((<a href="../../../../api/CertiLean/EndToEnd/Claim/Object.html#d-CertiLean.Source.Claim.objectInputs">CertiLean.Source.Claim.objectInputs</a> program
+          (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+            base)).atCalls
+      ⋯)
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightOutputs">CertiLean.Source.Claim.clightOutputs</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      (fun b =&gt; <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b)) inj)
+    f</code></pre></article><details class="api-generated"><summary>Generated declarations <code>1</code></summary><article id="d-CertiLean.Source.Claim.isScalarCheck.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.isScalarCheck.match_1.congr_eq_2"><code>CertiLean.Source.Claim.isScalarCheck.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Claim/Object.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Claim.isScalarCheck.match_1.congr_eq_2.{u_1}
+  (motive : Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a> → Sort u_1)
+  (x✝ : Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>)
+  (h_1 :
+    (name : String) →
+      (convention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+        (arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (result : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+            (callingConvention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+              motive
+                (Option.some
+                  (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+                    (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction.external">CertiLean.CompCert.V318.Clight.ExternalFunction.external</a> name
+                      {
+                        arguments :=
+                          [<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalType.pointer">CertiLean.CompCert.V318.Clight.ExternalType.pointer</a>],
+                        result :=
+                          <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalType.int8Unsigned">CertiLean.CompCert.V318.Clight.ExternalType.int8Unsigned</a>,
+                        callingConvention := convention })
+                    arguments result callingConvention)))
+  (h_2 : (x : Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>) → motive x)
+  (x✝¹ : Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>) (heq_1 : x✝ = x✝¹) :
+  (∀ (name : String) (convention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>)
+      (arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+      (result : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+      (callingConvention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>),
+      x✝¹ =
+          Option.some
+            (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+              (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction.external">CertiLean.CompCert.V318.Clight.ExternalFunction.external</a> name
+                { arguments := [<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalType.pointer">CertiLean.CompCert.V318.Clight.ExternalType.pointer</a>],
+                  result := <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalType.int8Unsigned">CertiLean.CompCert.V318.Clight.ExternalType.int8Unsigned</a>,
+                  callingConvention := convention })
+              arguments result callingConvention) →
+        False) →
+    (match x✝ with
+      |
+      Option.some
+          (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+            (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction.external">CertiLean.CompCert.V318.Clight.ExternalFunction.external</a> name
+              { arguments := [<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalType.pointer">CertiLean.CompCert.V318.Clight.ExternalType.pointer</a>],
+                result := <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalType.int8Unsigned">CertiLean.CompCert.V318.Clight.ExternalType.int8Unsigned</a>,
+                callingConvention := convention })
+            arguments result callingConvention) =&gt;
+        h_1 name convention arguments result callingConvention
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Join.ContractMembers · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Join.ContractMembers · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Join/ContractMembers.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Join.ContractMembers</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Join.ContractMembers</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The contract route of bodies with join points that call members of their module</h3><p><code>Closing.Input.CalleeEntryReady.joinContractMembersRefines_linked</code> extends the contract route of
+join bodies with field reads (<code>Closing.Input.CalleeEntryReady.joinContractReadsStepsRefines_linked</code>)
+to a module <code>P</code>: a body may also call a member of <code>P</code> whose own contract claim is given at the
+same entry premise (<code>HeaderContractMemberCallRefines</code>), and its claim is again of that form, so the
+members of a module compose:</p><p>* <code>HeaderContractMemberCallRefines</code>: at every entry world and entry heap, the Clight function
+  refines the body from and to the counts at headroom <code>0</code>, the tie <code>MpzTied</code> of
+  <code>MpzGhost.withWord</code> and <code>ScalarHeapReady</code> (<code>MemberCallRefinesWith</code>), over
+  <code>headerContractRuntime</code>, in the model of the closed calls of <code>P</code>;
+* <code>Closing.Input.CalleeEntryReady.closedCallsRefineAt_contractCellModule</code>: the closed calls of <code>P</code>
+  refine at the function map of the contract route when that map maps no declaration of <code>P</code> and
+  no declaration of <code>P</code> is an extern of the source model;
+* <code>Closing.Input.CalleeEntryReady.joinContractMembersRuns_linked</code>: the body runs between those
+  premises under every call relation in the closed calls of <code>P</code> whose member calls run, by
+  <code>JoinedCallee.memberRunsAt</code> at the laws <code>MpzGhost.Framed.scalarJoinLaws</code>;
+* <code>Closing.Input.CalleeEntryReady.joinContractMembersRefines_linked</code>: the claim, its corollary at
+  the closed calls;
+* <code>HeaderContractMemberCallRefines.ofKnot</code>: the claims of all the members of <code>P</code> at once from those
+  runs of each member, by the call knot (<code>MemberCallsRunWith.closedCall</code>), so members may call
+  themselves and each other.</p><p>Compiler IR → C refinement under the contract scope, for every input, module, shape context, list of links,
+selection, call table, member claims and body that the premises accept.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Module.html"><code>CertiLean.Contract.Module</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Join/ContractReads.html"><code>CertiLean.EndToEnd.Closing.Join.ContractReads</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/MemberKnot.html"><code>CertiLean.Simulation.Concrete.Body.MemberKnot</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Join/ContractModule.html"><code>CertiLean.EndToEnd.Closing.Join.ContractModule</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Verdict/JoinContract.html"><code>CertiLean.Tactic.Certify.Verdict.JoinContract</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.HeaderContractMemberCallRefines">EndToEnd.HeaderContractMemberCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderContractMemberCallRefines.ofKnot">EndToEnd.HeaderContractMemberCallRefines.ofKnot</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.closedCallsRefineAt_contractCellModule">EndToEnd.Closing.Input.CalleeEntryReady.closedCallsRefineAt_contractCellModule</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRuns_linked">EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRuns_linked</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRefines_linked">EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRefines_linked</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.HeaderContractMemberCallRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderContractMemberCallRefines"><code>CertiLean.EndToEnd.HeaderContractMemberCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Join/ContractMembers.lean#L56-L75">Source ↗</a></h2><div class="lean-doc"><p>**The contract claim of a member of a module.** At every entry world and entry heap, the
+Clight function <code>function</code> refines the impure body <code>code</code> of <code>declaration</code> from the parameter
+shapes <code>shapes</code> and the parameter claims <code>claims</code>, in the model of the closed calls of the module
+<code>P</code> over <code>headerContractRuntime</code>, from and to the counts at headroom <code>0</code>, the tie <code>MpzTied</code> of the
+ghost <code>MpzGhost.withWord</code> of the entry world and heap, and <code>ScalarHeapReady</code>
+(<code>MemberCallRefinesWith</code>, the form of the member claims of <code>JoinMemberCall</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderContractMemberCallRefines
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (shapes : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>)
+  (claims : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/FieldShaped.html#d-CertiLean.Simulation.Concrete.Heap.ClaimContext">CertiLean.Simulation.Concrete.Heap.ClaimContext</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderContractMemberCallRefines.ofKnot" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderContractMemberCallRefines.ofKnot"><code>CertiLean.EndToEnd.HeaderContractMemberCallRefines.ofKnot</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Join/ContractMembers.lean#L77-L160">Source ↗</a></h2><div class="lean-doc"><p>**The contract claims of the members of a module from the call knot (compiler IR → C refinement under the
+contract scope).** Let the declarations of <code>P</code> have distinct names (<code>distinct</code>), let no primitive
+call answer a name that the call table <code>table</code> maps (<code>notPrimitive</code>), let every declaration of <code>P</code>
+whose name <code>table</code> maps have a body (<code>coded</code>), and let, at every entry world and entry heap, each
+mapped body run its function from and to the counts at headroom <code>0</code>, the tie <code>MpzTied</code> of
+<code>MpzGhost.withWord</code> and <code>ScalarHeapReady</code> under every call relation <code>R</code> in the closed calls of <code>P</code>
+whose member calls run between the same premises (<code>bodies</code>, the conclusion of
+<code>CalleeEntryReady.joinContractMembersRuns_linked</code> at the input of each member). Then every
+declaration of <code>P</code> whose name <code>table</code> maps to <code>function</code> has a body with the contract claim
+<code>HeaderContractMemberCallRefines</code> of <code>function</code> from the parameter shapes <code>signature.locals</code> and
+the parameter claims <code>memberClaims</code> of its name: the premise <code>memberRefines</code> of
+<code>CalleeEntryReady.joinContractMembersRefines_linked</code>, now for members that call themselves and
+each other (<code>MemberCallRefinesWith.ofKnot</code> at each entry world and entry heap). For every
+program, module, call table, shape signature and member claims.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderContractMemberCallRefines.ofKnot
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {table : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {signature : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeSignature">CertiLean.Simulation.Concrete.Heap.ShapeSignature</a>}
+  {memberClaims : Lean.Name → <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/FieldShaped.html#d-CertiLean.Simulation.Concrete.Heap.ClaimContext">CertiLean.Simulation.Concrete.Heap.ClaimContext</a>}
+  (distinct :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (d&#x27; : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d&#x27; ∈ P → d.name = d&#x27;.name → d = d&#x27;)
+  (notPrimitive :
+    ∀ (name : Lean.Name) (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      table name = Option.some function →
+        ∀ (values : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+          (state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+          ¬CertiLean.Source.Model.prims.call name values state finalState result)
+  (coded :
+    ∀ (name : Lean.Name) (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      table name = Option.some function →
+        ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d ∈ P →
+            d.name = name → ∃ body, d.value = Lean.Compiler.LCNF.DeclValue.code body)
+  (bodies :
+    ∀ (entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (entryHeap : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>)
+      (R :
+        <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+          (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)))),
+      (∀ (name : Lean.Name)
+          (arguments :
+            List
+              (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                  (CertiLean.Source.Model.prims.withPartialApply
+                    (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value)
+          (state finalState :
+            (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                (CertiLean.Source.Model.prims.withPartialApply
+                  (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).State)
+          (result :
+            (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                (CertiLean.Source.Model.prims.withPartialApply
+                  (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value),
+          R name arguments state finalState result →
+            <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P
+              (CertiLean.Source.Model.prims.withPartialApply
+                  (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)).call
+              <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments
+              state finalState result) →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Scalar/Member.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MemberCallsRunWith">CertiLean.CompCert.V318.Concrete.Runtime.MemberCallsRunWith</a>
+            (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+              fun allocation state memory =&gt;
+              <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+                  (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry
+                    entryHeap)
+                  entry allocation state memory ∧
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> allocation state
+                  memory)
+            (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+              fun allocation state memory =&gt;
+              <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+                  (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry
+                    entryHeap)
+                  entry allocation state memory ∧
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> allocation state
+                  memory)
+            program (<a href="../../../../../api/CertiLean/Contract/Header.html#d-CertiLean.EndToEnd.headerContractRuntime">CertiLean.EndToEnd.headerContractRuntime</a> program entry entryHeap)
+            CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+            P table signature memberClaims R →
+          ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+            d ∈ P →
+              ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+                d.value = Lean.Compiler.LCNF.DeclValue.code body →
+                  ∀ (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+                    table d.name = Option.some function →
+                      ∀ (arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+                        (state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+                        (entryState bodyState :
+                          (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                              (have __src :=
+                                CertiLean.Source.Model.prims.withPartialApply
+                                  (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P);
+                              { byteOrder := __src.byteOrder, literal := __src.literal,
+                                call := R, partialApply := __src.partialApply,
+                                applyClosure := __src.applyClosure, reset := __src.reset,
+                                reuse := __src.reuse, box := __src.box,
+                                unbox := __src.unbox, decrement := __src.decrement,
+                                delete := __src.delete,
+                                smallTags := __src.smallTags })).State)
+                        (result :
+                          (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                              (have __src :=
+                                CertiLean.Source.Model.prims.withPartialApply
+                                  (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P);
+                              { byteOrder := __src.byteOrder, literal := __src.literal,
+                                call := R, partialApply := __src.partialApply,
+                                applyClosure := __src.applyClosure, reset := __src.reset,
+                                reuse := __src.reuse, box := __src.box,
+                                unbox := __src.unbox, decrement := __src.decrement,
+                                delete := __src.delete,
+                                smallTags := __src.smallTags })).Value),
+                        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a>
+                            d.params.toList arguments →
+                          <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ParametersShaped">CertiLean.Simulation.Concrete.Heap.ParametersShaped</a>
+                              (signature.locals d.name) state.heap d.params.toList
+                              arguments →
+                            <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/FieldShaped.html#d-CertiLean.Simulation.Concrete.Heap.ParametersClaimed">CertiLean.Simulation.Concrete.Heap.ParametersClaimed</a>
+                                (memberClaims d.name) state.heap d.params.toList
+                                arguments →
+                              state.HeapBelowNext →
+                                <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+                                      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                                        (have __src :=
+                                          CertiLean.Source.Model.prims.withPartialApply
+                                            (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P);
+                                        { byteOrder := __src.byteOrder,
+                                          literal := __src.literal, call := R,
+                                          partialApply := __src.partialApply,
+                                          applyClosure := __src.applyClosure,
+                                          reset := __src.reset, reuse := __src.reuse,
+                                          box := __src.box, unbox := __src.unbox,
+                                          decrement := __src.decrement,
+                                          delete := __src.delete,
+                                          smallTags := __src.smallTags }))
+                                      d.params.toList arguments
+                                      (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+                                    Option.some entryState →
+                                  <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+                                      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                                        (have __src :=
+                                          CertiLean.Source.Model.prims.withPartialApply
+                                            (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P);
+                                        { byteOrder := __src.byteOrder,
+                                          literal := __src.literal, call := R,
+                                          partialApply := __src.partialApply,
+                                          applyClosure := __src.applyClosure,
+                                          reset := __src.reset, reuse := __src.reuse,
+                                          box := __src.box, unbox := __src.unbox,
+                                          decrement := __src.decrement,
+                                          delete := __src.delete,
+                                          smallTags := __src.smallTags }))
+                                      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState body
+                                      (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState) →
+                                    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FundefCallRunWith">CertiLean.CompCert.V318.Concrete.Runtime.FundefCallRunWith</a>
+                                      (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a>
+                                        0 fun allocation state memory =&gt;
+                                        <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+                                            (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a>
+                                              entry entryHeap)
+                                            entry allocation state memory ∧
+                                          <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a>
+                                            allocation state memory)
+                                      (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a>
+                                        0 fun allocation state memory =&gt;
+                                        <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+                                            (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a>
+                                              entry entryHeap)
+                                            entry allocation state memory ∧
+                                          <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a>
+                                            allocation state memory)
+                                      program
+                                      (<a href="../../../../../api/CertiLean/Contract/Header.html#d-CertiLean.EndToEnd.headerContractRuntime">CertiLean.EndToEnd.headerContractRuntime</a> program
+                                        entry entryHeap)
+                                      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+                                      (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+                                        function)
+                                      (List.map Prod.snd function.parameters)
+                                      (fun x =&gt;
+                                        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a>
+                                          x d.type)
+                                      arguments state
+                                      (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState)
+                                      result)
+  (name : Lean.Name) (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) :
+  table name = Option.some function →
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        d.name = name →
+          ∃ body,
+            d.value = Lean.Compiler.LCNF.DeclValue.code body ∧
+              <a href="../../../../../api/CertiLean/EndToEnd/Closing/Join/ContractMembers.html#d-CertiLean.EndToEnd.HeaderContractMemberCallRefines">CertiLean.EndToEnd.HeaderContractMemberCallRefines</a> program
+                (signature.locals name) (memberClaims name) P function d body</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.closedCallsRefineAt_contractCellModule" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.closedCallsRefineAt_contractCellModule"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.closedCallsRefineAt_contractCellModule</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Join/ContractMembers.lean#L179-L234">Source ↗</a></h2><div class="lean-doc"><p>**The closed calls of a module refine at the function map of the contract route.** For an
+input with <code>CalleeEntryReady</code> (<code>ready</code>), a module <code>P</code> none of whose declarations is an extern of
+the source model (<code>notExtern</code>) and none of whose names the map
+<code>input.contractCellFunctions links selection false intIds (fun _ =&gt; none) []</code> maps (<code>unmapped</code>),
+the calls of every call relation <code>R</code> in the closed calls of <code>P</code> (<code>closed</code>) refine at that map under
+every predicate <code>good</code> under which the primitive calls refine at
+<code>input.contractFunctionsTied links selection false intIds</code> (<code>primitives</code>): a call of a declaration
+of <code>P</code> is at a name that the map does not map, and a primitive call is at a modeled extern
+(<code>Source.Model.Prim.mem_primNames</code>), so its refinement at <code>[input.declaration]</code> holds at <code>P</code>
+(<code>CallsRefineAt.of_unnamed</code>). For every such input, module, predicate and call relation.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.closedCallsRefineAt_contractCellModule
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {links : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)}
+  {selection : <a href="../../../../../api/CertiLean/Contract/Closing.html#d-CertiLean.EndToEnd.Closing.ContractSelection">CertiLean.EndToEnd.Closing.ContractSelection</a>}
+  {intIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ToIntDefinitions.html#d-CertiLean.EmitC.NatToIntClight.Identifiers">CertiLean.EmitC.NatToIntClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (notExtern :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P → ¬d.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (unmapped :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        input.contractCellFunctions links selection Bool.false intIds
+            (fun x =&gt; Option.none) [] d.name =
+          Option.none)
+  (primitives :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a> good input.program runtime
+      projectionIds [input.declaration]
+      (input.contractFunctionsTied links selection Bool.false intIds)
+      CertiLean.Source.Model.prims.call)
+  (R :
+    <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (CertiLean.Source.Model.prims.withPartialApply (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))))
+  (closed :
+    ∀ (name : Lean.Name)
+      (arguments :
+        List
+          (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+              (CertiLean.Source.Model.prims.withPartialApply
+                (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value)
+      (state finalState :
+        (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).State)
+      (result :
+        (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value),
+      R name arguments state finalState result →
+        <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P CertiLean.Source.Model.prims.call
+          <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state
+          finalState result) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a> good input.program runtime
+    projectionIds P
+    (input.contractCellFunctions links selection Bool.false intIds (fun x =&gt; Option.none)
+      [])
+    R</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRuns_linked" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRuns_linked"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRuns_linked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Join/ContractMembers.lean#L254-L412">Source ↗</a></h2><div class="lean-doc"><p>**A body with join points, object <code>cases</code>, calls of links, field reads and calls of members of its
+module runs under every call relation whose member calls run (compiler IR → C refinement under the contract
+scope).** For an input, links, selection, slices, module <code>P</code> (<code>notExtern</code>, <code>unmapped</code>), call table
+(<code>notPrimitive</code>), <code>let</code> check, body (<code>body</code>, <code>shapedBody</code>, <code>letSound</code>) and claim context as in
+<code>CalleeEntryReady.joinContractMembersRefines_linked</code>, let <code>R</code> be a call relation in the closed calls
+of <code>P</code> (<code>closed</code>) whose calls are shaped under <code>signature</code> (<code>callsShaped</code>). Then at every entry
+world and entry heap, when every typed call in <code>R</code> of a name that <code>table</code> maps runs its function
+from and to the counts at headroom <code>0</code>, the tie <code>MpzTied</code> of <code>MpzGhost.withWord</code> and
+<code>ScalarHeapReady</code> (<code>MemberCallsRunWith</code>), every run under the calls <code>R</code> of the body of the input, on
+arguments with its parameter types, shapes and claims, from a heap below its allocation frontier,
+runs the Clight function of the input between the same premises: <code>JoinedCallee.memberRunsAt</code> at
+<code>CalleeEntryReady.joinShapedCallsCallee</code>, with the calls of <code>R</code> refining by
+<code>CalleeEntryReady.closedCallsRefineAt_contractCellModule</code>. These are the runs that the call knot
+<code>MemberCallsRunWith.closedCall</code> (<code>MemberCallRefinesWith.ofKnot</code>) takes from each member, so members
+may call themselves and each other. For every such input, module, call relation, shape signature,
+call table, member claims, shape context, claim context, list of links, selection, <code>let</code> check and
+body.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRuns_linked
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  (ready : input.CalleeEntryReady) (inline : input.inlineClosure = Bool.true)
+  (links : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {selection : <a href="../../../../../api/CertiLean/Contract/Closing.html#d-CertiLean.EndToEnd.Closing.ContractSelection">CertiLean.EndToEnd.Closing.ContractSelection</a>}
+  (sliced : selection.Slices input.program)
+  {intIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ToIntDefinitions.html#d-CertiLean.EmitC.NatToIntClight.Identifiers">CertiLean.EmitC.NatToIntClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (notExtern :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P → ¬d.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (unmapped :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        input.contractCellFunctions links selection Bool.false intIds
+            (fun x =&gt; Option.none) [] d.name =
+          Option.none)
+  {signature : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeSignature">CertiLean.Simulation.Concrete.Heap.ShapeSignature</a>}
+  {R :
+    <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (CertiLean.Source.Model.prims.withPartialApply (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)))}
+  (closed :
+    ∀ (name : Lean.Name)
+      (arguments :
+        List
+          (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+              (CertiLean.Source.Model.prims.withPartialApply
+                (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value)
+      (state finalState :
+        (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).State)
+      (result :
+        (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value),
+      R name arguments state finalState result →
+        <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P CertiLean.Source.Model.prims.call
+          <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state
+          finalState result)
+  (callsShaped : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.CallsShaped">CertiLean.Simulation.Concrete.Heap.CallsShaped</a> P signature R)
+  {table : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {memberClaims : Lean.Name → <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/FieldShaped.html#d-CertiLean.Simulation.Concrete.Heap.ClaimContext">CertiLean.Simulation.Concrete.Heap.ClaimContext</a>}
+  (notPrimitive :
+    ∀ (name : Lean.Name) (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      table name = Option.some function →
+        ∀ (values : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+          (state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+          ¬CertiLean.Source.Model.prims.call name values state finalState result)
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (body : input.JoinShapedCallsBody shapes letCheck)
+  (shapedBody :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.checkWith">CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.checkWith</a>
+        (fun declaration =&gt;
+          declaration.params.toList.all fun parameter =&gt; (shapes parameter.fvarId).isNone)
+        (fun declaration =&gt;
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Shaped.html#d-CertiLean.Simulation.Concrete.Heap.letShapedWith">CertiLean.Simulation.Concrete.Heap.letShapedWith</a> P signature shapes Bool.true
+            declaration.fvarId declaration.value)
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Shaped.html#d-CertiLean.Simulation.Concrete.Heap.constructorShaped">CertiLean.Simulation.Concrete.Heap.constructorShaped</a> shapes) input.directContext
+        input.declaration.type (fun x =&gt; Bool.false) letCheck [] input.code =
+      Bool.true)
+  (letSound :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      letCheck declaration = Bool.true →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep</a> input.program
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))
+            input.directContext input.function
+            (input.contractCellFunctions links selection Bool.false intIds
+              (fun x =&gt; Option.none) [])
+            P declaration ∨
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep</a> input.program
+              CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+              declaration ∨
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck</a> declaration =
+                Bool.true ∨
+              <a href="../../../../../api/CertiLean/Contract/Concrete/Jump/MemberLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinMemberCall">CertiLean.CompCert.V318.Concrete.Runtime.JoinMemberCall</a> input.program
+                input.directContext input.function P table signature shapes memberClaims
+                declaration)
+  (claims : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/FieldShaped.html#d-CertiLean.Simulation.Concrete.Heap.ClaimContext">CertiLean.Simulation.Concrete.Heap.ClaimContext</a>)
+  (entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (entryHeap : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Scalar/Member.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MemberCallsRunWith">CertiLean.CompCert.V318.Concrete.Runtime.MemberCallsRunWith</a>
+      (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+        fun allocation state memory =&gt;
+        <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+            (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap)
+            entry allocation state memory ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> allocation state
+            memory)
+      (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+        fun allocation state memory =&gt;
+        <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+            (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap)
+            entry allocation state memory ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> allocation state
+            memory)
+      input.program
+      (<a href="../../../../../api/CertiLean/Contract/Header.html#d-CertiLean.EndToEnd.headerContractRuntime">CertiLean.EndToEnd.headerContractRuntime</a> input.program entry entryHeap)
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+      P table signature memberClaims R →
+    ∀ (arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state entryState bodyState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a>
+          input.declaration.params.toList arguments →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ParametersShaped">CertiLean.Simulation.Concrete.Heap.ParametersShaped</a> shapes state.heap
+            input.declaration.params.toList arguments →
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/FieldShaped.html#d-CertiLean.Simulation.Concrete.Heap.ParametersClaimed">CertiLean.Simulation.Concrete.Heap.ParametersClaimed</a> claims state.heap
+              input.declaration.params.toList arguments →
+            state.HeapBelowNext →
+              <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+                    (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                      (have __src :=
+                        CertiLean.Source.Model.prims.withPartialApply
+                          (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P);
+                      { byteOrder := __src.byteOrder, literal := __src.literal, call := R,
+                        partialApply := __src.partialApply,
+                        applyClosure := __src.applyClosure, reset := __src.reset,
+                        reuse := __src.reuse, box := __src.box, unbox := __src.unbox,
+                        decrement := __src.decrement, delete := __src.delete,
+                        smallTags := __src.smallTags }))
+                    input.declaration.params.toList arguments
+                    (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+                  Option.some entryState →
+                <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+                    (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                      (have __src :=
+                        CertiLean.Source.Model.prims.withPartialApply
+                          (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P);
+                      { byteOrder := __src.byteOrder, literal := __src.literal, call := R,
+                        partialApply := __src.partialApply,
+                        applyClosure := __src.applyClosure, reset := __src.reset,
+                        reuse := __src.reuse, box := __src.box, unbox := __src.unbox,
+                        decrement := __src.decrement, delete := __src.delete,
+                        smallTags := __src.smallTags }))
+                    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState input.code
+                    (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState) →
+                  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FundefCallRunWith">CertiLean.CompCert.V318.Concrete.Runtime.FundefCallRunWith</a>
+                    (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+                      fun allocation state memory =&gt;
+                      <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+                          (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a>
+                            entry entryHeap)
+                          entry allocation state memory ∧
+                        <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a>
+                          allocation state memory)
+                    (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+                      fun allocation state memory =&gt;
+                      <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+                          (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a>
+                            entry entryHeap)
+                          entry allocation state memory ∧
+                        <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a>
+                          allocation state memory)
+                    input.program
+                    (<a href="../../../../../api/CertiLean/Contract/Header.html#d-CertiLean.EndToEnd.headerContractRuntime">CertiLean.EndToEnd.headerContractRuntime</a> input.program entry
+                      entryHeap)
+                    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+                    (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> input.function)
+                    (List.map Prod.snd input.function.parameters)
+                    (fun x =&gt;
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x
+                        input.declaration.type)
+                    arguments state (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) result</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRefines_linked" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRefines_linked"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRefines_linked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Join/ContractMembers.lean#L414-L500">Source ↗</a></h2><div class="lean-doc"><p>**The contract claim of a body with join points, object <code>cases</code>, calls of links, field reads and
+calls of members of its module (compiler IR → C refinement under the contract scope).** For an input evaluated
+with the inline-closure header (<code>inline</code>) with the entry facts <code>CalleeEntryReady</code>, the links,
+selection and slices of <code>CalleeEntryReady.joinContractReadsStepsRefines_linked</code>, and a module <code>P</code>
+none of whose declarations is an extern of the source model (<code>notExtern</code>) or a name of the
+contract map <code>input.contractCellFunctions links selection false intIds (fun _ =&gt; none) []</code>
+(<code>unmapped</code>), let the closed calls of <code>P</code> be shaped under a shape signature <code>signature</code>
+(<code>callsShaped</code>), let no primitive call answer a name of a call table <code>table</code> (<code>notPrimitive</code>), and
+let every declaration of <code>P</code> with a name that <code>table</code> maps to a function have a body with the
+contract claim <code>HeaderContractMemberCallRefines</code> of that function from the parameter shapes
+<code>signature.locals</code> and parameter claims <code>memberClaims</code> of its name (<code>memberRefines</code>). Let the body
+have the facts <code>JoinShapedCallsBody shapes</code> at a <code>let</code> check <code>letCheck</code> (<code>body</code>) and pass
+<code>JoinBodyReady.checkWith</code> at the heap-shape tests of <code>shapes</code> under <code>signature</code> (<code>shapedBody</code>), and
+let every <code>let</code> that <code>letCheck</code> accepts be a call <code>let</code> of <code>P</code> over the contract map
+(<code>JoinCallStep</code>), a projection or unbox <code>let</code> (<code>JoinDataStep</code>), a field read of
+<code>ScalarPrefix.readCheck</code> or a call <code>let</code> of a member over <code>table</code> (<code>JoinMemberCall</code>, <code>letSound</code>).
+Then the Clight function of the input has the contract claim <code>HeaderContractMemberCallRefines</code> at
+<code>P</code> and every claim context <code>claims</code>, so it is itself a member claim:
+<code>CalleeEntryReady.joinContractMembersRuns_linked</code> at the closed calls of <code>P</code>, whose member calls run
+by <code>MemberCallRunsWith.ofClaims</code> (as <code>JoinedCallee.memberRefinesAt</code> at
+<code>CalleeEntryReady.joinShapedCallsCallee</code>, the laws
+<code>MpzGhost.Framed.scalarJoinLaws</code> of <code>MpzGhost.withWord_framed</code> at headroom <code>0</code>, the object-tag
+layer <code>headerContractObjectTagLayer</code> and the closed calls of
+<code>CalleeEntryReady.closedCallsRefineAt_contractCellModule</code> over
+<code>CalleeEntryReady.countedPrimitivesRefineAt_of</code>). The declaration of <code>input</code> need not be one of <code>P</code>.
+For every such input, module, shape signature, call table, member claims, shape context, claim
+context, list of links, selection, <code>let</code> check and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinContractMembersRefines_linked
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  (ready : input.CalleeEntryReady) (inline : input.inlineClosure = Bool.true)
+  (links : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {selection : <a href="../../../../../api/CertiLean/Contract/Closing.html#d-CertiLean.EndToEnd.Closing.ContractSelection">CertiLean.EndToEnd.Closing.ContractSelection</a>}
+  (sliced : selection.Slices input.program)
+  {intIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ToIntDefinitions.html#d-CertiLean.EmitC.NatToIntClight.Identifiers">CertiLean.EmitC.NatToIntClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (notExtern :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P → ¬d.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (unmapped :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        input.contractCellFunctions links selection Bool.false intIds
+            (fun x =&gt; Option.none) [] d.name =
+          Option.none)
+  {signature : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeSignature">CertiLean.Simulation.Concrete.Heap.ShapeSignature</a>}
+  (callsShaped :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.CallsShaped">CertiLean.Simulation.Concrete.Heap.CallsShaped</a> P signature
+      (<a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P
+        (CertiLean.Source.Model.prims.withPartialApply
+            (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)).call
+        <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>))
+  {table : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {memberClaims : Lean.Name → <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/FieldShaped.html#d-CertiLean.Simulation.Concrete.Heap.ClaimContext">CertiLean.Simulation.Concrete.Heap.ClaimContext</a>}
+  (notPrimitive :
+    ∀ (name : Lean.Name) (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      table name = Option.some function →
+        ∀ (values : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+          (state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+          ¬CertiLean.Source.Model.prims.call name values state finalState result)
+  (memberRefines :
+    ∀ (name : Lean.Name) (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      table name = Option.some function →
+        ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d ∈ P →
+            d.name = name →
+              ∃ body,
+                d.value = Lean.Compiler.LCNF.DeclValue.code body ∧
+                  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Join/ContractMembers.html#d-CertiLean.EndToEnd.HeaderContractMemberCallRefines">CertiLean.EndToEnd.HeaderContractMemberCallRefines</a> input.program
+                    (signature.locals name) (memberClaims name) P function d body)
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (body : input.JoinShapedCallsBody shapes letCheck)
+  (shapedBody :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.checkWith">CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.checkWith</a>
+        (fun declaration =&gt;
+          declaration.params.toList.all fun parameter =&gt; (shapes parameter.fvarId).isNone)
+        (fun declaration =&gt;
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Shaped.html#d-CertiLean.Simulation.Concrete.Heap.letShapedWith">CertiLean.Simulation.Concrete.Heap.letShapedWith</a> P signature shapes Bool.true
+            declaration.fvarId declaration.value)
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Shaped.html#d-CertiLean.Simulation.Concrete.Heap.constructorShaped">CertiLean.Simulation.Concrete.Heap.constructorShaped</a> shapes) input.directContext
+        input.declaration.type (fun x =&gt; Bool.false) letCheck [] input.code =
+      Bool.true)
+  (letSound :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      letCheck declaration = Bool.true →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep</a> input.program
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))
+            input.directContext input.function
+            (input.contractCellFunctions links selection Bool.false intIds
+              (fun x =&gt; Option.none) [])
+            P declaration ∨
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep</a> input.program
+              CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+              declaration ∨
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck</a> declaration =
+                Bool.true ∨
+              <a href="../../../../../api/CertiLean/Contract/Concrete/Jump/MemberLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinMemberCall">CertiLean.CompCert.V318.Concrete.Runtime.JoinMemberCall</a> input.program
+                input.directContext input.function P table signature shapes memberClaims
+                declaration)
+  (claims : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/FieldShaped.html#d-CertiLean.Simulation.Concrete.Heap.ClaimContext">CertiLean.Simulation.Concrete.Heap.ClaimContext</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Join/ContractMembers.html#d-CertiLean.EndToEnd.HeaderContractMemberCallRefines">CertiLean.EndToEnd.HeaderContractMemberCallRefines</a> input.program shapes claims P
+    input.function input.declaration input.code</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

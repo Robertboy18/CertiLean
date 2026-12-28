@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Heap.Tracked · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Heap.Tracked · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Tracked.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.Tracked</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.Tracked</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Count words without increment room</h3><p><code>CountsReady 0 allocation source memory</code>: for every object of the source heap, of any kind, the
+<code>m_rc</code> word at byte 0 of its block encodes its count and is a writable 32-bit location. Its room
+clause <code>IncrementFits 0</code> holds of every encoded count (<code>RefCount.Encodes.incrementFits_zero</code>), so it
+asks nothing beyond the pinned word, and it accepts stuck counts (<code>RefCount.stuck</code>). It is the count
+premise of the counted simulations at headroom 0 (<code>CountedFramedLocatedRecursive … 0 fact</code>): the
+non-final decrement steps <code>countedDecRecursive</code> and <code>countedCheckedDecRecursive</code>
+(<code>Heap/Counted.lean</code>) hold at that headroom, and the increment step there is <code>framedIncRecursive_zero</code>.</p><p>* <code>CountsReady.of_zero</code> adds room for increments by <code>headroom</code> that every object has.
+* <code>CountsReady.increment_zero</code> keeps the premise across the pair of a source increment by
+  <code>n ≤ LEAN_RC_INC_MAX</code> and its count write, for every count: on a count without room the source
+  increment gives <code>RefCount.stuck</code> and the word enters the drop band, which encodes <code>stuck</code>
+  (<code>RefCount.Encodes.incRefN</code>). It accepts stuck objects before and after.
+* <code>CountsReady.increment</code> keeps <code>CountsReady</code> at <code>headroom - n</code> across the same pair when
+  <code>n ≤ headroom</code>: <code>CountsReady.increment_zero</code> gives the words and <code>CountsReady.of_zero</code> the room.
+* <code>KeepsIncrementZero premise</code>: a further entry premise kept by the same pair, from the premises
+  of <code>CountsReady.increment_zero</code> other than <code>CountsReady 0</code>.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html"><code>CertiLean.Simulation.Concrete.Heap.Counts</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>4</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/Counts.html"><code>CertiLean.Simulation.Concrete.Closure.Counts</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html"><code>CertiLean.Simulation.Concrete.Data.RefCount</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Header/Heap.html"><code>CertiLean.Simulation.Concrete.Heap.Header.Heap</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Contract/Increment.html"><code>CertiLean.Simulation.Contract.Increment</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.of_zero">CompCert.V318.Concrete.Runtime.CountsReady.of_zero</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.increment_zero">CompCert.V318.Concrete.Runtime.CountsReady.increment_zero</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.increment">CompCert.V318.Concrete.Runtime.CountsReady.increment</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero">CompCert.V318.Concrete.Runtime.KeepsIncrementZero</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.of_zero" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.of_zero"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.of_zero</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Tracked.lean#L51-L63">Source ↗</a></h2><div class="lean-doc"><p><code>CountsReady 0</code> and room for increments by <code>headroom</code> in total for every object of the source heap
+give <code>CountsReady headroom</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.of_zero {headroom : Nat}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> 0 allocation source memory)
+  (fits :
+    ∀ (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      source.heap address = Option.some object →
+        object.header.references.IncrementFits headroom) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation source memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.increment_zero" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.increment_zero"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.increment_zero</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Tracked.lean#L65-L127">Source ↗</a></h2><div class="lean-doc"><p><code>CountsReady 0</code> after the pair of a source increment by <code>n ≤ LEAN_RC_INC_MAX</code> and its target effect
+<code>IncrementTarget</code>, for every count: the word of the incremented object encodes the incremented
+count (<code>RefCount.Encodes.incRefN</code>; a count without room becomes <code>RefCount.stuck</code> and the word enters
+the drop band), every other object keeps its word, since its block differs from the written one
+(the embedding is injective below the source frontier), every encoded count has room for no
+increment (<code>RefCount.Encodes.incrementFits_zero</code>), and the count write keeps every writable
+location. It accepts stuck objects before and after.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.increment_zero
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceValue : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {n : USize} {check : Bool}
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> 0 allocation source memory)
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation source memory)
+  (small : n ≤ <a href="../../../../../api/CertiLean/Runtime/RefCount/Machine.html#d-CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX">CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX</a>)
+  (step : <a href="../../../../../api/CertiLean/Runtime/RefCount.html#d-CertiLean.Runtime.Increment">CertiLean.Runtime.Increment</a> sourceValue n.toNat check Bool.false source later)
+  (effect :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IncrementTarget">CertiLean.CompCert.V318.Concrete.Runtime.IncrementTarget</a> allocation sourceValue n
+      memory laterMemory) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> 0 allocation later laterMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.increment" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.increment"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.increment</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Tracked.lean#L129-L182">Source ↗</a></h2><div class="lean-doc"><p><code>CountsReady</code> after the pair of a source increment by <code>n ≤ LEAN_RC_INC_MAX</code>
+with <code>n ≤ headroom</code> and its target effect: the incremented object&#x27;s word
+encodes the incremented count (<code>RefCount.Encodes.incRefN_of_incrementFits</code>),
+which has room for <code>headroom - n</code> more; every other object keeps its word,
+since its block differs from the written one (the embedding is injective below
+the source frontier), and its room; and the count write keeps every writable
+location.  Consecutive increments can therefore run one after another.  The words are those of
+<code>CountsReady.increment_zero</code>; the room is added back by <code>CountsReady.of_zero</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.increment
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop} {headroom : Nat}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceValue : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {n : USize} {check : Bool}
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation source
+      memory)
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation source memory)
+  (small : n ≤ <a href="../../../../../api/CertiLean/Runtime/RefCount/Machine.html#d-CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX">CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX</a>) (room : n.toNat ≤ headroom)
+  (step : <a href="../../../../../api/CertiLean/Runtime/RefCount.html#d-CertiLean.Runtime.Increment">CertiLean.Runtime.Increment</a> sourceValue n.toNat check Bool.false source later)
+  (effect :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IncrementTarget">CertiLean.CompCert.V318.Concrete.Runtime.IncrementTarget</a> allocation sourceValue n
+      memory laterMemory) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> (headroom - n.toNat) allocation
+    later laterMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero"><code>CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Tracked.lean#L184-L201">Source ↗</a></h2><div class="lean-doc"><p><code>KeepsIncrementZero premise</code>: the entry premise <code>premise</code> (on a world, a source state and a
+target memory) is kept by the pair of a source increment by <code>n ≤ LEAN_RC_INC_MAX</code> and its target
+effect <code>IncrementTarget</code>, from a state with the allocation state relation (the premises of
+<code>CountsReady.increment_zero</code> other than <code>CountsReady 0</code> itself, which that lemma keeps across the
+same pair).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero
+  (premise :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop) :
+  Prop</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

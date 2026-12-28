@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Deep.Fields · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Deep.Fields · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Deep.Fields</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Deep.Fields</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Big numbers at a depth of nested constructor objects</h3><p>A body with checked drops may project a field of a projected field (<code>q.inner.first</code>): the local of
+the inner object is then itself projected, and is written by a <code>let</code>. This module gives every local
+a depth and proves, for every program, state and step (not one example), that the steps of such
+bodies keep the big numbers at each depth:</p><p>* <code>State.DeepBigAt</code> (in <code>BigFields</code>): at depth <code>0</code> a big number (<code>State.BigAt</code>), at depth
+  <code>depth + 1</code> an address below the frontier whose object has heap fields at depth <code>depth</code>; depth
+  <code>1</code> is <code>State.BigFieldsAt</code> (<code>State.deepBigAt_one</code>);
+* <code>State.DeepBigAt.kept</code>: a step that keeps the big numbers below the frontier (<code>MpzKeptBelow</code>) and
+  the heap fields there (<code>FieldsKeptBelow</code>) keeps <code>State.DeepBigAt</code> at every depth;
+* <code>ObjectProjection.deepBigAt</code>: a projection of the object at an address of depth <code>depth + 1</code> has
+  depth <code>depth</code> at each of its heap addresses;
+* <code>State.DeepBig</code>: the locals of a list of locals and depths read addresses of their depth;
+  <code>State.DeepBig.of_kept</code> and <code>State.DeepBig.write</code> keep it, and at depths <code>0</code> and <code>1</code> it gives
+  <code>State.DropsBig</code> and <code>State.FieldsBig</code> (<code>State.DeepBig.fieldsBig</code>);
+* <code>DeepFieldLet</code>: a <code>let</code> whose value has the depth of its destination at each heap address; a
+  projection of a local one depth deeper is one (<code>DeepFieldLet.of_objectProjection</code>), so is a
+  <code>BigFieldLet</code> that writes no projected local (<code>DeepFieldLet.of_bigFieldLet</code>), so is a <code>let</code> each
+  pair of whose destination is a <code>BigLet</code> at depth <code>0</code> or such a projection
+  (<code>DeepFieldLet.of_depths</code>), and every
+  such <code>let</code> keeps the invariant <code>State.HeapBelowNext ∧ State.DeepBig deep</code> over primitives that
+  keep the big numbers and the heap fields (<code>State.DeepBig.letPreserves</code>), with no condition on the
+  locals that it writes, and so does every step that keeps the big numbers, the locals and the heap
+  fields (<code>State.KeepsBigBelow.deepBig</code>);
+* <code>State.DeepParams</code>, <code>State.DeepBig.of_enter_bindParams</code>: the entry of a callee has
+  <code>State.DeepBig deep</code> from arguments of the depths of its parameters, which the locals of a caller
+  at those depths are (<code>State.DeepBig.deepParams</code>); <code>State.BigParams</code> and
+  <code>State.BigFieldParams</code> arguments are <code>State.DeepParams</code> at depths <code>0</code> and <code>1</code>
+  (<code>State.DeepParams.of_bigParams</code>).</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Big/FieldsRun.html"><code>CertiLean.Contract.Big.FieldsRun</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Deep/FieldsRun.html"><code>CertiLean.Contract.Deep.FieldsRun</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Runtime.State.deepBigAt_one">Runtime.State.deepBigAt_one</a></li><li><a href="#d-CertiLean.Runtime.State.DeepBigAt.kept">Runtime.State.DeepBigAt.kept</a></li><li><a href="#d-CertiLean.Runtime.State.DeepBigAt.write">Runtime.State.DeepBigAt.write</a></li><li><a href="#d-CertiLean.Runtime.ObjectProjection.deepBigAt">Runtime.ObjectProjection.deepBigAt</a></li><li><a href="#d-CertiLean.Runtime.State.DeepBig">Runtime.State.DeepBig</a></li><li><a href="#d-CertiLean.Runtime.State.DeepBig.of_kept">Runtime.State.DeepBig.of_kept</a></li><li><a href="#d-CertiLean.Runtime.State.DeepBig.write">Runtime.State.DeepBig.write</a></li><li><a href="#d-CertiLean.Runtime.State.DeepBig.fieldsBig">Runtime.State.DeepBig.fieldsBig</a></li><li><a href="#d-CertiLean.Runtime.DeepFieldLet">Runtime.DeepFieldLet</a></li><li><a href="#d-CertiLean.Runtime.DeepFieldLet.of_objectProjection">Runtime.DeepFieldLet.of_objectProjection</a></li><li><a href="#d-CertiLean.Runtime.DeepFieldLet.of_bigFieldLet">Runtime.DeepFieldLet.of_bigFieldLet</a></li><li><a href="#d-CertiLean.Runtime.DeepFieldLet.of_depths">Runtime.DeepFieldLet.of_depths</a></li><li><a href="#d-CertiLean.Runtime.State.KeepsBigBelow.deepBig">Runtime.State.KeepsBigBelow.deepBig</a></li><li><a href="#d-CertiLean.Runtime.State.DeepBig.letPreserves">Runtime.State.DeepBig.letPreserves</a></li><li><a href="#d-CertiLean.Runtime.State.DeepParams">Runtime.State.DeepParams</a></li><li><a href="#d-CertiLean.Runtime.State.DeepBig.of_bindParams">Runtime.State.DeepBig.of_bindParams</a></li><li><a href="#d-CertiLean.Runtime.State.DeepBig.of_enter_bindParams">Runtime.State.DeepBig.of_enter_bindParams</a></li><li><a href="#d-CertiLean.Runtime.State.DeepBig.deepParams">Runtime.State.DeepBig.deepParams</a></li><li><a href="#d-CertiLean.Runtime.State.DeepParams.of_bigParams">Runtime.State.DeepParams.of_bigParams</a></li></ul></details></div>
+<article id="d-CertiLean.Runtime.State.deepBigAt_one" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.deepBigAt_one"><code>CertiLean.Runtime.State.deepBigAt_one</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L51-L54">Source ↗</a></h2><div class="lean-doc"><p>At depth <code>1</code>, <code>State.DeepBigAt</code> is <code>State.BigFieldsAt</code>.</p></div><pre class="type"><code>CertiLean.Runtime.State.deepBigAt_one {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} :
+  state.DeepBigAt 1 address ↔ state.BigFieldsAt address</code></pre></article><article id="d-CertiLean.Runtime.State.DeepBigAt.kept" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepBigAt.kept"><code>CertiLean.Runtime.State.DeepBigAt.kept</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L56-L67">Source ↗</a></h2><div class="lean-doc"><p>**A step that keeps the big numbers and the heap fields keeps <code>State.DeepBigAt</code>.** At depth
+<code>0</code> by <code>State.BigAt.kept</code>; at depth <code>depth + 1</code> the object of <code>later</code> at the address has heap fields
+of the object of <code>state</code> there (<code>FieldsKeptBelow</code>), which have depth <code>depth</code> in <code>state</code>, and so in
+<code>later</code>.</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepBigAt.kept {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {depth : Nat} {address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} :
+  state.DeepBigAt depth address →
+    <a href="../../../../api/CertiLean/Simulation/Contract/Drops.html#d-CertiLean.Runtime.MpzKeptBelow">CertiLean.Runtime.MpzKeptBelow</a> state later →
+      <a href="../../../../api/CertiLean/Contract/Big/Fields.html#d-CertiLean.Runtime.FieldsKeptBelow">CertiLean.Runtime.FieldsKeptBelow</a> state later → later.DeepBigAt depth address</code></pre></article><article id="d-CertiLean.Runtime.State.DeepBigAt.write" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepBigAt.write"><code>CertiLean.Runtime.State.DeepBigAt.write</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L69-L73">Source ↗</a></h2><div class="lean-doc"><p>A local write keeps <code>State.DeepBigAt</code>: the write keeps the heap and the frontier.</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepBigAt.write {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {depth : Nat}
+  {address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} (big : state.DeepBigAt depth address)
+  (fvarId : Lean.FVarId) (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  (state.write fvarId value).DeepBigAt depth address</code></pre></article><article id="d-CertiLean.Runtime.ObjectProjection.deepBigAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ObjectProjection.deepBigAt"><code>CertiLean.Runtime.ObjectProjection.deepBigAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L75-L85">Source ↗</a></h2><div class="lean-doc"><p>**A projection of an object of depth <code>depth + 1</code> has depth <code>depth</code>.** An object field that a
+projection reads from a constructor object at an address of <code>State.DeepBigAt (depth + 1)</code> is
+<code>State.DeepBigAt depth</code> at each of its heap addresses; the projection keeps the state.</p></div><pre class="type"><code>CertiLean.Runtime.ObjectProjection.deepBigAt {index depth : Nat}
+  {object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (projection : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.ObjectProjection">CertiLean.Runtime.ObjectProjection</a> index object state later result)
+  (big :
+    ∀ ⦃address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>⦄,
+      object = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address → state.DeepBigAt (depth + 1) address)
+  {field : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  (heap : result = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> field) : later.DeepBigAt depth field</code></pre></article><article id="d-CertiLean.Runtime.State.DeepBig" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepBig"><code>CertiLean.Runtime.State.DeepBig</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L87-L91">Source ↗</a></h2><div class="lean-doc"><p><code>state.DeepBig deep</code>: every local <code>objectId</code> of a pair <code>(objectId, depth)</code> of <code>deep</code> that
+<code>state</code> binds to a heap address reads an address <code>address</code> with <code>state.DeepBigAt depth address</code>.</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepBig (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (deep : List (Lean.FVarId × Nat)) : Prop</code></pre></article><article id="d-CertiLean.Runtime.State.DeepBig.of_kept" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepBig.of_kept"><code>CertiLean.Runtime.State.DeepBig.of_kept</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L93-L103">Source ↗</a></h2><div class="lean-doc"><p>A step from <code>state</code> to <code>later</code> that keeps the locals of <code>deep</code>, the big numbers below the
+frontier of <code>state</code> (<code>MpzKeptBelow</code>) and the heap fields there (<code>FieldsKeptBelow</code>) keeps
+<code>State.DeepBig deep</code> (<code>State.DeepBigAt.kept</code>).</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepBig.of_kept {deep : List (Lean.FVarId × Nat)}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} (big : state.DeepBig deep)
+  (reads :
+    ∀ ⦃objectId : Lean.FVarId⦄ ⦃depth : Nat⦄,
+      (objectId, depth) ∈ deep → later.read objectId = state.read objectId)
+  (mpz : <a href="../../../../api/CertiLean/Simulation/Contract/Drops.html#d-CertiLean.Runtime.MpzKeptBelow">CertiLean.Runtime.MpzKeptBelow</a> state later)
+  (fields : <a href="../../../../api/CertiLean/Contract/Big/Fields.html#d-CertiLean.Runtime.FieldsKeptBelow">CertiLean.Runtime.FieldsKeptBelow</a> state later) : later.DeepBig deep</code></pre></article><article id="d-CertiLean.Runtime.State.DeepBig.write" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepBig.write"><code>CertiLean.Runtime.State.DeepBig.write</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L105-L119">Source ↗</a></h2><div class="lean-doc"><p>A local write <code>fvarId := value</code> keeps <code>State.DeepBig deep</code> when <code>value</code> is `State.DeepBigAt
+depth<code> at each of its heap addresses for every pair </code>(objectId, depth)<code> of </code>deep` whose local has
+the written name: the write keeps the heap and the frontier.</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepBig.write {deep : List (Lean.FVarId × Nat)}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} (big : state.DeepBig deep) {fvarId : Lean.FVarId}
+  {value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (written :
+    ∀ ⦃objectId : Lean.FVarId⦄ ⦃depth : Nat⦄,
+      (objectId, depth) ∈ deep →
+        objectId.name = fvarId.name →
+          ∀ ⦃address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>⦄,
+            value = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address →
+              state.DeepBigAt depth address) :
+  (state.write fvarId value).DeepBig deep</code></pre></article><article id="d-CertiLean.Runtime.State.DeepBig.fieldsBig" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepBig.fieldsBig"><code>CertiLean.Runtime.State.DeepBig.fieldsBig</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L121-L129">Source ↗</a></h2><div class="lean-doc"><p>**Depths <code>0</code> and <code>1</code> are the big locals and the projected objects.** A state with
+<code>State.DeepBig</code> at the locals of <code>drops</code> at depth <code>0</code> and those of <code>projected</code> at depth <code>1</code> has
+<code>State.DropsBig drops</code> and <code>State.FieldsBig projected</code> (<code>State.deepBigAt_one</code>).</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepBig.fieldsBig {drops projected : List Lean.FVarId}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (big :
+    state.DeepBig
+      (List.map (fun x =&gt; (x, 0)) drops ++ List.map (fun x =&gt; (x, 1)) projected)) :
+  state.DropsBig drops ∧ state.FieldsBig projected</code></pre></article><article id="d-CertiLean.Runtime.DeepFieldLet" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.DeepFieldLet"><code>CertiLean.Runtime.DeepFieldLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L131-L143">Source ↗</a></h2><div class="lean-doc"><p><code>DeepFieldLet primitives deep declaration</code>: for every pair <code>(objectId, depth)</code> of <code>deep</code> whose
+local has the name of the destination of the <code>let</code> <code>declaration</code>, every value that it evaluates to
+over <code>primitives</code> from a state below its heap frontier with <code>State.DeepBig deep</code>, in an evaluated
+state below its heap frontier, is <code>State.DeepBigAt depth</code> there at each of its heap addresses.</p></div><pre class="type"><code>CertiLean.Runtime.DeepFieldLet (primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (deep : List (Lean.FVarId × Nat))
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.Runtime.DeepFieldLet.of_objectProjection" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.DeepFieldLet.of_objectProjection"><code>CertiLean.Runtime.DeepFieldLet.of_objectProjection</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L145-L160">Source ↗</a></h2><div class="lean-doc"><p>**A projection of a local one depth deeper is a <code>DeepFieldLet</code>.** When every pair of <code>deep</code> at
+the name of the destination has its depth plus one at the projected local, the local reads an
+address of that depth (<code>State.DeepBig</code>), so the field it projects has the depth of the destination
+(<code>ObjectProjection.deepBigAt</code>).</p></div><pre class="type"><code>CertiLean.Runtime.DeepFieldLet.of_objectProjection
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {deep : List (Lean.FVarId × Nat)}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {index : Nat} {objectId : Lean.FVarId}
+  (value_eq :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.oproj index objectId
+        CertiLean.Runtime.DeepFieldLet.of_objectProjection._proof_1)
+  (deeper :
+    ∀ ⦃written : Lean.FVarId⦄ ⦃depth : Nat⦄,
+      (written, depth) ∈ deep →
+        written.name = declaration.fvarId.name → (objectId, depth + 1) ∈ deep) :
+  <a href="../../../../api/CertiLean/Contract/Deep/Fields.html#d-CertiLean.Runtime.DeepFieldLet">CertiLean.Runtime.DeepFieldLet</a> primitives deep declaration</code></pre></article><article id="d-CertiLean.Runtime.DeepFieldLet.of_bigFieldLet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.DeepFieldLet.of_bigFieldLet"><code>CertiLean.Runtime.DeepFieldLet.of_bigFieldLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L162-L176">Source ↗</a></h2><div class="lean-doc"><p>**A big-number <code>let</code> at depths <code>0</code> and <code>1</code>.** A <code>BigFieldLet</code> whose destination has a name that
+no local of <code>projected</code> has is a <code>DeepFieldLet</code> at the locals of <code>drops</code> at depth <code>0</code> and those of
+<code>projected</code> at depth <code>1</code> (<code>State.DeepBig.fieldsBig</code>).</p></div><pre class="type"><code>CertiLean.Runtime.DeepFieldLet.of_bigFieldLet {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {drops projected : List Lean.FVarId}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  (big : <a href="../../../../api/CertiLean/Contract/Big/Fields.html#d-CertiLean.Runtime.BigFieldLet">CertiLean.Runtime.BigFieldLet</a> primitives drops projected declaration)
+  (fresh :
+    ∀ (objectId : Lean.FVarId),
+      objectId ∈ projected → objectId.name ≠ declaration.fvarId.name) :
+  <a href="../../../../api/CertiLean/Contract/Deep/Fields.html#d-CertiLean.Runtime.DeepFieldLet">CertiLean.Runtime.DeepFieldLet</a> primitives
+    (List.map (fun x =&gt; (x, 0)) drops ++ List.map (fun x =&gt; (x, 1)) projected) declaration</code></pre></article><article id="d-CertiLean.Runtime.DeepFieldLet.of_depths" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.DeepFieldLet.of_depths"><code>CertiLean.Runtime.DeepFieldLet.of_depths</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L178-L199">Source ↗</a></h2><div class="lean-doc"><p>**A <code>let</code> at each depth of its destination.** When the locals of <code>drops</code> have depth <code>0</code> in
+<code>deep</code> (<code>zero</code>), a <code>let</code> each pair of <code>deep</code> at the name of whose destination has depth <code>0</code>, a local
+of <code>drops</code> and a <code>BigLet</code> at <code>drops</code>, or is the projection of a local with the depth plus one
+(<code>depths</code>), is a <code>DeepFieldLet</code> at <code>deep</code>.</p></div><pre class="type"><code>CertiLean.Runtime.DeepFieldLet.of_depths {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {deep : List (Lean.FVarId × Nat)} {drops : List Lean.FVarId}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  (zero : ∀ ⦃objectId : Lean.FVarId⦄, objectId ∈ drops → (objectId, 0) ∈ deep)
+  (depths :
+    ∀ ⦃written : Lean.FVarId⦄ ⦃depth : Nat⦄,
+      (written, depth) ∈ deep →
+        written.name = declaration.fvarId.name →
+          depth = 0 ∧
+              written ∈ drops ∧ <a href="../../../../api/CertiLean/Simulation/Contract/Drops.html#d-CertiLean.Runtime.BigLet">CertiLean.Runtime.BigLet</a> primitives drops declaration ∨
+            ∃ index objectId,
+              declaration.value =
+                  Lean.Compiler.LCNF.LetValue.oproj index objectId
+                    CertiLean.Runtime.DeepFieldLet.of_objectProjection._proof_1 ∧
+                (objectId, depth + 1) ∈ deep) :
+  <a href="../../../../api/CertiLean/Contract/Deep/Fields.html#d-CertiLean.Runtime.DeepFieldLet">CertiLean.Runtime.DeepFieldLet</a> primitives deep declaration</code></pre></article><article id="d-CertiLean.Runtime.State.KeepsBigBelow.deepBig" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.KeepsBigBelow.deepBig"><code>CertiLean.Runtime.State.KeepsBigBelow.deepBig</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L201-L209">Source ↗</a></h2><div class="lean-doc"><p>A step that keeps the big numbers below the frontier and the locals (<code>State.KeepsBigBelow</code>) and
+the heap fields below the frontier (<code>FieldsKeptBelow</code>) keeps the heap below its frontier and
+<code>State.DeepBig deep</code> (<code>State.DeepBig.of_kept</code>).</p></div><pre class="type"><code>CertiLean.Runtime.State.KeepsBigBelow.deepBig {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (keeps : state.KeepsBigBelow later)
+  (fields : state.HeapBelowNext → <a href="../../../../api/CertiLean/Contract/Big/Fields.html#d-CertiLean.Runtime.FieldsKeptBelow">CertiLean.Runtime.FieldsKeptBelow</a> state later)
+  {deep : List (Lean.FVarId × Nat)} (fact : state.HeapBelowNext ∧ state.DeepBig deep) :
+  later.HeapBelowNext ∧ later.DeepBig deep</code></pre></article><article id="d-CertiLean.Runtime.State.DeepBig.letPreserves" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepBig.letPreserves"><code>CertiLean.Runtime.State.DeepBig.letPreserves</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L211-L225">Source ↗</a></h2><div class="lean-doc"><p>**A <code>DeepFieldLet</code> keeps the big numbers at every depth.** Over primitives that keep the big
+numbers and the heap fields, every <code>DeepFieldLet</code> keeps the heap below its frontier and
+<code>State.DeepBig deep</code>: its evaluation keeps the locals, the big numbers and the heap fields below the
+frontier (<a href="../../../../api/CertiLean/Simulation/Contract/Drops.html#d-CertiLean.EvalLet.keepsBigBelow"><code>CertiLean.EvalLet.keepsBigBelow</code></a>, <a href="../../../../api/CertiLean/Contract/Big/FieldsRun.html#d-CertiLean.EvalLet.fieldsKeptBelow"><code>CertiLean.EvalLet.fieldsKeptBelow</code></a>), and the write
+of the destination has the depth of each of its pairs (<code>State.DeepBig.write</code>).</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepBig.letPreserves {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (primitivesKeep : primitives.KeepsBig) (fieldsKeep : primitives.KeepsBigFields)
+  {deep : List (Lean.FVarId × Nat)}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  (big : <a href="../../../../api/CertiLean/Contract/Deep/Fields.html#d-CertiLean.Runtime.DeepFieldLet">CertiLean.Runtime.DeepFieldLet</a> primitives deep declaration) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LetPreserves">CertiLean.CompCert.V318.Concrete.Runtime.LetPreserves</a>
+    (fun state =&gt; state.HeapBelowNext ∧ state.DeepBig deep) primitives declaration</code></pre></article><article id="d-CertiLean.Runtime.State.DeepParams" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepParams"><code>CertiLean.Runtime.State.DeepParams</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L227-L235">Source ↗</a></h2><div class="lean-doc"><p><code>state.DeepParams deep parameters arguments</code>: every argument of <code>arguments</code> that binds a
+parameter of <code>parameters</code> (in the order of <code>List.zip</code>) with the name of the local of a pair
+<code>(objectId, depth)</code> of <code>deep</code> is <code>State.DeepBigAt depth</code> in <code>state</code> at each of its heap
+addresses.</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepParams (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (deep : List (Lean.FVarId × Nat))
+  (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.State.DeepBig.of_bindParams" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepBig.of_bindParams"><code>CertiLean.Runtime.State.DeepBig.of_bindParams</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L237-L255">Source ↗</a></h2><div class="lean-doc"><p>**Binding parameters keeps the big numbers at every depth.** Binding parameters to arguments
+that are <code>State.DeepParams deep</code> in <code>state</code> keeps <code>State.DeepBig deep</code>: each write binds an
+argument (<code>State.DeepBig.write</code>) and keeps the heap and the frontier.</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepBig.of_bindParams {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {deep : List (Lean.FVarId × Nat)}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state bound : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} :
+  <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) parameters arguments state =
+      Option.some bound →
+    state.DeepBig deep → state.DeepParams deep parameters arguments → bound.DeepBig deep</code></pre></article><article id="d-CertiLean.Runtime.State.DeepBig.of_enter_bindParams" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepBig.of_enter_bindParams"><code>CertiLean.Runtime.State.DeepBig.of_enter_bindParams</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L257-L269">Source ↗</a></h2><div class="lean-doc"><p>**The entry of a callee has the big numbers at every depth.** Binding parameters to arguments
+that are <code>State.DeepParams deep</code> in <code>state</code>, in the fresh frame <code>Source.Model.enter state</code> (no
+local), gives <code>State.DeepBig deep</code> (<code>State.DeepBig.of_bindParams</code>).</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepBig.of_enter_bindParams
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {deep : List (Lean.FVarId × Nat)}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state bound : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (binding :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) parameters arguments
+        (<a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some bound)
+  (big : state.DeepParams deep parameters arguments) : bound.DeepBig deep</code></pre></article><article id="d-CertiLean.Runtime.State.DeepBig.deepParams" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepBig.deepParams"><code>CertiLean.Runtime.State.DeepBig.deepParams</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L271-L297">Source ↗</a></h2><div class="lean-doc"><p>**The arguments of a call at the depths of the callee&#x27;s parameters.** In a state with
+<code>State.DeepBig deep</code>, the values (<code>EvalArgs</code>) of arguments each local of which, at a parameter with
+the name of the local of a pair <code>(objectId, depth)</code> of <code>callee</code>, has that depth in <code>deep</code>, are
+<code>State.DeepParams callee</code>: an erased argument is no heap address.</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepBig.deepParams {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {deep : List (Lean.FVarId × Nat)} {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (big : state.DeepBig deep) {callee : List (Lean.FVarId × Nat)}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  (∀
+      (pair :
+        Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure ×
+          Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure),
+      pair ∈ parameters.zip arguments →
+        ∀ ⦃objectId : Lean.FVarId⦄ ⦃depth : Nat⦄,
+          (objectId, depth) ∈ callee →
+            objectId.name = pair.fst.fvarId.name →
+              ∀ ⦃fvarId : Lean.FVarId⦄,
+                pair.snd = Lean.Compiler.LCNF.Arg.fvar fvarId → (fvarId, depth) ∈ deep) →
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) state arguments values →
+      state.DeepParams callee parameters values</code></pre></article><article id="d-CertiLean.Runtime.State.DeepParams.of_bigParams" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.DeepParams.of_bigParams"><code>CertiLean.Runtime.State.DeepParams.of_bigParams</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/Fields.lean#L299-L314">Source ↗</a></h2><div class="lean-doc"><p>**Arguments at depths <code>0</code> and <code>1</code>.** Arguments that are <code>State.BigParams drops</code> and
+<code>State.BigFieldParams projected</code> in <code>state</code> are <code>State.DeepParams</code> there at the locals of <code>drops</code> at
+depth <code>0</code> and those of <code>projected</code> at depth <code>1</code>.</p></div><pre class="type"><code>CertiLean.Runtime.State.DeepParams.of_bigParams {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {drops projected : List Lean.FVarId}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (big : state.BigParams drops parameters arguments)
+  (fields : state.BigFieldParams projected parameters arguments) :
+  state.DeepParams
+    (List.map (fun x =&gt; (x, 0)) drops ++ List.map (fun x =&gt; (x, 1)) projected) parameters
+    arguments</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

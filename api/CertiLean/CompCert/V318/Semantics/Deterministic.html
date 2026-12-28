@@ -1,0 +1,1202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.CompCert.V318.Semantics.Deterministic · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.CompCert.V318.Semantics.Deterministic · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.CompCert">CertiLean.CompCert</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.CompCert.V318.Semantics.Deterministic</code></h1>
+<div class="api-import"><code>import CertiLean.CompCert.V318.Semantics.Deterministic</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Determinism of the Clight steps that call no external function</h3><p>* <code>EvalExpr.unique</code>, <code>EvalLValue.unique</code>, <code>EvalExprList.unique</code>: expression evaluation is
+  deterministic at a model whose dereference is functional and whose pointer values are
+  injective (<code>EvalFunctional</code>).
+* <code>AllocateVariables.unique</code>, <code>BindParameters.unique</code>, <code>FunctionEntry1.unique</code>: the function entry
+  <code>function_entry1</code> is deterministic for a functional allocator and a functional assignment.
+* <code>Step.unique</code>: at a model and function entry with functional evaluation, assignment, freeing
+  and entry (<code>StepFunctional</code>), a step from a state that calls no external function
+  (<code>State.CallsExternal</code>: a <code>builtin</code> statement or the call of an external function) is
+  deterministic, trace included.
+* <code>Clight.Statement.callFree</code>: the statement has no <code>call</code> and no <code>builtin</code>.
+  <code>CallFreeState function bottom</code>: the states of a call of <code>function</code> with the call continuation
+  <code>bottom</code> before it returns. When the body of <code>function</code> is call-free, a step from such a state
+  reaches such a state or returns to <code>bottom</code> (<code>CallFreeState.step</code>, with <code>findLabel_callFree</code>
+  and <code>selectSwitch_callFree</code>), and no such state calls an external function
+  (<code>CallFreeState.not_callsExternal</code>), so its step is deterministic (<code>CallFreeState.step_unique</code>).</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/CompCert/V318/Semantics/FindLabel.html"><code>CertiLean.CompCert.V318.Semantics.FindLabel</code></a></li><li><a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html"><code>CertiLean.CompCert.V318.Semantics.Steps</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>5</code></summary><ul><li><a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicCalls.html"><code>CertiLean.CompCert.V318.Semantics.DeterministicCalls</code></a></li><li><a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Unrebase.html"><code>CertiLean.CompCert.V318.Semantics.Unrebase</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Runtime/CallFree.html"><code>CertiLean.EndToEnd.Runtime.CallFree</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/VariableLetStep.html"><code>CertiLean.Simulation.Concrete.Closure.VariableLetStep</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Deterministic.html"><code>CertiLean.Simulation.Concrete.Deterministic</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional">CompCert.V318.ClightSemantics.EvalFunctional</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.mk">CompCert.V318.ClightSemantics.EvalFunctional.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.dereference_unique">CompCert.V318.ClightSemantics.EvalFunctional.dereference_unique</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.pointerValue_injective">CompCert.V318.ClightSemantics.EvalFunctional.pointerValue_injective</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalExpr.unique">CompCert.V318.ClightSemantics.EvalExpr.unique</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalLValue.unique">CompCert.V318.ClightSemantics.EvalLValue.unique</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalExprList.unique">CompCert.V318.ClightSemantics.EvalExprList.unique</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.AllocateVariables.unique">CompCert.V318.ClightSemantics.AllocateVariables.unique</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.BindParameters.unique">CompCert.V318.ClightSemantics.BindParameters.unique</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1.unique">CompCert.V318.ClightSemantics.FunctionEntry1.unique</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal">CompCert.V318.ClightSemantics.State.CallsExternal</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional">CompCert.V318.ClightSemantics.StepFunctional</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.mk">CompCert.V318.ClightSemantics.StepFunctional.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.toEvalFunctional">CompCert.V318.ClightSemantics.StepFunctional.toEvalFunctional</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.assign_unique">CompCert.V318.ClightSemantics.StepFunctional.assign_unique</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.freeLocals_unique">CompCert.V318.ClightSemantics.StepFunctional.freeLocals_unique</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.entry_unique">CompCert.V318.ClightSemantics.StepFunctional.entry_unique</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.Step.unique">CompCert.V318.ClightSemantics.Step.unique</a></li><li><a href="#d-CertiLean.CompCert.V318.Clight.Statement.callFree">CompCert.V318.Clight.Statement.callFree</a></li><li><a href="#d-CertiLean.CompCert.V318.Clight.LabeledStatements.callFree">CompCert.V318.Clight.LabeledStatements.callFree</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.CallFreeTo">CompCert.V318.ClightSemantics.Continuation.CallFreeTo</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.sequenceOfLabeledStatements_callFree">CompCert.V318.ClightSemantics.sequenceOfLabeledStatements_callFree</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.selectSwitchCase_callFree">CompCert.V318.ClightSemantics.selectSwitchCase_callFree</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.selectSwitchDefault_callFree">CompCert.V318.ClightSemantics.selectSwitchDefault_callFree</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.selectSwitch_callFree">CompCert.V318.ClightSemantics.selectSwitch_callFree</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.callContinuation_of_callFreeTo">CompCert.V318.ClightSemantics.callContinuation_of_callFreeTo</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.findLabelInvariant_callFree">CompCert.V318.ClightSemantics.findLabelInvariant_callFree</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.findLabel_callFree">CompCert.V318.ClightSemantics.findLabel_callFree</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.findLabelInLabeled_callFree">CompCert.V318.ClightSemantics.findLabelInLabeled_callFree</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.IsCall.callFreeTo_self">CompCert.V318.ClightSemantics.Continuation.IsCall.callFreeTo_self</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.IsCall.eq_of_callFreeTo">CompCert.V318.ClightSemantics.Continuation.IsCall.eq_of_callFreeTo</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState">CompCert.V318.ClightSemantics.CallFreeState</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.calling">CompCert.V318.ClightSemantics.CallFreeState.calling</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.executing">CompCert.V318.ClightSemantics.CallFreeState.executing</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.not_callsExternal">CompCert.V318.ClightSemantics.CallFreeState.not_callsExternal</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.ne_returning">CompCert.V318.ClightSemantics.CallFreeState.ne_returning</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.step">CompCert.V318.ClightSemantics.CallFreeState.step</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.step_unique">CompCert.V318.ClightSemantics.CallFreeState.step_unique</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.Step.not_returning_stop">CompCert.V318.ClightSemantics.Step.not_returning_stop</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional"><code>CertiLean.CompCert.V318.ClightSemantics.EvalFunctional</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L39-L46">Source ↗</a></h2><div class="lean-doc"><p>The hypotheses on a model under which expression evaluation is deterministic.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.EvalFunctional
+  (model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.mk"><code>CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L40">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.mk
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  (dereference_unique :
+    ∀ {type : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>} {memory : model.Memory}
+      {block : model.Block} {offset : model.Offset} {bitfield : model.Bitfield}
+      {value value&#x27; : model.Value},
+      model.dereference type memory block offset bitfield value →
+        model.dereference type memory block offset bitfield value&#x27; → value = value&#x27;)
+  (pointerValue_injective :
+    ∀ {block : model.Block} {offset : model.Offset} {block&#x27; : model.Block}
+      {offset&#x27; : model.Offset},
+      model.pointerValue block offset = model.pointerValue block&#x27; offset&#x27; →
+        block = block&#x27; ∧ offset = offset&#x27;) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional">CertiLean.CompCert.V318.ClightSemantics.EvalFunctional</a> model</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.dereference_unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.dereference_unique"><code>CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.dereference_unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L41">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.dereference_unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  (self : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional">CertiLean.CompCert.V318.ClightSemantics.EvalFunctional</a> model)
+  {type : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>} {memory : model.Memory}
+  {block : model.Block} {offset : model.Offset} {bitfield : model.Bitfield}
+  {value value&#x27; : model.Value} :
+  model.dereference type memory block offset bitfield value →
+    model.dereference type memory block offset bitfield value&#x27; → value = value&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.pointerValue_injective" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.pointerValue_injective"><code>CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.pointerValue_injective</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L44">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.EvalFunctional.pointerValue_injective
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  (self : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional">CertiLean.CompCert.V318.ClightSemantics.EvalFunctional</a> model)
+  {block : model.Block} {offset : model.Offset} {block&#x27; : model.Block}
+  {offset&#x27; : model.Offset} :
+  model.pointerValue block offset = model.pointerValue block&#x27; offset&#x27; →
+    block = block&#x27; ∧ offset = offset&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.EvalExpr.unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalExpr.unique"><code>CertiLean.CompCert.V318.ClightSemantics.EvalExpr.unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L51-L141">Source ↗</a></h2><div class="lean-doc"><p>At a model satisfying <code>EvalFunctional</code>, an expression evaluates to at most one value in
+given environments and memory.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.EvalExpr.unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {locals : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {temps : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (hmodel : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional">CertiLean.CompCert.V318.ClightSemantics.EvalFunctional</a> model)
+  {expression : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>} {value value&#x27; : model.Value}
+  (h :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExpr">CertiLean.CompCert.V318.ClightSemantics.EvalExpr</a> model locals temps memory expression
+      value)
+  (h&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExpr">CertiLean.CompCert.V318.ClightSemantics.EvalExpr</a> model locals temps memory expression
+      value&#x27;) :
+  value = value&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.EvalLValue.unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalLValue.unique"><code>CertiLean.CompCert.V318.ClightSemantics.EvalLValue.unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L143-L181">Source ↗</a></h2><div class="lean-doc"><p>At a model satisfying <code>EvalFunctional</code>, an l-value expression evaluates to at most one
+block, offset and bit-field.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.EvalLValue.unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {locals : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {temps : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (hmodel : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional">CertiLean.CompCert.V318.ClightSemantics.EvalFunctional</a> model)
+  {expression : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>} {block block&#x27; : model.Block}
+  {offset offset&#x27; : model.Offset} {bitfield bitfield&#x27; : model.Bitfield}
+  (h :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalLValue">CertiLean.CompCert.V318.ClightSemantics.EvalLValue</a> model locals temps memory
+      expression block offset bitfield)
+  (h&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalLValue">CertiLean.CompCert.V318.ClightSemantics.EvalLValue</a> model locals temps memory
+      expression block&#x27; offset&#x27; bitfield&#x27;) :
+  block = block&#x27; ∧ offset = offset&#x27; ∧ bitfield = bitfield&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.EvalExprList.unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.EvalExprList.unique"><code>CertiLean.CompCert.V318.ClightSemantics.EvalExprList.unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L183-L200">Source ↗</a></h2><div class="lean-doc"><p>At a model satisfying <code>EvalFunctional</code>, a list of argument expressions evaluates and
+converts to at most one value list for given parameter types.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.EvalExprList.unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {locals : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {temps : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (hmodel : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional">CertiLean.CompCert.V318.ClightSemantics.EvalFunctional</a> model)
+  {expressions : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {types : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>} {values values&#x27; : List model.Value}
+  (h :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExprList">CertiLean.CompCert.V318.ClightSemantics.EvalExprList</a> model locals temps memory
+      expressions types values)
+  (h&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExprList">CertiLean.CompCert.V318.ClightSemantics.EvalExprList</a> model locals temps memory
+      expressions types values&#x27;) :
+  values = values&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.AllocateVariables.unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.AllocateVariables.unique"><code>CertiLean.CompCert.V318.ClightSemantics.AllocateVariables.unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L202-L222">Source ↗</a></h2><div class="lean-doc"><p>For an allocator that gives at most one memory and block per memory and size,
+allocating a variable list gives a unique local environment and memory.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.AllocateVariables.unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>} {memory : model.Memory}
+  {allocator : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalAllocator">CertiLean.CompCert.V318.ClightSemantics.LocalAllocator</a> model}
+  (hallocator :
+    ∀ {memory : model.Memory} {size : Int} {allocated : model.Memory}
+      {block : model.Block} {allocated&#x27; : model.Memory} {block&#x27; : model.Block},
+      allocator memory size allocated block →
+        allocator memory size allocated&#x27; block&#x27; → allocated = allocated&#x27; ∧ block = block&#x27;)
+  {variables :
+    List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)}
+  {locals locals&#x27; locals&#x27;&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory&#x27; memory&#x27;&#x27; : model.Memory}
+  (h :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.AllocateVariables">CertiLean.CompCert.V318.ClightSemantics.AllocateVariables</a> model allocator locals
+      memory variables locals&#x27; memory&#x27;)
+  (h&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.AllocateVariables">CertiLean.CompCert.V318.ClightSemantics.AllocateVariables</a> model allocator locals
+      memory variables locals&#x27;&#x27; memory&#x27;&#x27;) :
+  locals&#x27; = locals&#x27;&#x27; ∧ memory&#x27; = memory&#x27;&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.BindParameters.unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.BindParameters.unique"><code>CertiLean.CompCert.V318.ClightSemantics.BindParameters.unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L224-L244">Source ↗</a></h2><div class="lean-doc"><p>For a functional assignment, binding the parameters to the argument values gives a
+unique memory.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.BindParameters.unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {locals : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory}
+  (hassign :
+    ∀ {type : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>} {memory : model.Memory}
+      {block : model.Block} {offset : model.Offset} {bitfield : model.Bitfield}
+      {value : model.Value} {memory&#x27; memory&#x27;&#x27; : model.Memory},
+      model.assign type memory block offset bitfield value memory&#x27; →
+        model.assign type memory block offset bitfield value memory&#x27;&#x27; →
+          memory&#x27; = memory&#x27;&#x27;)
+  {parameters :
+    List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)}
+  {values : List model.Value} {memory&#x27; memory&#x27;&#x27; : model.Memory}
+  (h :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.BindParameters">CertiLean.CompCert.V318.ClightSemantics.BindParameters</a> model locals memory parameters
+      values memory&#x27;)
+  (h&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.BindParameters">CertiLean.CompCert.V318.ClightSemantics.BindParameters</a> model locals memory parameters
+      values memory&#x27;&#x27;) :
+  memory&#x27; = memory&#x27;&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1.unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1.unique"><code>CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1.unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L246-L268">Source ↗</a></h2><div class="lean-doc"><p>For a functional allocator and a functional assignment, <code>FunctionEntry1</code> gives a
+unique local environment, temporary environment and memory.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1.unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {locals : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {temps : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  {allocator : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalAllocator">CertiLean.CompCert.V318.ClightSemantics.LocalAllocator</a> model}
+  (hallocator :
+    ∀ {memory : model.Memory} {size : Int} {allocated : model.Memory}
+      {block : model.Block} {allocated&#x27; : model.Memory} {block&#x27; : model.Block},
+      allocator memory size allocated block →
+        allocator memory size allocated&#x27; block&#x27; → allocated = allocated&#x27; ∧ block = block&#x27;)
+  (hassign :
+    ∀ {type : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>} {memory : model.Memory}
+      {block : model.Block} {offset : model.Offset} {bitfield : model.Bitfield}
+      {value : model.Value} {memory&#x27; memory&#x27;&#x27; : model.Memory},
+      model.assign type memory block offset bitfield value memory&#x27; →
+        model.assign type memory block offset bitfield value memory&#x27;&#x27; →
+          memory&#x27; = memory&#x27;&#x27;)
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {arguments : List model.Value}
+  {locals&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {temps&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory&#x27; memory&#x27;&#x27; : model.Memory}
+  (h :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1</a> model allocator function
+      arguments memory locals temps memory&#x27;)
+  (h&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1</a> model allocator function
+      arguments memory locals&#x27; temps&#x27; memory&#x27;&#x27;) :
+  locals = locals&#x27; ∧ temps = temps&#x27; ∧ memory&#x27; = memory&#x27;&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal"><code>CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L270-L275">Source ↗</a></h2><div class="lean-doc"><p>The states whose step calls an external function: a builtin statement and the call of an
+external function.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>} :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L277-L290">Source ↗</a></h2><div class="lean-doc"><p>The hypotheses on a model and a function entry under which a step that calls no external
+function is deterministic.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional
+  (model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>)
+  (functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.mk"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L279">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional.mk
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  (toEvalFunctional : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional">CertiLean.CompCert.V318.ClightSemantics.EvalFunctional</a> model)
+  (assign_unique :
+    ∀ {type : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>} {memory : model.Memory}
+      {block : model.Block} {offset : model.Offset} {bitfield : model.Bitfield}
+      {value : model.Value} {memory&#x27; memory&#x27;&#x27; : model.Memory},
+      model.assign type memory block offset bitfield value memory&#x27; →
+        model.assign type memory block offset bitfield value memory&#x27;&#x27; →
+          memory&#x27; = memory&#x27;&#x27;)
+  (freeLocals_unique :
+    ∀ {blocks : List (model.Block × Int × Int)} {memory memory&#x27; memory&#x27;&#x27; : model.Memory},
+      model.freeLocals blocks memory memory&#x27; →
+        model.freeLocals blocks memory memory&#x27;&#x27; → memory&#x27; = memory&#x27;&#x27;)
+  (entry_unique :
+    ∀ {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {arguments : List model.Value}
+      {memory : model.Memory}
+      {locals : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+      {temps : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+      {memory&#x27; : model.Memory}
+      {locals&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+      {temps&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+      {memory&#x27;&#x27; : model.Memory},
+      functionEntry function arguments memory locals temps memory&#x27; →
+        functionEntry function arguments memory locals&#x27; temps&#x27; memory&#x27;&#x27; →
+          locals = locals&#x27; ∧ temps = temps&#x27; ∧ memory&#x27; = memory&#x27;&#x27;) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional">CertiLean.CompCert.V318.ClightSemantics.StepFunctional</a> model functionEntry</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.toEvalFunctional" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.toEvalFunctional"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional.toEvalFunctional</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L279-L290">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional.toEvalFunctional
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  (self : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional">CertiLean.CompCert.V318.ClightSemantics.StepFunctional</a> model functionEntry) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalFunctional">CertiLean.CompCert.V318.ClightSemantics.EvalFunctional</a> model</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.assign_unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.assign_unique"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional.assign_unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L281">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional.assign_unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  (self : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional">CertiLean.CompCert.V318.ClightSemantics.StepFunctional</a> model functionEntry)
+  {type : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>} {memory : model.Memory}
+  {block : model.Block} {offset : model.Offset} {bitfield : model.Bitfield}
+  {value : model.Value} {memory&#x27; memory&#x27;&#x27; : model.Memory} :
+  model.assign type memory block offset bitfield value memory&#x27; →
+    model.assign type memory block offset bitfield value memory&#x27;&#x27; → memory&#x27; = memory&#x27;&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.freeLocals_unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.freeLocals_unique"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional.freeLocals_unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L284">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional.freeLocals_unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  (self : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional">CertiLean.CompCert.V318.ClightSemantics.StepFunctional</a> model functionEntry)
+  {blocks : List (model.Block × Int × Int)} {memory memory&#x27; memory&#x27;&#x27; : model.Memory} :
+  model.freeLocals blocks memory memory&#x27; →
+    model.freeLocals blocks memory memory&#x27;&#x27; → memory&#x27; = memory&#x27;&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.entry_unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional.entry_unique"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional.entry_unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L287">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.StepFunctional.entry_unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  (self : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional">CertiLean.CompCert.V318.ClightSemantics.StepFunctional</a> model functionEntry)
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {arguments : List model.Value}
+  {memory : model.Memory}
+  {locals : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {temps : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory&#x27; : model.Memory}
+  {locals&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {temps&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory&#x27;&#x27; : model.Memory} :
+  functionEntry function arguments memory locals temps memory&#x27; →
+    functionEntry function arguments memory locals&#x27; temps&#x27; memory&#x27;&#x27; →
+      locals = locals&#x27; ∧ temps = temps&#x27; ∧ memory&#x27; = memory&#x27;&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.Step.unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.Step.unique"><code>CertiLean.CompCert.V318.ClightSemantics.Step.unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L292-L356">Source ↗</a></h2><div class="lean-doc"><p>At a model and function entry satisfying <code>StepFunctional</code>, a step from a state that does
+not call an external function (<code>State.CallsExternal</code>) has a unique trace and target.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.Step.unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  (hmodel : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional">CertiLean.CompCert.V318.ClightSemantics.StepFunctional</a> model functionEntry)
+  {state target target&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model}
+  {trace trace&#x27; : model.Trace} (internal : ¬state.CallsExternal)
+  (h :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.Step">CertiLean.CompCert.V318.ClightSemantics.Step</a> model functionEntry state trace target)
+  (h&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.Step">CertiLean.CompCert.V318.ClightSemantics.Step</a> model functionEntry state trace&#x27;
+      target&#x27;) :
+  trace = trace&#x27; ∧ target = target&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.Statement.callFree" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.Statement.callFree"><code>CertiLean.CompCert.V318.Clight.Statement.callFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L363-L371">Source ↗</a></h2><div class="lean-doc"><p>The statement has no <code>call</code> and no <code>builtin</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Clight.Statement.callFree :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> → Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.LabeledStatements.callFree" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.LabeledStatements.callFree"><code>CertiLean.CompCert.V318.Clight.LabeledStatements.callFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L373-L376">Source ↗</a></h2><div class="lean-doc"><p>The labeled statements have no <code>call</code> and no <code>builtin</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Clight.LabeledStatements.callFree :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a> → Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.Continuation.CallFreeTo" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.CallFreeTo"><code>CertiLean.CompCert.V318.ClightSemantics.Continuation.CallFreeTo</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L383-L394">Source ↗</a></h2><div class="lean-doc"><p>The statements of the continuation are call-free down to its call continuation, which is
+<code>bottom</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.Continuation.CallFreeTo
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>} :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model →
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.sequenceOfLabeledStatements_callFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.sequenceOfLabeledStatements_callFree"><code>CertiLean.CompCert.V318.ClightSemantics.sequenceOfLabeledStatements_callFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L396-L406">Source ↗</a></h2><div class="lean-doc"><p><code>sequenceOfLabeledStatements</code> of call-free labeled statements is call-free.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.sequenceOfLabeledStatements_callFree
+  {statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>} :
+  statements.callFree = Bool.true →
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.sequenceOfLabeledStatements">CertiLean.CompCert.V318.ClightSemantics.sequenceOfLabeledStatements</a>
+          statements).callFree =
+      Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.selectSwitchCase_callFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.selectSwitchCase_callFree"><code>CertiLean.CompCert.V318.ClightSemantics.selectSwitchCase_callFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L408-L418">Source ↗</a></h2><div class="lean-doc"><p>A suffix that <code>selectSwitchCase</code> selects from call-free labeled statements is
+call-free.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.selectSwitchCase_callFree {value : Int}
+  {statements selected : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>} :
+  statements.callFree = Bool.true →
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.selectSwitchCase">CertiLean.CompCert.V318.ClightSemantics.selectSwitchCase</a> value statements =
+        Option.some selected →
+      selected.callFree = Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.selectSwitchDefault_callFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.selectSwitchDefault_callFree"><code>CertiLean.CompCert.V318.ClightSemantics.selectSwitchDefault_callFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L420-L427">Source ↗</a></h2><div class="lean-doc"><p>The <code>selectSwitchDefault</code> suffix of call-free labeled statements is call-free.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.selectSwitchDefault_callFree
+  {statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>} :
+  statements.callFree = Bool.true →
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.selectSwitchDefault">CertiLean.CompCert.V318.ClightSemantics.selectSwitchDefault</a> statements).callFree =
+      Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.selectSwitch_callFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.selectSwitch_callFree"><code>CertiLean.CompCert.V318.ClightSemantics.selectSwitch_callFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L429-L435">Source ↗</a></h2><div class="lean-doc"><p>The <code>selectSwitch</code> suffix of call-free labeled statements is call-free.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.selectSwitch_callFree {value : Int}
+  {statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>}
+  (h : statements.callFree = Bool.true) :
+  (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.selectSwitch">CertiLean.CompCert.V318.ClightSemantics.selectSwitch</a> value statements).callFree =
+    Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.callContinuation_of_callFreeTo" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.callContinuation_of_callFreeTo"><code>CertiLean.CompCert.V318.ClightSemantics.callContinuation_of_callFreeTo</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L437-L446">Source ↗</a></h2><div class="lean-doc"><p>A continuation call-free down to <code>bottom</code> has <code>bottom</code> as its call continuation.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.callContinuation_of_callFreeTo
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {bottom continuation : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  (h : continuation.CallFreeTo bottom) : continuation.callContinuation = bottom</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.findLabelInvariant_callFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.findLabelInvariant_callFree"><code>CertiLean.CompCert.V318.ClightSemantics.findLabelInvariant_callFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L448-L463">Source ↗</a></h2><div class="lean-doc"><p>Call-free statements and continuations call-free down to <code>bottom</code> are kept by label search.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.findLabelInvariant_callFree
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  (bottom : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/FindLabel.html#d-CertiLean.CompCert.V318.ClightSemantics.FindLabelInvariant">CertiLean.CompCert.V318.ClightSemantics.FindLabelInvariant</a>
+    (fun statement =&gt; statement.callFree = Bool.true)
+    (fun statements =&gt; statements.callFree = Bool.true) fun continuation =&gt;
+    continuation.CallFreeTo bottom</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.findLabel_callFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.findLabel_callFree"><code>CertiLean.CompCert.V318.ClightSemantics.findLabel_callFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L465-L475">Source ↗</a></h2><div class="lean-doc"><p>Label search in a call-free statement, under a continuation call-free down to <code>bottom</code>,
+finds a call-free statement and a continuation call-free down to <code>bottom</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.findLabel_callFree
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {label : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {bottom : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {statement : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {continuation : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {statement&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {continuation&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model} :
+  statement.callFree = Bool.true →
+    continuation.CallFreeTo bottom →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.findLabel">CertiLean.CompCert.V318.ClightSemantics.findLabel</a> label statement continuation =
+          Option.some (statement&#x27;, continuation&#x27;) →
+        statement&#x27;.callFree = Bool.true ∧ continuation&#x27;.CallFreeTo bottom</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.findLabelInLabeled_callFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.findLabelInLabeled_callFree"><code>CertiLean.CompCert.V318.ClightSemantics.findLabelInLabeled_callFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L477-L488">Source ↗</a></h2><div class="lean-doc"><p>Label search in call-free labeled statements, under a continuation call-free down
+to <code>bottom</code>, finds a call-free statement and a continuation call-free down to
+<code>bottom</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.findLabelInLabeled_callFree
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {label : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {bottom : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>}
+  {continuation : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {statement&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {continuation&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model} :
+  statements.callFree = Bool.true →
+    continuation.CallFreeTo bottom →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.findLabelInLabeled">CertiLean.CompCert.V318.ClightSemantics.findLabelInLabeled</a> label statements
+            continuation =
+          Option.some (statement&#x27;, continuation&#x27;) →
+        statement&#x27;.callFree = Bool.true ∧ continuation&#x27;.CallFreeTo bottom</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.Continuation.IsCall.callFreeTo_self" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.IsCall.callFreeTo_self"><code>CertiLean.CompCert.V318.ClightSemantics.Continuation.IsCall.callFreeTo_self</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L490-L493">Source ↗</a></h2><div class="lean-doc"><p>A call continuation is call-free down to itself.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.Continuation.IsCall.callFreeTo_self
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {bottom : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  (h : bottom.IsCall) : bottom.CallFreeTo bottom</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.Continuation.IsCall.eq_of_callFreeTo" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.IsCall.eq_of_callFreeTo"><code>CertiLean.CompCert.V318.ClightSemantics.Continuation.IsCall.eq_of_callFreeTo</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L495-L498">Source ↗</a></h2><div class="lean-doc"><p>A call continuation that is call-free down to <code>bottom</code> is <code>bottom</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.Continuation.IsCall.eq_of_callFreeTo
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {bottom continuation : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  (call : continuation.IsCall) (h : continuation.CallFreeTo bottom) :
+  continuation = bottom</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L500-L511">Source ↗</a></h2><div class="lean-doc"><p>The states of a call of <code>function</code> with the call continuation <code>bottom</code> before it returns:
+the call state, and the states that execute a call-free statement of <code>function</code> under a
+continuation whose statements are call-free down to <code>bottom</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (bottom : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.calling" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.calling"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.calling</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L505-L506">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.calling
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {bottom : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {arguments : List model.Value} {memory : model.Memory} :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState">CertiLean.CompCert.V318.ClightSemantics.CallFreeState</a> function bottom
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function) arguments bottom memory)</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.executing" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.executing"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.executing</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L507-L511">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.executing
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {bottom : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {statement : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {continuation : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {locals : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {temps : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} (hstatement : statement.callFree = Bool.true)
+  (hcontinuation : continuation.CallFreeTo bottom) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState">CertiLean.CompCert.V318.ClightSemantics.CallFreeState</a> function bottom
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function statement
+      continuation locals temps memory)</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.not_callsExternal" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.not_callsExternal"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.not_callsExternal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L513-L520">Source ↗</a></h2><div class="lean-doc"><p>No state of <code>CallFreeState</code> calls an external function.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.not_callsExternal
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {bottom : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {state : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model}
+  (h : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState">CertiLean.CompCert.V318.ClightSemantics.CallFreeState</a> function bottom state) :
+  ¬state.CallsExternal</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.ne_returning" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.ne_returning"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.ne_returning</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L522-L528">Source ↗</a></h2><div class="lean-doc"><p>A state of <code>CallFreeState</code> is not a returning state.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.ne_returning
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {bottom : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {state : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model}
+  (h : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState">CertiLean.CompCert.V318.ClightSemantics.CallFreeState</a> function bottom state)
+  (value : model.Value)
+  (continuation : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model)
+  (memory : model.Memory) :
+  state ≠
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> value continuation memory</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.step" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.step"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.step</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L530-L592">Source ↗</a></h2><div class="lean-doc"><p>When the body of <code>function</code> is call-free and <code>bottom</code> is a call continuation, a step from a
+state of <code>CallFreeState function bottom</code> reaches a state of <code>CallFreeState function bottom</code> or a
+state that returns to <code>bottom</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.step
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {bottom : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  (hbody : function.body.callFree = Bool.true) (hbottom : bottom.IsCall)
+  {state target : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model}
+  {trace : model.Trace}
+  (h : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState">CertiLean.CompCert.V318.ClightSemantics.CallFreeState</a> function bottom state)
+  (hstep :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.Step">CertiLean.CompCert.V318.ClightSemantics.Step</a> model functionEntry state trace target) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState">CertiLean.CompCert.V318.ClightSemantics.CallFreeState</a> function bottom target ∨
+    ∃ value memory,
+      target = <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> value bottom memory</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.step_unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState.step_unique"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.step_unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L594-L601">Source ↗</a></h2><div class="lean-doc"><p>A step from a state of <code>CallFreeState</code> is deterministic, trace included.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.CallFreeState.step_unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  (hmodel : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional">CertiLean.CompCert.V318.ClightSemantics.StepFunctional</a> model functionEntry)
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {bottom : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {state target target&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model}
+  {trace trace&#x27; : model.Trace}
+  (h : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.CallFreeState">CertiLean.CompCert.V318.ClightSemantics.CallFreeState</a> function bottom state)
+  (hstep :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.Step">CertiLean.CompCert.V318.ClightSemantics.Step</a> model functionEntry state trace target)
+  (hstep&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.Step">CertiLean.CompCert.V318.ClightSemantics.Step</a> model functionEntry state trace&#x27;
+      target&#x27;) :
+  trace = trace&#x27; ∧ target = target&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.Step.not_returning_stop" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.Step.not_returning_stop"><code>CertiLean.CompCert.V318.ClightSemantics.Step.not_returning_stop</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean#L603-L608">Source ↗</a></h2><div class="lean-doc"><p>A state that returns to <code>stop</code> has no step.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.Step.not_returning_stop
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {value : model.Value} {memory : model.Memory} {trace : model.Trace}
+  {target : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model} :
+  ¬<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.Step">CertiLean.CompCert.V318.ClightSemantics.Step</a> model functionEntry
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> value
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory)
+      trace target</code></pre></article><details class="api-generated"><summary>Generated declarations <code>16</code></summary><article id="d-CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.eq_def"><code>CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.eq_def
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>) :
+  x✝.callFree =
+    match x✝ with
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.nil">CertiLean.CompCert.V318.Clight.LabeledStatements.nil</a> =&gt; Bool.true
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.cons">CertiLean.CompCert.V318.Clight.LabeledStatements.cons</a> value statement tail =&gt;
+      statement.callFree &amp;&amp; tail.callFree</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>)
+  (h_1 : Unit → motive <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.nil">CertiLean.CompCert.V318.Clight.LabeledStatements.nil</a>)
+  (h_2 :
+    (value : Option Int) →
+      (statement : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (tail : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>) →
+          motive
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.cons">CertiLean.CompCert.V318.Clight.LabeledStatements.cons</a> value statement tail))
+  (heq_1 : x✝ = <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.nil">CertiLean.CompCert.V318.Clight.LabeledStatements.nil</a>) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.nil">CertiLean.CompCert.V318.Clight.LabeledStatements.nil</a> =&gt; h_1 ()
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.cons">CertiLean.CompCert.V318.Clight.LabeledStatements.cons</a> value statement tail =&gt;
+      h_2 value statement tail) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.LabeledStatements.callFree.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>)
+  (h_1 : Unit → motive <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.nil">CertiLean.CompCert.V318.Clight.LabeledStatements.nil</a>)
+  (h_2 :
+    (value : Option Int) →
+      (statement : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (tail : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>) →
+          motive
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.cons">CertiLean.CompCert.V318.Clight.LabeledStatements.cons</a> value statement tail))
+  (value✝ : Option Int) (statement : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (tail : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>)
+  (heq_1 :
+    x✝ = <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.cons">CertiLean.CompCert.V318.Clight.LabeledStatements.cons</a> value✝ statement tail) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.nil">CertiLean.CompCert.V318.Clight.LabeledStatements.nil</a> =&gt; h_1 ()
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements.cons">CertiLean.CompCert.V318.Clight.LabeledStatements.cons</a> value statement tail =&gt;
+      h_2 value statement tail) ≍
+    h_2 value✝ statement tail</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.Statement.callFree.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.Statement.callFree.eq_def"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.eq_def
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) :
+  x✝.callFree =
+    match x✝ with
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments =&gt;
+      Bool.false
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function typeArguments
+        arguments =&gt;
+      Bool.false
+    | first.sequence second =&gt; first.callFree &amp;&amp; second.callFree
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch elseBranch =&gt;
+      thenBranch.callFree &amp;&amp; elseBranch.callFree
+    | body.loop increment =&gt; body.callFree &amp;&amp; increment.callFree
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements =&gt;
+      statements.callFree
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body =&gt; body.callFree
+    | x =&gt; Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (h_1 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+        (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+          motive
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments))
+  (h_2 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+        (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+            motive
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function
+                typeArguments arguments))
+  (h_3 :
+    (first second : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (first.sequence second))
+  (h_4 :
+    (condition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (thenBranch elseBranch : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch
+            elseBranch))
+  (h_5 :
+    (body increment : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (body.loop increment))
+  (h_6 :
+    (discriminant : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements))
+  (h_7 :
+    (name : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body))
+  (h_8 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) → motive x)
+  (result✝ : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (function✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>)
+  (arguments✝ : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>)
+  (heq_1 :
+    x✝ = <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result✝ function✝ arguments✝) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments =&gt;
+      h_1 result function arguments
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function typeArguments
+        arguments =&gt;
+      h_2 result function typeArguments arguments
+    | first.sequence second =&gt; h_3 first second
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch elseBranch =&gt;
+      h_4 condition thenBranch elseBranch
+    | body.loop increment =&gt; h_5 body increment
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements =&gt;
+      h_6 discriminant statements
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body =&gt; h_7 name body
+    | x =&gt; h_8 x) ≍
+    h_1 result✝ function✝ arguments✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (h_1 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+        (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+          motive
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments))
+  (h_2 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+        (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+            motive
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function
+                typeArguments arguments))
+  (h_3 :
+    (first second : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (first.sequence second))
+  (h_4 :
+    (condition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (thenBranch elseBranch : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch
+            elseBranch))
+  (h_5 :
+    (body increment : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (body.loop increment))
+  (h_6 :
+    (discriminant : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements))
+  (h_7 :
+    (name : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body))
+  (h_8 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) → motive x)
+  (result✝ : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (function✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>)
+  (typeArguments✝ : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (arguments✝ : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>)
+  (heq_1 :
+    x✝ =
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result✝ function✝ typeArguments✝
+        arguments✝) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments =&gt;
+      h_1 result function arguments
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function typeArguments
+        arguments =&gt;
+      h_2 result function typeArguments arguments
+    | first.sequence second =&gt; h_3 first second
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch elseBranch =&gt;
+      h_4 condition thenBranch elseBranch
+    | body.loop increment =&gt; h_5 body increment
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements =&gt;
+      h_6 discriminant statements
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body =&gt; h_7 name body
+    | x =&gt; h_8 x) ≍
+    h_2 result✝ function✝ typeArguments✝ arguments✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_3.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (h_1 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+        (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+          motive
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments))
+  (h_2 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+        (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+            motive
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function
+                typeArguments arguments))
+  (h_3 :
+    (first second : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (first.sequence second))
+  (h_4 :
+    (condition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (thenBranch elseBranch : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch
+            elseBranch))
+  (h_5 :
+    (body increment : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (body.loop increment))
+  (h_6 :
+    (discriminant : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements))
+  (h_7 :
+    (name : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body))
+  (h_8 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) → motive x)
+  (first second : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (heq_1 : x✝ = first.sequence second) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments =&gt;
+      h_1 result function arguments
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function typeArguments
+        arguments =&gt;
+      h_2 result function typeArguments arguments
+    | first.sequence second =&gt; h_3 first second
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch elseBranch =&gt;
+      h_4 condition thenBranch elseBranch
+    | body.loop increment =&gt; h_5 body increment
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements =&gt;
+      h_6 discriminant statements
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body =&gt; h_7 name body
+    | x =&gt; h_8 x) ≍
+    h_3 first second</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_4"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_4.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (h_1 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+        (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+          motive
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments))
+  (h_2 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+        (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+            motive
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function
+                typeArguments arguments))
+  (h_3 :
+    (first second : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (first.sequence second))
+  (h_4 :
+    (condition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (thenBranch elseBranch : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch
+            elseBranch))
+  (h_5 :
+    (body increment : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (body.loop increment))
+  (h_6 :
+    (discriminant : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements))
+  (h_7 :
+    (name : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body))
+  (h_8 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) → motive x)
+  (condition✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>)
+  (thenBranch elseBranch : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (heq_1 :
+    x✝ =
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition✝ thenBranch
+        elseBranch) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments =&gt;
+      h_1 result function arguments
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function typeArguments
+        arguments =&gt;
+      h_2 result function typeArguments arguments
+    | first.sequence second =&gt; h_3 first second
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch elseBranch =&gt;
+      h_4 condition thenBranch elseBranch
+    | body.loop increment =&gt; h_5 body increment
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements =&gt;
+      h_6 discriminant statements
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body =&gt; h_7 name body
+    | x =&gt; h_8 x) ≍
+    h_4 condition✝ thenBranch elseBranch</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_5"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_5.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (h_1 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+        (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+          motive
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments))
+  (h_2 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+        (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+            motive
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function
+                typeArguments arguments))
+  (h_3 :
+    (first second : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (first.sequence second))
+  (h_4 :
+    (condition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (thenBranch elseBranch : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch
+            elseBranch))
+  (h_5 :
+    (body increment : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (body.loop increment))
+  (h_6 :
+    (discriminant : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements))
+  (h_7 :
+    (name : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body))
+  (h_8 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) → motive x)
+  (body increment : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (heq_1 : x✝ = body.loop increment) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments =&gt;
+      h_1 result function arguments
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function typeArguments
+        arguments =&gt;
+      h_2 result function typeArguments arguments
+    | first.sequence second =&gt; h_3 first second
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch elseBranch =&gt;
+      h_4 condition thenBranch elseBranch
+    | body.loop increment =&gt; h_5 body increment
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements =&gt;
+      h_6 discriminant statements
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body =&gt; h_7 name body
+    | x =&gt; h_8 x) ≍
+    h_5 body increment</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_6" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_6"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_6</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_6.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (h_1 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+        (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+          motive
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments))
+  (h_2 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+        (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+            motive
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function
+                typeArguments arguments))
+  (h_3 :
+    (first second : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (first.sequence second))
+  (h_4 :
+    (condition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (thenBranch elseBranch : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch
+            elseBranch))
+  (h_5 :
+    (body increment : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (body.loop increment))
+  (h_6 :
+    (discriminant : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements))
+  (h_7 :
+    (name : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body))
+  (h_8 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) → motive x)
+  (discriminant✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>)
+  (statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>)
+  (heq_1 :
+    x✝ = <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant✝ statements) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments =&gt;
+      h_1 result function arguments
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function typeArguments
+        arguments =&gt;
+      h_2 result function typeArguments arguments
+    | first.sequence second =&gt; h_3 first second
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch elseBranch =&gt;
+      h_4 condition thenBranch elseBranch
+    | body.loop increment =&gt; h_5 body increment
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements =&gt;
+      h_6 discriminant statements
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body =&gt; h_7 name body
+    | x =&gt; h_8 x) ≍
+    h_6 discriminant✝ statements</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_7" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_7"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_7</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_7.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (h_1 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+        (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+          motive
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments))
+  (h_2 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+        (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+            motive
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function
+                typeArguments arguments))
+  (h_3 :
+    (first second : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (first.sequence second))
+  (h_4 :
+    (condition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (thenBranch elseBranch : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch
+            elseBranch))
+  (h_5 :
+    (body increment : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (body.loop increment))
+  (h_6 :
+    (discriminant : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements))
+  (h_7 :
+    (name : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body))
+  (h_8 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) → motive x)
+  (name✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (heq_1 : x✝ = <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name✝ body) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments =&gt;
+      h_1 result function arguments
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function typeArguments
+        arguments =&gt;
+      h_2 result function typeArguments arguments
+    | first.sequence second =&gt; h_3 first second
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch elseBranch =&gt;
+      h_4 condition thenBranch elseBranch
+    | body.loop increment =&gt; h_5 body increment
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements =&gt;
+      h_6 discriminant statements
+    | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body =&gt; h_7 name body
+    | x =&gt; h_8 x) ≍
+    h_7 name✝ body</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_8" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_8"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_8</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.Statement.callFree.match_1.congr_eq_8.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (h_1 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+        (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+          motive
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments))
+  (h_2 :
+    (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+        (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+            motive
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function
+                typeArguments arguments))
+  (h_3 :
+    (first second : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (first.sequence second))
+  (h_4 :
+    (condition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (thenBranch elseBranch : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch
+            elseBranch))
+  (h_5 :
+    (body increment : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+      motive (body.loop increment))
+  (h_6 :
+    (discriminant : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+      (statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant statements))
+  (h_7 :
+    (name : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        motive (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body))
+  (h_8 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) → motive x)
+  (x✝¹ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) (heq_1 : x✝ = x✝¹) :
+  (∀ (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>)
+      (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>),
+      x✝¹ = <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function arguments →
+        False) →
+    (∀ (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+        (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>)
+        (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+        (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>),
+        x✝¹ =
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function typeArguments
+              arguments →
+          False) →
+      (∀ (first second : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>),
+          x✝¹ = first.sequence second → False) →
+        (∀ (condition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>)
+            (thenBranch elseBranch : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>),
+            x✝¹ =
+                <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch
+                  elseBranch →
+              False) →
+          (∀ (body increment : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>),
+              x✝¹ = body.loop increment → False) →
+            (∀ (discriminant : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>)
+                (statements : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.LabeledStatements">CertiLean.CompCert.V318.Clight.LabeledStatements</a>),
+                x✝¹ =
+                    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant
+                      statements →
+                  False) →
+              (∀ (name : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+                  (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>),
+                  x✝¹ = <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body →
+                    False) →
+                (match x✝ with
+                  |
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result function
+                      arguments =&gt;
+                    h_1 result function arguments
+                  |
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function
+                      typeArguments arguments =&gt;
+                    h_2 result function typeArguments arguments
+                  | first.sequence second =&gt; h_3 first second
+                  |
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch
+                      elseBranch =&gt;
+                    h_4 condition thenBranch elseBranch
+                  | body.loop increment =&gt; h_5 body increment
+                  |
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.switch">CertiLean.CompCert.V318.Clight.Statement.switch</a> discriminant
+                      statements =&gt;
+                    h_6 discriminant statements
+                  | <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.label">CertiLean.CompCert.V318.Clight.Statement.label</a> name body =&gt;
+                    h_7 name body
+                  | x =&gt; h_8 x) ≍
+                  h_8 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.eq_def"><code>CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.eq_def
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model) :
+  x✝.CallsExternal =
+    match x✝ with
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function_1 typeArguments
+          arguments)
+        continuation locals temps memory =&gt;
+      True
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a> function arguments result
+          callingConvention)
+        arguments_1 continuation memory =&gt;
+      True
+    | x =&gt; False</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_1.{u_1}
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model)
+  (h_1 :
+    (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) →
+      (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+        (function_1 : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+          (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+            (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+              (continuation :
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model) →
+                (locals :
+                    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model) →
+                  (temps :
+                      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) →
+                    (memory : model.Memory) →
+                      motive
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function
+                          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result
+                            function_1 typeArguments arguments)
+                          continuation locals temps memory))
+  (h_2 :
+    (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+      (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (result : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (callingConvention : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+            (arguments_1 : List model.Value) →
+              (continuation :
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model) →
+                (memory : model.Memory) →
+                  motive
+                    (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+                      (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a> function arguments
+                        result callingConvention)
+                      arguments_1 continuation memory))
+  (h_3 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model) → motive x)
+  (function✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (result✝ : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (function✝¹ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>)
+  (typeArguments✝ : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (arguments✝ : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>)
+  (continuation✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model)
+  (locals✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model)
+  (temps✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model)
+  (memory✝ : model.Memory)
+  (heq_1 :
+    x✝ =
+      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function✝
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result✝ function✝¹
+          typeArguments✝ arguments✝)
+        continuation✝ locals✝ temps✝ memory✝) :
+  (match x✝ with
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function_1 typeArguments
+          arguments)
+        continuation locals temps memory =&gt;
+      h_1 function result function_1 typeArguments arguments continuation locals temps
+        memory
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a> function arguments result
+          callingConvention)
+        arguments_1 continuation memory =&gt;
+      h_2 function arguments result callingConvention arguments_1 continuation memory
+    | x =&gt; h_3 x) ≍
+    h_1 function✝ result✝ function✝¹ typeArguments✝ arguments✝ continuation✝ locals✝
+      temps✝ memory✝</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_2.{u_1}
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model)
+  (h_1 :
+    (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) →
+      (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+        (function_1 : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+          (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+            (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+              (continuation :
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model) →
+                (locals :
+                    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model) →
+                  (temps :
+                      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) →
+                    (memory : model.Memory) →
+                      motive
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function
+                          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result
+                            function_1 typeArguments arguments)
+                          continuation locals temps memory))
+  (h_2 :
+    (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+      (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (result : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (callingConvention : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+            (arguments_1 : List model.Value) →
+              (continuation :
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model) →
+                (memory : model.Memory) →
+                  motive
+                    (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+                      (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a> function arguments
+                        result callingConvention)
+                      arguments_1 continuation memory))
+  (h_3 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model) → motive x)
+  (function✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>)
+  (arguments✝ : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (result✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (callingConvention✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>)
+  (arguments✝¹ : List model.Value)
+  (continuation✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model)
+  (memory✝ : model.Memory)
+  (heq_1 :
+    x✝ =
+      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a> function✝ arguments✝ result✝
+          callingConvention✝)
+        arguments✝¹ continuation✝ memory✝) :
+  (match x✝ with
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function_1 typeArguments
+          arguments)
+        continuation locals temps memory =&gt;
+      h_1 function result function_1 typeArguments arguments continuation locals temps
+        memory
+    |
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a> function arguments result
+          callingConvention)
+        arguments_1 continuation memory =&gt;
+      h_2 function arguments result callingConvention arguments_1 continuation memory
+    | x =&gt; h_3 x) ≍
+    h_2 function✝ arguments✝ result✝ callingConvention✝ arguments✝¹ continuation✝ memory✝</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Deterministic.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.State.CallsExternal.match_1.congr_eq_3.{u_1}
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model)
+  (h_1 :
+    (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) →
+      (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+        (function_1 : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+          (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+            (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>) →
+              (continuation :
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model) →
+                (locals :
+                    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model) →
+                  (temps :
+                      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) →
+                    (memory : model.Memory) →
+                      motive
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function
+                          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result
+                            function_1 typeArguments arguments)
+                          continuation locals temps memory))
+  (h_2 :
+    (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) →
+      (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (result : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (callingConvention : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+            (arguments_1 : List model.Value) →
+              (continuation :
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model) →
+                (memory : model.Memory) →
+                  motive
+                    (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+                      (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a> function arguments
+                        result callingConvention)
+                      arguments_1 continuation memory))
+  (h_3 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model) → motive x)
+  (x✝¹ : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model) (heq_1 : x✝ = x✝¹) :
+  (∀ (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+      (result : Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (function_1 : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>)
+      (typeArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+      (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>)
+      (continuation : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model)
+      (locals : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model)
+      (temps : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model)
+      (memory : model.Memory),
+      x✝¹ =
+          <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function_1
+              typeArguments arguments)
+            continuation locals temps memory →
+        False) →
+    (∀ (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>)
+        (arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+        (result : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+        (callingConvention : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>)
+        (arguments_1 : List model.Value)
+        (continuation : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model)
+        (memory : model.Memory),
+        x✝¹ =
+            <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a> function arguments result
+                callingConvention)
+              arguments_1 continuation memory →
+          False) →
+      (match x✝ with
+        |
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.builtin">CertiLean.CompCert.V318.Clight.Statement.builtin</a> result function_1
+              typeArguments arguments)
+            continuation locals temps memory =&gt;
+          h_1 function result function_1 typeArguments arguments continuation locals temps
+            memory
+        |
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a> function arguments result
+              callingConvention)
+            arguments_1 continuation memory =&gt;
+          h_2 function arguments result callingConvention arguments_1 continuation memory
+        | x =&gt; h_3 x) ≍
+        h_3 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Route.Owned · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Route.Owned · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Owned.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Route.Owned</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Route.Owned</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The checked store as an explicit runtime requirement</h3><p>A store does not change the contracts required of every counted module.
+The ordinary definition checks omit its family from their list of enabled
+calls. We restore exactly this family below, by verifying the prototypes,
+the original ownership test contract and the extra store contract.
+The body check still sees all names of this family. Other families keep
+their definition checks and any prior exclusions.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Array/SetBang.html"><code>CertiLean.Tactic.Certify.Array.SetBang</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html"><code>CertiLean.Tactic.Certify.Route.Claim</code></a></li><li><code>Init</code></li><li><code>Init.Meta.Defs</code></li><li><code>Init.Prelude</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Counted/Route.html"><code>CertiLean.Tactic.Certify.Counted.Route</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.ownedNames">EndToEnd.ownedNames</a></li><li><a href="#d-CertiLean.EndToEnd.other_ownedNames">EndToEnd.other_ownedNames</a></li><li><a href="#d-CertiLean.EndToEnd.ownedTables">EndToEnd.ownedTables</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.checkedArrayModuleCallRefinesOver">EndToEnd.Closing.Input.checkedArrayModuleCallRefinesOver</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.ownedNames" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ownedNames"><code>CertiLean.EndToEnd.ownedNames</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Owned.lean#L35-L36">Source ↗</a></h2><div class="lean-doc"><p>Names handled by the supplementary proof for the ownership family.</p></div><pre class="type"><code>CertiLean.EndToEnd.ownedNames : List Lean.Name</code></pre></article><article id="d-CertiLean.EndToEnd.other_ownedNames" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.other_ownedNames"><code>CertiLean.EndToEnd.other_ownedNames</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Owned.lean#L39-L55">Source ↗</a></h2><div class="lean-doc"><p>No operation of another family has one of these names.</p></div><pre class="type"><code>CertiLean.EndToEnd.other_ownedNames {kind : <a href="../../../../../api/CertiLean/Source/Claim/CallFamily.html#d-CertiLean.Source.Model.CallFamily">CertiLean.Source.Model.CallFamily</a>}
+  (other :
+    kind ≠
+      <a href="../../../../../api/CertiLean/Source/Claim/CallFamily.html#d-CertiLean.Source.Model.CallFamily.fixed">CertiLean.Source.Model.CallFamily.fixed</a> <a href="../../../../../api/CertiLean/Source/Claim/RuntimeTable.html#d-CertiLean.Source.Model.RuntimeTable.owners">CertiLean.Source.Model.RuntimeTable.owners</a>)
+  (op : kind.Op) : ¬kind.name op ∈ <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Owned.html#d-CertiLean.EndToEnd.ownedNames">CertiLean.EndToEnd.ownedNames</a></code></pre></article><article id="d-CertiLean.EndToEnd.ownedTables" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ownedTables"><code>CertiLean.EndToEnd.ownedTables</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Owned.lean#L57-L120">Source ↗</a></h2><div class="lean-doc"><p>Keep the ordinary array and arithmetic calls, restoring the complete
+ownership family at the explicit contract for <code>lean_array_set</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ownedTables {gives : <a href="../../../../../api/CertiLean/Source/Claim/ForeignCall.html#d-CertiLean.Source.Model.ForeignAnswers">CertiLean.Source.Model.ForeignAnswers</a>}
+  {need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {codes : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  (framed : ghost.Framed) [route : ghost.headed.Route entry]
+  (enabled : need.hasArrayCall <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.set">CertiLean.Source.Model.ArrayOp.set</a> = Bool.true)
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>} {excluded : List Lean.Name}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  (unitDefined :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Externs.html#d-CertiLean.CompCert.V318.Concrete.Runtime.TablesUnit">CertiLean.CompCert.V318.Concrete.Runtime.TablesUnit</a> need program
+      directContext.functionInfo (<a href="../../../../../api/CertiLean/Tactic/Certify/Route/Owned.html#d-CertiLean.EndToEnd.ownedNames">CertiLean.EndToEnd.ownedNames</a> ++ excluded))
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (isScalar :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (arrays :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Externs.html#d-CertiLean.CompCert.V318.Concrete.Runtime.tableRunEntries">CertiLean.CompCert.V318.Concrete.Runtime.tableRunEntries</a> runtime ghost.headed)
+  (tables :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      (<a href="../../../../../api/CertiLean/Tactic/Certify/Route/Externs.html#d-CertiLean.CompCert.V318.Concrete.Runtime.routeTableEntries">CertiLean.CompCert.V318.Concrete.Runtime.routeTableEntries</a> gives) runtime
+      ghost.headed)
+  (extra :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      <a href="../../../../../api/CertiLean/Tactic/Certify/Array/SetBang.html#d-CertiLean.Tactic.Certify.OwnedCall.entries">CertiLean.Tactic.Certify.OwnedCall.entries</a> runtime ghost.headed)
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {caller : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {R : <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (closed :
+    ∀ (name : Lean.Name) (arguments : List (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state finalState : (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name arguments state finalState result →
+        <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P (primitives.withTables gives).call
+          <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state
+          finalState result) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/AllTables.html#d-CertiLean.CompCert.V318.Concrete.Runtime.TablesRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.TablesRefineAt</a> gives
+    (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+      (<a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteTie">CertiLean.CompCert.V318.Concrete.Runtime.RouteTie</a> need codes
+        (<a href="../../../../../api/CertiLean/Tactic/Certify/Route/Externs.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteStrings">CertiLean.CompCert.V318.Concrete.Runtime.RouteStrings</a> program) ghost.headed
+        entry))
+    program runtime projectionIds P primitives directContext caller R excluded</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.checkedArrayModuleCallRefinesOver" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.checkedArrayModuleCallRefinesOver"><code>CertiLean.EndToEnd.Closing.Input.checkedArrayModuleCallRefinesOver</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Owned.lean#L124-L216">Source ↗</a></h2><div class="lean-doc"><p>The members of a counted module using an ownership-sensitive store.
+The ordinary function map and all body checks still apply. The only extra
+runtime obligation is the checked store, used by <code>ownedTables</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.checkedArrayModuleCallRefinesOver
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {base :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (isScalar :
+    ∀ (ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>),
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> (base ghost))
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {gives : <a href="../../../../../api/CertiLean/Source/Claim/ForeignCall.html#d-CertiLean.Source.Model.ForeignAnswers">CertiLean.Source.Model.ForeignAnswers</a>} {smallTags fieldReads : Bool}
+  {excluded : List Lean.Name}
+  (tables :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Externs.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternsUnit">CertiLean.CompCert.V318.Concrete.Runtime.ExternsUnit</a> gives need base input members
+      (<a href="../../../../../api/CertiLean/Tactic/Certify/Route/Owned.html#d-CertiLean.EndToEnd.ownedNames">CertiLean.EndToEnd.ownedNames</a> ++ excluded))
+  (enabled : need.hasArrayCall <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.set">CertiLean.Source.Model.ArrayOp.set</a> = Bool.true)
+  (extra :
+    ∀ (ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>),
+      <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+        <a href="../../../../../api/CertiLean/Tactic/Certify/Array/SetBang.html#d-CertiLean.Tactic.Certify.OwnedCall.entries">CertiLean.Tactic.Certify.OwnedCall.entries</a> (base ghost) ghost)
+  (notExtern :
+    ∀ (member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (nodups : (List.map (fun member =&gt; member.declaration.name) members).Nodup)
+  (recorded :
+    ∀ (member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members →
+        member.declaration ∈ input.resolved.internalized.declarations.toList)
+  (entries :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.joinEntries">CertiLean.EndToEnd.joinEntries</a> (input.resolved.context input.runtime).closureMaxArgs
+        (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) =
+      Bool.true)
+  (inPlace :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/DeleteGuard.html#d-CertiLean.Runtime.declsInPlaceWith">CertiLean.Runtime.declsInPlaceWith</a> fieldReads
+        (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) =
+      Bool.true)
+  {functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (map :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Functions.html#d-CertiLean.EndToEnd.RouteFunctions">CertiLean.EndToEnd.RouteFunctions</a> need Bool.true input.program base projectionIds
+      (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) functions)
+  {checked : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (callees :
+    ∀ (entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (entryHeap : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>)
+      (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members →
+        ∃ callee,
+          callee.declaration = d ∧
+            callee.baseContext = input.resolved.context input.runtime ∧
+              functions d.name = Option.some callee.lowered.function ∧
+                <a href="../../../../../api/CertiLean/Contract/Route/Body.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady">CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady</a>
+                  input.programCertificate input.program
+                  (base
+                    (<a href="../../../../../api/CertiLean/Contract/MallocGhost.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc</a> entry
+                        entryHeap).headed)
+                  projectionIds
+                  (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+                  ((<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.primsAt">CertiLean.Source.Model.primsAt</a> smallTags).withPartialApply
+                    (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a>
+                      (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)))
+                  functions callee [] [] Bool.true (<a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.joinsOf">CertiLean.EndToEnd.joinsOf</a> d)
+                  need.drops need.tags need.scalars Bool.false excluded checked
+                  <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> callee.code)
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (member : declaration ∈ List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (value : declaration.value = Lean.Compiler.LCNF.DeclValue.code code)
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (mapped : functions declaration.name = Option.some function) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.RouteModuleCallRefinesOver">CertiLean.EndToEnd.RouteModuleCallRefinesOver</a> need base input.program projectionIds
+    (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) function declaration
+    code (<a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs.tables">CertiLean.Source.Model.Externs.tables</a> gives) smallTags</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

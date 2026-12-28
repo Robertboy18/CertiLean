@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Body.ResetCallsCheck · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Body.ResetCallsCheck · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Body.ResetCallsCheck</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Body.ResetCallsCheck</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The check of the call <code>let</code>s before the reuse switch of a reset block</h3><p>In the body <code>let y := g x; jp reusejp z := body; cases f ...</code> of a <code>resetjp</code> join point, the call
+<code>let</code>s between the constructor and literal <code>let</code>s and the reuse switch meet <code>ResetCallsReady</code>
+(Simulation/Concrete/Heap/Covered/ResetCalls.lean). This module computes them:</p><p>* <code>resetCallLets call held code</code>: the call <code>let</code>s at the head of <code>code</code> that the call check <code>call</code>
+  accepts on the owned locals <code>held</code>, the owned locals after them, the sum of their costs and the
+  rest of <code>code</code>. The owned locals after a call are computed by <code>consumeOwned</code>, so the check needs
+  no permutation search.
+* <code>resetCallLets_sound</code>: when <code>call</code> is <code>CoveredCallsChecked</code>, the <code>let</code>s it returns meet
+  <code>ResetCallsReady</code> and <code>code</code> is those <code>let</code>s followed by the rest.
+* <code>resetBodyLets call held code</code>: the call <code>let</code>s and boxed scalar <code>let</code>s at the head of <code>code</code>,
+  in any order (<code>resetCallStep</code> takes one call <code>let</code>).
+* <code>resetBodyLets_sound</code>: when <code>call</code> is <code>CoveredCallsChecked</code>, the <code>let</code>s it returns meet
+  <code>ResetBodyReady</code> and <code>code</code> is those <code>let</code>s followed by the rest.</p><p>It holds for every direct context, generated function, signatures, call check, list of owned
+locals and code.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html"><code>CertiLean.Simulation.Concrete.Body.Covered.Check</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/ResetCalls.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/JoinsCheckDefs.html"><code>CertiLean.Simulation.Concrete.Body.Covered.JoinsCheckDefs</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/JoinsFacts.html"><code>CertiLean.Simulation.Concrete.Body.Covered.JoinsFacts</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ResetChainCheck.html"><code>CertiLean.Simulation.Concrete.Body.ResetChainCheck</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets">CompCert.V318.Concrete.Runtime.resetCallLets</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets_sound">CompCert.V318.Concrete.Runtime.resetCallLets_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep">CompCert.V318.Concrete.Runtime.resetCallStep</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep_sound">CompCert.V318.Concrete.Runtime.resetCallStep_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets">CompCert.V318.Concrete.Runtime.resetBodyLets</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets_sound">CompCert.V318.Concrete.Runtime.resetBodyLets_sound</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean#L58-L80">Source ↗</a></h2><div class="lean-doc"><p><code>resetCallLets call held code</code>: the call <code>let</code>s at the head of <code>code</code>, from the owned locals
+<code>held</code>, with the owned locals after them, the sum of their costs and the rest of <code>code</code>. A
+<code>let y := f ids</code> is taken when the call check <code>call</code> accepts it with the borrow flags <code>flags</code> and
+the cost <code>cost</code>, <code>y</code> is none of <code>held</code>, every local of <code>ids</code> is in <code>held</code>, and <code>held</code> holds one
+copy of each local of <code>ids</code> at an owned parameter (<code>consumeOwned</code> of
+<code>ownedArguments flags ids</code>); <code>y</code> is owned in front of the locals that remain. The first other code
+ends the list. The locals are compared by the UTF-8 bytes of their names.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)) :
+  List Lean.FVarId →
+    Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+      List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) ×
+        List Lean.FVarId × Nat × Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean#L82-L153">Source ↗</a></h2><div class="lean-doc"><p><code>resetCallLets</code> is sound: when the call check <code>call</code> is <code>CoveredCallsChecked</code>, the <code>let</code>s it
+returns meet <code>ResetCallsReady</code> from the owned locals it starts from to the owned locals it returns,
+at the cost it returns, and <code>code</code> is those <code>let</code>s followed by the rest it returns, for every
+direct context, generated function, signatures, call check, list of owned locals and code.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets_sound {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {caller : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Module/CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)}
+  {call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)}
+  (calls :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked</a> directContext caller
+      signatures call)
+  {held : List Lean.FVarId}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {lets : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {held&#x27; : List Lean.FVarId} {cost : Nat}
+  {rest : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets">CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets</a> call held code =
+      (lets, held&#x27;, cost, rest) →
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/ResetCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCallsReady">CertiLean.CompCert.V318.Concrete.Runtime.ResetCallsReady</a> certified program runtime
+        directContext caller signatures held lets held&#x27; cost ∧
+      code =
+        List.foldr (fun declaration code =&gt; Lean.Compiler.LCNF.Code.let declaration code)
+          rest lets</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean#L155-L172">Source ↗</a></h2><div class="lean-doc"><p><code>resetCallStep call held declaration next</code>: when the call check <code>call</code> accepts
+<code>let y := f ids</code> (<code>declaration</code>, before <code>next</code>) with the borrow flags <code>flags</code> and the cost <code>cost</code>,
+<code>y</code> is none of <code>held</code>, every local of <code>ids</code> is in <code>held</code>, and <code>held</code> holds one copy of each local
+of <code>ids</code> at an owned parameter, the owned locals that remain after the call (<code>consumeOwned</code> of
+<code>ownedArguments flags ids</code>) and <code>cost</code>; otherwise <code>none</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat))
+  (held : List Lean.FVarId)
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  Option (List Lean.FVarId × Nat)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean#L174-L220">Source ↗</a></h2><div class="lean-doc"><p>A call <code>let</code> that <code>resetCallStep</code> takes, when the call check <code>call</code> is
+<code>CoveredCallsChecked</code>, starts a <code>ResetBodyReady</code> chain from the owned locals <code>held</code> before every
+chain from the owned locals it returns with the result in front, at its cost plus the chain&#x27;s,
+for every direct context, generated function, signatures, call check, owned locals, <code>let</code> and
+chain.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep_sound {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {caller : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Module/CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)}
+  {call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)}
+  (calls :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked</a> directContext caller
+      signatures call)
+  {held kept : List Lean.FVarId}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {cost : Nat}
+  (stepped :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep">CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep</a> call held declaration next =
+      Option.some (kept, cost))
+  {lets : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {held&#x27; : List Lean.FVarId} {restCost : Nat}
+  (rest :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/ResetCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetBodyReady">CertiLean.CompCert.V318.Concrete.Runtime.ResetBodyReady</a> certified program runtime
+      directContext caller signatures (declaration.fvarId :: kept) lets held&#x27; restCost) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/ResetCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetBodyReady">CertiLean.CompCert.V318.Concrete.Runtime.ResetBodyReady</a> certified program runtime
+    directContext caller signatures held (declaration :: lets) held&#x27; (cost + restCost)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean#L222-L240">Source ↗</a></h2><div class="lean-doc"><p><code>resetBodyLets call held code</code>: the call <code>let</code>s and boxed scalar <code>let</code>s at the head of
+<code>code</code>, in any order, from the owned locals <code>held</code>, with the owned locals after them, the sum of
+the costs of the calls and the rest of <code>code</code>. A <code>let</code> that passes <code>boxedScalarLet</code> and binds none
+of the owned locals is taken first, costs nothing and puts its local in front of them; otherwise a
+call <code>let</code> is taken when <code>resetCallStep</code> accepts it. The first other code ends the list.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)) :
+  List Lean.FVarId →
+    Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+      List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) ×
+        List Lean.FVarId × Nat × Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean#L242-L303">Source ↗</a></h2><div class="lean-doc"><p><code>resetBodyLets</code> is sound: when the call check <code>call</code> is <code>CoveredCallsChecked</code>, the <code>let</code>s it
+returns meet <code>ResetBodyReady</code> from the owned locals it starts from to the owned locals it returns,
+at the cost it returns, and <code>code</code> is those <code>let</code>s followed by the rest it returns, for every
+direct context, generated function, signatures, call check, list of owned locals and code.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets_sound {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {caller : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Module/CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)}
+  {call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)}
+  (calls :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked</a> directContext caller
+      signatures call)
+  {held : List Lean.FVarId}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {lets : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {held&#x27; : List Lean.FVarId} {cost : Nat}
+  {rest : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets">CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets</a> call held code =
+      (lets, held&#x27;, cost, rest) →
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/ResetCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetBodyReady">CertiLean.CompCert.V318.Concrete.Runtime.ResetBodyReady</a> certified program runtime
+        directContext caller signatures held lets held&#x27; cost ∧
+      code =
+        List.foldr (fun declaration code =&gt; Lean.Compiler.LCNF.Code.let declaration code)
+          rest lets</code></pre></article><details class="api-generated"><summary>Generated declarations <code>10</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.eq_def
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat))
+  (x✝ : List Lean.FVarId)
+  (x✝¹ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets">CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets</a> call x✝ x✝¹ =
+    match x✝, x✝¹ with
+    | held, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      if
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet">CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet</a> declaration &amp;&amp;
+              !List.elem declaration.fvarId held) =
+            Bool.true then
+        have tail :=
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets">CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets</a> call
+            (declaration.fvarId :: held) next;
+        (declaration :: tail.fst, tail.snd.fst, tail.snd.snd.fst, tail.snd.snd.snd)
+      else
+        match
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep">CertiLean.CompCert.V318.Concrete.Runtime.resetCallStep</a> call held declaration
+            next with
+        | Option.some (kept, cost) =&gt;
+          have tail :=
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets">CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets</a> call
+              (declaration.fvarId :: kept) next;
+          (declaration :: tail.fst, tail.snd.fst, cost + tail.snd.snd.fst,
+            tail.snd.snd.snd)
+        | Option.none =&gt; ([], held, 0, Lean.Compiler.LCNF.Code.let declaration next)
+    | held, code =&gt; ([], held, 0, code)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.match_1.congr_eq_1.{u_1}
+  (motive : Option (List Lean.FVarId × Nat) → Sort u_1)
+  (x✝ : Option (List Lean.FVarId × Nat))
+  (h_1 : (kept : List Lean.FVarId) → (cost : Nat) → motive (Option.some (kept, cost)))
+  (h_2 : Unit → motive Option.none) (kept : List Lean.FVarId) (cost : Nat)
+  (heq_1 : x✝ = Option.some (kept, cost)) :
+  (match x✝ with
+    | Option.some (kept, cost) =&gt; h_1 kept cost
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 kept cost</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetBodyLets.match_1.congr_eq_2.{u_1}
+  (motive : Option (List Lean.FVarId × Nat) → Sort u_1)
+  (x✝ : Option (List Lean.FVarId × Nat))
+  (h_1 : (kept : List Lean.FVarId) → (cost : Nat) → motive (Option.some (kept, cost)))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some (kept, cost) =&gt; h_1 kept cost
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.eq_def
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat))
+  (x✝ : List Lean.FVarId)
+  (x✝¹ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets">CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets</a> call x✝ x✝¹ =
+    match x✝, x✝¹ with
+    | held, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      match call declaration next with
+      | Option.some (flags, ids, cost) =&gt;
+        if
+            (!List.elem declaration.fvarId held &amp;&amp; ids.all fun id =&gt; List.elem id held) =
+              Bool.true then
+          match
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a> (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a> flags ids)
+              held with
+          | Option.some kept =&gt;
+            have tail :=
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets">CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets</a> call
+                (declaration.fvarId :: kept) next;
+            (declaration :: tail.fst, tail.snd.fst, cost + tail.snd.snd.fst,
+              tail.snd.snd.snd)
+          | Option.none =&gt; ([], held, 0, Lean.Compiler.LCNF.Code.let declaration next)
+        else ([], held, 0, Lean.Compiler.LCNF.Code.let declaration next)
+      | Option.none =&gt; ([], held, 0, Lean.Compiler.LCNF.Code.let declaration next)
+    | held, code =&gt; ([], held, 0, code)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_1.congr_eq_1.{u_1}
+  (motive : Option (List Lean.FVarId) → Sort u_1) (x✝ : Option (List Lean.FVarId))
+  (h_1 : (kept : List Lean.FVarId) → motive (Option.some kept))
+  (h_2 : Unit → motive Option.none) (kept : List Lean.FVarId)
+  (heq_1 : x✝ = Option.some kept) :
+  (match x✝ with
+    | Option.some kept =&gt; h_1 kept
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 kept</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_1.congr_eq_2.{u_1}
+  (motive : Option (List Lean.FVarId) → Sort u_1) (x✝ : Option (List Lean.FVarId))
+  (h_1 : (kept : List Lean.FVarId) → motive (Option.some kept))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some kept =&gt; h_1 kept
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_3.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_3.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_3.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_3.congr_eq_1.{u_1}
+  (motive : Option (List Bool × List Lean.FVarId × Nat) → Sort u_1)
+  (x✝ : Option (List Bool × List Lean.FVarId × Nat))
+  (h_1 :
+    (flags : List Bool) →
+      (ids : List Lean.FVarId) → (cost : Nat) → motive (Option.some (flags, ids, cost)))
+  (h_2 : Unit → motive Option.none) (flags : List Bool) (ids : List Lean.FVarId)
+  (cost : Nat) (heq_1 : x✝ = Option.some (flags, ids, cost)) :
+  (match x✝ with
+    | Option.some (flags, ids, cost) =&gt; h_1 flags ids cost
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 flags ids cost</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_3.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_3.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_3.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_3.congr_eq_2.{u_1}
+  (motive : Option (List Bool × List Lean.FVarId × Nat) → Sort u_1)
+  (x✝ : Option (List Bool × List Lean.FVarId × Nat))
+  (h_1 :
+    (flags : List Bool) →
+      (ids : List Lean.FVarId) → (cost : Nat) → motive (Option.some (flags, ids, cost)))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some (flags, ids, cost) =&gt; h_1 flags ids cost
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_5.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_5.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_5.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_5.congr_eq_1.{u_1}
+  (motive :
+    List Lean.FVarId →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : List Lean.FVarId) (x✝¹ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (held : List Lean.FVarId) →
+      (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+        (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive held (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_2 :
+    (held : List Lean.FVarId) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive held code)
+  (held : List Lean.FVarId)
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = held)
+  (heq_2 : x✝¹ = Lean.Compiler.LCNF.Code.let declaration next) :
+  (match x✝, x✝¹ with
+    | held, Lean.Compiler.LCNF.Code.let declaration next =&gt; h_1 held declaration next
+    | held, code =&gt; h_2 held code) ≍
+    h_1 held declaration next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_5.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_5.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_5.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ResetCallsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.resetCallLets.match_5.congr_eq_2.{u_1}
+  (motive :
+    List Lean.FVarId →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : List Lean.FVarId) (x✝¹ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (held : List Lean.FVarId) →
+      (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+        (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive held (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_2 :
+    (held : List Lean.FVarId) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive held code)
+  (held : List Lean.FVarId)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = held)
+  (heq_2 : x✝¹ = code) :
+  (∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+      code = Lean.Compiler.LCNF.Code.let declaration next → False) →
+    (match x✝, x✝¹ with
+      | held, Lean.Compiler.LCNF.Code.let declaration next =&gt; h_1 held declaration next
+      | held, code =&gt; h_2 held code) ≍
+      h_2 held code</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Rows.Nat.ArithCounted · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Rows.Nat.ArithCounted · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Rows.Nat.ArithCounted</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Rows.Nat.ArithCounted</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The call runs of the Nat arithmetic of <code>lean.h</code> under the counts of the heap</h3><p><code>NatArithRun.clightCallRunAt</code> relates a call of an operation of <code>Contract.NatArith</code> to its source
+step under every invariant that the call keeps and that grows with the fresh MPZ object of a large
+result. This module gives the instance at the invariant of the counted route,
+<code>WithCounts headroom (MpzTied ghost entry)</code> at every ghost of the route (<code>MpzGhost.Route</code>): the
+counts of every heap object (<code>CountsReady headroom</code>) beside the memory-reading tie of the contract
+route.</p><p>* <code>withCounts_keeps</code>, <code>withCounts_growsObject</code>, <code>withCounts_grows</code> and
+  <code>clightCallRunAt_withCounts</code>: the step keeps the counts of the earlier objects
+  (<code>CountsReady.preserveTarget</code>), and the fresh MPZ object of a result from <code>2 ^ 63</code> on (of every
+  object with the references of a fresh MPZ object, <code>withCounts_growsObject</code>) has, at its block,
+  the count 1 in a writable <code>m_rc</code> field (<code>Contract.Allocates</code>), which encodes its single-threaded
+  count (<code>CountsReady.allocateAt</code>). The tie is that of <code>clightCallRunAt_mpzTied</code>.
+* <code>clightCallRunAt_withCountsAnd</code>: the same beside every further tie that a step keeping the
+  source state and every existing block keeps and that survives the allocation of an MPZ object.
+* <code>countsReady_retained</code> and <code>natMod_withCountsCallRunAt</code>: at <code>headroom = 0</code>, the retained result
+  of <code>Nat.mod</code> (its first argument itself, after one more reference) keeps the counts
+  (<code>CountsReady.increment_zero</code> at the <code>lean_inc</code> of <code>Contract.Retains</code>), and a source step of
+  <code>Nat.mod</code> has a <code>ClightCallRunAt</code> of every function that returns the remainder on the built
+  pairs and retains its first argument on the others (<code>NatRemainder.natMod_clightCallRunAt</code>).
+* <code>NatArithKeeps tie</code>: the laws of a further tie at the calls of the Nat arithmetic: it survives
+  a step that keeps the source state and every existing block, the allocation of an MPZ object,
+  and the retained result of <code>Nat.mod</code> (the source increment by 1 of its first argument with the
+  count write of the call); <code>NatArithKeeps.trivial</code> at the trivial tie.
+  <code>natMod_withCountsCallRunAtAnd</code>: the run of <code>Nat.mod</code> beside every tie with these laws.
+* <code>callsRefineAt_selected_withCountsAnd</code>: the calls of a selection of kinds refine under that
+  invariant at <code>headroom = 0</code> beside every tie with the laws <code>NatArithKeepsNext</code>
+  (<code>callsRefineAt_prim_of</code> at <code>clightCallRunAt_withCountsAnd</code>, and
+  <code>NatRemainder.callsRefineAt_natMod</code> at <code>natMod_withCountsCallRunAtAnd</code> for <code>.mod</code>);
+  <code>callsRefineAt_selected_withCounts</code> at the trivial tie.
+* <code>CountedNatArithCallRefines</code>: a body with count steps and calls of the Nat arithmetic of
+  <code>lean.h</code> refines under the counts and the tie (the claim; the theorem that states it from
+  <code>CalleeEntryReady.countedCallRunAt_withInt</code> at the Clight1 functions of the selected kinds is
+  <code>Closing.Input.CalleeEntryReady.countedNatArithCallRefines_withInt</code>, in the module of the counted
+  contract routes with <code>Int.ofNat</code>).</p><p>It holds for every program, every operation with a source step and every function that returns
+the number of the operation, and for every function of <code>Nat.mod</code> with the two runs.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Counted/Closing.html"><code>CertiLean.Contract.Counted.Closing</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithClosing.html"><code>CertiLean.Contract.Rows.Nat.ArithClosing</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/Remainder.html"><code>CertiLean.Contract.Rows.Nat.Remainder</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>13</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Rows/Inline/Compare.html"><code>CertiLean.Contract.Rows.Inline.Compare</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Inline/NatArith.html"><code>CertiLean.Contract.Rows.Inline.NatArith</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithCounted.html"><code>CertiLean.Contract.Rows.Int.ArithCounted</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Int/OfNatCounted.html"><code>CertiLean.Contract.Rows.Int.OfNatCounted</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/AbsRoute.html"><code>CertiLean.Contract.Rows.Nat.AbsRoute</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithClosure.html"><code>CertiLean.Contract.Rows.Nat.ArithClosure</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCountedModule.html"><code>CertiLean.Contract.Rows.Nat.ArithCountedModule</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/CallDropsModule.html"><code>CertiLean.Contract.Rows.Nat.CallDropsModule</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/Headers.html"><code>CertiLean.Contract.Rows.Nat.Headers</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html"><code>CertiLean.EndToEnd.Certify.ReadTie</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Rows/NatArithJoin.html"><code>CertiLean.EndToEnd.Rows.NatArithJoin</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/Numbers/Word.html"><code>CertiLean.Tactic.Certify.Route.Numbers.Word</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Rows/Contract.html"><code>CertiLean.Tactic.Rows.Contract</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.withCounts_keeps">Tactic.Header.NatArithRun.withCounts_keeps</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.withCounts_growsObject">Tactic.Header.NatArithRun.withCounts_growsObject</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.withCounts_grows">Tactic.Header.NatArithRun.withCounts_grows</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.clightCallRunAt_withCountsAnd">Tactic.Header.NatArithRun.clightCallRunAt_withCountsAnd</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.clightCallRunAt_withCounts">Tactic.Header.NatArithRun.clightCallRunAt_withCounts</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.countsReady_retained">Tactic.Header.NatArithRun.countsReady_retained</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps">Tactic.Header.NatArithRun.NatArithKeeps</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.mk">Tactic.Header.NatArithRun.NatArithKeeps.mk</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.keeps">Tactic.Header.NatArithRun.NatArithKeeps.keeps</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.grows">Tactic.Header.NatArithRun.NatArithKeeps.grows</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.retained">Tactic.Header.NatArithRun.NatArithKeeps.retained</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.trivial">Tactic.Header.NatArithRun.NatArithKeeps.trivial</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext">Tactic.Header.NatArithRun.NatArithKeepsNext</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.mk">Tactic.Header.NatArithRun.NatArithKeepsNext.mk</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.keeps">Tactic.Header.NatArithRun.NatArithKeepsNext.keeps</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.grows">Tactic.Header.NatArithRun.NatArithKeepsNext.grows</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.retained">Tactic.Header.NatArithRun.NatArithKeepsNext.retained</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.next">Tactic.Header.NatArithRun.NatArithKeeps.next</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.natMod_withCountsCallRunAtAnd">Tactic.Header.NatArithRun.natMod_withCountsCallRunAtAnd</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.natMod_withCountsCallRunAt">Tactic.Header.NatArithRun.natMod_withCountsCallRunAt</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_withCountsAnd">Tactic.Header.NatArithRun.callsRefineAt_selected_withCountsAnd</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_withCounts">Tactic.Header.NatArithRun.callsRefineAt_selected_withCounts</a></li><li><a href="#d-CertiLean.EndToEnd.CountedNatArithCallRefines">EndToEnd.CountedNatArithCallRefines</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Header.NatArithRun.withCounts_keeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.withCounts_keeps"><code>CertiLean.Tactic.Header.NatArithRun.withCounts_keeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L70-L87">Source ↗</a></h2><div class="lean-doc"><p>The premise <code>keeps</code> of <code>clightCallRunAt</code> at
+<code>WithCounts headroom (MpzTied ghost entry)</code>: a step that keeps the
+source state and every existing block keeps the counts (<code>CountsReady.preserveTarget</code>) and the tie
+(<code>MpzTied.of_preservesExistingBlocks</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.withCounts_keeps
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry] {headroom : Nat}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+  ⦃allocation laterAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+  ⦃memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation state memory)
+  (both :
+    <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> headroom
+      (<a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry) allocation state
+      memory)
+  (extension : allocation.Extends laterAllocation)
+  (preserved : memory.PreservesExistingBlocks laterMemory) :
+  <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> headroom
+    (<a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry) laterAllocation state
+    laterMemory</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.withCounts_growsObject" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.withCounts_growsObject"><code>CertiLean.Tactic.Header.NatArithRun.withCounts_growsObject</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L89-L126">Source ↗</a></h2><div class="lean-doc"><p>The step that allocates an MPZ object keeps
+<code>WithCounts headroom (MpzTied ghost entry)</code>, for every <code>headroom</code>
+with room above the count 1 (<code>room</code>) and every object that holds an integer <code>value</code> (<code>holding</code>)
+with the references of a fresh MPZ object (<code>references</code>): at a world that extends the world by
+one source address mapped to a block that the ghost reads as <code>value</code>, whose <code>m_rc</code> field is a
+writable 32-bit location holding the count 1, the fresh object has its count
+(<code>CountsReady.allocateAt</code>), and the ghost reads it (<code>mpzTied_grows</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.withCounts_growsObject
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry] {headroom : Nat} (room : 1 + headroom &lt; 2 ^ 31)
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {value : Int}
+  (holding : object.payload = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value)
+  (references :
+    object.header.references =
+      (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.HeapObject.initialMPZ">CertiLean.Runtime.HeapObject.initialMPZ</a> 0).header.references)
+  {state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (allocates : finalState = (state.allocate object).fst)
+  ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+  ⦃allocation laterAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+  ⦃memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation state memory)
+  (both :
+    <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> headroom
+      (<a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry) allocation state
+      memory)
+  (extension : allocation.Extends laterAllocation)
+  (laterNext : laterAllocation.sourceNext = allocation.sourceNext + 1)
+  (preserved : memory.PreservesExistingBlocks laterMemory)
+  (reading :
+    ghost.mpzOf laterMemory (laterAllocation.embedding.toBlock allocation.sourceNext) =
+      Option.some value)
+  (count :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> laterMemory
+      (laterAllocation.embedding.toBlock allocation.sourceNext)
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> 1)
+  (writable :
+    laterMemory.validAccess <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a>
+        (laterAllocation.embedding.toBlock allocation.sourceNext) 0
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+      Bool.true) :
+  <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> headroom
+    (<a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry) laterAllocation
+    finalState laterMemory</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.withCounts_grows" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.withCounts_grows"><code>CertiLean.Tactic.Header.NatArithRun.withCounts_grows</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L128-L154">Source ↗</a></h2><div class="lean-doc"><p>The premise <code>grows</code> of <code>clightCallRunAt</code> at
+<code>WithCounts headroom (MpzTied ghost entry)</code>, for every <code>headroom</code>
+with room above the count 1 (<code>room</code>): <code>withCounts_growsObject</code> at the fresh MPZ object of a
+number.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.withCounts_grows
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry] {headroom : Nat} (room : 1 + headroom &lt; 2 ^ 31)
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {n : Nat}
+  (allocates :
+    finalState = (state.allocate (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.HeapObject.initialMPZ">CertiLean.Runtime.HeapObject.initialMPZ</a> n)).fst)
+  ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+  ⦃allocation laterAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+  ⦃memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation state memory)
+  (both :
+    <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> headroom
+      (<a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry) allocation state
+      memory)
+  (extension : allocation.Extends laterAllocation)
+  (laterNext : laterAllocation.sourceNext = allocation.sourceNext + 1)
+  (preserved : memory.PreservesExistingBlocks laterMemory)
+  (reading :
+    ghost.mpzOf laterMemory (laterAllocation.embedding.toBlock allocation.sourceNext) =
+      Option.some ↑n)
+  (count :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> laterMemory
+      (laterAllocation.embedding.toBlock allocation.sourceNext)
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> 1)
+  (writable :
+    laterMemory.validAccess <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a>
+        (laterAllocation.embedding.toBlock allocation.sourceNext) 0
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+      Bool.true) :
+  <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> headroom
+    (<a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry) laterAllocation
+    finalState laterMemory</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.clightCallRunAt_withCountsAnd" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.clightCallRunAt_withCountsAnd"><code>CertiLean.Tactic.Header.NatArithRun.clightCallRunAt_withCountsAnd</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L156-L203">Source ↗</a></h2><div class="lean-doc"><p>**A call of the Nat arithmetic keeps every tie that its run keeps.** For every operation <code>op</code> with
+a source step and every function that returns <code>op.apply a b</code> on every pair of numbers that the
+ghost of the route reads (<code>returns</code>), a source step of <code>op</code> has a <code>ClightCallRunAt</code> of the
+function at the invariant <code>WithCounts headroom (MpzTied ghost entry ∧ tie)</code>, for every <code>headroom</code>
+with room above the count 1 of a fresh object (<code>room</code>) and every tie <code>tie</code> of the world, the
+source state and the memory that a step keeping the source state and every existing block keeps
+(<code>KeepsPreserveTarget</code>) and that survives the allocation of the MPZ object of every number at a
+world that extends the world, in every memory that keeps the existing blocks (<code>grows</code>): the
+counts by <code>withCounts_keeps</code> and <code>withCounts_grows</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.clightCallRunAt_withCountsAnd
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {op : <a href="../../../../../api/CertiLean/Contract/Nat/Arith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith</a>} (stepped : op.Stepped)
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry]
+  (returns :
+    <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.ReturnsApply">CertiLean.Tactic.Header.NatArithRun.ReturnsApply</a> program runtime ghost op function)
+  {headroom : Nat} (room : 1 + headroom &lt; 2 ^ 31)
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (keeps : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a> tie)
+  (grows :
+    ∀ (n : Nat) ⦃ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>⦄
+      ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      tie allocation state memory →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+            allocation state memory →
+          memory.PreservesExistingBlocks later →
+            allocation.Extends laterAllocation →
+              tie laterAllocation
+                (state.allocate (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.HeapObject.initialMPZ">CertiLean.Runtime.HeapObject.initialMPZ</a> n)).fst later)
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {resultTyped : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {va vb result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (step : <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> op.source [va, vb] state finalState result)
+  (typed : resultTyped result) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+    (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> headroom
+      fun allocation state memory =&gt;
+      <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry allocation state
+          memory ∧
+        tie allocation state memory)
+    program runtime projectionIds function resultTyped [va, vb] state finalState result</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.clightCallRunAt_withCounts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.clightCallRunAt_withCounts"><code>CertiLean.Tactic.Header.NatArithRun.clightCallRunAt_withCounts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L205-L228">Source ↗</a></h2><div class="lean-doc"><p>**A call of the Nat arithmetic refines its source step under the counts of the heap.** For every
+operation <code>op</code> with a source step and every function that returns <code>op.apply a b</code> on every pair of
+numbers that the ghost of the route reads (<code>returns</code>), a source step of <code>op</code> has a
+<code>ClightCallRunAt</code> of the function at the invariant
+<code>WithCounts headroom (MpzTied ghost entry)</code>, for every <code>headroom</code>
+with room above the count 1 of a fresh object (<code>room</code>, which holds at <code>headroom = 0</code>):
+<code>clightCallRunAt_withCountsAnd</code> at the tie that always holds.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.clightCallRunAt_withCounts
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {op : <a href="../../../../../api/CertiLean/Contract/Nat/Arith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith</a>} (stepped : op.Stepped)
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry]
+  (returns :
+    <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.ReturnsApply">CertiLean.Tactic.Header.NatArithRun.ReturnsApply</a> program runtime ghost op function)
+  {headroom : Nat} (room : 1 + headroom &lt; 2 ^ 31)
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {resultTyped : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {va vb result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (step : <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> op.source [va, vb] state finalState result)
+  (typed : resultTyped result) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+    (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> headroom
+      (<a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry))
+    program runtime projectionIds function resultTyped [va, vb] state finalState result</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.countsReady_retained" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.countsReady_retained"><code>CertiLean.Tactic.Header.NatArithRun.countsReady_retained</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L230-L281">Source ↗</a></h2><div class="lean-doc"><p>The counts after the retained result of <code>Nat.mod</code>: from <code>CountsReady 0</code> at a world related
+to <code>memory</code>, the source increment of <code>.heap address</code> by one and the memories of a retained call
+(a memory that preserves the blocks of <code>memory</code>, the <code>lean_inc</code> of the block of <code>address</code> there
+in <code>Contract.Retains</code>, and a memory that agrees with the call memory on every block valid in
+<code>memory</code>), <code>CountsReady 0</code> holds at every later world with the same image of every address:
+<code>CountsReady.increment_zero</code> at the world of the preserved memory
+(<code>AllocationStateRelation.preserveTarget</code>), and the count words and fields read there.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.countsReady_retained
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  (increment :
+    <a href="../../../../../api/CertiLean/Runtime/RefCount.html#d-CertiLean.Runtime.Increment">CertiLean.Runtime.Increment</a> (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) 1 Bool.true
+      Bool.false state finalState)
+  ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+  ⦃allocation laterAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+  ⦃memory bodyMemory callMemory laterMemory :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation state memory)
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> 0 allocation state memory)
+  (same :
+    ∀ (a&#x27; : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>),
+      a&#x27; &lt; allocation.sourceNext →
+        laterAllocation.embedding.toBlock a&#x27; = allocation.embedding.toBlock a&#x27;)
+  (body : memory.PreservesExistingBlocks bodyMemory)
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (retained :
+    <a href="../../../../../api/CertiLean/Simulation/Contract/Extent.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Retains">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Retains</a> ghost bodyMemory
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a>
+        (allocation.embedding.toBlock address)
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a>
+        (allocation.embedding.toBlock address)
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+      callMemory)
+  (agrees :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      memory.validBlock block → callMemory.AgreesAt laterMemory block) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> 0 laterAllocation finalState
+    laterMemory</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L283-L311">Source ↗</a></h2><div class="lean-doc"><p>**The laws of a tie beside the counted Nat arithmetic.** A tie <code>tie</code> of the world, the source
+state and the memory survives the three steps of a call of the Nat arithmetic of <code>lean.h</code>: a step
+that keeps the source state and every existing block (<code>keeps</code>), the allocation of the MPZ object
+of every number at a world that extends the world, in every memory that keeps the existing blocks
+(<code>grows</code>), and the retained result of <code>Nat.mod</code> (<code>retained</code>): the source increment of `.heap
+address<code> by one beside a memory that keeps the existing blocks, the </code>lean_inc` of the block of
+<code>address</code> there (<code>RefCountRuntimeLayer.IncrementMemory</code>), and a later memory that agrees with the
+call memory at every block valid before the call, at every world that extends the world.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps
+  (tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop) :
+  Prop</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.mk"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L291">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.mk
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (keeps : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a> tie)
+  (grows :
+    ∀ (n : Nat) ⦃ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>⦄
+      ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      tie allocation state memory →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+            allocation state memory →
+          memory.PreservesExistingBlocks later →
+            allocation.Extends laterAllocation →
+              tie laterAllocation
+                (state.allocate (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.HeapObject.initialMPZ">CertiLean.Runtime.HeapObject.initialMPZ</a> n)).fst later)
+  (retained :
+    ∀ ⦃ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>⦄
+      ⦃address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>⦄
+      ⦃state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory bodyMemory callMemory laterMemory :
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="../../../../../api/CertiLean/Runtime/RefCount.html#d-CertiLean.Runtime.Increment">CertiLean.Runtime.Increment</a> (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) 1 Bool.true
+          Bool.false state finalState →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+            allocation state memory →
+          tie allocation state memory →
+            allocation.Extends laterAllocation →
+              memory.PreservesExistingBlocks bodyMemory →
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory</a>
+                    bodyMemory (allocation.embedding.toBlock address) 1 callMemory →
+                  (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                      memory.validBlock block → callMemory.AgreesAt laterMemory block) →
+                    tie laterAllocation finalState laterMemory) :
+  <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps">CertiLean.Tactic.Header.NatArithRun.NatArithKeeps</a> tie</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.keeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.keeps"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.keeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L293">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.keeps
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps">CertiLean.Tactic.Header.NatArithRun.NatArithKeeps</a> tie) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a> tie</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.grows" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.grows"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.grows</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L294">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.grows
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps">CertiLean.Tactic.Header.NatArithRun.NatArithKeeps</a> tie) (n : Nat)
+  ⦃ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>⦄
+  ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+  ⦃allocation laterAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+  ⦃state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+  ⦃memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄ :
+  tie allocation state memory →
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+        allocation state memory →
+      memory.PreservesExistingBlocks later →
+        allocation.Extends laterAllocation →
+          tie laterAllocation
+            (state.allocate (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.HeapObject.initialMPZ">CertiLean.Runtime.HeapObject.initialMPZ</a> n)).fst later</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.retained" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.retained"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.retained</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L300">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.retained
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps">CertiLean.Tactic.Header.NatArithRun.NatArithKeeps</a> tie)
+  ⦃ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>⦄
+  ⦃address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>⦄
+  ⦃state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+  ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+  ⦃allocation laterAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+  ⦃memory bodyMemory callMemory laterMemory :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄ :
+  <a href="../../../../../api/CertiLean/Runtime/RefCount.html#d-CertiLean.Runtime.Increment">CertiLean.Runtime.Increment</a> (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) 1 Bool.true
+      Bool.false state finalState →
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+        allocation state memory →
+      tie allocation state memory →
+        allocation.Extends laterAllocation →
+          memory.PreservesExistingBlocks bodyMemory →
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory</a>
+                bodyMemory (allocation.embedding.toBlock address) 1 callMemory →
+              (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                  memory.validBlock block → callMemory.AgreesAt laterMemory block) →
+                tie laterAllocation finalState laterMemory</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.trivial" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.trivial"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.trivial</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L313-L316">Source ↗</a></h2><div class="lean-doc"><p>The tie that always holds has the laws of the counted Nat arithmetic.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.trivial :
+  <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps">CertiLean.Tactic.Header.NatArithRun.NatArithKeeps</a> fun x x_1 x_2 =&gt; True</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L318-L342">Source ↗</a></h2><div class="lean-doc"><p>The laws <code>NatArithKeeps</code> with one more premise of <code>retained</code>: the later memory has the
+frontier of the call memory. They are weaker (<code>NatArithKeeps.next</code>) and enough for the calls of the
+Nat arithmetic; a tie that reads the frontier, as that of the closures, has these.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext
+  (tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop) :
+  Prop</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.mk"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L321">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.mk
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (keeps : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a> tie)
+  (grows :
+    ∀ (n : Nat) ⦃ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>⦄
+      ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      tie allocation state memory →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+            allocation state memory →
+          memory.PreservesExistingBlocks later →
+            allocation.Extends laterAllocation →
+              tie laterAllocation
+                (state.allocate (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.HeapObject.initialMPZ">CertiLean.Runtime.HeapObject.initialMPZ</a> n)).fst later)
+  (retained :
+    ∀ ⦃ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>⦄
+      ⦃address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>⦄
+      ⦃state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory bodyMemory callMemory laterMemory :
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="../../../../../api/CertiLean/Runtime/RefCount.html#d-CertiLean.Runtime.Increment">CertiLean.Runtime.Increment</a> (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) 1 Bool.true
+          Bool.false state finalState →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+            allocation state memory →
+          tie allocation state memory →
+            allocation.Extends laterAllocation →
+              memory.PreservesExistingBlocks bodyMemory →
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory</a>
+                    bodyMemory (allocation.embedding.toBlock address) 1 callMemory →
+                  (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                      memory.validBlock block → callMemory.AgreesAt laterMemory block) →
+                    laterMemory.nextBlock = callMemory.nextBlock →
+                      tie laterAllocation finalState laterMemory) :
+  <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext">CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext</a> tie</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.keeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.keeps"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.keeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L323">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.keeps
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext">CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext</a> tie) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a> tie</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.grows" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.grows"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.grows</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L324">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.grows
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext">CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext</a> tie) (n : Nat)
+  ⦃ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>⦄
+  ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+  ⦃allocation laterAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+  ⦃state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+  ⦃memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄ :
+  tie allocation state memory →
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+        allocation state memory →
+      memory.PreservesExistingBlocks later →
+        allocation.Extends laterAllocation →
+          tie laterAllocation
+            (state.allocate (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.HeapObject.initialMPZ">CertiLean.Runtime.HeapObject.initialMPZ</a> n)).fst later</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.retained" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.retained"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.retained</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L330">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.retained
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext">CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext</a> tie)
+  ⦃ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>⦄
+  ⦃address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>⦄
+  ⦃state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+  ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+  ⦃allocation laterAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+  ⦃memory bodyMemory callMemory laterMemory :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄ :
+  <a href="../../../../../api/CertiLean/Runtime/RefCount.html#d-CertiLean.Runtime.Increment">CertiLean.Runtime.Increment</a> (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) 1 Bool.true
+      Bool.false state finalState →
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+        allocation state memory →
+      tie allocation state memory →
+        allocation.Extends laterAllocation →
+          memory.PreservesExistingBlocks bodyMemory →
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory</a>
+                bodyMemory (allocation.embedding.toBlock address) 1 callMemory →
+              (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                  memory.validBlock block → callMemory.AgreesAt laterMemory block) →
+                laterMemory.nextBlock = callMemory.nextBlock →
+                  tie laterAllocation finalState laterMemory</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.next" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.next"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.next</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L344-L349">Source ↗</a></h2><div class="lean-doc"><p>A tie with the laws <code>NatArithKeeps</code> has the laws <code>NatArithKeepsNext</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.NatArithKeeps.next
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (laws : <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps">CertiLean.Tactic.Header.NatArithRun.NatArithKeeps</a> tie) :
+  <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext">CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext</a> tie</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.natMod_withCountsCallRunAtAnd" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.natMod_withCountsCallRunAtAnd"><code>CertiLean.Tactic.Header.NatArithRun.natMod_withCountsCallRunAtAnd</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L351-L413">Source ↗</a></h2><div class="lean-doc"><p>**A call of <code>Nat.mod</code> keeps every tie with the laws of the counted Nat arithmetic.** For every
+function that returns the remainder on every built pair that the ghost of the route reads
+(<code>returns</code>) and its first argument itself by the tagged zero (<code>retains</code>), and every tie <code>tie</code> with
+the laws <code>NatArithKeepsNext</code>, a source step of <code>Nat.mod</code> has a <code>ClightCallRunAt</code> of the function at
+the invariant <code>WithCounts 0 (MpzTied ghost entry ∧ tie)</code>: the built result as in
+<code>clightCallRunAt_withCountsAnd</code>, the retained one by <code>NatRemainder.MpzCounted.retainedReads</code>,
+<code>NatRemainder.MpzCounted.retainedKeeps</code> (the tie of the ghost), <code>countsReady_retained</code> (the
+counts) and <code>NatArithKeeps.retained</code> (the tie <code>tie</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.natMod_withCountsCallRunAtAnd
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry]
+  (returns :
+    ∀ ⦃x y : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>⦄ ⦃a b : Nat⦄
+      (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.mod.effect x y =
+          <a href="../../../../../api/CertiLean/Simulation/Contract/Extent.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Effect.built">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Effect.built</a> →
+        (∀ (later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+            memory.PreservesExistingBlocks later →
+              CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.Admits
+                  ghost later ∧
+                ghost.natOf later x = Option.some a ∧
+                  ghost.natOf later y = Option.some b) →
+          <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithBig.html#d-CertiLean.Tactic.Header.NatArithBig.CallReturnsNat">CertiLean.Tactic.Header.NatArithBig.CallReturnsNat</a> program runtime ghost
+            function [x, y] memory
+            (CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.mod.apply a b))
+  (retains :
+    <a href="../../../../../api/CertiLean/Contract/Rows/Nat/Remainder.html#d-CertiLean.Tactic.Header.NatRemainder.RetainsApply">CertiLean.Tactic.Header.NatRemainder.RetainsApply</a> program runtime ghost function)
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (laws : <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext">CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext</a> tie)
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {resultTyped : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {va vb result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (step : <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> `Nat.mod [va, vb] state finalState result)
+  (typed : resultTyped result) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+    (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 fun allocation state memory =&gt;
+      <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry allocation state
+          memory ∧
+        tie allocation state memory)
+    program runtime projectionIds function resultTyped [va, vb] state finalState result</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.natMod_withCountsCallRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.natMod_withCountsCallRunAt"><code>CertiLean.Tactic.Header.NatArithRun.natMod_withCountsCallRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L415-L445">Source ↗</a></h2><div class="lean-doc"><p>**A call of <code>Nat.mod</code> refines its source step under the counts of the heap.** For every function
+that returns the remainder on every built pair that the ghost of the route reads (<code>returns</code>) and
+its first argument itself by the tagged zero (<code>retains</code>), a source step of <code>Nat.mod</code> has a
+<code>ClightCallRunAt</code> of the function at the invariant
+<code>WithCounts 0 (MpzTied ghost entry)</code>: <code>natMod_withCountsCallRunAtAnd</code> at the tie that always
+holds (<code>NatArithKeeps.trivial.next</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.natMod_withCountsCallRunAt
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry]
+  (returns :
+    ∀ ⦃x y : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>⦄ ⦃a b : Nat⦄
+      (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.mod.effect x y =
+          <a href="../../../../../api/CertiLean/Simulation/Contract/Extent.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Effect.built">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Effect.built</a> →
+        (∀ (later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+            memory.PreservesExistingBlocks later →
+              CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.Admits
+                  ghost later ∧
+                ghost.natOf later x = Option.some a ∧
+                  ghost.natOf later y = Option.some b) →
+          <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithBig.html#d-CertiLean.Tactic.Header.NatArithBig.CallReturnsNat">CertiLean.Tactic.Header.NatArithBig.CallReturnsNat</a> program runtime ghost
+            function [x, y] memory
+            (CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.mod.apply a b))
+  (retains :
+    <a href="../../../../../api/CertiLean/Contract/Rows/Nat/Remainder.html#d-CertiLean.Tactic.Header.NatRemainder.RetainsApply">CertiLean.Tactic.Header.NatRemainder.RetainsApply</a> program runtime ghost function)
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {resultTyped : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {va vb result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (step : <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> `Nat.mod [va, vb] state finalState result)
+  (typed : resultTyped result) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+    (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+      (<a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry))
+    program runtime projectionIds function resultTyped [va, vb] state finalState result</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_withCountsAnd" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_withCountsAnd"><code>CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_withCountsAnd</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L447-L486">Source ↗</a></h2><div class="lean-doc"><p>**The calls of a selection keep every tie with the laws of the counted Nat arithmetic.** For every
+list <code>selected</code> of kinds, <code>.mod</code> included, and every tie <code>tie</code> with the laws <code>NatArithKeepsNext</code>,
+<code>callsRefineAt_selected</code> at the invariant <code>WithCounts 0 (MpzTied ghost entry ∧ tie)</code>: each kind
+other than <code>.mod</code> is <code>callsRefineAt_prim_of</code> at <code>clightCallRunAt_withCountsAnd</code>, and <code>.mod</code> is
+<code>NatRemainder.callsRefineAt_natMod</code> at <code>natMod_withCountsCallRunAtAnd</code> with <code>Slice.modReturns</code>
+and <code>Slice.retainsApply</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_withCountsAnd
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry]
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (isScalar :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (layer : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  (contracts :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries runtime
+      ghost)
+  {tie :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (laws : <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext">CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext</a> tie)
+  {selected : List <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>} :
+  (∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+      kind ∈ selected → <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.Slice">CertiLean.Tactic.Header.NatArithRun.Slice</a> program kind) →
+    (∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+        d ∈ P →
+          ∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+            kind ∈ selected →
+              <a href="../../../../../api/CertiLean/Source/Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> d.name ≠
+                (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.kindOp">CertiLean.Tactic.Header.NatArithRun.kindOp</a> kind).source) →
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+        (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+          fun allocation state memory =&gt;
+          <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry allocation state
+              memory ∧
+            tie allocation state memory)
+        program runtime projectionIds P
+        (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRoute.html#d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions">CertiLean.Tactic.Header.NatArithRun.selectedFunctions</a> selected)
+        <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prim">CertiLean.Source.Model.prim</a></code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_withCounts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_withCounts"><code>CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_withCounts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L488-L510">Source ↗</a></h2><div class="lean-doc"><p>**The calls of a selection refine under the counts of the heap.** For every list <code>selected</code> of
+kinds, <code>.mod</code> included, <code>callsRefineAt_selected</code> at the invariant
+<code>WithCounts 0 (MpzTied ghost entry)</code>: <code>callsRefineAt_selected_withCountsAnd</code> at the tie that
+always holds (<code>NatArithKeeps.trivial.next</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_withCounts
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry]
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (isScalar :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (layer : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  (contracts :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries runtime
+      ghost)
+  {selected : List <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>} :
+  (∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+      kind ∈ selected → <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.Slice">CertiLean.Tactic.Header.NatArithRun.Slice</a> program kind) →
+    (∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+        d ∈ P →
+          ∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+            kind ∈ selected →
+              <a href="../../../../../api/CertiLean/Source/Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> d.name ≠
+                (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.kindOp">CertiLean.Tactic.Header.NatArithRun.kindOp</a> kind).source) →
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+        (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+          (<a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry))
+        program runtime projectionIds P
+        (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRoute.html#d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions">CertiLean.Tactic.Header.NatArithRun.selectedFunctions</a> selected)
+        <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prim">CertiLean.Source.Model.prim</a></code></pre></article><article id="d-CertiLean.EndToEnd.CountedNatArithCallRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedNatArithCallRefines"><code>CertiLean.EndToEnd.CountedNatArithCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithCounted.lean#L525-L549">Source ↗</a></h2><div class="lean-doc"><p><code>NatArithCallRefines</code> under the counts: the Clight function <code>function</code> of the checked program
+<code>program</code> refines the impure LCNF body <code>code</code> of the declaration <code>declaration</code> with its calls
+closed under the contracts and the Nat arithmetic of <code>lean.h</code> at the runtime
+<code>natArithRuntime program entry entryHeap</code> of every entry world <code>entry</code> and entry heap <code>entryHeap</code>:
+every terminating run of <code>code</code> entered with arguments of the parameter types, bound in the frame
+<code>Source.Model.enter state</code>, to <code>result</code> in <code>bodyState</code> is a
+<code>ClightCallRunAt (WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry))</code> of <code>function</code>
+from <code>state</code> to <code>Source.Model.leave state bodyState</code> with <code>result</code> of the generated type of the
+result type of <code>declaration</code>. At the caller&#x27;s own world and heap the premise is the counts
+(<code>MpzGhost.withCounts_withWord</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedNatArithCallRefines
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

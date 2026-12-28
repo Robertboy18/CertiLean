@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Program.Ground.NameSource · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Program.Ground.NameSource · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Program">CertiLean.Program</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Program.Ground.NameSource</code></h1>
+<div class="api-import"><code>import CertiLean.Program.Ground.NameSource</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The calls that build a <code>Name</code> return their ground values</h3><p><code>NameStepsIn functions call</code> (<code>Program.Ground.Source</code>) says that every call of a function that
+builds a <code>Name</code>, on values that are ground values in a heap whose objects the state has, returns
+the ground value that <code>nameCall?</code> reads in the objects of that heap and the allocated ones;
+<code>NameSteps</code> says it at the heap of the state, in the final heap. This module proves both for the
+model of these calls (<code>Primitives.withNameCalls</code>, <code>NameCall</code>):</p><p>* <code>nameHashAt_of_ground</code>: the hash that a name stores in the heap is the one that its ground value
+  stores (<code>groundNameHash?</code>).
+* <code>nameStrStep_ground</code>, <code>nameStrs_ground</code>: a <code>Name.str</code> step, and the steps of a list of strings,
+  return the ground value of <code>nameStr?</code> and <code>nameStrs?</code>; <code>nameStrStep_ground_withAllocated</code> and
+  <code>nameStrs_ground_withAllocated</code> from values that are ground in a heap whose objects the state
+  has, in the objects of that heap and the allocated ones.
+* <code>nameStepsIn_withNameCalls</code>: for every primitives <code>p</code> that have no call of a name of
+  <code>nameOpNames</code>, the calls of <code>p.withNameCalls</code> have <code>NameStepsIn</code>; <code>nameStepsIn_prims</code> at the
+  modeled externs with the <code>Array</code> calls, whose <code>Array</code> calls stay their steps
+  (<code>arraySteps_withNameCalls</code>). <code>nameSteps_withNameCalls</code> and <code>nameSteps_prims</code> give <code>NameSteps</code>
+  (<code>NameStepsIn.nameSteps</code>).</p><p>They hold for every heap, state and argument.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Program/Ground/Source.html"><code>CertiLean.Program.Ground.Source</code></a></li><li><code>Init</code></li><li><code>Init.Prelude</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html"><code>CertiLean.Simulation.Ground.SourceCalls</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.ToClight.nameHashAt_of_ground">EmitC.ToClight.nameHashAt_of_ground</a></li><li><a href="#d-CertiLean.EmitC.ToClight.allocate_nameObject_withAllocated">EmitC.ToClight.allocate_nameObject_withAllocated</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameStrStep_ground_withAllocated">EmitC.ToClight.nameStrStep_ground_withAllocated</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameStrStep_ground">EmitC.ToClight.nameStrStep_ground</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameStrs_ground_withAllocated">EmitC.ToClight.nameStrs_ground_withAllocated</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameStrs_ground">EmitC.ToClight.nameStrs_ground</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameStepsIn_withNameCalls">EmitC.ToClight.nameStepsIn_withNameCalls</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameSteps_withNameCalls">EmitC.ToClight.nameSteps_withNameCalls</a></li><li><a href="#d-CertiLean.EmitC.ToClight.byteArrayMk_not_mem_nameOpNames">EmitC.ToClight.byteArrayMk_not_mem_nameOpNames</a></li><li><a href="#d-CertiLean.EmitC.ToClight.arraySteps_withNameCalls">EmitC.ToClight.arraySteps_withNameCalls</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameStepsIn_prims">EmitC.ToClight.nameStepsIn_prims</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameSteps_prims">EmitC.ToClight.nameSteps_prims</a></li><li><a href="#d-CertiLean.EmitC.ToClight.withByteArrayCalls_nameCall">EmitC.ToClight.withByteArrayCalls_nameCall</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameStepsIn_withByteArrayCalls">EmitC.ToClight.nameStepsIn_withByteArrayCalls</a></li><li><a href="#d-CertiLean.EmitC.ToClight.arraySteps_withByteArrayCalls_prims">EmitC.ToClight.arraySteps_withByteArrayCalls_prims</a></li><li><a href="#d-CertiLean.EmitC.ToClight.byteArrayMkSteps_withByteArrayCalls_prims">EmitC.ToClight.byteArrayMkSteps_withByteArrayCalls_prims</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameStepsIn_withByteArrayCalls_prims">EmitC.ToClight.nameStepsIn_withByteArrayCalls_prims</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.ToClight.nameHashAt_of_ground" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameHashAt_of_ground"><code>CertiLean.EmitC.ToClight.nameHashAt_of_ground</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L46-L59">Source ↗</a></h2><div class="lean-doc"><p>The hash that the value of a name stores in the heap is the hash that its ground value
+stores.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameHashAt_of_ground
+  {functions : Lean.Name → Option (String × Nat)} {heap : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>}
+  {value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  {hash : UInt64}
+  (source : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions heap value ground)
+  (found : <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.groundNameHash%3F">CertiLean.EmitC.ToClight.groundNameHash?</a> ground = Option.some hash) :
+  <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameHashAt">CertiLean.EmitC.ToClight.nameHashAt</a> heap value = Option.some hash</code></pre></article><article id="d-CertiLean.EmitC.ToClight.allocate_nameObject_withAllocated" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.allocate_nameObject_withAllocated"><code>CertiLean.EmitC.ToClight.allocate_nameObject_withAllocated</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L61-L83">Source ↗</a></h2><div class="lean-doc"><p>The allocation of a name object with the tag <code>tag</code>, fields that are ground in a heap <code>heap</code>
+whose objects the state has, and the hash <code>hash</code> keeps the locals and every object of the heap,
+keeps the heap below the next address and returns the constructor <code>tag</code> of the ground fields and
+the words of <code>hash</code>, in the objects of <code>heap</code> and the allocated object.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.allocate_nameObject_withAllocated
+  {functions : Lean.Name → Option (String × Nat)} {heap : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>}
+  {state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (sub :
+    ∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      heap address = Option.some object → state.heap address = Option.some object)
+  (below : state.HeapBelowNext) {tag : Nat} {fields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {objects : List <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  (fieldsGround : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceFields">CertiLean.EmitC.ToClight.SourceFields</a> functions heap fields objects)
+  {hash : UInt64}
+  (step :
+    (state&#x27;, result) =
+      state.allocate (<a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameObject">CertiLean.EmitC.ToClight.nameObject</a> tag fields hash)) :
+  state&#x27;.locals = state.locals ∧
+    (∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+        state.heap address = Option.some object →
+          state&#x27;.heap address = Option.some object) ∧
+      state&#x27;.HeapBelowNext ∧
+        <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions
+          (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.withAllocated">CertiLean.EmitC.ToClight.withAllocated</a> heap state.heap state&#x27;.heap) result
+          (<a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.constructor">CertiLean.EmitC.ToClight.GroundValue.constructor</a> tag objects
+            (<a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.hashWords">CertiLean.EmitC.ToClight.hashWords</a> hash))</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameStrStep_ground_withAllocated" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameStrStep_ground_withAllocated"><code>CertiLean.EmitC.ToClight.nameStrStep_ground_withAllocated</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L85-L115">Source ↗</a></h2><div class="lean-doc"><p>**A <code>Name.str</code> step.** A <code>NameStrStep</code> on a prefix that is the ground value <code>preGround</code> and a
+string that is <code>.string text</code> in a heap <code>heap</code> whose objects the state has, from a state whose heap
+lies below its next address, keeps the locals and every object of the heap, keeps the heap below
+the next address and returns the ground value <code>nameStr? preGround text</code> in the objects of <code>heap</code>
+and the allocated object.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameStrStep_ground_withAllocated
+  {functions : Lean.Name → Option (String × Nat)} {heap : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>}
+  {pre str result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {preGround ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>} {text : String}
+  (sub :
+    ∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      heap address = Option.some object → state.heap address = Option.some object)
+  (below : state.HeapBelowNext)
+  (preSource : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions heap pre preGround)
+  (strSource :
+    <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions heap str
+      (<a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.string">CertiLean.EmitC.ToClight.GroundValue.string</a> text))
+  (found : <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameStr%3F">CertiLean.EmitC.ToClight.nameStr?</a> preGround text = Option.some ground)
+  (step : <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.NameStrStep">CertiLean.EmitC.ToClight.NameStrStep</a> pre str state state&#x27; result) :
+  state&#x27;.locals = state.locals ∧
+    (∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+        state.heap address = Option.some object →
+          state&#x27;.heap address = Option.some object) ∧
+      state&#x27;.HeapBelowNext ∧
+        <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions
+          (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.withAllocated">CertiLean.EmitC.ToClight.withAllocated</a> heap state.heap state&#x27;.heap) result
+          ground</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameStrStep_ground" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameStrStep_ground"><code>CertiLean.EmitC.ToClight.nameStrStep_ground</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L117-L133">Source ↗</a></h2><div class="lean-doc"><p>**A <code>Name.str</code> step.** A <code>NameStrStep</code> on a prefix that is the ground value <code>preGround</code> and a
+string that is <code>.string text</code>, from a state whose heap lies below its next address, keeps the locals
+and every object of the heap, keeps the heap below the next address and returns the ground value
+<code>nameStr? preGround text</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameStrStep_ground
+  {functions : Lean.Name → Option (String × Nat)}
+  {pre str result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {preGround ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>} {text : String}
+  (below : state.HeapBelowNext)
+  (preSource : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions state.heap pre preGround)
+  (strSource :
+    <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions state.heap str
+      (<a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.string">CertiLean.EmitC.ToClight.GroundValue.string</a> text))
+  (found : <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameStr%3F">CertiLean.EmitC.ToClight.nameStr?</a> preGround text = Option.some ground)
+  (step : <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.NameStrStep">CertiLean.EmitC.ToClight.NameStrStep</a> pre str state state&#x27; result) :
+  state&#x27;.locals = state.locals ∧
+    (∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+        state.heap address = Option.some object →
+          state&#x27;.heap address = Option.some object) ∧
+      state&#x27;.HeapBelowNext ∧
+        <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions state&#x27;.heap result ground</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameStrs_ground_withAllocated" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameStrs_ground_withAllocated"><code>CertiLean.EmitC.ToClight.nameStrs_ground_withAllocated</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L135-L175">Source ↗</a></h2><div class="lean-doc"><p>**The <code>Name.str</code> steps of a list of strings.** A run of <code>NameStrs</code> from a prefix that is the
+ground value <code>preGround</code> on values that are the ground values <code>grounds</code>, both in a heap <code>heap</code> whose
+objects the state has, from a state whose heap lies below its next address, keeps the locals and
+every object of the heap, keeps the heap below the next address and returns the ground value
+<code>nameStrs? preGround grounds</code> in the objects of <code>heap</code> and those that the run allocated.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameStrs_ground_withAllocated
+  {functions : Lean.Name → Option (String × Nat)} {pre result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {strs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (run : <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.NameStrs">CertiLean.EmitC.ToClight.NameStrs</a> pre strs state state&#x27; result)
+  {heap : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>}
+  {preGround ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  {grounds : List <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>} :
+  (∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      heap address = Option.some object → state.heap address = Option.some object) →
+    state.HeapBelowNext →
+      <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions heap pre preGround →
+        <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceFields">CertiLean.EmitC.ToClight.SourceFields</a> functions heap strs grounds →
+          <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameStrs%3F">CertiLean.EmitC.ToClight.nameStrs?</a> preGround grounds = Option.some ground →
+            state&#x27;.locals = state.locals ∧
+              (∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>)
+                  (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+                  state.heap address = Option.some object →
+                    state&#x27;.heap address = Option.some object) ∧
+                state&#x27;.HeapBelowNext ∧
+                  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions
+                    (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.withAllocated">CertiLean.EmitC.ToClight.withAllocated</a> heap state.heap state&#x27;.heap)
+                    result ground</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameStrs_ground" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameStrs_ground"><code>CertiLean.EmitC.ToClight.nameStrs_ground</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L177-L194">Source ↗</a></h2><div class="lean-doc"><p>**The <code>Name.str</code> steps of a list of strings.** A run of <code>NameStrs</code> from a prefix that is the
+ground value <code>preGround</code> on values that are the ground values <code>grounds</code>, from a state whose heap
+lies below its next address, keeps the locals and every object of the heap, keeps the heap below
+the next address and returns the ground value <code>nameStrs? preGround grounds</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameStrs_ground {functions : Lean.Name → Option (String × Nat)}
+  {pre result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {strs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (run : <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.NameStrs">CertiLean.EmitC.ToClight.NameStrs</a> pre strs state state&#x27; result)
+  {preGround ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  {grounds : List <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>} :
+  state.HeapBelowNext →
+    <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions state.heap pre preGround →
+      <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceFields">CertiLean.EmitC.ToClight.SourceFields</a> functions state.heap strs grounds →
+        <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameStrs%3F">CertiLean.EmitC.ToClight.nameStrs?</a> preGround grounds = Option.some ground →
+          state&#x27;.locals = state.locals ∧
+            (∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>)
+                (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+                state.heap address = Option.some object →
+                  state&#x27;.heap address = Option.some object) ∧
+              state&#x27;.HeapBelowNext ∧
+                <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions state&#x27;.heap result ground</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameStepsIn_withNameCalls" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameStepsIn_withNameCalls"><code>CertiLean.EmitC.ToClight.nameStepsIn_withNameCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L196-L246">Source ↗</a></h2><div class="lean-doc"><p>**The calls that build a <code>Name</code>.** For all primitives <code>p</code> with no call of a name of
+<code>nameOpNames</code>, the calls of <code>p.withNameCalls</code> have <code>NameStepsIn</code>: a call of <code>strOverride</code> on a
+prefix and a string is a <code>NameStrStep</code> (<code>nameStrStep_ground_withAllocated</code>), one of
+<code>numOverride</code> on a prefix and a boxed number allocates its name object, and one of the function of
+<code>mkStrNames</code> for <code>k</code> strings is <code>NameStrs</code> from the anonymous name
+(<code>nameStrs_ground_withAllocated</code>).</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameStepsIn_withNameCalls
+  {functions : Lean.Name → Option (String × Nat)} {p : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (absent :
+    ∀ (name : Lean.Name),
+      name ∈ <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameOpNames">CertiLean.EmitC.ToClight.nameOpNames</a> →
+        ∀ (values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+          (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>), ¬p.call name values state state&#x27; result) :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions p.withNameCalls.call</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameSteps_withNameCalls" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameSteps_withNameCalls"><code>CertiLean.EmitC.ToClight.nameSteps_withNameCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L248-L254">Source ↗</a></h2><div class="lean-doc"><p>For all primitives <code>p</code> with no call of a name of <code>nameOpNames</code>, the calls of <code>p.withNameCalls</code>
+have <code>NameSteps</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameSteps_withNameCalls
+  {functions : Lean.Name → Option (String × Nat)} {p : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (absent :
+    ∀ (name : Lean.Name),
+      name ∈ <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameOpNames">CertiLean.EmitC.ToClight.nameOpNames</a> →
+        ∀ (values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+          (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>), ¬p.call name values state state&#x27; result) :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameSteps">CertiLean.EmitC.ToClight.NameSteps</a> functions p.withNameCalls.call</code></pre></article><article id="d-CertiLean.EmitC.ToClight.byteArrayMk_not_mem_nameOpNames" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.byteArrayMk_not_mem_nameOpNames"><code>CertiLean.EmitC.ToClight.byteArrayMk_not_mem_nameOpNames</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L256-L258">Source ↗</a></h2><div class="lean-doc"><p><code>ByteArray.mk</code> is no function that builds a <code>Name</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.byteArrayMk_not_mem_nameOpNames :
+  ¬`ByteArray.mk ∈ <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameOpNames">CertiLean.EmitC.ToClight.nameOpNames</a></code></pre></article><article id="d-CertiLean.EmitC.ToClight.arraySteps_withNameCalls" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.arraySteps_withNameCalls"><code>CertiLean.EmitC.ToClight.arraySteps_withNameCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L260-L268">Source ↗</a></h2><div class="lean-doc"><p>With the calls that build a <code>Name</code> added, the <code>Array</code> calls of the modeled externs are still
+their source steps: no name of <code>nameOpNames</code> is the name of an <code>Array</code> call.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.arraySteps_withNameCalls :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ArraySteps">CertiLean.EmitC.ToClight.ArraySteps</a>
+    CertiLean.Source.Model.prims.withArrayCalls.withNameCalls.call</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameStepsIn_prims" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameStepsIn_prims"><code>CertiLean.EmitC.ToClight.nameStepsIn_prims</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L270-L274">Source ↗</a></h2><div class="lean-doc"><p>The modeled externs with the <code>Array</code> calls and the calls that build a <code>Name</code> have
+<code>NameStepsIn</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameStepsIn_prims
+  {functions : Lean.Name → Option (String × Nat)} :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions
+    CertiLean.Source.Model.prims.withArrayCalls.withNameCalls.call</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameSteps_prims" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameSteps_prims"><code>CertiLean.EmitC.ToClight.nameSteps_prims</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L276-L280">Source ↗</a></h2><div class="lean-doc"><p>The modeled externs with the <code>Array</code> calls and the calls that build a <code>Name</code> have
+<code>NameSteps</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameSteps_prims {functions : Lean.Name → Option (String × Nat)} :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameSteps">CertiLean.EmitC.ToClight.NameSteps</a> functions
+    CertiLean.Source.Model.prims.withArrayCalls.withNameCalls.call</code></pre></article><article id="d-CertiLean.EmitC.ToClight.withByteArrayCalls_nameCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.withByteArrayCalls_nameCall"><code>CertiLean.EmitC.ToClight.withByteArrayCalls_nameCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L282-L290">Source ↗</a></h2><div class="lean-doc"><p>A call of <code>p.withByteArrayCalls</code> of a function that builds a <code>Name</code> is a call of <code>p</code>:
+<code>ByteArray.mk</code> builds no <code>Name</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.withByteArrayCalls_nameCall {p : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {name : Lean.Name} (member : name ∈ <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameOpNames">CertiLean.EmitC.ToClight.nameOpNames</a>)
+  {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (call : p.withByteArrayCalls.call name values state state&#x27; result) :
+  p.call name values state state&#x27; result</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameStepsIn_withByteArrayCalls" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameStepsIn_withByteArrayCalls"><code>CertiLean.EmitC.ToClight.nameStepsIn_withByteArrayCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L292-L296">Source ↗</a></h2><div class="lean-doc"><p>The step of <code>ByteArray.mk</code> added to calls with <code>NameStepsIn</code> keeps <code>NameStepsIn</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameStepsIn_withByteArrayCalls
+  {functions : Lean.Name → Option (String × Nat)} {p : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions p.call) :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions p.withByteArrayCalls.call</code></pre></article><article id="d-CertiLean.EmitC.ToClight.arraySteps_withByteArrayCalls_prims" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.arraySteps_withByteArrayCalls_prims"><code>CertiLean.EmitC.ToClight.arraySteps_withByteArrayCalls_prims</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L298-L302">Source ↗</a></h2><div class="lean-doc"><p>The modeled externs with the <code>Array</code> calls, the calls that build a <code>Name</code> and the step of
+<code>ByteArray.mk</code> have <code>ArraySteps</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.arraySteps_withByteArrayCalls_prims :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ArraySteps">CertiLean.EmitC.ToClight.ArraySteps</a>
+    CertiLean.Source.Model.prims.withArrayCalls.withNameCalls.withByteArrayCalls.call</code></pre></article><article id="d-CertiLean.EmitC.ToClight.byteArrayMkSteps_withByteArrayCalls_prims" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.byteArrayMkSteps_withByteArrayCalls_prims"><code>CertiLean.EmitC.ToClight.byteArrayMkSteps_withByteArrayCalls_prims</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L304-L312">Source ↗</a></h2><div class="lean-doc"><p>The modeled externs with the <code>Array</code> calls, the calls that build a <code>Name</code> and the step of
+<code>ByteArray.mk</code> have <code>ByteArrayMkSteps</code>: <code>ByteArray.mk</code> has no call in the first two.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.byteArrayMkSteps_withByteArrayCalls_prims :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ByteArrayMkSteps">CertiLean.EmitC.ToClight.ByteArrayMkSteps</a>
+    CertiLean.Source.Model.prims.withArrayCalls.withNameCalls.withByteArrayCalls.call</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameStepsIn_withByteArrayCalls_prims" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameStepsIn_withByteArrayCalls_prims"><code>CertiLean.EmitC.ToClight.nameStepsIn_withByteArrayCalls_prims</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean#L314-L319">Source ↗</a></h2><div class="lean-doc"><p>The modeled externs with the <code>Array</code> calls, the calls that build a <code>Name</code> and the step of
+<code>ByteArray.mk</code> have <code>NameStepsIn</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameStepsIn_withByteArrayCalls_prims
+  {functions : Lean.Name → Option (String × Nat)} :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions
+    CertiLean.Source.Model.prims.withArrayCalls.withNameCalls.withByteArrayCalls.call</code></pre></article><details class="api-generated"><summary>Generated declarations <code>11</code></summary><article id="d-CertiLean.EmitC.ToClight.groundNameHash?.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundNameHash%3F.eq_def"><code>CertiLean.EmitC.ToClight.groundNameHash?.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.groundNameHash?.eq_def
+  (x✝ : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>) :
+  <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.groundNameHash%3F">CertiLean.EmitC.ToClight.groundNameHash?</a> x✝ =
+    match x✝ with
+    | <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.boxed">CertiLean.EmitC.ToClight.GroundValue.boxed</a> number =&gt;
+      if number = 0 then Option.some 1723 else Option.none
+    | <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.constructor">CertiLean.EmitC.ToClight.GroundValue.constructor</a> tag objects words =&gt;
+      if tag = 1 ∨ tag = 2 then <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.hashOfWords">CertiLean.EmitC.ToClight.hashOfWords</a> words
+      else Option.none
+    | x =&gt; Option.none</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundNameHash?.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundNameHash%3F.match_1.congr_eq_1"><code>CertiLean.EmitC.ToClight.groundNameHash?.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.groundNameHash?.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>)
+  (h_1 : (number : Nat) → motive (<a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.boxed">CertiLean.EmitC.ToClight.GroundValue.boxed</a> number))
+  (h_2 :
+    (tag : Nat) →
+      (objects : List <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>) →
+        (words : List Nat) →
+          motive (<a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.constructor">CertiLean.EmitC.ToClight.GroundValue.constructor</a> tag objects words))
+  (h_3 : (x : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>) → motive x) (number : Nat)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.boxed">CertiLean.EmitC.ToClight.GroundValue.boxed</a> number) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.boxed">CertiLean.EmitC.ToClight.GroundValue.boxed</a> number =&gt; h_1 number
+    | <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.constructor">CertiLean.EmitC.ToClight.GroundValue.constructor</a> tag objects words =&gt;
+      h_2 tag objects words
+    | x =&gt; h_3 x) ≍
+    h_1 number</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundNameHash?.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundNameHash%3F.match_1.congr_eq_2"><code>CertiLean.EmitC.ToClight.groundNameHash?.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.groundNameHash?.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>)
+  (h_1 : (number : Nat) → motive (<a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.boxed">CertiLean.EmitC.ToClight.GroundValue.boxed</a> number))
+  (h_2 :
+    (tag : Nat) →
+      (objects : List <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>) →
+        (words : List Nat) →
+          motive (<a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.constructor">CertiLean.EmitC.ToClight.GroundValue.constructor</a> tag objects words))
+  (h_3 : (x : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>) → motive x) (tag : Nat)
+  (objects✝ : List <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>) (words : List Nat)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.constructor">CertiLean.EmitC.ToClight.GroundValue.constructor</a> tag objects✝ words) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.boxed">CertiLean.EmitC.ToClight.GroundValue.boxed</a> number =&gt; h_1 number
+    | <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.constructor">CertiLean.EmitC.ToClight.GroundValue.constructor</a> tag objects words =&gt;
+      h_2 tag objects words
+    | x =&gt; h_3 x) ≍
+    h_2 tag objects✝ words</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundNameHash?.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundNameHash%3F.match_1.congr_eq_3"><code>CertiLean.EmitC.ToClight.groundNameHash?.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.groundNameHash?.match_1.congr_eq_3.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>)
+  (h_1 : (number : Nat) → motive (<a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.boxed">CertiLean.EmitC.ToClight.GroundValue.boxed</a> number))
+  (h_2 :
+    (tag : Nat) →
+      (objects : List <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>) →
+        (words : List Nat) →
+          motive (<a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.constructor">CertiLean.EmitC.ToClight.GroundValue.constructor</a> tag objects words))
+  (h_3 : (x : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>) → motive x)
+  (x✝¹ : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>) (heq_1 : x✝ = x✝¹) :
+  (∀ (number : Nat), x✝¹ = <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.boxed">CertiLean.EmitC.ToClight.GroundValue.boxed</a> number → False) →
+    (∀ (tag : Nat) (objects : List <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>)
+        (words : List Nat),
+        x✝¹ = <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.constructor">CertiLean.EmitC.ToClight.GroundValue.constructor</a> tag objects words →
+          False) →
+      (match x✝ with
+        | <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.boxed">CertiLean.EmitC.ToClight.GroundValue.boxed</a> number =&gt; h_1 number
+        | <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue.constructor">CertiLean.EmitC.ToClight.GroundValue.constructor</a> tag objects words =&gt;
+          h_2 tag objects words
+        | x =&gt; h_3 x) ≍
+        h_3 x✝¹</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameHashAt.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameHashAt.match_1.congr_eq_1"><code>CertiLean.EmitC.ToClight.nameHashAt.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameHashAt.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizes : List UInt64) →
+        (bytes : List UInt8) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizes bytes))
+  (h_2 : (x : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>) → motive x)
+  (objectFields✝ : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (usizes : List UInt64)
+  (bytes : List UInt8)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields✝ usizes bytes) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizes bytes =&gt;
+      h_1 objectFields usizes bytes
+    | x =&gt; h_2 x) ≍
+    h_1 objectFields✝ usizes bytes</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameHashAt.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameHashAt.match_1.congr_eq_2"><code>CertiLean.EmitC.ToClight.nameHashAt.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameHashAt.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizes : List UInt64) →
+        (bytes : List UInt8) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizes bytes))
+  (h_2 : (x : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>) → motive x) (x✝¹ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (usizes : List UInt64)
+      (bytes : List UInt8),
+      x✝¹ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizes bytes → False) →
+    (match x✝ with
+      | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizes bytes =&gt;
+        h_1 objectFields usizes bytes
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameHashAt.match_4.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameHashAt.match_4.congr_eq_1"><code>CertiLean.EmitC.ToClight.nameHashAt.match_4.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameHashAt.match_4.congr_eq_1.{u_1}
+  (motive : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> → Sort u_1)
+  (x✝ : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>)
+  (h_1 : (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>) → motive (Option.some object))
+  (h_2 : Unit → motive Option.none) (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>)
+  (heq_1 : x✝ = Option.some object) :
+  (match x✝ with
+    | Option.some object =&gt; h_1 object
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 object</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameHashAt.match_4.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameHashAt.match_4.congr_eq_2"><code>CertiLean.EmitC.ToClight.nameHashAt.match_4.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameHashAt.match_4.congr_eq_2.{u_1}
+  (motive : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> → Sort u_1)
+  (x✝ : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>)
+  (h_1 : (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>) → motive (Option.some object))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some object =&gt; h_1 object
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_1"><code>CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (h_1 : (number : Nat) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> number))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address))
+  (h_3 :
+    (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> value))
+  (number : Nat) (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> number) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> number =&gt; h_1 number
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> value =&gt; h_3 value) ≍
+    h_1 number</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_2"><code>CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (h_1 : (number : Nat) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> number))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address))
+  (h_3 :
+    (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> value))
+  (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> number =&gt; h_1 number
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> value =&gt; h_3 value) ≍
+    h_2 address</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_3"><code>CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Program/Ground/NameSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameHashAt.match_6.congr_eq_3.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (h_1 : (number : Nat) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> number))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address))
+  (h_3 :
+    (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> value))
+  (value✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> value✝) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> number =&gt; h_1 number
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> value =&gt; h_3 value) ≍
+    h_3 value✝</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

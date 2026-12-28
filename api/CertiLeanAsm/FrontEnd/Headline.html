@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLeanAsm.FrontEnd.Headline · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLeanAsm.FrontEnd.Headline · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/reference.css">
+<script defer src="../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../index.html">Overview</a><a href="../../../start.html">Get started</a><a href="../../../how.html">How it works</a><a href="../../../progress.html">Coverage</a><a href="../../../assembly.html">Assembly</a><a href="../../../compare.html">Comparison</a><a href="../../../roadmap.html">Roadmap</a><a href="../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLeanAsm">CertiLeanAsm</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/FrontEnd/Headline.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLeanAsm.FrontEnd.Headline</code></h1>
+<div class="api-import"><code>import CertiLeanAsm.FrontEnd.Headline</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The headline theorems with CompCert&#x27;s C compiler as the compile premise</h3><p>The forms of <a href="../../../api/CertiLeanAsm/Headline.html#d-CertiLean.behaves_of_runs"><code>CertiLean.behaves_of_runs</code></a>, <a href="../../../api/CertiLeanAsm/Headline.html#d-CertiLean.headline"><code>CertiLean.headline</code></a>, <a href="../../../api/CertiLeanAsm/Headline.html#d-CertiLean.headlineCalls"><code>CertiLean.headlineCalls</code></a> and
+<a href="../../../api/CertiLeanAsm/Computes.html#d-CertiLean.computesAt"><code>CertiLean.computesAt</code></a> whose compile premise is CompCert&#x27;s whole compiler from CompCert C,
+<code>transf_c_program … ctx p = .OK tp</code>, at every CompCert C program <code>p</code> and every fresh-identifier
+context <code>ctx</code>, with the check premises <code>simplified : SimplExpr.transl_program ctx p = .OK q&#x27;</code> and
+<code>lowered : generated cfg selectionOracle q&#x27; = generated cfg selectionOracle q</code>: the SimplExpr image
+<code>q&#x27;</code> of <code>p</code> generates the same RTL program as the Clight program <code>q</code> that <code>Translate.program</code> gives
+from ours (<code>translated</code>); at <code>q&#x27; = q</code> the second premise is <code>rfl</code>. <code>behaves_of_runs</code> and
+<code>computesAt</code> are their original theorems at the compilation of <code>q</code> that <code>compiles_of</code>
+(<code>FrontEnd.Split</code>) derives from the three premises, and <code>headline</code> and <code>headlineCalls</code> are
+<code>behaves_of_runs</code> at the runs of their checks, as the originals are; the premises of the original
+theorems other than the compilation of <code>q</code> stay.</p><p>Each form also takes <code>readSource : read t text q = some p</code>: <code>p</code> is the CompCert C program that the
+trusted reader and elaborator (<code>FrontEnd.read</code>: <code>parse</code>, then <code>Elab.program t</code> within <code>q</code>) give from
+the C text <code>text</code>. The proofs do not use it (the statements hold at every <code>p</code>); it names the program
+of the compile premise. At the witnesses (<code>FrontEnd.Witness</code>), <code>text</code> is the function section that
+Lean&#x27;s emitter prints for the recording, and the kernel checks <code>readSource</code> there, so the trusted
+items between that text and <code>p</code> are <code>parse</code> and <code>Elab.program</code>, not the lowering <code>ToClight</code>.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../api/CertiLeanAsm/Computes.html"><code>CertiLeanAsm.Computes</code></a></li><li><a href="../../../api/CertiLeanAsm/FrontEnd/Read.html"><code>CertiLeanAsm.FrontEnd.Read</code></a></li><li><a href="../../../api/CertiLeanAsm/FrontEnd/Split.html"><code>CertiLeanAsm.FrontEnd.Split</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../api/CertiLeanAsm/FrontEnd/Witness.html"><code>CertiLeanAsm.FrontEnd.Witness</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.FrontEnd.behaves_of_runs">FrontEnd.behaves_of_runs</a></li><li><a href="#d-CertiLean.FrontEnd.headline">FrontEnd.headline</a></li><li><a href="#d-CertiLean.FrontEnd.headlineCalls">FrontEnd.headlineCalls</a></li><li><a href="#d-CertiLean.FrontEnd.computesAt">FrontEnd.computesAt</a></li></ul></details></div>
+<article id="d-CertiLean.FrontEnd.behaves_of_runs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.FrontEnd.behaves_of_runs"><code>CertiLean.FrontEnd.behaves_of_runs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/FrontEnd/Headline.lean#L72-L86">Source ↗</a></h2><div class="lean-doc"><p>**CompCert&#x27;s assembly of a CompCert C program whose SimplExpr image is a Clight program that
+runs to a word returns the word (every checked program, every CompCert C program).** If
+<code>program</code> is a checked program whose initial-state check passes, every initial state of
+<code>program</code> at <code>closed</code> runs to a final state with result <code>w</code> (<code>RunsToFinal</code>), the Clight of
+<code>program</code> translates to <code>q</code>, SimplExpr translates the CompCert C program <code>p</code> at <code>ctx</code> to a Clight
+program <code>q&#x27;</code> that generates the same RTL program as <code>q</code>, CompCert&#x27;s <code>transf_c_program</code> compiles
+<code>p</code> to the x86-64 assembly <code>tp</code>, and <code>p</code> is what <code>read</code> gives from a text within <code>q</code>, then at every
+external-call model <code>xi</code> the behaviours of <code>tp</code> are exactly <code>Terminates E0 (Translate.int32 w)</code>.
+It is <a href="../../../api/CertiLeanAsm/Headline.html#d-CertiLean.behaves_of_runs"><code>CertiLean.behaves_of_runs</code></a> at <code>compiles_of</code>.</p></div><pre class="type"><code>CertiLean.FrontEnd.behaves_of_runs {w : UInt32}
+  {program : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (initial : <a href="../../../api/CertiLeanAsm/Initial.html#d-CertiLean.initialCheck">CertiLean.initialCheck</a> program = Bool.true)
+  {q : CompCert4Lean.Cfrontend.Clight.program}
+  (translated :
+    <a href="../../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.program">CertiLean.Translate.program</a> program.input = CompCert4Lean.Common.Errors.res.OK q)
+  {cfg : CompCert4Lean.Config.CompilerConfig}
+  {selectionOracle : CompCert4Lean.Backend.Selection.SelectionOracle}
+  {inlineCfg : CompCert4Lean.Backend.Inlining.InliningConfig}
+  {regallocOracle : CompCert4Lean.Backend.Allocation.RegallocOracle}
+  {enumerationService : CompCert4Lean.Backend.Linearize.EnumerationService}
+  {tp : CompCert4Lean.X86.Asm.program}
+  {ctx : CompCert4Lean.Cfrontend.SimplExpr.FreshIdentContext}
+  {p : CompCert4Lean.Cfrontend.Csyntax.program}
+  {q&#x27; : CompCert4Lean.Cfrontend.Clight.program}
+  (simplified :
+    CompCert4Lean.Cfrontend.SimplExpr.transl_program ctx p =
+      CompCert4Lean.Common.Errors.res.OK q&#x27;)
+  (lowered :
+    <a href="../../../api/CertiLeanAsm/FrontEnd/Split.html#d-CertiLean.FrontEnd.generated">CertiLean.FrontEnd.generated</a> cfg selectionOracle q&#x27; =
+      <a href="../../../api/CertiLeanAsm/FrontEnd/Split.html#d-CertiLean.FrontEnd.generated">CertiLean.FrontEnd.generated</a> cfg selectionOracle q)
+  (compiled :
+    CompCert4Lean.Driver.Compiler.transf_c_program cfg selectionOracle inlineCfg
+        regallocOracle enumerationService ctx p =
+      CompCert4Lean.Common.Errors.res.OK tp)
+  {t : <a href="../../../api/CertiLeanAsm/FrontEnd/Elab.html#d-CertiLean.FrontEnd.Elab.Table">CertiLean.FrontEnd.Elab.Table</a>} {text : String}
+  (readSource : <a href="../../../api/CertiLeanAsm/FrontEnd/Read.html#d-CertiLean.FrontEnd.read">CertiLean.FrontEnd.read</a> t text q = Option.some p)
+  (runs :
+    ∀
+      (state :
+        <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program <a href="../../../api/CertiLeanAsm/Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)),
+      <a href="../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.InitialState">CertiLean.CompCert.V318.ClightSemantics.InitialState</a>
+          (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program <a href="../../../api/CertiLeanAsm/Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)
+          program.input state →
+        <a href="../../../api/CertiLean/EndToEnd/Entry.html#d-CertiLean.EndToEnd.RunsToFinal">CertiLean.EndToEnd.RunsToFinal</a> program <a href="../../../api/CertiLeanAsm/Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a> state w)
+  (xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls)
+  (b : CompCert4Lean.Common.Behaviors.program_behavior) :
+  CompCert4Lean.Common.Behaviors.program_behaves
+      (CompCert4Lean.X86.Asm.semantics cfg xi tp) b ↔
+    b =
+      CompCert4Lean.Common.Behaviors.program_behavior.Terminates
+        CompCert4Lean.Common.Events.E0 (<a href="../../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> w)</code></pre></article><article id="d-CertiLean.FrontEnd.headline" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.FrontEnd.headline"><code>CertiLean.FrontEnd.headline</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/FrontEnd/Headline.lean#L91-L101">Source ↗</a></h2><div class="lean-doc"><p>**The headline theorem from CompCert C (every checked entry, every list of fresh
+definitions, every CompCert C program).** <a href="../../../api/CertiLeanAsm/Headline.html#d-CertiLean.headline"><code>CertiLean.headline</code></a> with the compile premise
+<code>transf_c_program … ctx p = .OK tp</code> at the program <code>p</code> that <code>read</code> gives from a text within <code>q</code>,
+and the premises that SimplExpr translates <code>p</code> at <code>ctx</code> to a
+Clight program that generates the same RTL program as the Clight program <code>q</code> of <code>program</code>: the
+behaviours of <code>tp</code> are exactly <code>Terminates E0 (Translate.int32 w)</code> at every external-call model
+<code>xi</code>. It is <code>behaves_of_runs</code> at <code>Declarations.runs</code>.</p></div><pre class="type"><code>CertiLean.FrontEnd.headline {input : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {callee entry temp : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {fn : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {arguments : List <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>} {result : <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {w : UInt32} {c : <a href="../../../api/CertiLean/EndToEnd/EntryCheck.html#d-CertiLean.EndToEnd.EntryCheck.Certificate">CertiLean.EndToEnd.EntryCheck.Certificate</a>}
+  (checked :
+    <a href="../../../api/CertiLean/EndToEnd/EntryCheck.html#d-CertiLean.EndToEnd.EntryCheck.check">CertiLean.EndToEnd.EntryCheck.check</a> input callee entry fn arguments result w c =
+      Bool.true)
+  {extra :
+    List (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)}
+  (fresh : <a href="../../../api/CertiLeanAsm/Declarations.html#d-CertiLean.Declarations.freshCheck">CertiLean.Declarations.freshCheck</a> input entry extra = Bool.true)
+  {program : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (entryProgram :
+    program.input =
+      <a href="../../../api/CertiLean/Program/ZeroParameterMain.html#d-CertiLean.EmitC.EntryPointClight.zeroParameterProgram">CertiLean.EmitC.EntryPointClight.zeroParameterProgram</a>
+        (<a href="../../../api/CertiLeanAsm/Declarations.html#d-CertiLean.Declarations.extend">CertiLean.Declarations.extend</a> input extra) entry
+        (<a href="../../../api/CertiLean/Program/ZeroParameterMain.html#d-CertiLean.EmitC.EntryPointClight.callEntry">CertiLean.EmitC.EntryPointClight.callEntry</a> callee temp fn arguments))
+  (initial : <a href="../../../api/CertiLeanAsm/Initial.html#d-CertiLean.initialCheck">CertiLean.initialCheck</a> program = Bool.true)
+  {q : CompCert4Lean.Cfrontend.Clight.program}
+  (translated :
+    <a href="../../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.program">CertiLean.Translate.program</a> program.input = CompCert4Lean.Common.Errors.res.OK q)
+  {cfg : CompCert4Lean.Config.CompilerConfig}
+  {selectionOracle : CompCert4Lean.Backend.Selection.SelectionOracle}
+  {inlineCfg : CompCert4Lean.Backend.Inlining.InliningConfig}
+  {regallocOracle : CompCert4Lean.Backend.Allocation.RegallocOracle}
+  {enumerationService : CompCert4Lean.Backend.Linearize.EnumerationService}
+  {tp : CompCert4Lean.X86.Asm.program}
+  {ctx : CompCert4Lean.Cfrontend.SimplExpr.FreshIdentContext}
+  {p : CompCert4Lean.Cfrontend.Csyntax.program}
+  {q&#x27; : CompCert4Lean.Cfrontend.Clight.program}
+  (simplified :
+    CompCert4Lean.Cfrontend.SimplExpr.transl_program ctx p =
+      CompCert4Lean.Common.Errors.res.OK q&#x27;)
+  (lowered :
+    <a href="../../../api/CertiLeanAsm/FrontEnd/Split.html#d-CertiLean.FrontEnd.generated">CertiLean.FrontEnd.generated</a> cfg selectionOracle q&#x27; =
+      <a href="../../../api/CertiLeanAsm/FrontEnd/Split.html#d-CertiLean.FrontEnd.generated">CertiLean.FrontEnd.generated</a> cfg selectionOracle q)
+  (compiled :
+    CompCert4Lean.Driver.Compiler.transf_c_program cfg selectionOracle inlineCfg
+        regallocOracle enumerationService ctx p =
+      CompCert4Lean.Common.Errors.res.OK tp)
+  {t : <a href="../../../api/CertiLeanAsm/FrontEnd/Elab.html#d-CertiLean.FrontEnd.Elab.Table">CertiLean.FrontEnd.Elab.Table</a>} {text : String}
+  (readSource : <a href="../../../api/CertiLeanAsm/FrontEnd/Read.html#d-CertiLean.FrontEnd.read">CertiLean.FrontEnd.read</a> t text q = Option.some p)
+  (xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls)
+  (b : CompCert4Lean.Common.Behaviors.program_behavior) :
+  CompCert4Lean.Common.Behaviors.program_behaves
+      (CompCert4Lean.X86.Asm.semantics cfg xi tp) b ↔
+    b =
+      CompCert4Lean.Common.Behaviors.program_behavior.Terminates
+        CompCert4Lean.Common.Events.E0 (<a href="../../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> w)</code></pre></article><article id="d-CertiLean.FrontEnd.headlineCalls" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.FrontEnd.headlineCalls"><code>CertiLean.FrontEnd.headlineCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/FrontEnd/Headline.lean#L103-L114">Source ↗</a></h2><div class="lean-doc"><p>**The headline theorem for an entry checked with calls, from CompCert C (every checked entry,
+every list of fresh definitions, every CompCert C program).** <a href="../../../api/CertiLeanAsm/Headline.html#d-CertiLean.headlineCalls"><code>CertiLean.headlineCalls</code></a> with the
+compile premise <code>transf_c_program … ctx p = .OK tp</code> at the program <code>p</code> that <code>read</code> gives from a
+text within <code>q</code>, and the premises that SimplExpr translates <code>p</code> at <code>ctx</code> to a Clight program that
+generates the same RTL program as the Clight program <code>q</code> of <code>program</code>. It is <code>behaves_of_runs</code> at
+<code>Declarations.runsCalls</code>.</p></div><pre class="type"><code>CertiLean.FrontEnd.headlineCalls {input : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {callee entry temp : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {fn : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {arguments : List <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>} {result : <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {w : UInt32}
+  {extra :
+    List (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)}
+  (fresh : <a href="../../../api/CertiLeanAsm/Declarations.html#d-CertiLean.Declarations.freshCheck">CertiLean.Declarations.freshCheck</a> input entry extra = Bool.true)
+  {program : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (entryProgram :
+    program.input =
+      <a href="../../../api/CertiLean/Program/ZeroParameterMain.html#d-CertiLean.EmitC.EntryPointClight.zeroParameterProgram">CertiLean.EmitC.EntryPointClight.zeroParameterProgram</a>
+        (<a href="../../../api/CertiLeanAsm/Declarations.html#d-CertiLean.Declarations.extend">CertiLean.Declarations.extend</a> input extra) entry
+        (<a href="../../../api/CertiLean/Program/ZeroParameterMain.html#d-CertiLean.EmitC.EntryPointClight.callEntry">CertiLean.EmitC.EntryPointClight.callEntry</a> callee temp fn arguments))
+  (initial : <a href="../../../api/CertiLeanAsm/Initial.html#d-CertiLean.initialCheck">CertiLean.initialCheck</a> program = Bool.true)
+  {q : CompCert4Lean.Cfrontend.Clight.program}
+  (translated :
+    <a href="../../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.program">CertiLean.Translate.program</a> program.input = CompCert4Lean.Common.Errors.res.OK q)
+  {cfg : CompCert4Lean.Config.CompilerConfig}
+  {selectionOracle : CompCert4Lean.Backend.Selection.SelectionOracle}
+  {inlineCfg : CompCert4Lean.Backend.Inlining.InliningConfig}
+  {regallocOracle : CompCert4Lean.Backend.Allocation.RegallocOracle}
+  {enumerationService : CompCert4Lean.Backend.Linearize.EnumerationService}
+  {tp : CompCert4Lean.X86.Asm.program}
+  {ctx : CompCert4Lean.Cfrontend.SimplExpr.FreshIdentContext}
+  {p : CompCert4Lean.Cfrontend.Csyntax.program}
+  {q&#x27; : CompCert4Lean.Cfrontend.Clight.program}
+  (simplified :
+    CompCert4Lean.Cfrontend.SimplExpr.transl_program ctx p =
+      CompCert4Lean.Common.Errors.res.OK q&#x27;)
+  (lowered :
+    <a href="../../../api/CertiLeanAsm/FrontEnd/Split.html#d-CertiLean.FrontEnd.generated">CertiLean.FrontEnd.generated</a> cfg selectionOracle q&#x27; =
+      <a href="../../../api/CertiLeanAsm/FrontEnd/Split.html#d-CertiLean.FrontEnd.generated">CertiLean.FrontEnd.generated</a> cfg selectionOracle q)
+  (compiled :
+    CompCert4Lean.Driver.Compiler.transf_c_program cfg selectionOracle inlineCfg
+        regallocOracle enumerationService ctx p =
+      CompCert4Lean.Common.Errors.res.OK tp)
+  {t : <a href="../../../api/CertiLeanAsm/FrontEnd/Elab.html#d-CertiLean.FrontEnd.Elab.Table">CertiLean.FrontEnd.Elab.Table</a>} {text : String}
+  (readSource : <a href="../../../api/CertiLeanAsm/FrontEnd/Read.html#d-CertiLean.FrontEnd.read">CertiLean.FrontEnd.read</a> t text q = Option.some p)
+  {d : <a href="../../../api/CertiLean/EndToEnd/EntryCheck/Calls.html#d-CertiLean.EndToEnd.EntryCheck.Calls.Certificate">CertiLean.EndToEnd.EntryCheck.Calls.Certificate</a>}
+  (checkedCalls :
+    <a href="../../../api/CertiLean/EndToEnd/EntryCheck/Calls.html#d-CertiLean.EndToEnd.EntryCheck.Calls.check">CertiLean.EndToEnd.EntryCheck.Calls.check</a> input callee entry fn arguments result w d =
+      Bool.true)
+  (xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls)
+  (b : CompCert4Lean.Common.Behaviors.program_behavior) :
+  CompCert4Lean.Common.Behaviors.program_behaves
+      (CompCert4Lean.X86.Asm.semantics cfg xi tp) b ↔
+    b =
+      CompCert4Lean.Common.Behaviors.program_behavior.Terminates
+        CompCert4Lean.Common.Events.E0 (<a href="../../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> w)</code></pre></article><article id="d-CertiLean.FrontEnd.computesAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.FrontEnd.computesAt"><code>CertiLean.FrontEnd.computesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/FrontEnd/Headline.lean#L120-L152">Source ↗</a></h2><div class="lean-doc"><p>**CompCert&#x27;s assembly from CompCert C computes the Lean definition (every pipeline input,
+every Lean function with an integer result row, every return-type test, every argument, every
+CompCert C program).** <a href="../../../api/CertiLeanAsm/Computes.html#d-CertiLean.computesAt"><code>CertiLean.computesAt</code></a> with the compile premise
+<code>transf_c_program … ctx p = .OK tp</code> at the program <code>p</code> that <code>read</code> gives from a text within <code>q</code>,
+and the premises that SimplExpr translates <code>p</code> at <code>ctx</code> to a
+Clight program that generates the same RTL program as the Clight program <code>q</code> of <code>program</code>: the
+behaviours of <code>tp</code> are exactly <code>Terminates E0 (Translate.int32 (word (f a)))</code> at every
+external-call model <code>xi</code>.</p></div><pre class="type"><code>CertiLean.FrontEnd.computesAt.{u_1, u_2}
+  {entry temp : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {extra :
+    List (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)}
+  {cfg : CompCert4Lean.Config.CompilerConfig}
+  {selectionOracle : CompCert4Lean.Backend.Selection.SelectionOracle}
+  {inlineCfg : CompCert4Lean.Backend.Inlining.InliningConfig}
+  {regallocOracle : CompCert4Lean.Backend.Allocation.RegallocOracle}
+  {enumerationService : CompCert4Lean.Backend.Linearize.EnumerationService}
+  {tp : CompCert4Lean.X86.Asm.program}
+  {ctx : CompCert4Lean.Cfrontend.SimplExpr.FreshIdentContext}
+  {input : <a href="../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {program : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {q q&#x27; : CompCert4Lean.Cfrontend.Clight.program}
+  {p : CompCert4Lean.Cfrontend.Csyntax.program} {α : Sort u_1} {β : Sort u_2} {f : α → β}
+  {enc : α → List <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>} {res : β → <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {test : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Bool} {word : β → UInt32}
+  (value :
+    ∀ (b : β) (function : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      test function.returnType = Bool.true →
+        <a href="../../../api/CertiLean/EndToEnd/EntryCheck.html#d-CertiLean.EndToEnd.EntryCheck.wordCheck">CertiLean.EndToEnd.EntryCheck.wordCheck</a> function (res b) (word b) = Bool.true)
+  (returns :
+    ∀ (a : α),
+      <a href="../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.Returns">CertiLean.EndToEnd.Returns</a> input.program input.function (enc a) (res (f a)))
+  (a : α) (checked : <a href="../../../api/CertiLeanAsm/Computes.html#d-CertiLean.Computes.checkAt">CertiLean.Computes.checkAt</a> test input entry (enc a) = Bool.true)
+  (fresh : <a href="../../../api/CertiLeanAsm/Declarations.html#d-CertiLean.Declarations.freshCheck">CertiLean.Declarations.freshCheck</a> input.program.input entry extra = Bool.true)
+  (entryProgram :
+    program.input =
+      <a href="../../../api/CertiLean/Program/ZeroParameterMain.html#d-CertiLean.EmitC.EntryPointClight.zeroParameterProgram">CertiLean.EmitC.EntryPointClight.zeroParameterProgram</a>
+        (<a href="../../../api/CertiLeanAsm/Declarations.html#d-CertiLean.Declarations.extend">CertiLean.Declarations.extend</a> input.program.input extra) entry
+        (<a href="../../../api/CertiLean/Program/ZeroParameterMain.html#d-CertiLean.EmitC.EntryPointClight.callEntry">CertiLean.EmitC.EntryPointClight.callEntry</a> input.identifier temp input.function
+          (enc a)))
+  (initial : <a href="../../../api/CertiLeanAsm/Initial.html#d-CertiLean.initialCheck">CertiLean.initialCheck</a> program = Bool.true)
+  (translated :
+    <a href="../../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.program">CertiLean.Translate.program</a> program.input = CompCert4Lean.Common.Errors.res.OK q)
+  (simplified :
+    CompCert4Lean.Cfrontend.SimplExpr.transl_program ctx p =
+      CompCert4Lean.Common.Errors.res.OK q&#x27;)
+  (lowered :
+    <a href="../../../api/CertiLeanAsm/FrontEnd/Split.html#d-CertiLean.FrontEnd.generated">CertiLean.FrontEnd.generated</a> cfg selectionOracle q&#x27; =
+      <a href="../../../api/CertiLeanAsm/FrontEnd/Split.html#d-CertiLean.FrontEnd.generated">CertiLean.FrontEnd.generated</a> cfg selectionOracle q)
+  (compiled :
+    CompCert4Lean.Driver.Compiler.transf_c_program cfg selectionOracle inlineCfg
+        regallocOracle enumerationService ctx p =
+      CompCert4Lean.Common.Errors.res.OK tp)
+  {t : <a href="../../../api/CertiLeanAsm/FrontEnd/Elab.html#d-CertiLean.FrontEnd.Elab.Table">CertiLean.FrontEnd.Elab.Table</a>} {text : String}
+  (readSource : <a href="../../../api/CertiLeanAsm/FrontEnd/Read.html#d-CertiLean.FrontEnd.read">CertiLean.FrontEnd.read</a> t text q = Option.some p)
+  (xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls)
+  (b : CompCert4Lean.Common.Behaviors.program_behavior) :
+  CompCert4Lean.Common.Behaviors.program_behaves
+      (CompCert4Lean.X86.Asm.semantics cfg xi tp) b ↔
+    b =
+      CompCert4Lean.Common.Behaviors.program_behavior.Terminates
+        CompCert4Lean.Common.Events.E0 (<a href="../../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> (word (f a)))</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

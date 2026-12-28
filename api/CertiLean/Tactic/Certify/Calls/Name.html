@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Calls.Name · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Calls.Name · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Calls.Name</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Calls.Name</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The names of the source heap in memory, and the calls of the functions on them</h3><p>* <code>StringAt.holds</code>: under the string tie, the word of a string of the heap is a string object.
+* <code>NameNode.holds</code>: the word of the object of one part of a name points to a constructor object of 32
+  bytes with the words of its two fields and its hash word.
+* <code>NameAt.holds</code>: the word of a name of the heap is that name in memory (<code>Contract.NameHolds</code>), with
+  the same function for the hash words. It asks for the scalar areas of the constructor objects
+  (<code>ScalarHeapReady</code>), the string tie and the big numbers of the ghost.
+* <code>NameCall.Held</code>: what the calls of an operation of the table <code>NameOp</code> read of the memory. Both
+  functions read strings; the comparison also reads the hash words of the names, which are scalar
+  fields, and their numbers.
+* <code>NameCall.refines</code>: **the rule of the contract refines every step of the operation**, at every
+  invariant that gives what its calls read. The calls change no memory.
+* <code>NameCall.callsRefineAt</code>: so the calls of the table refine at such an invariant, in every program
+  whose definitions of the two functions are the external functions of the contracts (<code>Externals</code>).</p><p>All results hold for every related world, source state and memory, every name, every function for the
+hash words and every reading of the strings (<code>ObjectReading</code>).</p></div><div class="api-edges"><details><summary>Imports <code>10</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Certify/StringCall.html"><code>CertiLean.Contract.Certify.StringCall</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Exact/String.html"><code>CertiLean.Contract.Exact.String</code></a></li><li><a href="../../../../../api/CertiLean/Contract/NameEq.html"><code>CertiLean.Contract.NameEq</code></a></li><li><a href="../../../../../api/CertiLean/Contract/StepsTo.html"><code>CertiLean.Contract.StepsTo</code></a></li><li><a href="../../../../../api/CertiLean/Contract/String/Hash.html"><code>CertiLean.Contract.String.Hash</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ReleaseFields.html"><code>CertiLean.Simulation.Concrete.Data.ReleaseFields</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html"><code>CertiLean.Simulation.Concrete.Data.ScalarProjLet</code></a></li><li><a href="../../../../../api/CertiLean/Source/Claim/NameCall.html"><code>CertiLean.Source.Claim.NameCall</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Table/Closing.html"><code>CertiLean.Tactic.Certify.Table.Closing</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>5</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Calls/Panic.html"><code>CertiLean.Tactic.Certify.Calls.Panic</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Fresh/Foreign.html"><code>CertiLean.Tactic.Certify.Fresh.Foreign</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/Externs.html"><code>CertiLean.Tactic.Certify.Route.Externs</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/String/Tests.html"><code>CertiLean.Tactic.Certify.String.Tests</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Table/Route.html"><code>CertiLean.Tactic.Certify.Table.Route</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Model.StringAt.holds">Source.Model.StringAt.holds</a></li><li><a href="#d-CertiLean.Source.Model.NameNode.holds">Source.Model.NameNode.holds</a></li><li><a href="#d-CertiLean.Source.Model.NameAt.holds">Source.Model.NameAt.holds</a></li><li><a href="#d-CertiLean.Tactic.Certify.NameCall.entry">Tactic.Certify.NameCall.entry</a></li><li><a href="#d-CertiLean.Tactic.Certify.NameCall.entry_exact">Tactic.Certify.NameCall.entry_exact</a></li><li><a href="#d-CertiLean.Tactic.Certify.NameCall.entries">Tactic.Certify.NameCall.entries</a></li><li><a href="#d-CertiLean.Tactic.Certify.NameCall.entry_mem">Tactic.Certify.NameCall.entry_mem</a></li><li><a href="#d-CertiLean.Tactic.Certify.NameCall.callee">Tactic.Certify.NameCall.callee</a></li><li><a href="#d-CertiLean.Tactic.Certify.NameCall.Externals">Tactic.Certify.NameCall.Externals</a></li><li><a href="#d-CertiLean.Tactic.Certify.NameCall.Held">Tactic.Certify.NameCall.Held</a></li><li><a href="#d-CertiLean.Tactic.Certify.NameCall.refines">Tactic.Certify.NameCall.refines</a></li><li><a href="#d-CertiLean.Tactic.Certify.NameCall.callsRefineAt">Tactic.Certify.NameCall.callsRefineAt</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Model.StringAt.holds" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.StringAt.holds"><code>CertiLean.Source.Model.StringAt.holds</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L55-L64">Source ↗</a></h2><div class="lean-doc"><p>Under the string tie, the word of a string of the heap is a string object.</p></div><pre class="type"><code>CertiLean.Source.Model.StringAt.holds
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {word : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} [<a href="../../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {text : String} {value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (at_ : <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.StringAt">CertiLean.Source.Model.StringAt</a> state text value)
+  (strings : <a href="../../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (related : allocation.ValueRelation value word) :
+  CertiLean.Source.Claim.stringObjectRep.holds memory text word</code></pre></article><article id="d-CertiLean.Source.Model.NameNode.holds" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.NameNode.holds"><code>CertiLean.Source.Model.NameNode.holds</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L66-L101">Source ↗</a></h2><div class="lean-doc"><p>The word of the object of one part of a name points to a constructor object of 32 bytes: its
+header word is at byte 4, the words of its prefix and of its component are at 8 and 16, and its hash
+word is at 24.</p></div><pre class="type"><code>CertiLean.Source.Model.NameNode.holds
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {word : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {tag : Nat} {hash : UInt64}
+  {pre component value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (node : <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.NameNode">CertiLean.Source.Model.NameNode</a> state tag hash pre component value)
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (scalars :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> allocation state memory)
+  (related : allocation.ValueRelation value word) :
+  ∃ block preWord componentWord,
+    word =
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> ∧
+      memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> block 4 =
+          Option.some
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a>
+              (<a href="../../../../../api/CertiLean/Runtime/Concrete/Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.packedConstructorHeader">CertiLean.CompCert.V318.Concrete.Runtime.packedConstructorHeader</a> tag 2
+                32)) ∧
+        memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 8 =
+            Option.some preWord ∧
+          allocation.ValueRelation pre preWord ∧
+            memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 16 =
+                Option.some componentWord ∧
+              allocation.ValueRelation component componentWord ∧
+                memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 24 =
+                  Option.some (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> hash)</code></pre></article><article id="d-CertiLean.Source.Model.NameAt.holds" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.NameAt.holds"><code>CertiLean.Source.Model.NameAt.holds</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L103-L129">Source ↗</a></h2><div class="lean-doc"><p>**The word of a name of the heap is that name in memory**, with the same function <code>hashOf</code> for the
+hash words.</p></div><pre class="type"><code>CertiLean.Source.Model.NameAt.holds
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {word : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} [<a href="../../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {hashOf : Lean.Name → UInt64}
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (scalars :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> allocation state memory)
+  (strings : <a href="../../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (numbers : ghost.Ties allocation state.heap memory) {name : Lean.Name}
+  {value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (at_ : <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.NameAt">CertiLean.Source.Model.NameAt</a> hashOf state name value)
+  (related : allocation.ValueRelation value word) :
+  <a href="../../../../../api/CertiLean/Contract/NameEq.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NameHolds">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NameHolds</a> hashOf ghost memory name
+    word</code></pre></article><article id="d-CertiLean.Tactic.Certify.NameCall.entry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.NameCall.entry"><code>CertiLean.Tactic.Certify.NameCall.entry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L138-L141">Source ↗</a></h2><div class="lean-doc"><p>The contract of each function.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.NameCall.entry :
+  <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.NameOp">CertiLean.Source.Model.NameOp</a> → <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.NameCall.entry_exact" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.NameCall.entry_exact"><code>CertiLean.Tactic.Certify.NameCall.entry_exact</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L143-L146">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.NameCall.entry_exact {op : <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.NameOp">CertiLean.Source.Model.NameOp</a>} :
+  (<a href="../../../../../api/CertiLean/Tactic/Certify/Calls/Name.html#d-CertiLean.Tactic.Certify.NameCall.entry">CertiLean.Tactic.Certify.NameCall.entry</a> op).Exact</code></pre></article><article id="d-CertiLean.Tactic.Certify.NameCall.entries" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.NameCall.entries"><code>CertiLean.Tactic.Certify.NameCall.entries</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L148-L149">Source ↗</a></h2><div class="lean-doc"><p>The contracts of the table.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.NameCall.entries :
+  List <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.NameCall.entry_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.NameCall.entry_mem"><code>CertiLean.Tactic.Certify.NameCall.entry_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L151-L153">Source ↗</a></h2><div class="lean-doc"><p>The contract of each function is in the list.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.NameCall.entry_mem (op : <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.NameOp">CertiLean.Source.Model.NameOp</a>) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Calls/Name.html#d-CertiLean.Tactic.Certify.NameCall.entry">CertiLean.Tactic.Certify.NameCall.entry</a> op ∈ <a href="../../../../../api/CertiLean/Tactic/Certify/Calls/Name.html#d-CertiLean.Tactic.Certify.NameCall.entries">CertiLean.Tactic.Certify.NameCall.entries</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.NameCall.callee" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.NameCall.callee"><code>CertiLean.Tactic.Certify.NameCall.callee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L155-L157">Source ↗</a></h2><div class="lean-doc"><p>The C declaration of a function, from the signature of its contract.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.NameCall.callee (op : <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.NameOp">CertiLean.Source.Model.NameOp</a>) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.NameCall.Externals" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.NameCall.Externals"><code>CertiLean.Tactic.Certify.NameCall.Externals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L159-L164">Source ↗</a></h2><div class="lean-doc"><p>Every function of the table that the program defines is the external function of its contract.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.NameCall.Externals
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>) : Prop</code></pre></article><article id="d-CertiLean.Tactic.Certify.NameCall.Held" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.NameCall.Held"><code>CertiLean.Tactic.Certify.NameCall.Held</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L166-L172">Source ↗</a></h2><div class="lean-doc"><p>**What the calls of an operation read of the memory**: the strings (<code>StringTie</code>), and for the
+comparison of two names also the scalar areas of the constructor objects (<code>ScalarHeapReady</code>), which
+hold the hash words, and the big numbers of the ghost.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.NameCall.Held [<a href="../../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  (ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+  (op : <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.NameOp">CertiLean.Source.Model.NameOp</a>)
+  (allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.Tactic.Certify.NameCall.refines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.NameCall.refines"><code>CertiLean.Tactic.Certify.NameCall.refines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L187-L212">Source ↗</a></h2><div class="lean-doc"><p>**The rule of the contract refines every step of the operation**, at every invariant <code>good</code> that
+gives what its calls read (<code>held</code>): the call returns the word of the result and changes neither the
+memory nor the world.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.NameCall.refines
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  [<a href="../../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>] {op : <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.NameOp">CertiLean.Source.Model.NameOp</a>}
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (held :
+    ∀ {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      good allocation state memory →
+        <a href="../../../../../api/CertiLean/Tactic/Certify/Calls/Name.html#d-CertiLean.Tactic.Certify.NameCall.Held">CertiLean.Tactic.Certify.NameCall.Held</a> ghost op allocation state memory)
+  (step : op.Step arguments state later result) :
+  <a href="../../../../../api/CertiLean/Contract/StepsTo.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RuleRefines">CertiLean.CompCert.V318.Concrete.Runtime.RuleRefines</a> good ids
+    ((<a href="../../../../../api/CertiLean/Tactic/Certify/Calls/Name.html#d-CertiLean.Tactic.Certify.NameCall.entry">CertiLean.Tactic.Certify.NameCall.entry</a> op).rule ghost) arguments state later result</code></pre></article><article id="d-CertiLean.Tactic.Certify.NameCall.callsRefineAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.NameCall.callsRefineAt"><code>CertiLean.Tactic.Certify.NameCall.callsRefineAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Calls/Name.lean#L214-L244">Source ↗</a></h2><div class="lean-doc"><p>**The calls of the table refine at every invariant <code>good</code>** that gives what the calls of the
+operations of <code>unit</code> read (<code>held</code>), in every program and every runtime with the contracts
+(<code>available</code>), for the calls of the C functions of a <code>unit</code> with distinct definition names whose
+definitions of the two functions are the external functions of the contracts (<code>externals</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.NameCall.callsRefineAt
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  [reading : <a href="../../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {unit program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {caller : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {R : <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (nodup : (List.map Prod.fst unit.input.definitions).Nodup)
+  (externals : <a href="../../../../../api/CertiLean/Tactic/Certify/Calls/Name.html#d-CertiLean.Tactic.Certify.NameCall.Externals">CertiLean.Tactic.Certify.NameCall.Externals</a> unit)
+  (available :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      <a href="../../../../../api/CertiLean/Tactic/Certify/Calls/Name.html#d-CertiLean.Tactic.Certify.NameCall.entries">CertiLean.Tactic.Certify.NameCall.entries</a> runtime ghost)
+  (held :
+    ∀ (op : <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.NameOp">CertiLean.Source.Model.NameOp</a>)
+      (identifier : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (fundef : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+          Option.some identifier →
+        (identifier, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> fundef) ∈
+            unit.input.definitions →
+          ∀ {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+            {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+            {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+            good allocation state memory →
+              <a href="../../../../../api/CertiLean/Tactic/Certify/Calls/Name.html#d-CertiLean.Tactic.Certify.NameCall.Held">CertiLean.Tactic.Certify.NameCall.Held</a> ghost op allocation state memory)
+  (closed :
+    ∀ (name : Lean.Name) (arguments : List (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state finalState : (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name arguments state finalState result →
+        <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P
+          (primitives.withTable <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.NameOp.table">CertiLean.Source.Model.NameOp.table</a>).call
+          <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state
+          finalState result) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/TableCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.TableCallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.TableCallsRefineAt</a>
+    <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.NameOp.table">CertiLean.Source.Model.NameOp.table</a> good program runtime ids P primitives
+    directContext caller R
+    (fun op parameters =&gt;
+      List.map <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DroppedParameter">CertiLean.CompCert.V318.Concrete.Runtime.DroppedParameter</a> parameters =
+        CertiLean.Source.Model.NameOp.table.dropped op)
+    unit.input.definitions</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

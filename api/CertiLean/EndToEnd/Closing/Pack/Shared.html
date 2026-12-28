@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Pack.Shared · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Pack.Shared · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Pack.Shared</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Pack.Shared</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><p>Keep the immutable empty array available to every call and state what a published cell leaves.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/InitialWorld.html"><code>CertiLean.EndToEnd.Closing.Pack.InitialWorld</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/StaticImage.html"><code>CertiLean.EndToEnd.Closing.Pack.StaticImage</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Closing/Pack/Path.html"><code>CertiLean.Tactic.Closing.Pack.Path</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Shared">EndToEnd.Closing.Pack.Shared</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.mk">EndToEnd.Closing.Pack.Shared.mk</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.toWorld">EndToEnd.Closing.Pack.Shared.toWorld</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.image">EndToEnd.Closing.Pack.Shared.image</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.fixed">EndToEnd.Closing.Pack.Shared.fixed</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.pointer">EndToEnd.Closing.Pack.Shared.pointer</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.start">EndToEnd.Closing.Pack.Shared.start</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.advance">EndToEnd.Closing.Pack.Shared.advance</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Published">EndToEnd.Closing.Pack.Published</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Published.mk">EndToEnd.Closing.Pack.Published.mk</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Published.live">EndToEnd.Closing.Pack.Published.live</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Pack.Published.hot">EndToEnd.Closing.Pack.Published.hot</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Closing.Pack.Shared" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Shared"><code>CertiLean.EndToEnd.Closing.Pack.Shared</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L20-L28">Source ↗</a></h2><div class="lean-doc"><p>The empty array, when the chain reads one, can be shared throughout an initializer chain.
+Each push reads this immutable object and allocates its result separately.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Shared
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (pointers : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Pointers">CertiLean.EndToEnd.Closing.Pack.Pointers</a>)
+  (cells : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Cells">CertiLean.EndToEnd.Closing.Pack.Cells</a>)
+  (address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>)
+  (reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (initial : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) (empty : Option Lean.Name)
+  (w : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (m : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Pack.Shared.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.mk"><code>CertiLean.EndToEnd.Closing.Pack.Shared.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L22">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Shared.mk
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {pointers : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Pointers">CertiLean.EndToEnd.Closing.Pack.Pointers</a>}
+  {cells : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Cells">CertiLean.EndToEnd.Closing.Pack.Cells</a>}
+  {address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initial : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {empty : Option Lean.Name}
+  {w : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (toWorld :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/World.html#d-CertiLean.EndToEnd.Closing.Pack.World">CertiLean.EndToEnd.Closing.Pack.World</a> program pointers cells address reserved initial
+      w s m)
+  (image :
+    ∀ (e : Lean.Name),
+      e ∈ empty →
+        <a href="../../../../../api/CertiLean/EndToEnd/Certify/ArrayPersistent/PushWorld.html#d-CertiLean.Tactic.Certify.ArrayCall.PersistentPush.Image">CertiLean.Tactic.Certify.ArrayCall.PersistentPush.Image</a> w s m (address e) 0 [])
+  (fixed :
+    ∀ (e : Lean.Name),
+      e ∈ empty →
+        <a href="../../../../../api/CertiLean/EndToEnd/Certify/ArrayPersistent/ReadOnly.html#d-CertiLean.Tactic.Certify.ArrayCall.PersistentPush.readOnly">CertiLean.Tactic.Certify.ArrayCall.PersistentPush.readOnly</a> m
+          (w.embedding.toBlock (address e)))
+  (pointer : ∀ (e : Lean.Name), e ∈ empty → ∃ id, (e, id) ∈ pointers) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Shared.html#d-CertiLean.EndToEnd.Closing.Pack.Shared">CertiLean.EndToEnd.Closing.Pack.Shared</a> program pointers cells address reserved initial
+    empty w s m</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Pack.Shared.toWorld" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.toWorld"><code>CertiLean.EndToEnd.Closing.Pack.Shared.toWorld</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L22-L28">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Shared.toWorld
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {pointers : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Pointers">CertiLean.EndToEnd.Closing.Pack.Pointers</a>}
+  {cells : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Cells">CertiLean.EndToEnd.Closing.Pack.Cells</a>}
+  {address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initial : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {empty : Option Lean.Name}
+  {w : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (self :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Shared.html#d-CertiLean.EndToEnd.Closing.Pack.Shared">CertiLean.EndToEnd.Closing.Pack.Shared</a> program pointers cells address reserved initial
+      empty w s m) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/World.html#d-CertiLean.EndToEnd.Closing.Pack.World">CertiLean.EndToEnd.Closing.Pack.World</a> program pointers cells address reserved initial w
+    s m</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Pack.Shared.image" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.image"><code>CertiLean.EndToEnd.Closing.Pack.Shared.image</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L26">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Shared.image
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {pointers : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Pointers">CertiLean.EndToEnd.Closing.Pack.Pointers</a>}
+  {cells : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Cells">CertiLean.EndToEnd.Closing.Pack.Cells</a>}
+  {address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initial : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {empty : Option Lean.Name}
+  {w : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (self :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Shared.html#d-CertiLean.EndToEnd.Closing.Pack.Shared">CertiLean.EndToEnd.Closing.Pack.Shared</a> program pointers cells address reserved initial
+      empty w s m)
+  (e : Lean.Name) :
+  e ∈ empty →
+    <a href="../../../../../api/CertiLean/EndToEnd/Certify/ArrayPersistent/PushWorld.html#d-CertiLean.Tactic.Certify.ArrayCall.PersistentPush.Image">CertiLean.Tactic.Certify.ArrayCall.PersistentPush.Image</a> w s m (address e) 0 []</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Pack.Shared.fixed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.fixed"><code>CertiLean.EndToEnd.Closing.Pack.Shared.fixed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L27">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Shared.fixed
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {pointers : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Pointers">CertiLean.EndToEnd.Closing.Pack.Pointers</a>}
+  {cells : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Cells">CertiLean.EndToEnd.Closing.Pack.Cells</a>}
+  {address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initial : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {empty : Option Lean.Name}
+  {w : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (self :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Shared.html#d-CertiLean.EndToEnd.Closing.Pack.Shared">CertiLean.EndToEnd.Closing.Pack.Shared</a> program pointers cells address reserved initial
+      empty w s m)
+  (e : Lean.Name) :
+  e ∈ empty →
+    <a href="../../../../../api/CertiLean/EndToEnd/Certify/ArrayPersistent/ReadOnly.html#d-CertiLean.Tactic.Certify.ArrayCall.PersistentPush.readOnly">CertiLean.Tactic.Certify.ArrayCall.PersistentPush.readOnly</a> m
+      (w.embedding.toBlock (address e))</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Pack.Shared.pointer" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.pointer"><code>CertiLean.EndToEnd.Closing.Pack.Shared.pointer</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L28">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Shared.pointer
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {pointers : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Pointers">CertiLean.EndToEnd.Closing.Pack.Pointers</a>}
+  {cells : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Cells">CertiLean.EndToEnd.Closing.Pack.Cells</a>}
+  {address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initial : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {empty : Option Lean.Name}
+  {w : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (self :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Shared.html#d-CertiLean.EndToEnd.Closing.Pack.Shared">CertiLean.EndToEnd.Closing.Pack.Shared</a> program pointers cells address reserved initial
+      empty w s m)
+  (e : Lean.Name) : e ∈ empty → ∃ id, (e, id) ∈ pointers</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Pack.Shared.start" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.start"><code>CertiLean.EndToEnd.Closing.Pack.Shared.start</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L35-L63">Source ↗</a></h2><div class="lean-doc"><p>Construct the shared array, if any, and the common world in the program&#x27;s
+initial memory using only checks over emitted declarations.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Shared.start (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List (Lean.Name × String)) (cells : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Cells">CertiLean.EndToEnd.Closing.Pack.Cells</a>)
+  (empty : Option (Lean.Name × String)) (fuel : Nat)
+  (key : Option.all (fun e =&gt; names.contains e) empty = Bool.true)
+  (read : input.groundReadCheck <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> = Bool.true)
+  (apart : input.cellsApartCheck <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> cells = Bool.true)
+  (checked :
+    ∀ (e : Lean.Name × String),
+      e ∈ <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> →
+        (<a href="../../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.pointerGroundValue%3F">CertiLean.EmitC.ToClight.pointerGroundValue?</a>
+              input.programCertificate.surfaceUnit.items fuel e.snd).isSome =
+          Bool.true)
+  (valid :
+    Option.all
+        (fun e =&gt;
+          <a href="../../../../../api/CertiLean/EndToEnd/Certify/ArrayPersistent/StaticEmpty.html#d-CertiLean.Tactic.Certify.ArrayCall.PersistentPush.emptyPointer">CertiLean.Tactic.Certify.ArrayCall.PersistentPush.emptyPointer</a>
+            input.programCertificate.surfaceUnit.items e.snd)
+        empty =
+      Bool.true)
+  (fixed :
+    Option.all
+        (fun e =&gt;
+          <a href="../../../../../api/CertiLean/EndToEnd/Certify/ArrayPersistent/ReadOnly.html#d-CertiLean.Tactic.Certify.ArrayCall.PersistentPush.immutableTarget">CertiLean.Tactic.Certify.ArrayCall.PersistentPush.immutableTarget</a>
+            input.programCertificate.surfaceUnit.items e.snd)
+        empty =
+      Bool.true) :
+  ∃ address reserved initial w s,
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Shared.html#d-CertiLean.EndToEnd.Closing.Pack.Shared">CertiLean.EndToEnd.Closing.Pack.Shared</a> input.program
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/InitialWorld.html#d-CertiLean.EndToEnd.Closing.Pack.ids">CertiLean.EndToEnd.Closing.Pack.ids</a> <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a>) cells address reserved initial
+      (Option.map (fun x =&gt; x.fst) empty) w s initial</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Pack.Shared.advance" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Shared.advance"><code>CertiLean.EndToEnd.Closing.Pack.Shared.advance</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L65-L78">Source ↗</a></h2><div class="lean-doc"><p>Reattach the immutable array after the simulated constructor, call
+or push. Its payload and the target loads agree across the transition.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Shared.advance
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {pointers : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Pointers">CertiLean.EndToEnd.Closing.Pack.Pointers</a>}
+  {cells : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Publication.html#d-CertiLean.EndToEnd.Closing.Pack.Cells">CertiLean.EndToEnd.Closing.Pack.Cells</a>}
+  {address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initial m n : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {w u : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s t : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {empty : Option Lean.Name}
+  (world :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Shared.html#d-CertiLean.EndToEnd.Closing.Pack.Shared">CertiLean.EndToEnd.Closing.Pack.Shared</a> program pointers cells address reserved initial
+      empty w s m)
+  {c :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (mem : c ∈ cells)
+  (change :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Transition.html#d-CertiLean.EndToEnd.Closing.Pack.Transition">CertiLean.EndToEnd.Closing.Pack.Transition</a> program reserved c.snd.snd.fst
+      c.snd.snd.snd initial m n w u s t)
+  (valid : ∀ (b : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>), reserved b → n.validBlock b)
+  (rel :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a>
+      <a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> reserved u t n)
+  (counts : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> 0 u t n)
+  (all :
+    ∀ (a : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (o : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      t.heap a = Option.some o →
+        o.header.references = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Shared.html#d-CertiLean.EndToEnd.Closing.Pack.Shared">CertiLean.EndToEnd.Closing.Pack.Shared</a> program pointers cells address reserved initial
+    empty u t n</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Pack.Published" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Published"><code>CertiLean.EndToEnd.Closing.Pack.Published</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L80-L87">Source ↗</a></h2><div class="lean-doc"><p>A prior stage leaves both the persistent object and its actual
+pointer in the named cell.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Published {source : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (read : source.ObjectColdRead)
+  (reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (w : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (m : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Pack.Published.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Published.mk"><code>CertiLean.EndToEnd.Closing.Pack.Published.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L82">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Published.mk {source : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {read : source.ObjectColdRead}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {w : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  (live : s.Persistent (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a))
+  (hot :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Once/Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.Warm">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.Warm</a> program.input
+      { cells := [(read.name, read.slot, read.cell)],
+        value := fun x =&gt; <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a }
+      reserved w m) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Shared.html#d-CertiLean.EndToEnd.Closing.Pack.Published">CertiLean.EndToEnd.Closing.Pack.Published</a> program read reserved w s m a</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Pack.Published.live" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Published.live"><code>CertiLean.EndToEnd.Closing.Pack.Published.live</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L85">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Published.live {source : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {read : source.ObjectColdRead}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {w : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  (self : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Shared.html#d-CertiLean.EndToEnd.Closing.Pack.Published">CertiLean.EndToEnd.Closing.Pack.Published</a> program read reserved w s m a) :
+  s.Persistent (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Pack.Published.hot" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Pack.Published.hot"><code>CertiLean.EndToEnd.Closing.Pack.Published.hot</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Pack/Shared.lean#L86">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Pack.Published.hot {source : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {read : source.ObjectColdRead}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {w : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  (self : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Shared.html#d-CertiLean.EndToEnd.Closing.Pack.Published">CertiLean.EndToEnd.Closing.Pack.Published</a> program read reserved w s m a) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Once/Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.Warm">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.Warm</a> program.input
+    { cells := [(read.name, read.slot, read.cell)],
+      value := fun x =&gt; <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a }
+    reserved w m</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

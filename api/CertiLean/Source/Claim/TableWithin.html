@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Source.Claim.TableWithin · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Source.Claim.TableWithin · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Source">CertiLean.Source</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Source.Claim.TableWithin</code></h1>
+<div class="api-import"><code>import CertiLean.Source.Claim.TableWithin</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The standard externs stay in what their arguments reach</h3><p>A step of a standard extern stores and returns only values that its arguments reach, fresh objects
+and scalars, and builds no closure (<code>Stays</code>):</p><p>* <code>Prim.stays</code>: every step of the externs of the source model;
+* <code>ArrayOp.CountedStep.stays</code>, <code>NatCallOp.Step.stays</code>, <code>ExactOp.Step.stays</code>, <code>RuntimeTable.stays</code>,
+  <code>ForeignCall.StepWith.stays</code>: every step of every table, whatever the foreign calls answer;
+* <code>CallFamily.stays</code>, <code>Source.Model.routePrims_stays</code>: every call of the tables beside other threads, and of the
+  source primitives of the counted route. Other threads store values of their own. So such a call stays in what its
+  arguments and these values reach (<code>ForeignAnswers.Stores</code>).</p><p>All results hold for every state. Proof scope: none by itself.</p></div><div class="lean-doc"><h3>The externs of the source model</h3></div><div class="lean-doc"><h3>The <code>Array</code> table</h3></div><div class="lean-doc"><h3>The other tables</h3></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Source/Claim/TableHeap.html"><code>CertiLean.Source.Claim.TableHeap</code></a></li><li><a href="../../../../api/CertiLean/Source/Ownership/Within.html"><code>CertiLean.Source.Ownership.Within</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/Simulation/Concrete/Closure/CallsWithin.html"><code>CertiLean.Simulation.Concrete.Closure.CallsWithin</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Streams/Access.html"><code>CertiLean.Tactic.Certify.Streams.Access</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Model.IntResult.stays">Source.Model.IntResult.stays</a></li><li><a href="#d-CertiLean.Source.Model.stays_retained">Source.Model.stays_retained</a></li><li><a href="#d-CertiLean.Source.Model.stays_same">Source.Model.stays_same</a></li><li><a href="#d-CertiLean.Source.Model.Prim.stays">Source.Model.Prim.stays</a></li><li><a href="#d-CertiLean.Source.Model.ArrayOp.Step.stays">Source.Model.ArrayOp.Step.stays</a></li><li><a href="#d-CertiLean.Source.Model.CopiesArray.within">Source.Model.CopiesArray.within</a></li><li><a href="#d-CertiLean.Source.Model.ArrayOp.WriteStep.stays">Source.Model.ArrayOp.WriteStep.stays</a></li><li><a href="#d-CertiLean.Source.Model.ArrayOp.CountedStep.stays">Source.Model.ArrayOp.CountedStep.stays</a></li><li><a href="#d-CertiLean.Source.Model.NatCallOp.Step.stays">Source.Model.NatCallOp.Step.stays</a></li><li><a href="#d-CertiLean.Source.Model.ExactOp.Step.stays">Source.Model.ExactOp.Step.stays</a></li><li><a href="#d-CertiLean.Source.Model.ByteArrayOp.Step.stays">Source.Model.ByteArrayOp.Step.stays</a></li><li><a href="#d-CertiLean.Source.Model.FloatOp.Step.stays">Source.Model.FloatOp.Step.stays</a></li><li><a href="#d-CertiLean.Runtime.State.Within.releaseString">Runtime.State.Within.releaseString</a></li><li><a href="#d-CertiLean.Source.Model.Answer.run_within">Source.Model.Answer.run_within</a></li><li><a href="#d-CertiLean.Source.Model.Answer.runs_within">Source.Model.Answer.runs_within</a></li><li><a href="#d-CertiLean.Source.Model.ForeignCall.Reads.subset">Source.Model.ForeignCall.Reads.subset</a></li><li><a href="#d-CertiLean.Source.Model.ForeignCall.Releases.within">Source.Model.ForeignCall.Releases.within</a></li><li><a href="#d-CertiLean.Runtime.ShareRun.within">Runtime.ShareRun.within</a></li><li><a href="#d-CertiLean.Source.Model.CellKind.object_in">Source.Model.CellKind.object_in</a></li><li><a href="#d-CertiLean.Source.Model.Change.Run.within">Source.Model.Change.Run.within</a></li><li><a href="#d-CertiLean.Source.Model.ForeignCall.StepWith.stays">Source.Model.ForeignCall.StepWith.stays</a></li><li><a href="#d-CertiLean.Source.Model.RuntimeTable.stays">Source.Model.RuntimeTable.stays</a></li><li><a href="#d-CertiLean.Source.Model.CallFamily.stays">Source.Model.CallFamily.stays</a></li><li><a href="#d-CertiLean.Runtime.Primitives.withTables_stays">Runtime.Primitives.withTables_stays</a></li><li><a href="#d-CertiLean.Source.Model.routePrims_stays">Source.Model.routePrims_stays</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Model.IntResult.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.IntResult.stays"><code>CertiLean.Source.Model.IntResult.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L39-L44">Source ↗</a></h2><div class="lean-doc"><p>The built result of an <code>Int</code> operation stays: it is a small integer or a new big number.</p></div><pre class="type"><code>CertiLean.Source.Model.IntResult.stays {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {number : Int}
+  (values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (built : <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.IntResult">CertiLean.Source.Model.IntResult</a> state number later result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later result</code></pre></article><article id="d-CertiLean.Source.Model.stays_retained" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.stays_retained"><code>CertiLean.Source.Model.stays_retained</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L46-L49">Source ↗</a></h2><div class="lean-doc"><p>An increment of an argument, which is the result, stays.</p></div><pre class="type"><code>CertiLean.Source.Model.stays_retained {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (member : value ∈ values)
+  (step : <a href="../../../../api/CertiLean/Runtime/RefCount.html#d-CertiLean.Runtime.Increment">CertiLean.Runtime.Increment</a> value 1 Bool.true Bool.false state later) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later value</code></pre></article><article id="d-CertiLean.Source.Model.stays_same" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.stays_same"><code>CertiLean.Source.Model.stays_same</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L51-L54">Source ↗</a></h2><div class="lean-doc"><p>A step that keeps the state and returns a scalar or a tagged value stays.</p></div><pre class="type"><code>CertiLean.Source.Model.stays_same {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (plain :
+    ∀ (S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop), <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state state result</code></pre></article><article id="d-CertiLean.Source.Model.Prim.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.Prim.stays"><code>CertiLean.Source.Model.Prim.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L56-L101">Source ↗</a></h2><div class="lean-doc"><p>**Every step of an extern of the source model stays in what its arguments reach.**</p></div><pre class="type"><code>CertiLean.Source.Model.Prim.stays {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {function : Lean.Name}
+  (step : <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> function values state later result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later result</code></pre></article><article id="d-CertiLean.Source.Model.ArrayOp.Step.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ArrayOp.Step.stays"><code>CertiLean.Source.Model.ArrayOp.Step.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L105-L205">Source ↗</a></h2><div class="lean-doc"><p>**Every step of an operation of the <code>Array</code> table stays**: it returns a scalar, an element or
+the array itself, and stores only its arguments and elements.</p></div><pre class="type"><code>CertiLean.Source.Model.ArrayOp.Step.stays {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {op : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>} (step : op.Step values state later result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later result</code></pre></article><article id="d-CertiLean.Source.Model.CopiesArray.within" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.CopiesArray.within"><code>CertiLean.Source.Model.CopiesArray.within</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L207-L220">Source ↗</a></h2><div class="lean-doc"><p>The copy of an array in <code>S</code> stays within <code>S</code> and <code>N</code>, and its address is in <code>S</code>.</p></div><pre class="type"><code>CertiLean.Source.Model.CopiesArray.within {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {rule : <a href="../../../../api/CertiLean/Contract/Array/Copy.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.CopyRule">CertiLean.CompCert.V318.Concrete.Runtime.Contract.CopyRule</a>}
+  {address copy : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop}
+  {N : Lean.Name → Prop}
+  (copies : <a href="../../../../api/CertiLean/Source/Claim/ArrayCopy.html#d-CertiLean.Source.Model.CopiesArray">CertiLean.Source.Model.CopiesArray</a> rule address state later copy)
+  (within : <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N state) (held : S address) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N later ∧ S copy</code></pre></article><article id="d-CertiLean.Source.Model.ArrayOp.WriteStep.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ArrayOp.WriteStep.stays"><code>CertiLean.Source.Model.ArrayOp.WriteStep.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L222-L249">Source ↗</a></h2><div class="lean-doc"><p>**Every write of an array in place stays**: it stores an argument and gives up an element.</p></div><pre class="type"><code>CertiLean.Source.Model.ArrayOp.WriteStep.stays {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {op : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>} (write : op.WriteStep values state later result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later result</code></pre></article><article id="d-CertiLean.Source.Model.ArrayOp.CountedStep.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ArrayOp.CountedStep.stays"><code>CertiLean.Source.Model.ArrayOp.CountedStep.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L251-L265">Source ↗</a></h2><div class="lean-doc"><p>**Every step of an operation of the <code>Array</code> table on arrays with any number of references
+stays.**</p></div><pre class="type"><code>CertiLean.Source.Model.ArrayOp.CountedStep.stays {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {op : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>}
+  (step : op.CountedStep values state later result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later result</code></pre></article><article id="d-CertiLean.Source.Model.NatCallOp.Step.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.NatCallOp.Step.stays"><code>CertiLean.Source.Model.NatCallOp.Step.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L269-L273">Source ↗</a></h2><div class="lean-doc"><p>Every step of an exported <code>Nat</code> function stays.</p></div><pre class="type"><code>CertiLean.Source.Model.NatCallOp.Step.stays {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {op : <a href="../../../../api/CertiLean/Source/Claim/NatCall.html#d-CertiLean.Source.Model.NatCallOp">CertiLean.Source.Model.NatCallOp</a>} (step : op.Step values state later result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later result</code></pre></article><article id="d-CertiLean.Source.Model.ExactOp.Step.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ExactOp.Step.stays"><code>CertiLean.Source.Model.ExactOp.Step.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L275-L284">Source ↗</a></h2><div class="lean-doc"><p>Every step of an exact quotient stays.</p></div><pre class="type"><code>CertiLean.Source.Model.ExactOp.Step.stays {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {op : <a href="../../../../api/CertiLean/Source/Claim/ExactCall.html#d-CertiLean.Source.Model.ExactOp">CertiLean.Source.Model.ExactOp</a>} (step : op.Step values state later result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later result</code></pre></article><article id="d-CertiLean.Source.Model.ByteArrayOp.Step.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ByteArrayOp.Step.stays"><code>CertiLean.Source.Model.ByteArrayOp.Step.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L286-L304">Source ↗</a></h2><div class="lean-doc"><p>Every read of a byte array stays.</p></div><pre class="type"><code>CertiLean.Source.Model.ByteArrayOp.Step.stays {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {op : <a href="../../../../api/CertiLean/Source/Claim/ByteArrayRead.html#d-CertiLean.Source.Model.ByteArrayOp">CertiLean.Source.Model.ByteArrayOp</a>} (step : op.Step values state later result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later result</code></pre></article><article id="d-CertiLean.Source.Model.FloatOp.Step.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.FloatOp.Step.stays"><code>CertiLean.Source.Model.FloatOp.Step.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L306-L315">Source ↗</a></h2><div class="lean-doc"><p>Every read of a float array stays.</p></div><pre class="type"><code>CertiLean.Source.Model.FloatOp.Step.stays {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {op : <a href="../../../../api/CertiLean/Source/Claim/FloatRead.html#d-CertiLean.Source.Model.FloatOp">CertiLean.Source.Model.FloatOp</a>} (step : op.Step values state later result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later result</code></pre></article><article id="d-CertiLean.Runtime.State.Within.releaseString" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.Within.releaseString"><code>CertiLean.Runtime.State.Within.releaseString</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L317-L323">Source ↗</a></h2><div class="lean-doc"><p>The release of a string stays within <code>S</code> and <code>N</code>.</p></div><pre class="type"><code>CertiLean.Runtime.State.Within.releaseString {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop} {N : Lean.Name → Prop}
+  (within : <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N state)
+  {address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {exclusive : Bool}
+  (give : <a href="../../../../api/CertiLean/Source/Claim/StringWrite.html#d-CertiLean.Source.Model.ReleaseString">CertiLean.Source.Model.ReleaseString</a> address object state exclusive later) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N later</code></pre></article><article id="d-CertiLean.Source.Model.Answer.run_within" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.Answer.run_within"><code>CertiLean.Source.Model.Answer.run_within</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L327-L353">Source ↗</a></h2><div class="lean-doc"><p>**Building an answer stays**: it allocates objects of its parts, and shares only arguments.</p></div><pre class="type"><code>CertiLean.Source.Model.Answer.run_within {S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop}
+  {N : Lean.Name → Prop} {args : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (held :
+    ∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈ args → <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S value)
+  (x : <a href="../../../../api/CertiLean/Source/Claim/Answer.html#d-CertiLean.Source.Model.Answer">CertiLean.Source.Model.Answer</a>) {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N state →
+    <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N
+        (<a href="../../../../api/CertiLean/Source/Claim/Answer.html#d-CertiLean.Source.Model.Answer.run">CertiLean.Source.Model.Answer.run</a> args x state).fst ∧
+      <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S (<a href="../../../../api/CertiLean/Source/Claim/Answer.html#d-CertiLean.Source.Model.Answer.run">CertiLean.Source.Model.Answer.run</a> args x state).snd</code></pre></article><article id="d-CertiLean.Source.Model.Answer.runs_within" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.Answer.runs_within"><code>CertiLean.Source.Model.Answer.runs_within</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L355-L363">Source ↗</a></h2><div class="lean-doc"><p>Building the answers of a list stays.</p></div><pre class="type"><code>CertiLean.Source.Model.Answer.runs_within {S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop}
+  {N : Lean.Name → Prop} {args : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (held :
+    ∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈ args → <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S value)
+  (xs : List <a href="../../../../api/CertiLean/Source/Claim/Answer.html#d-CertiLean.Source.Model.Answer">CertiLean.Source.Model.Answer</a>) {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N state →
+    <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N
+        (<a href="../../../../api/CertiLean/Source/Claim/Answer.html#d-CertiLean.Source.Model.Answer.runs">CertiLean.Source.Model.Answer.runs</a> args xs state).fst ∧
+      ∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+        value ∈ (<a href="../../../../api/CertiLean/Source/Claim/Answer.html#d-CertiLean.Source.Model.Answer.runs">CertiLean.Source.Model.Answer.runs</a> args xs state).snd →
+          <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S value</code></pre></article><article id="d-CertiLean.Source.Model.ForeignCall.Reads.subset" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ForeignCall.Reads.subset"><code>CertiLean.Source.Model.ForeignCall.Reads.subset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L367-L376">Source ↗</a></h2><div class="lean-doc"><p>The arguments of the C call are arguments of the Lean call.</p></div><pre class="type"><code>CertiLean.Source.Model.ForeignCall.Reads.subset {s : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {ps : List <a href="../../../../api/CertiLean/Source/Claim/ForeignCall.html#d-CertiLean.Source.Model.ForeignParam">CertiLean.Source.Model.ForeignParam</a>} {vs args : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {inputs : List <a href="../../../../api/CertiLean/Source/Claim/Answer.html#d-CertiLean.Source.Model.Answer">CertiLean.Source.Model.Answer</a>} :
+  <a href="../../../../api/CertiLean/Source/Claim/ForeignCall.html#d-CertiLean.Source.Model.ForeignCall.Reads">CertiLean.Source.Model.ForeignCall.Reads</a> s ps vs args inputs → args ⊆ vs</code></pre></article><article id="d-CertiLean.Source.Model.ForeignCall.Releases.within" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ForeignCall.Releases.within"><code>CertiLean.Source.Model.ForeignCall.Releases.within</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L378-L383">Source ↗</a></h2><div class="lean-doc"><p>Releases of a list of values stay within <code>S</code> and <code>N</code>.</p></div><pre class="type"><code>CertiLean.Source.Model.ForeignCall.Releases.within {S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop}
+  {N : Lean.Name → Prop} {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} :
+  <a href="../../../../api/CertiLean/Source/Claim/ForeignCall.html#d-CertiLean.Source.Model.ForeignCall.Releases">CertiLean.Source.Model.ForeignCall.Releases</a> values state later →
+    <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N state → <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N later</code></pre></article><article id="d-CertiLean.Runtime.ShareRun.within" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ShareRun.within"><code>CertiLean.Runtime.ShareRun.within</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L385-L392">Source ↗</a></h2><div class="lean-doc"><p>Sharing the objects that some values reach stays within <code>S</code> and <code>N</code>.</p></div><pre class="type"><code>CertiLean.Runtime.ShareRun.within {S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop}
+  {N : Lean.Name → Prop} {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (run : <a href="../../../../api/CertiLean/Runtime/RefCount/Share.html#d-CertiLean.Runtime.ShareRun">CertiLean.Runtime.ShareRun</a> state values later)
+  (within : <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N state) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N later</code></pre></article><article id="d-CertiLean.Source.Model.CellKind.object_in" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.CellKind.object_in"><code>CertiLean.Source.Model.CellKind.object_in</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L394-L400">Source ↗</a></h2><div class="lean-doc"><p>The object of a cell with a value in <code>S</code> is in <code>S</code>, and it is no closure.</p></div><pre class="type"><code>CertiLean.Source.Model.CellKind.object_in {S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop}
+  {N : Lean.Name → Prop} (kind : <a href="../../../../api/CertiLean/Source/Claim/RefCall.html#d-CertiLean.Source.Model.CellKind">CertiLean.Source.Model.CellKind</a>)
+  {value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} (held : <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S value) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Payload.In">CertiLean.Runtime.Payload.In</a> S N (kind.object value).payload</code></pre></article><article id="d-CertiLean.Source.Model.Change.Run.within" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.Change.Run.within"><code>CertiLean.Source.Model.Change.Run.within</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L402-L423">Source ↗</a></h2><div class="lean-doc"><p>**The changes of other threads stay** within <code>S</code> and <code>N</code> when the values that they store are in <code>S</code>. They
+make no closure.</p></div><pre class="type"><code>CertiLean.Source.Model.Change.Run.within {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop} {N : Lean.Name → Prop}
+  {changes : List <a href="../../../../api/CertiLean/Source/Claim/Others.html#d-CertiLean.Source.Model.Change">CertiLean.Source.Model.Change</a>}
+  (run :
+    <a href="../../../../api/CertiLean/Source/Claim/Others.html#d-CertiLean.Source.Model.Change.Run">CertiLean.Source.Model.Change.Run</a> <a href="../../../../api/CertiLean/Source/Claim/Others.html#d-CertiLean.Source.Model.Change.Step">CertiLean.Source.Model.Change.Step</a> changes state
+      later)
+  (held :
+    ∀ (change : <a href="../../../../api/CertiLean/Source/Claim/Others.html#d-CertiLean.Source.Model.Change">CertiLean.Source.Model.Change</a>),
+      change ∈ changes →
+        ∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+          value ∈ change.stores → <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S value)
+  (within : <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N state) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N later</code></pre></article><article id="d-CertiLean.Source.Model.ForeignCall.StepWith.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ForeignCall.StepWith.stays"><code>CertiLean.Source.Model.ForeignCall.StepWith.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L425-L433">Source ↗</a></h2><div class="lean-doc"><p>**Every step of a foreign call stays**: the call builds its answer of new objects and of arguments,
+and beyond that only raises and lowers counts and makes them thread-shared.</p></div><pre class="type"><code>CertiLean.Source.Model.ForeignCall.StepWith.stays {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {c : <a href="../../../../api/CertiLean/Source/Claim/ForeignCall.html#d-CertiLean.Source.Model.ForeignCall">CertiLean.Source.Model.ForeignCall</a>}
+  {allowed : List <a href="../../../../api/CertiLean/Source/Claim/Answer.html#d-CertiLean.Source.Model.Answer">CertiLean.Source.Model.Answer</a> → <a href="../../../../api/CertiLean/Source/Claim/Answer.html#d-CertiLean.Source.Model.Answer">CertiLean.Source.Model.Answer</a> → Prop}
+  (step : c.StepWith allowed values state later result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later result</code></pre></article><article id="d-CertiLean.Source.Model.RuntimeTable.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.RuntimeTable.stays"><code>CertiLean.Source.Model.RuntimeTable.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L435-L715">Source ↗</a></h2><div class="lean-doc"><p>**Every step of an operation of a runtime table stays.** The reads, the tests and the functions
+on scalars return a scalar, the numbers and the strings are new objects, a write returns the array
+that it writes or a new one, and a cell holds or gives its contents, also when a write exchanges
+them. A promise gives its task, and the task gets the value that it is resolved with.</p></div><pre class="type"><code>CertiLean.Source.Model.RuntimeTable.stays {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {kind : <a href="../../../../api/CertiLean/Source/Claim/RuntimeTable.html#d-CertiLean.Source.Model.RuntimeTable">CertiLean.Source.Model.RuntimeTable</a>} {op : kind.Op}
+  (step : kind.table.Step op values state later result) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Stays">CertiLean.Runtime.Stays</a> values state later result</code></pre></article><article id="d-CertiLean.Source.Model.CallFamily.stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.CallFamily.stays"><code>CertiLean.Source.Model.CallFamily.stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L717-L735">Source ↗</a></h2><div class="lean-doc"><p>**A step of either family stays in what its arguments and the values that other threads store reach.**</p></div><pre class="type"><code>CertiLean.Source.Model.CallFamily.stays {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {gives : <a href="../../../../api/CertiLean/Source/Claim/ForeignCall.html#d-CertiLean.Source.Model.ForeignAnswers">CertiLean.Source.Model.ForeignAnswers</a>}
+  {kind : <a href="../../../../api/CertiLean/Source/Claim/CallFamily.html#d-CertiLean.Source.Model.CallFamily">CertiLean.Source.Model.CallFamily</a>} {op : kind.Op}
+  {S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop} {N : Lean.Name → Prop}
+  (given :
+    ∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      gives.Stores value → <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S value)
+  (step : <a href="../../../../api/CertiLean/Source/Claim/CallFamily.html#d-CertiLean.Source.Model.CallFamily.Step">CertiLean.Source.Model.CallFamily.Step</a> gives kind op values state later result)
+  (within : <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N state)
+  (held :
+    ∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈ values → <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S value) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N later ∧ <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S result</code></pre></article><article id="d-CertiLean.Runtime.Primitives.withTables_stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.withTables_stays"><code>CertiLean.Runtime.Primitives.withTables_stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L743-L756">Source ↗</a></h2><div class="lean-doc"><p>**A call of the primitives with all tables stays when it is a call of a table**, in what its arguments and the
+values that other threads store reach.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.withTables_stays
+  {gives : <a href="../../../../api/CertiLean/Source/Claim/ForeignCall.html#d-CertiLean.Source.Model.ForeignAnswers">CertiLean.Source.Model.ForeignAnswers</a>} {S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop}
+  {N : Lean.Name → Prop}
+  (given :
+    ∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      gives.Stores value → <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S value)
+  {p : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {function : Lean.Name}
+  {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (call : (p.withTables gives).call function values state later result) :
+  p.call function values state later result ∨
+    (<a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N state →
+      (∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+          value ∈ values → <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S value) →
+        <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N later ∧ <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S result)</code></pre></article><article id="d-CertiLean.Source.Model.routePrims_stays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.routePrims_stays"><code>CertiLean.Source.Model.routePrims_stays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean#L758-L768">Source ↗</a></h2><div class="lean-doc"><p>**Every call of the source primitives of the counted route stays in what its arguments and the values that
+other threads store reach.**</p></div><pre class="type"><code>CertiLean.Source.Model.routePrims_stays {externs : <a href="../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>}
+  {smallTags : Bool} {S : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Prop} {N : Lean.Name → Prop}
+  (given :
+    ∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      externs.gives.Stores value → <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S value)
+  {function : Lean.Name} {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (call :
+    (<a href="../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.routePrims">CertiLean.Source.Model.routePrims</a> externs smallTags).call function values state later
+      result)
+  (within : <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N state)
+  (held :
+    ∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈ values → <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S value) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a> S N later ∧ <a href="../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S result</code></pre></article><details class="api-generated"><summary>Generated declarations <code>21</code></summary><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_1"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>)
+  (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (usizeFields✝ : List UInt64)
+  (scalarBytes✝ : List UInt8)
+  (heq_1 :
+    x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields✝ scalarBytes✝) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_1 objectFields usizeFields✝ scalarBytes✝</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_10" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_10"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_10</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_10.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>)
+  (size✝ capacity✝ utf8Length✝ : Nat) (bytes✝ : List UInt8)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size✝ capacity✝ utf8Length✝ bytes✝) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_10 size✝ capacity✝ utf8Length✝ bytes✝</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_11" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_11"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_11</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_11.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>) (value✝ : Int)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value✝) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_11 value✝</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_12" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_12"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_12</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_12.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>) (classToken✝ dataToken✝ : Nat)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken✝ dataToken✝) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_12 classToken✝ dataToken✝</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_13" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_13"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_13</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_13.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_13 ()</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_2"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>)
+  (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_2 address</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_3"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_3.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>) (function✝ : Lean.Name)
+  (arity✝ : Nat) (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function✝ arity✝ fixedArgs) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_3 function✝ arity✝ fixedArgs</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_4"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_4.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>) (size✝ capacity✝ : Nat)
+  (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size✝ capacity✝ elements) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_4 size✝ capacity✝ elements</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_5"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_5.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>)
+  (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_5 value delayed</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_6" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_6"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_6</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_6.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>)
+  (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_6 state</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_7" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_7"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_7</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_7.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>)
+  (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_7 value</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_8" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_8"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_8</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_8.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_8 ()</code></pre></article><article id="d-CertiLean.Runtime.Payload.values.match_1.congr_eq_9" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Payload.values.match_1.congr_eq_9"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_9</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Payload.values.match_1.congr_eq_9.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>)
+  (h_1 :
+    (objectFields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      (usizeFields : List UInt64) →
+        (scalarBytes : List UInt8) →
+          motive
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes))
+  (h_2 :
+    (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address))
+  (h_3 :
+    (function : Lean.Name) →
+      (arity : Nat) →
+        (fixedArgs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+          motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs))
+  (h_4 :
+    (size capacity : Nat) →
+      (elements : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements))
+  (h_5 :
+    (value delayed : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed))
+  (h_6 :
+    (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state))
+  (h_7 :
+    (value : Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value))
+  (h_8 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a>)
+  (h_9 :
+    (elementBytes size capacity : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes))
+  (h_10 :
+    (size capacity utf8Length : Nat) →
+      (bytes : List UInt8) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes))
+  (h_11 : (value : Int) → motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value))
+  (h_12 :
+    (classToken dataToken : Nat) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken))
+  (h_13 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a>)
+  (elementBytes✝ size✝ capacity✝ : Nat) (bytes✝ : List UInt8)
+  (heq_1 :
+    x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes✝ size✝ capacity✝ bytes✝) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes =&gt;
+      h_1 objectFields usizeFields scalarBytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.promise">CertiLean.Runtime.Payload.promise</a> address =&gt; h_2 address
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs =&gt;
+      h_3 function arity fixedArgs
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity elements =&gt; h_4 size capacity elements
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.thunk">CertiLean.Runtime.Payload.thunk</a> value delayed =&gt; h_5 value delayed
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.task">CertiLean.Runtime.Payload.task</a> state =&gt; h_6 state
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.ref">CertiLean.Runtime.Payload.ref</a> value =&gt; h_7 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.structArray">CertiLean.Runtime.Payload.structArray</a> =&gt; h_8 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> elementBytes size capacity bytes =&gt;
+      h_9 elementBytes size capacity bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity utf8Length bytes =&gt;
+      h_10 size capacity utf8Length bytes
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value =&gt; h_11 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.external">CertiLean.Runtime.Payload.external</a> classToken dataToken =&gt; h_12 classToken dataToken
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.reserved">CertiLean.Runtime.Payload.reserved</a> =&gt; h_13 ()) ≍
+    h_9 elementBytes✝ size✝ capacity✝ bytes✝</code></pre></article><article id="d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_1"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>)
+  (h_1 :
+    (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure))
+  (h_2 :
+    (dependency : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure))
+  (h_3 :
+    (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value))
+  (h_4 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a>)
+  (h_5 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a>)
+  (h_6 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a>)
+  (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure =&gt; h_1 closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure =&gt; h_2 dependency closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value =&gt; h_3 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a> =&gt; h_4 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a> =&gt; h_5 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a> =&gt; h_6 ()) ≍
+    h_1 closure</code></pre></article><article id="d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_2"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>)
+  (h_1 :
+    (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure))
+  (h_2 :
+    (dependency : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure))
+  (h_3 :
+    (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value))
+  (h_4 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a>)
+  (h_5 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a>)
+  (h_6 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a>)
+  (dependency : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure =&gt; h_1 closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure =&gt; h_2 dependency closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value =&gt; h_3 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a> =&gt; h_4 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a> =&gt; h_5 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a> =&gt; h_6 ()) ≍
+    h_2 dependency closure</code></pre></article><article id="d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_3"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_3.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>)
+  (h_1 :
+    (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure))
+  (h_2 :
+    (dependency : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure))
+  (h_3 :
+    (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value))
+  (h_4 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a>)
+  (h_5 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a>)
+  (h_6 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a>)
+  (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure =&gt; h_1 closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure =&gt; h_2 dependency closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value =&gt; h_3 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a> =&gt; h_4 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a> =&gt; h_5 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a> =&gt; h_6 ()) ≍
+    h_3 value</code></pre></article><article id="d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_4"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_4.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>)
+  (h_1 :
+    (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure))
+  (h_2 :
+    (dependency : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure))
+  (h_3 :
+    (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value))
+  (h_4 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a>)
+  (h_5 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a>)
+  (h_6 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a>) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure =&gt; h_1 closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure =&gt; h_2 dependency closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value =&gt; h_3 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a> =&gt; h_4 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a> =&gt; h_5 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a> =&gt; h_6 ()) ≍
+    h_4 ()</code></pre></article><article id="d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_5"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_5.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>)
+  (h_1 :
+    (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure))
+  (h_2 :
+    (dependency : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure))
+  (h_3 :
+    (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value))
+  (h_4 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a>)
+  (h_5 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a>)
+  (h_6 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a>) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure =&gt; h_1 closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure =&gt; h_2 dependency closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value =&gt; h_3 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a> =&gt; h_4 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a> =&gt; h_5 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a> =&gt; h_6 ()) ≍
+    h_5 ()</code></pre></article><article id="d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_6" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.TaskState.values.match_1.congr_eq_6"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_6</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.TaskState.values.match_1.congr_eq_6.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a> → Sort u_1) (x✝ : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState">CertiLean.Runtime.TaskState</a>)
+  (h_1 :
+    (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure))
+  (h_2 :
+    (dependency : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      (closure : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure))
+  (h_3 :
+    (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) →
+      motive (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value))
+  (h_4 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a>)
+  (h_5 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a>)
+  (h_6 : Unit → motive <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a>) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.queued">CertiLean.Runtime.TaskState.queued</a> closure =&gt; h_1 closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.waiting">CertiLean.Runtime.TaskState.waiting</a> dependency closure =&gt; h_2 dependency closure
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.finished">CertiLean.Runtime.TaskState.finished</a> value =&gt; h_3 value
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.promised">CertiLean.Runtime.TaskState.promised</a> =&gt; h_4 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.running">CertiLean.Runtime.TaskState.running</a> =&gt; h_5 ()
+    | <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.TaskState.deactivated">CertiLean.Runtime.TaskState.deactivated</a> =&gt; h_6 ()) ≍
+    h_6 ()</code></pre></article><article id="d-CertiLean.Source.Model.ByteWriteOp.Edit.arguments.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ByteWriteOp.Edit.arguments.match_1.congr_eq_1"><code>CertiLean.Source.Model.ByteWriteOp.Edit.arguments.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ByteWriteOp.Edit.arguments.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit">CertiLean.Source.Model.ByteWriteOp.Edit</a> <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit">CertiLean.Source.Model.ByteWriteOp.Edit</a> <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>)
+  (h_1 : (b : UInt8) → motive (<a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit.push">CertiLean.Source.Model.ByteWriteOp.Edit.push</a> b))
+  (h_2 :
+    (src : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      (xs : List UInt8) →
+        (i j n : Nat) →
+          (p : Bool) →
+            motive (<a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit.slice">CertiLean.Source.Model.ByteWriteOp.Edit.slice</a> src xs i j n p))
+  (b : UInt8) (heq_1 : x✝ = <a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit.push">CertiLean.Source.Model.ByteWriteOp.Edit.push</a> b) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit.push">CertiLean.Source.Model.ByteWriteOp.Edit.push</a> b =&gt; h_1 b
+    | <a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit.slice">CertiLean.Source.Model.ByteWriteOp.Edit.slice</a> src xs i j n p =&gt;
+      h_2 src xs i j n p) ≍
+    h_1 b</code></pre></article><article id="d-CertiLean.Source.Model.ByteWriteOp.Edit.arguments.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ByteWriteOp.Edit.arguments.match_1.congr_eq_2"><code>CertiLean.Source.Model.ByteWriteOp.Edit.arguments.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Claim/TableWithin.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ByteWriteOp.Edit.arguments.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit">CertiLean.Source.Model.ByteWriteOp.Edit</a> <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit">CertiLean.Source.Model.ByteWriteOp.Edit</a> <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>)
+  (h_1 : (b : UInt8) → motive (<a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit.push">CertiLean.Source.Model.ByteWriteOp.Edit.push</a> b))
+  (h_2 :
+    (src : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) →
+      (xs : List UInt8) →
+        (i j n : Nat) →
+          (p : Bool) →
+            motive (<a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit.slice">CertiLean.Source.Model.ByteWriteOp.Edit.slice</a> src xs i j n p))
+  (src : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (xs✝ : List UInt8) (i j n : Nat) (p : Bool)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit.slice">CertiLean.Source.Model.ByteWriteOp.Edit.slice</a> src xs✝ i j n p) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit.push">CertiLean.Source.Model.ByteWriteOp.Edit.push</a> b =&gt; h_1 b
+    | <a href="../../../../api/CertiLean/Source/Claim/ByteWrite.html#d-CertiLean.Source.Model.ByteWriteOp.Edit.slice">CertiLean.Source.Model.ByteWriteOp.Edit.slice</a> src xs i j n p =&gt;
+      h_2 src xs i j n p) ≍
+    h_2 src xs✝ i j n p</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

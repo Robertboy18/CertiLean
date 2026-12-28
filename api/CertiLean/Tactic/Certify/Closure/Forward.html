@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Closure.Forward · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Closure.Forward · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Closure/Forward.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Closure.Forward</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Closure.Forward</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The forwarding route of <code>certify</code></h3><p>A wrapper <code>f</code> whose body binds scalar constructors, then calls a recorded helper <code>target</code> (a <code>.fap</code>
+let value) and returns the result, packs it in constructors that it returns, or, after exactly
+one scalar binding, branches on it (<code>forwardingTarget?</code>). <code>candidate?</code> takes the helper when its
+body has the counted tails shape and is recursive or a case split after a straight-line prefix of
+projections, increments and releases; <code>Tactic.Certify.Declaration</code> tries the route when the other
+routes leave a residual goal. <code>build</code> checks the evaluation at <code>Config.lp64InlineClosure</code> with the
+wrapper and the helper as members, certifies the helper by the counted tails route
+(<code>Counted.certifyTails</code>) and proves <code>f.certified.refines</code>, that the emitted wrapper refines its
+LCNF by calling the helper: by <code>Closing.Input.LineCalleeReady.closureWrapper</code>, <code>scalarWrapper</code> or
+<code>wrapperThen</code> after the emitted-body validator (<code>BodyModule.validate_sound</code>) when the call is
+followed by a return or constructors, and by <code>caseProof</code> when it is followed by a branch. When the
+count bound of the room reduces, it also adds <code>f.certified.refines_reached</code> (the forwarded
+arguments and the caller frame as roots of the reached heap) and, when the wrapper&#x27;s parameter
+check reduces to <code>true</code>, <code>f.certified.refines_trees</code>. Beside <code>refines_reached</code> it adds
+<code>f.certified.refines_reached_assumed</code>, the same claim under the assumption <code>ArgumentsRepresent</code> on
+the arguments, when a parameter passed as an object has a constructor type (<code>addAssumedClaim</code>),
+once the verdict is complete and audited, with its own audit; when that claim fails, the verdict
+stands without it, and its cost names the reason.
+The verdict has no total. <code>buildSite</code> proves
+<code>f.certified.forward</code> for the caller alone, with the helper&#x27;s refinement as a premise
+(<code>Closing.Input.LineCalleeReady.forwardingSite</code>, used by <code>Tactic.Certify.forwardingSite</code>).</p></div><div class="api-edges"><details><summary>Imports <code>6</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/ForwardArguments.html"><code>CertiLean.EndToEnd.Closing.ForwardArguments</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/ForwardingSite.html"><code>CertiLean.EndToEnd.Closing.ForwardingSite</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Assumed.html"><code>CertiLean.Tactic.Certify.Assumed</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Closure/Result.html"><code>CertiLean.Tactic.Certify.Closure.Result</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Verdict.html"><code>CertiLean.Tactic.Certify.Verdict</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Counted/Route.html"><code>CertiLean.Tactic.Certify.Counted.Route</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Declaration.html"><code>CertiLean.Tactic.Certify.Declaration</code></a></li><li><a href="../../../../../api/CertiLeanCertify/Registration.html"><code>CertiLeanCertify.Registration</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.Forward.candidate%3F">Tactic.Certify.Forward.candidate?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Forward.checkMembers">Tactic.Certify.Forward.checkMembers</a></li><li><a href="#d-CertiLean.Tactic.Certify.Forward.buildSite">Tactic.Certify.Forward.buildSite</a></li><li><a href="#d-CertiLean.Tactic.Certify.Forward.build">Tactic.Certify.Forward.build</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Certify.Forward.candidate?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Forward.candidate%3F"><code>CertiLean.Tactic.Certify.Forward.candidate?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Closure/Forward.lean#L178-L185">Source ↗</a></h2><div class="lean-doc"><p>The complete route also requires a supported proof for the selected helper.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Forward.candidate? (f : Lean.Name)
+  (recording : <a href="../../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>) : Option (Lean.Name × Nat)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Forward.checkMembers" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Forward.checkMembers"><code>CertiLean.Tactic.Certify.Forward.checkMembers</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Closure/Forward.lean#L261-L348">Source ↗</a></h2><div class="lean-doc"><p>The certificates of <code>f</code>, the definition at the first index of <code>members</code> in <code>e</code>, its evaluation
+at the inline-closure header, for a route with a verdict of its own: the kernel&#x27;s evaluation
+(<code>checkEvaluation</code>), the input of <code>f</code> with its program, function, declaration and code, and then
+<code>finish</code>, in the phase <code>phase</code>, over the module of the definitions <code>members</code>. The result has the
+axioms of the theorems with the kernel&#x27;s heartbeats and the costs. <code>finish</code> gets the hooks that add
+the declarations, the context of the module, the input of <code>f</code> and <code>optional step</code>, which defers the
+optional work <code>action</code> until the verdict is complete and audited: it then runs, outside the local
+context of <code>finish</code>, with the claims it adds audited alone (<code>Assumed.audited</code>), and every error of it
+but an interrupt restores the environment and the costs so far, and is the reason of the step
+<code>step</code>. With <code>words</code> the inputs of the route are in the program of the C file and
+<code>lean_uint64_to_nat</code> (<code>Module.Context.words?</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Forward.checkMembers (f ns : Lean.Name) (phase : String)
+  (e : <a href="../../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (members : List Nat)
+  (finish :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a> →
+      (String → Lean.Elab.Term.TermElabM Unit → Lean.Elab.Term.TermElabM Unit) →
+        <a href="../../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Context">CertiLean.Tactic.Certify.Module.Context</a> →
+          Lean.Expr → Lean.Elab.Term.TermElabM Unit)
+  (words : Bool := Bool.false) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a>
+    (Array Lean.Name × Array (String × Nat) × Array <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.StepCost">CertiLean.Tactic.Certify.StepCost</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Forward.buildSite" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Forward.buildSite"><code>CertiLean.Tactic.Certify.Forward.buildSite</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Closure/Forward.lean#L377-L413">Source ↗</a></h2><div class="lean-doc"><p>Check the caller against a named helper, leaving the helper refinement as
+a theorem argument. No refinement verdict is returned by this operation.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Forward.buildSite (f ns : Lean.Name)
+  (recording : <a href="../../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a> (Lean.Name × Array Lean.Name)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Forward.build" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Forward.build"><code>CertiLean.Tactic.Certify.Forward.build</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Closure/Forward.lean#L415-L497">Source ↗</a></h2><div class="lean-doc"><p>Check the wrapper and its helper using one recording and one checked evaluation.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Forward.build (f target : Lean.Name)
+  (e : <a href="../../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (nodes : Nat) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a> <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Certified">CertiLean.Tactic.Certify.Certified</a></code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.StraightLine · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.StraightLine · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.StraightLine</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.StraightLine</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Straight-line generated bodies</h3><p>A straight-line impure LCNF body is a chain of <code>let</code>s, each binding an erased
+value, a natural literal below <code>UInt32.size</code>, or an unboxed scalar literal,
+ending in a <code>return</code>. <code>StraightLineReady</code> certifies this shape together with
+the representation of each erased or natural destination; the chain has any
+length.</p><p><code>LocatedRecursive</code> is the per-code recursion property: every located entry
+of the code in the generated function, with a typed source state, has a
+recursive generated-body simulation for each source execution, running under
+an execution continuation that is independent of the continuation recorded by
+the located entry. It is <code>LocatedRecursiveWith</code> (<code>Simulation.Concrete.Recursive</code>) with no root
+frame and no invariant. <code>LocatedRecursiveWith.returnLocal</code>,
+<code>LocatedRecursiveWith.boxedScalarLet</code>, <code>LocatedRecursiveWith.naturalLet</code> and
+<code>LocatedRecursiveWith.scalarLet</code> are its steps; <code>LocatedRecursiveWith.unreachable</code> is its
+<code>unreachable</code> terminal, which reaches the call of the noreturn <code>lean_internal_panic_unreachable</code>.
+These steps hold at every root frame and invariant, the <code>let</code> steps when the <code>let</code> preserves the
+invariant (<code>LetPreservesWith</code>); the terminals hold with lexical entries anchored at every root.
+A located entry anchored at a root is an unanchored one (<code>LocatedEntryRelation.unanchored</code>).
+<code>LocatedEntryRelation.straightLineRecursive</code> builds the recursive
+generated-body simulation of a straight-line body from them by induction on
+the certificate. Each <code>let</code> is one exact world-indexed edge: the boxed-scalar
+edge runs the source-stage <code>lean_box(index)</code> (<code>lean_box(0)</code> for <code>◾</code>), the
+natural edge <code>lean_unsigned_to_nat</code>, the scalar edge a direct assignment. The allocation world grows along the chain,
+and the source state stays typed (<code>SourceStateTyped.afterLet</code>)
+until the terminal return reads it.</p><p>The theorem attaching that simulation to the emitted function body is
+<code>LocatedRoot.body_of_casesLine</code> in <a href="../../../../api/CertiLean/Simulation/Concrete/Cases/Body.html"><code>CertiLean.Simulation.Concrete.Cases.Body</code></a>
+(the bodies with optimized ifs) at the straight-line certificate
+<code>CasesLineReady.ofStraightLine</code>.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../../../api/CertiLean/Simulation/Cases/Region.html"><code>CertiLean.Simulation.Cases.Region</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Let/BoxedScalar.html"><code>CertiLean.Simulation.Concrete.Let.BoxedScalar</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Let/Scalar.html"><code>CertiLean.Simulation.Concrete.Let.Scalar</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html"><code>CertiLean.Simulation.Concrete.Recursive</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>6</code></summary><ul><li><a href="../../../../api/CertiLean/Simulation/Concrete/Cases/If.html"><code>CertiLean.Simulation.Concrete.Cases.If</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Data/ProjLet.html"><code>CertiLean.Simulation.Concrete.Data.ProjLet</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Jump/Recursive.html"><code>CertiLean.Simulation.Concrete.Jump.Recursive</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Let/LiteralStep.html"><code>CertiLean.Simulation.Concrete.Let.LiteralStep</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/SelfTail/Let.html"><code>CertiLean.Simulation.Concrete.SelfTail.Let</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine/Check.html"><code>CertiLean.Simulation.Concrete.StraightLine.Check</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CompCert.V318.Concrete.Runtime.StraightLineReady</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.return">CompCert.V318.Concrete.Runtime.StraightLineReady.return</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.erased">CompCert.V318.Concrete.Runtime.StraightLineReady.erased</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.natural">CompCert.V318.Concrete.Runtime.StraightLineReady.natural</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.scalar">CompCert.V318.Concrete.Runtime.StraightLineReady.scalar</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.emitJoinPoints_eq">CompCert.V318.Concrete.Runtime.StraightLineReady.emitJoinPoints_eq</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.isTailCall_let_literal">CompCert.V318.Concrete.Runtime.isTailCall_let_literal</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.emitBasicBlock_let_singleton">CompCert.V318.Concrete.Runtime.emitBasicBlock_let_singleton</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Clight1NaturalLetExecution.targetStepsAt">CompCert.V318.Concrete.Runtime.Clight1NaturalLetExecution.targetStepsAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursive">CompCert.V318.Concrete.Runtime.LocatedRecursive</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryInvariant.unanchored">CompCert.V318.Concrete.Runtime.AllocationEntryInvariant.unanchored</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryRelation.unanchored">CompCert.V318.Concrete.Runtime.AllocationEntryRelation.unanchored</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.unanchored">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.unanchored</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.returnLocal">CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.returnLocal</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.unreachable">CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.unreachable</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.boxedScalarLetSimulation">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.boxedScalarLetSimulation</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.boxedScalarLet">CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.boxedScalarLet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.naturalLetSimulation">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.naturalLetSimulation</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.naturalLet">CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.naturalLet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.scalarLiteralLetSimulation">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.scalarLiteralLetSimulation</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.scalarLet">CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.scalarLet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.straightLineRecursive">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.straightLineRecursive</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.erased">CompCert.V318.Concrete.Runtime.StraightLineReady.below.erased</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.natural">CompCert.V318.Concrete.Runtime.StraightLineReady.below.natural</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.return">CompCert.V318.Concrete.Runtime.StraightLineReady.below.return</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.scalar">CompCert.V318.Concrete.Runtime.StraightLineReady.below.scalar</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L63-L95">Source ↗</a></h2><div class="lean-doc"><p>A straight-line impure LCNF body: nested <code>let</code>s of an erased value with an
+object-represented destination, a natural literal below <code>UInt32.size</code> with an
+object-represented destination, or an unboxed scalar literal, ending in a
+<code>return</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.return" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.return"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.return</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L70-L71">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.return (fvarId : Lean.FVarId) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a>
+    (Lean.Compiler.LCNF.Code.return fvarId)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.erased" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.erased"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.erased</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L72-L78">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.erased
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (value : declaration.value = Lean.Compiler.LCNF.LetValue.erased)
+  (objectType : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true)
+  (nextReady : <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> next) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a>
+    (Lean.Compiler.LCNF.Code.let declaration next)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.natural" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.natural"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.natural</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L79-L87">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.natural
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {literal : Nat}
+  (value :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal))
+  (range : literal &lt; UInt32.size)
+  (objectType : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true)
+  (nextReady : <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> next) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a>
+    (Lean.Compiler.LCNF.Code.let declaration next)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.scalar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.scalar"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L88-L95">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.scalar
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {literal : Lean.Compiler.LCNF.LitValue}
+  (value : declaration.value = Lean.Compiler.LCNF.LetValue.lit literal)
+  (scalarLiteral : <a href="../../../../api/CertiLean/ToClight/Literal.html#d-CertiLean.EmitC.LiteralLowering.IsScalarLiteral">CertiLean.EmitC.LiteralLowering.IsScalarLiteral</a> literal)
+  (nextReady : <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> next) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a>
+    (Lean.Compiler.LCNF.Code.let declaration next)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.emitJoinPoints_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.emitJoinPoints_eq"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.emitJoinPoints_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L99-L113">Source ↗</a></h2><div class="lean-doc"><p>A straight-line body has no nested join point.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.emitJoinPoints_eq
+  (context : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (ready : <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> code) :
+  <a href="../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.emitJoinPoints">CertiLean.EmitC.Direct.emitJoinPoints</a> context code = Except.ok []</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.isTailCall_let_literal" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.isTailCall_let_literal"><code>CertiLean.CompCert.V318.Concrete.Runtime.isTailCall_let_literal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L117-L125">Source ↗</a></h2><div class="lean-doc"><p>A <code>let</code> of a literal is never selected as a self tail call.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.isTailCall_let_literal
+  {context : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {literal : Lean.Compiler.LCNF.LitValue}
+  (value : declaration.value = Lean.Compiler.LCNF.LetValue.lit literal) :
+  <a href="../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.isTailCall">CertiLean.EmitC.Direct.isTailCall</a> context
+      (Lean.Compiler.LCNF.Code.let declaration next) =
+    Bool.false</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.emitBasicBlock_let_singleton" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.emitBasicBlock_let_singleton"><code>CertiLean.CompCert.V318.Concrete.Runtime.emitBasicBlock_let_singleton</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L127-L147">Source ↗</a></h2><div class="lean-doc"><p>The basic block of a non-tail <code>let</code> whose value emits one
+statement is that statement followed by the block of its continuation.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.emitBasicBlock_let_singleton
+  {context : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {statement : <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {childStatements : List <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (notTail :
+    <a href="../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.isTailCall">CertiLean.EmitC.Direct.isTailCall</a> context
+        (Lean.Compiler.LCNF.Code.let declaration next) =
+      Bool.false)
+  (prefixEmission :
+    <a href="../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok [statement])
+  (childEmission :
+    <a href="../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.emitBasicBlock">CertiLean.EmitC.Direct.emitBasicBlock</a> context next = Except.ok childStatements) :
+  <a href="../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.emitBasicBlock">CertiLean.EmitC.Direct.emitBasicBlock</a> context
+      (Lean.Compiler.LCNF.Code.let declaration next) =
+    Except.ok (statement :: childStatements)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Clight1NaturalLetExecution.targetStepsAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Clight1NaturalLetExecution.targetStepsAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.Clight1NaturalLetExecution.targetStepsAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L149-L226">Source ↗</a></h2><div class="lean-doc"><p>The exact small-natural statement executes under every continuation.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Clight1NaturalLetExecution.targetStepsAt
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {header :
+    <a href="../../../../api/CertiLean/Runtime/Header/Clight1.html#d-CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate">CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate</a>
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {caller : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {continuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {locals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {temps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {initialMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {loweringState : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {destination :
+    <a href="../../../../api/CertiLean/Simulation/Locals/Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState declaration}
+  {fresh :
+    <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a>
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+      (<a href="../../../../api/CertiLean/Runtime/Header/Inline/BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)}
+  {value : Nat}
+  (execution :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Let/Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Clight1NaturalLetExecution">CertiLean.CompCert.V318.Concrete.Runtime.Clight1NaturalLetExecution</a> program runtime
+      primitives header projectionIds caller continuation locals temps allocation source
+      initialMemory destination fresh value)
+  (statementContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) :
+  ∃ traces,
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+      (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+        (<a href="../../../../api/CertiLean/Simulation/Let/Literal.html#d-CertiLean.EmitC.Simulation.literalCallClightStatement">CertiLean.EmitC.Simulation.literalCallClightStatement</a> destination
+          (<a href="../../../../api/CertiLean/ToClight/Call/Literal.html#d-CertiLean.EmitC.Clight1.LiteralCallLowering.unsignedFunctionExpression">CertiLean.EmitC.Clight1.LiteralCallLowering.unsignedFunctionExpression</a> header)
+          [<a href="../../../../api/CertiLean/ToClight/Literal.html#d-CertiLean.EmitC.LiteralLowering.emittedIntegerLiteralClightExpr">CertiLean.EmitC.LiteralLowering.emittedIntegerLiteralClightExpr</a>
+              <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> value
+              <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.IntegerSuffix.unsigned">CertiLean.EmitC.Surface.IntegerSuffix.unsigned</a>]
+          fresh)
+        statementContinuation locals temps initialMemory)
+      traces
+      (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+        <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> statementContinuation locals
+        (temps.set fresh.identifier
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> value)))
+        execution.targetExecution.finalMemory)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursive" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursive"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursive</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L228-L267">Source ↗</a></h2><div class="lean-doc"><p>`LocatedRecursive … functionContinuation executionContinuation … code clightTail
+root<code> holds when, from every located world-indexed entry of </code>code` in the
+generated function <code>lowered</code> at <code>functionContinuation</code>, followed by the Clight
+statements <code>clightTail</code> (empty by default), with lexical entries anchored at
+<code>root</code> (<code>none</code> by default), a source state typed by <code>directContext</code> and a
+world that <code>rootAllocation</code> extends, every source execution of <code>code</code> with result
+<code>sourceResult</code> has a recursive generated-body simulation followed by
+<code>clightTail</code>, running under <code>executionContinuation</code>. The result
+relation is the world-indexed result relation rooted at <code>rootAllocation</code>, pinned to
+<code>sourceResult</code>.</p><p>The two continuations are independent: the located entry fixes where the
+generated function body sits, while the simulation runs under the
+continuation of the enclosing statement, such as the arm of a Clight <code>if</code>.
+It is <code>LocatedRecursiveWith</code> (<code>Simulation.Concrete.Recursive</code>) with no root frame and no
+invariant.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursive
+  (program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (lowered : <a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>)
+  (functionContinuation executionContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (rootAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>)
+  (sourceResult : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (clightTail : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> := [])
+  (root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a> := Option.none) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryInvariant.unanchored" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryInvariant.unanchored"><code>CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryInvariant.unanchored</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L292-L307">Source ↗</a></h2><div class="lean-doc"><p>An entry invariant anchored at a root is an unanchored entry invariant at the
+same point.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryInvariant.unanchored
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetTemps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {sourceState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (invariant :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryInvariant">CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryInvariant</a> program runtime
+      projectionIds directContext function loweringState targetLocals targetTemps
+      allocation targetMemory sourceJoins sourceState code root) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryInvariant">CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryInvariant</a> program runtime
+    projectionIds directContext function loweringState targetLocals targetTemps allocation
+    targetMemory sourceJoins sourceState code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryRelation.unanchored" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryRelation.unanchored"><code>CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryRelation.unanchored</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L309-L321">Source ↗</a></h2><div class="lean-doc"><p>A recursive world-indexed relation anchored at a root is an unanchored one at
+the same point.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryRelation.unanchored
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetTemps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {sourceState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (entry :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryRelation</a> program runtime
+      projectionIds directContext function loweringState targetLocals targetTemps
+      allocation targetMemory sourceJoins sourceState code root) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationEntryRelation</a> program runtime
+    projectionIds directContext function loweringState targetLocals targetTemps allocation
+    targetMemory sourceJoins sourceState code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.unanchored" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.unanchored"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.unanchored</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L325-L359">Source ↗</a></h2><div class="lean-doc"><p>A located world-indexed relation anchored at a root is an unanchored one at
+the same point and Clight tail.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.unanchored
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {functionStringTable : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>}
+  {functionContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {loweringState : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetTemps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {sourceState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {clightTail : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (located :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+      projectionIds directContext function functionStringTable functionContinuation
+      loweringState targetLocals targetTemps allocation targetMemory sourceJoins
+      sourceState code clightTail root) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+    projectionIds directContext function functionStringTable functionContinuation
+    loweringState targetLocals targetTemps allocation targetMemory sourceJoins sourceState
+    code clightTail</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.returnLocal" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.returnLocal"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.returnLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L363-L440">Source ↗</a></h2><div class="lean-doc"><p>**A <code>return</code> at every frame, invariant, Clight tail and lexical root.** A <code>return</code> of the local
+<code>fvarId</code> has the recursive simulation property <code>LocatedRecursiveWith</code> at every root frame
+<code>frame</code>, invariant and Clight tail, with lexical entries anchored at every root, under every
+execution continuation, with the result relation of <code>frame</code> (<code>RootFrame.resultRelation</code>) over the
+world-indexed result relation rooted at <code>rootAllocation</code>, when at <code>some ⟨_, _, returnType⟩</code> the
+local has the representation of <code>returnType</code> (<code>RootFrame.ReturnReady</code>). The return frees only the
+blocks of the callee&#x27;s locals, and at a frame the returned value, of the local&#x27;s type in the
+typed source state, has the generated type <code>returnType</code>; the Clight statements of <code>clightTail</code>
+are not reached.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.returnLocal
+  {frame : Option <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame">CertiLean.CompCert.V318.Concrete.Runtime.RootFrame</a>}
+  {invariant : Option (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop)}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {clightTail : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>} {fvarId : Lean.FVarId}
+  (ready :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.ReturnReady">CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.ReturnReady</a> frame directContext
+      fvarId) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a> frame invariant program
+    runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+    (<a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.resultRelation">CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.resultRelation</a> frame
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/Leaf.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation">CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation</a> program runtime primitives
+        projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
+    (Lean.Compiler.LCNF.Code.return fvarId) clightTail root</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.unreachable" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.unreachable"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.unreachable</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L442-L513">Source ↗</a></h2><div class="lean-doc"><p>**An <code>unreachable</code> at every frame, invariant and lexical root.** <code>unreach type</code> has the recursive
+simulation property <code>LocatedRecursiveWith</code> at every root frame <code>frame</code> and invariant, with
+lexical entries anchored at every root, under every execution continuation, with the result
+relation of <code>frame</code> (<code>RootFrame.resultRelation</code>) over the world-indexed result relation rooted at
+<code>rootAllocation</code>. The source result is <code>.unreachable state</code>; the emitted block reaches the Clight
+call of the noreturn <code>lean_internal_panic_unreachable</code>, resolved through the external declaration
+retained by <code>header</code>, and the world-indexed result relation relates <code>.unreachable state</code> to that
+calling state. A calling state is not a return state and <code>.unreachable state</code> is not a returned
+value, so at a frame the conditions of <code>FramedResultRelation</code> hold.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.unreachable
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {frame : Option <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame">CertiLean.CompCert.V318.Concrete.Runtime.RootFrame</a>}
+  {invariant : Option (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop)}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functionDeclaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (environment :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Let/Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment</a> certified program
+      runtime functionDeclaration directContext lowered.function)
+  (header :
+    <a href="../../../../api/CertiLean/Runtime/Header/Extern.html#d-CertiLean.EmitC.UnreachableHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.UnreachableHeaderClight.HeaderBoundaryCertificate</a>
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (type : Lean.Expr) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a> frame invariant program
+    runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+    (<a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.resultRelation">CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.resultRelation</a> frame
+      (<a href="../../../../api/CertiLean/Simulation/Concrete/Leaf.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation">CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation</a> program runtime primitives
+        projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
+    (Lean.Compiler.LCNF.Code.unreach type) [] root</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.boxedScalarLetSimulation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.boxedScalarLetSimulation"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.boxedScalarLetSimulation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L519-L650">Source ↗</a></h2><div class="lean-doc"><p>A <code>let</code> of a value that lowers to <code>lean_box(index)</code> for an index below <code>2 ^ 31</code>
+(<code>Clight1.BoxedScalarValue index</code>: <code>◾</code> at the index <code>0</code>, or a constructor with no runtime field
+at its constructor index) with an object-represented destination, from a located entry of the
+<code>let</code> followed by the Clight statements <code>clightTail</code>, a typed source state and a source execution
+of the <code>let</code>, has a recursive generated-body simulation followed by <code>clightTail</code> under
+<code>resultRelation</code> and <code>executionContinuation</code> when its continuation <code>next</code> has one after the step
+(<code>nextSimulation</code>). The source step yields the boxed scalar <code>index</code> in the unchanged state;
+<code>nextSimulation</code> receives the world-indexed edge (<code>BoxedScalarLetEdge</code>: the destination local,
+the fresh temporary, the run of the source-stage <code>lean_box(index)</code> exposed by <code>boxHeader</code> and the
+located entry of <code>next</code>), the source step, the typed written source state and the execution of
+<code>next</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.boxedScalarLetSimulation
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functionDeclaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {resultRelation :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+      <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+        Prop}
+  {loweringState : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetTemps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {sourceState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {sourceResult : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {clightTail : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (environment :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Let/Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment</a> certified program
+      runtime functionDeclaration directContext lowered.function)
+  (boxHeader :
+    <a href="../../../../api/CertiLean/Runtime/Header/Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (literalRefinement :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {index : Nat}
+  (valueShape : <a href="../../../../api/CertiLean/Simulation/Let/BoxedScalar.html#d-CertiLean.EmitC.Clight1.BoxedScalarValue">CertiLean.EmitC.Clight1.BoxedScalarValue</a> index declaration.value)
+  (fit : index &lt; 2 ^ 31)
+  (objectType : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true)
+  (located :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+      projectionIds directContext lowered.function lowered.stringTable
+      functionContinuation loweringState targetLocals targetTemps allocation targetMemory
+      sourceJoins sourceState (Lean.Compiler.LCNF.Code.let declaration next) clightTail
+      root)
+  (sourceTyped :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext sourceState)
+  (sourceExecution :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.let declaration next) sourceResult)
+  (nextSimulation :
+    ∀
+      (edge :
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Let/BoxedScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BoxedScalarLetEdge">CertiLean.CompCert.V318.Concrete.Runtime.BoxedScalarLetEdge</a> program runtime
+          primitives boxHeader projectionIds directContext lowered.function
+          lowered.stringTable functionContinuation executionContinuation loweringState
+          targetLocals targetTemps allocation targetMemory sourceJoins sourceState
+          declaration next clightTail index root),
+      <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceState declaration.type
+          declaration.value sourceState (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> index) →
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext
+            (sourceState.write declaration.fvarId
+              (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> index)) →
+          <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceJoins
+              (sourceState.write declaration.fvarId
+                (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> index))
+              next sourceResult →
+            Nonempty
+              (<a href="../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+                resultRelation directContext <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+                edge.fresh.finalState
+                (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+                  runtime)
+                lowered.function executionContinuation targetLocals
+                (targetTemps.set edge.fresh.identifier
+                  (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                    (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> index)))
+                edge.execution.targetExecution.finalMemory sourceJoins
+                (sourceState.write declaration.fvarId
+                  (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> index))
+                next sourceResult clightTail)) :
+  Nonempty
+    (<a href="../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a> resultRelation
+      directContext <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+      lowered.function executionContinuation targetLocals targetTemps targetMemory
+      sourceJoins sourceState (Lean.Compiler.LCNF.Code.let declaration next) sourceResult
+      clightTail)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.boxedScalarLet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.boxedScalarLet"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.boxedScalarLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L656-L731">Source ↗</a></h2><div class="lean-doc"><p>A <code>let</code> of a value that lowers to <code>lean_box(index)</code> for an index below <code>2 ^ 31</code>
+(<code>Clight1.BoxedScalarValue index</code>: <code>◾</code> at the index <code>0</code>, or a constructor with no runtime field at
+its constructor index) with an object-represented destination extends a recursive simulation
+<code>LocatedRecursiveWith</code> of its continuation code at every root frame, invariant and result relation
+to the <code>let</code>, under the same execution continuation, when the <code>let</code> preserves the invariant
+(<code>preserves</code>, <code>LetPreservesWith</code>, <code>True</code> at <code>none</code>). The source step yields the boxed scalar <code>index</code>
+in the unchanged state; the step is the world-indexed edge (<code>boxedScalarLetEdge</code>), which runs the
+source-stage <code>lean_box(index)</code> exposed by <code>boxHeader</code>; the call preserves every existing block and
+the assignment writes the destination local, whose block is not reserved.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.boxedScalarLet
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {frame : Option <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame">CertiLean.CompCert.V318.Concrete.Runtime.RootFrame</a>}
+  {invariant : Option (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop)}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functionDeclaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {resultRelation :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+      <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+        Prop}
+  (environment :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Let/Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment</a> certified program
+      runtime functionDeclaration directContext lowered.function)
+  (boxHeader :
+    <a href="../../../../api/CertiLean/Runtime/Header/Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (literalRefinement :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {index : Nat}
+  {clightTail : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (valueShape : <a href="../../../../api/CertiLean/Simulation/Let/BoxedScalar.html#d-CertiLean.EmitC.Clight1.BoxedScalarValue">CertiLean.EmitC.Clight1.BoxedScalarValue</a> index declaration.value)
+  (fit : index &lt; 2 ^ 31)
+  (objectType : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true)
+  (preserves :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LetPreservesWith">CertiLean.CompCert.V318.Concrete.Runtime.LetPreservesWith</a> invariant primitives
+      declaration)
+  (nextRecursive :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a> frame invariant program
+      runtime primitives projectionIds directContext lowered functionContinuation
+      executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+      resultRelation next clightTail root) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a> frame invariant program
+    runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+    resultRelation (Lean.Compiler.LCNF.Code.let declaration next) clightTail root</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.naturalLetSimulation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.naturalLetSimulation"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.naturalLetSimulation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L737-L875">Source ↗</a></h2><div class="lean-doc"><p>A <code>let</code> of a natural literal below <code>UInt32.size</code> with an object-represented destination, from a
+located entry of the <code>let</code> followed by the Clight statements <code>clightTail</code> with lexical entries
+anchored at <code>root</code>, a typed source state and a source execution of the <code>let</code>, has a recursive
+generated-body simulation followed by <code>clightTail</code> under <code>resultRelation</code> and
+<code>executionContinuation</code> when its continuation <code>next</code> has one after the step (<code>nextSimulation</code>).
+<code>nextSimulation</code> receives the world-indexed
+small-natural edge (<code>NaturalLetEdge</code>: the destination local, the call of the source-stage
+<code>lean_unsigned_to_nat</code> exposed by <code>literalHeader</code> and the located entry of <code>next</code>), the source
+step, the typed written source state and the execution of <code>next</code>; <code>literalRefinement</code> states that
+every literal step of the primitive set is a step of the concrete literal relation.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.naturalLetSimulation
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functionDeclaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {resultRelation :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+      <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+        Prop}
+  {loweringState : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetTemps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {sourceState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {sourceResult : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {clightTail : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (environment :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Let/Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment</a> certified program
+      runtime functionDeclaration directContext lowered.function)
+  (literalHeader :
+    <a href="../../../../api/CertiLean/Runtime/Header/Clight1.html#d-CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate">CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate</a>
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (literalRefinement :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {literal : Nat}
+  (valueShape :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal))
+  (range : literal &lt; UInt32.size)
+  (objectType : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true)
+  (located :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+      projectionIds directContext lowered.function lowered.stringTable
+      functionContinuation loweringState targetLocals targetTemps allocation targetMemory
+      sourceJoins sourceState (Lean.Compiler.LCNF.Code.let declaration next) clightTail
+      root)
+  (sourceTyped :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext sourceState)
+  (sourceExecution :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.let declaration next) sourceResult)
+  (nextSimulation :
+    ∀
+      (edge :
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Let/Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.NaturalLetEdge">CertiLean.CompCert.V318.Concrete.Runtime.NaturalLetEdge</a> program runtime primitives
+          literalHeader projectionIds directContext lowered.function lowered.stringTable
+          functionContinuation executionContinuation loweringState targetLocals
+          targetTemps allocation targetMemory sourceJoins sourceState declaration next
+          literal clightTail root),
+      <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceState declaration.type
+          declaration.value sourceState (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> literal) →
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext
+            (sourceState.write declaration.fvarId
+              (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> literal)) →
+          <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceJoins
+              (sourceState.write declaration.fvarId
+                (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> literal))
+              next sourceResult →
+            Nonempty
+              (<a href="../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+                resultRelation directContext <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+                edge.fresh.finalState
+                (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+                  runtime)
+                lowered.function executionContinuation targetLocals
+                (targetTemps.set edge.fresh.identifier
+                  (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                    (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> literal)))
+                edge.execution.targetExecution.finalMemory sourceJoins
+                (sourceState.write declaration.fvarId
+                  (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> literal))
+                next sourceResult clightTail)) :
+  Nonempty
+    (<a href="../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a> resultRelation
+      directContext <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+      lowered.function executionContinuation targetLocals targetTemps targetMemory
+      sourceJoins sourceState (Lean.Compiler.LCNF.Code.let declaration next) sourceResult
+      clightTail)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.naturalLet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.naturalLet"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.naturalLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L881-L957">Source ↗</a></h2><div class="lean-doc"><p>A <code>let</code> of a natural literal below <code>UInt32.size</code> with an object-represented destination extends a
+recursive simulation <code>LocatedRecursiveWith</code> of its continuation code at every root frame, invariant,
+result relation and Clight tail to the <code>let</code>, under the same execution continuation and with
+lexical entries anchored at the same root, when the <code>let</code> preserves
+the invariant (<code>preserves</code>, <code>LetPreservesWith</code>, <code>True</code> at <code>none</code>). The step is the world-indexed
+small-natural edge, which runs the source-stage <code>lean_unsigned_to_nat</code> exposed by
+<code>literalHeader</code>; <code>literalRefinement</code> states that every literal step of the primitive set is a step
+of the concrete literal relation. The call preserves every existing block and the assignment writes
+the destination local, whose block is not reserved. It is <code>naturalLetSimulation</code> with the
+simulation of the continuation at the edge&#x27;s located entry.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.naturalLet
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {frame : Option <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame">CertiLean.CompCert.V318.Concrete.Runtime.RootFrame</a>}
+  {invariant : Option (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop)}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functionDeclaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {resultRelation :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+      <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+        Prop}
+  {clightTail : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (environment :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Let/Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment</a> certified program
+      runtime functionDeclaration directContext lowered.function)
+  (literalHeader :
+    <a href="../../../../api/CertiLean/Runtime/Header/Clight1.html#d-CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate">CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate</a>
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (literalRefinement :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {literal : Nat}
+  (valueShape :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal))
+  (range : literal &lt; UInt32.size)
+  (objectType : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true)
+  (preserves :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LetPreservesWith">CertiLean.CompCert.V318.Concrete.Runtime.LetPreservesWith</a> invariant primitives
+      declaration)
+  (nextRecursive :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a> frame invariant program
+      runtime primitives projectionIds directContext lowered functionContinuation
+      executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+      resultRelation next clightTail root) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a> frame invariant program
+    runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+    resultRelation (Lean.Compiler.LCNF.Code.let declaration next) clightTail root</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.scalarLiteralLetSimulation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.scalarLiteralLetSimulation"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.scalarLiteralLetSimulation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L963-L1100">Source ↗</a></h2><div class="lean-doc"><p>A <code>let</code> of an unboxed scalar literal, from a located entry of the <code>let</code> followed by the Clight
+statements <code>clightTail</code> with lexical entries anchored at <code>root</code>, a typed source state and a
+source execution of the <code>let</code>, has a recursive generated-body simulation followed by
+<code>clightTail</code> under <code>resultRelation</code> and <code>executionContinuation</code> when its continuation <code>next</code> has
+one after the step (<code>nextSimulation</code>). <code>nextSimulation</code> receives the world-indexed
+scalar-literal edge (<code>ScalarLiteralEdge</code>: the destination local, the direct assignment of the
+literal and the located entry of <code>next</code>), the source step, the typed written source state and
+the execution of <code>next</code>; <code>literalRefinement</code> states that every literal step of the primitive
+set is a step of the concrete literal relation.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.scalarLiteralLetSimulation
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functionDeclaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {resultRelation :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+      <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+        Prop}
+  {loweringState : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetTemps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {sourceState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {sourceResult : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {clightTail : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (environment :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Let/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarLiteralProgramEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.ScalarLiteralProgramEnvironment</a> certified
+      functionDeclaration directContext)
+  (literalRefinement :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {literal : Lean.Compiler.LCNF.LitValue}
+  (valueShape : declaration.value = Lean.Compiler.LCNF.LetValue.lit literal)
+  (scalarLiteral : <a href="../../../../api/CertiLean/ToClight/Literal.html#d-CertiLean.EmitC.LiteralLowering.IsScalarLiteral">CertiLean.EmitC.LiteralLowering.IsScalarLiteral</a> literal)
+  (located :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+      projectionIds directContext lowered.function lowered.stringTable
+      functionContinuation loweringState targetLocals targetTemps allocation targetMemory
+      sourceJoins sourceState (Lean.Compiler.LCNF.Code.let declaration next) clightTail
+      root)
+  (sourceTyped :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext sourceState)
+  (sourceExecution :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.let declaration next) sourceResult)
+  (nextSimulation :
+    ∀
+      (edge :
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Let/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarLiteralEdge">CertiLean.CompCert.V318.Concrete.Runtime.ScalarLiteralEdge</a> program runtime
+          primitives projectionIds directContext lowered.function lowered.stringTable
+          functionContinuation loweringState targetLocals targetTemps allocation
+          targetMemory sourceJoins sourceState declaration next literal clightTail root),
+      <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceState declaration.type
+          declaration.value sourceState
+          (<a href="../../../../api/CertiLean/Simulation/Let/Scalar.html#d-CertiLean.EmitC.Simulation.scalarLiteralSourceValue">CertiLean.EmitC.Simulation.scalarLiteralSourceValue</a> literal) →
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext
+            (sourceState.write declaration.fvarId
+              (<a href="../../../../api/CertiLean/Simulation/Let/Scalar.html#d-CertiLean.EmitC.Simulation.scalarLiteralSourceValue">CertiLean.EmitC.Simulation.scalarLiteralSourceValue</a> literal)) →
+          <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceJoins
+              (sourceState.write declaration.fvarId
+                (<a href="../../../../api/CertiLean/Simulation/Let/Scalar.html#d-CertiLean.EmitC.Simulation.scalarLiteralSourceValue">CertiLean.EmitC.Simulation.scalarLiteralSourceValue</a> literal))
+              next sourceResult →
+            Nonempty
+              (<a href="../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+                resultRelation directContext <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+                loweringState
+                (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+                  runtime)
+                lowered.function executionContinuation targetLocals targetTemps
+                edge.execution.targetExecution.finalMemory sourceJoins
+                (sourceState.write declaration.fvarId
+                  (<a href="../../../../api/CertiLean/Simulation/Let/Scalar.html#d-CertiLean.EmitC.Simulation.scalarLiteralSourceValue">CertiLean.EmitC.Simulation.scalarLiteralSourceValue</a> literal))
+                next sourceResult clightTail)) :
+  Nonempty
+    (<a href="../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a> resultRelation
+      directContext <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+      lowered.function executionContinuation targetLocals targetTemps targetMemory
+      sourceJoins sourceState (Lean.Compiler.LCNF.Code.let declaration next) sourceResult
+      clightTail)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.scalarLet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.scalarLet"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.scalarLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L1106-L1173">Source ↗</a></h2><div class="lean-doc"><p>A <code>let</code> of an unboxed scalar literal extends a recursive simulation <code>LocatedRecursiveWith</code> of its
+continuation code at every root frame, invariant, result relation and Clight tail to the <code>let</code>,
+under the same execution continuation and with lexical entries anchored at the same root, when the
+<code>let</code> preserves the invariant (<code>preserves</code>, <code>LetPreservesWith</code>, <code>True</code> at <code>none</code>). The step is the
+world-indexed scalar-literal edge, a direct assignment to the destination local, whose block is
+not reserved; <code>literalRefinement</code> states that every literal step of the primitive set is a step of
+the concrete literal relation.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.scalarLet
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {frame : Option <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame">CertiLean.CompCert.V318.Concrete.Runtime.RootFrame</a>}
+  {invariant : Option (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop)}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functionDeclaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {resultRelation :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+      <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+        Prop}
+  {clightTail : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (environment :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Let/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarLiteralProgramEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.ScalarLiteralProgramEnvironment</a> certified
+      functionDeclaration directContext)
+  (literalRefinement :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {literal : Lean.Compiler.LCNF.LitValue}
+  (valueShape : declaration.value = Lean.Compiler.LCNF.LetValue.lit literal)
+  (scalarLiteral : <a href="../../../../api/CertiLean/ToClight/Literal.html#d-CertiLean.EmitC.LiteralLowering.IsScalarLiteral">CertiLean.EmitC.LiteralLowering.IsScalarLiteral</a> literal)
+  (preserves :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LetPreservesWith">CertiLean.CompCert.V318.Concrete.Runtime.LetPreservesWith</a> invariant primitives
+      declaration)
+  (nextRecursive :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a> frame invariant program
+      runtime primitives projectionIds directContext lowered functionContinuation
+      executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+      resultRelation next clightTail root) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a> frame invariant program
+    runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+    resultRelation (Lean.Compiler.LCNF.Code.let declaration next) clightTail root</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.straightLineRecursive" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.straightLineRecursive"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.straightLineRecursive</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean#L1179-L1283">Source ↗</a></h2><div class="lean-doc"><p>Every source execution of a straight-line body, from a located world-indexed
+entry of the exact generated block with a typed source state, has a recursive
+generated-body simulation indexed by the same source result.</p><p>The complete-program facts are those of the erased-let and small-natural
+edges: the checked program is the assembled program of <code>certified</code>, the
+emitter context is that of the declaration, and the emitted function shadows
+no runtime helper. <code>boxHeader</code> and <code>literalHeader</code> expose the source-stage
+<code>lean_box</code> and <code>lean_unsigned_to_nat</code>; <code>literalRefinement</code> states that every
+literal step of the primitive set is a step of the concrete literal relation.
+The result relation is rooted at any world that the entry world extends.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.straightLineRecursive
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functionDeclaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {continuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (checkedProgramInput : program.input = certified.program)
+  (directContext_eq :
+    directContext =
+      have __src := resolved.context runtimeBoundary;
+      { localName := __src.localName, localType := __src.localType,
+        functionInfo := __src.functionInfo, joinInfo := __src.joinInfo,
+        currentFunction := functionDeclaration.name,
+        currentParameters := functionDeclaration.params,
+        closureMaxArgs := __src.closureMaxArgs, target := __src.target, targetValid := ⋯,
+        inlineExpansion := __src.inlineExpansion })
+  (functionNames :
+    <a href="../../../../api/CertiLean/Simulation/Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  (boxHeader :
+    <a href="../../../../api/CertiLean/Runtime/Header/Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (literalHeader :
+    <a href="../../../../api/CertiLean/Runtime/Header/Clight1.html#d-CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate">CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate</a>
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (literalRefinement :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (ready : <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> code)
+  {loweringState : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetTemps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+      projectionIds directContext lowered.function lowered.stringTable continuation
+      loweringState targetLocals targetTemps allocation targetMemory sourceJoins
+      sourceState code [] →
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext sourceState →
+      rootAllocation.Extends allocation →
+        <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceJoins sourceState code
+            sourceResult →
+          Nonempty
+            (<a href="../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+              (<a href="../../../../api/CertiLean/Simulation/Body.html#d-CertiLean.EmitC.Simulation.PinnedResultRelation">CertiLean.EmitC.Simulation.PinnedResultRelation</a>
+                (<a href="../../../../api/CertiLean/Simulation/Concrete/Leaf.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation">CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation</a> program runtime
+                  primitives projectionIds continuation.callContinuation targetLocals
+                  rootAllocation)
+                sourceResult)
+              directContext <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+              (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+              lowered.function continuation targetLocals targetTemps targetMemory
+              sourceJoins sourceState code sourceResult)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.erased" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.erased"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.erased</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.erased
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> a → Prop}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (value : declaration.value = Lean.Compiler.LCNF.LetValue.erased)
+  (objectType : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true)
+  (nextReady : <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> next) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below</a> nextReady →
+    ∀ (nextReady_ih : motive next nextReady),
+      <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.natural" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.natural"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.natural</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.natural
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> a → Prop}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {literal : Nat}
+  (value :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal))
+  (range : literal &lt; UInt32.size)
+  (objectType : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true)
+  (nextReady : <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> next) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below</a> nextReady →
+    ∀ (nextReady_ih : motive next nextReady),
+      <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.return" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.return"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.return</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.return
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> a → Prop}
+  (fvarId : Lean.FVarId) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.scalar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.scalar"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below.scalar
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> a → Prop}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {literal : Lean.Compiler.LCNF.LitValue}
+  (value : declaration.value = Lean.Compiler.LCNF.LetValue.lit literal)
+  (scalarLiteral : <a href="../../../../api/CertiLean/ToClight/Literal.html#d-CertiLean.EmitC.LiteralLowering.IsScalarLiteral">CertiLean.EmitC.LiteralLowering.IsScalarLiteral</a> literal)
+  (nextReady : <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> next) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below</a> nextReady →
+    ∀ (nextReady_ih : motive next nextReady),
+      <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below</a> ⋯</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> a → Prop}
+  {a✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (t : <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> a✝) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.brecOn"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/StraightLine.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.brecOn
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> a → Prop}
+  {a✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (t : <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> a✝)
+  (F_1 :
+    ∀ (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+      (t : <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady</a> a),
+      <a href="../../../../api/CertiLean/Simulation/Concrete/StraightLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.below</a> t → motive a t) :
+  motive a✝ t</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

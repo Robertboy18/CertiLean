@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Counted · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Counted · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Counted.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Counted</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Counted</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The counted route of <code>certilean</code></h3><p>A body of the validator route (<code>Closing.Input.CalleeReady</code>) or of its line route
+(<code>Closing.Input.LineCalleeReady</code>) with a nonpersistent increment <code>inc x n c false</code> anywhere in it,
+which <code>BodyModule.validate</code> rejects, is certified by compiler IR → C refinement with a premise on the caller&#x27;s
+memory when it passes <code>BodyModule.validateAt</code> at <code>counted = true</code>: each nonpersistent increment
+adds at most <code>LEAN_RC_INC_MAX</code> (<code>n ≤ 0x10000</code>) and every other node passes the check of the
+validator. <code>certify?</code> searches the witness of the whole body (<code>Body.search</code> with
+<code>counted := true</code>) and adds</p><p>* <code>f.certified.body_ready</code>: <code>CalleeBodyReadyAt … true</code> of the body, for the runtime
+  <code>EndToEnd.dispatcher f.certified.program</code> and the profile <code>BodyProfile.dispatcher</code>, whose counts
+  are the reference-count layer of the runtime (<code>DataRuntimeIncludes.refCount</code>) and the increment
+  declarations of the LP64 header (<code>EndToEnd.lp64OwnershipHeader</code>), by one kernel evaluation of
+  <code>BodyModule.validateAt</code> (<code>BodyModule.validateAt_sound</code>);
+* <code>f.certified.refines</code>: <code>EndToEnd.EntryCountedRefines</code> at headroom 0, whatever the counts of the
+  nonpersistent increments (<code>CalleeReady.entryCountedRefines</code> or
+  <code>LineCalleeReady.entryCountedRefines</code>): the increments ask no room, since a count without room
+  ends <code>RefCount.stuck</code>, and the calls of the model are primitive calls of modeled externs,
+  which the function map of the input does not map (<code>CountedCallsRefine.of_eq_none</code>).</p><p>When the body calls functions of <code>lean.h</code> with a header row (<code>Calls.lineHeaders</code>), they are the
+call targets of the search, as on the callee route, the function map is
+<code>Closing.Input.linkedFunctions f.certified.input f.certified.links</code>, and <code>refines</code> comes from
+<code>CalleeEntryReady.entryCountedRefines_linked</code> or <code>LineCalleeReady.entryCountedRefines_linked</code>:
+the calls of the linked rows and narrow conversions (<code>Header.ExternLink</code>) are counted runs that
+keep the counts of the caller (<code>Header.countedCallsRefine_externLinks</code>).</p><p>The premise of the claim is <code>premise</code>: the entry <code>CountsReady 0</code>, which asks no room beyond the
+encoding (<code>RefCount.Encodes.incrementFits_zero</code>) and accepts stuck counts. The route states no
+total. Outside the module route it returns <code>none</code> when the body has no nonpersistent
+increment and partially applies no function of the C file (<code>countedIncs</code>, <code>papTargetsE?</code>: the
+validator route takes it, <code>BodyReadyWith.persistentInc</code>, with a claim without premise) or when the
+search leaves a hole or the check fails; the validator route then decides the body. Without <code>module?</code>, the
+search has no call target other than the header rows, so a body with another call (of an external primitive or of a function of the module) leaves
+a hole and the route declines.</p><p>On the module route (<code>module?</code>, <code>certifyModule</code>, in <code>Tactic/Certify/Counted/Module.lean</code> with
+the data of the route, <code>Context</code>, and its theorems, <code>Outcome</code>), the call targets are one per member
+of the module; see that module.</p><p>On the line route, a body that starts with closure applications
+<code>let x := f a₁ … aₙ</code> of a variable <code>f</code> to 1 to <code>closureMaxArgs</code> arguments, with natural literals
+below <code>UInt32.size</code>, boxes, constructors with a field, scalar stores and nonpersistent increments
+before them (<code>closureApplications</code>), is certified by <code>certifyClosure</code>:
+<code>f.certified.body_ready</code> is, for every call relation <code>call</code>, <code>ClosureBodyReady</code> of the body over the
+generated callee <code>Closing.Input.LineCalleeReady.callee</code> in <code>ClosureApplicationRuntimeLayer.extend</code>
+of <code>EndToEnd.dispatcher</code>, one <code>ClosureBodyReadyOn.apply</code> per application at the header
+<code>EndToEnd.lp64ApplicationHeader</code> of its arity, one <code>ClosureBodyReadyOn.natural</code> per literal, one
+<code>ClosureBodyReadyOn.box</code> per box, one <code>ClosureBodyReadyOn.constructor</code> per constructor, one
+<code>ClosureBodyReadyOn.scalarSet</code> per scalar store, one <code>ClosureBodyReadyOn.increment</code> per increment
+and one <code>ClosureBodyReadyOn.scalarLiteral</code> per unboxed scalar literal before an application or right
+after one, then <code>CalleeBodyReadyAt … true</code> of the body after the applications (<code>closureTail</code>) by
+one kernel evaluation of <code>BodyModule.validateAt</code> under <code>BodyProfile.closureApplication</code>, or, when
+the steps end with a <code>cases</code> block on the C <code>if</code> route whose arms apply closures, one
+<code>ClosureBodyReadyOn.scalarIf</code> of the block with each arm certified the same way (a failure there
+leaves the body to the routes after this one). A partial application <code>let x := pap g ys</code> of a
+function of the C file before an application is one <code>ClosureBodyReadyOn.pap</code>
+(<code>ClosureBodyReadyOn.ofCheckPap</code>, one kernel evaluation of <code>BodyProfile.checkPap</code>, at the arities of
+the declaration, the members and the functions of <code>papTargetsE?</code>); then the claim is
+<code>Closing.Input.CalleeEntryReady.entryClosurePapRefines</code> at the list of those <code>g</code> and the generated
+callee of <code>Closing.Input.PapLineCalleeReady</code>, the readiness of a body of the line route after
+partial applications (<code>Context.papLine</code>, which only this route takes), whose premise that the code
+map points each <code>g</code> to its emitted C function stays a premise of <code>f.certified.refines</code>.
+A call <code>let y := g ys</code> of a member <code>g</code> of the module whose body starts with closure applications
+(<code>closureTail?</code>) ends the steps (<code>ClosureStep.call</code>): it is one <code>ClosureBodyReadyOn.ofCheckCall</code>
+(one kernel evaluation of <code>BodyModule.checkCall</code> over the module of those members and of
+<code>ordinaryCall</code>), the body of each such <code>g</code> is certified the same way as that of <code>f</code>, and the claim
+is <code>Closing.Input.CalleeEntryReady.entryClosureCalleesRefines</code> at the closure map
+<code>Closing.moduleFunctions</code> of those members. When such a <code>g</code> releases owned parameters before its
+closure applications and the body of <code>f</code> at the inline-closure header is that one call, the call
+is one <code>ClosureOwnedBodyReady.ofCheckCall</code>, the body of each such <code>g</code> is certified by
+<code>ClosureCasesReady</code> on the parameters that it releases, and the claim is
+<code>Closing.Input.CalleeEntryReady.headerEntryClosureOwnedCallsRefines</code> on the parameters of <code>f</code>
+that the call passes to them.
+<code>f.certified.refines</code> is
+<code>EndToEnd.ModuleEntryClosureCountedRefinesWith</code> at headroom 0 and the closure applications
+<code>MatchedApplyClosure call</code>, from <code>Closing.Input.LineCalleeReady.entryClosureCountedRefines</code>, with
+the premises <code>closurePremise</code>. When the body calls other definitions of the C file (<code>module?</code>),
+they are the members of a module, of the line route (<code>Module.addMembers</code>), one call target each,
+whose bodies are certified by <code>CalleeBodyReadyAt … true</code> under the same profile, and the claim
+closes their calls; otherwise the module is empty. The <code>lean.h</code> functions with a header row that
+the body after the applications calls (<code>Calls.lineHeaders</code>) are call targets after the members,
+the function map is <code>Closing.moduleLinkedFunctions</code> of the members at the links <code>links?</code> (<code>[]</code>
+without header rows), and the claims take the links and their proof
+<code>∀ link ∈ links, Header.ExternLink link.1 link.2</code>. At the inline-closure header (<code>Context.header</code>,
+for a body that <code>takesClosure</code> takes), the head may also project fields of objects
+(<code>ClosureBodyReadyOn.projection</code>) and unbox <code>UInt8</code>, <code>UInt16</code> and <code>UInt32</code> values before an
+application or right after one (<code>ClosureBodyReadyOn.unbox</code>, so that the <code>Bool</code> result of a closure
+is read back by the head), the runtime is <code>ClosureApplicationRuntimeLayer.extend</code> of
+<code>Closing.Input.headerRuntime</code> over <code>Closing.Input.headerProgram</code>, the certificates are those of the
+build of that header (<code>EndToEnd.inlineApplicationHeader</code> for the applications), the profile is
+<code>BodyProfile.closureHeader</code>, which has the facts of the projections and unboxings of the body after
+the head, and <code>f.certified.refines</code> is from the same claims at that program
+(<code>Closing.Input.sameInput_headerProgram</code>), runtime and the generated-main projection identifiers;
+with partial applications, the profile of their <code>BodyProfile.checkPap</code> is
+<code>BodyProfile.closurePapHeader</code>; with releases of owned parameters before the applications, the
+claim is <code>Closing.Input.LineCalleeReady.headerEntryClosureSpinesRefines</code> at no spine, or
+<code>Closing.Input.CalleeEntryReady.headerEntryClosureOwnedPapRefines</code> after partial applications; at
+the pointed closure relation (<code>pointedBody</code>), <code>headerEntryClosureOwnedPapRefinesAt</code> or, with
+spines or a closure application in front of the <code>cases</code> part,
+<code>headerEntryClosureSpinesPapRefinesTo</code> (<code>spinesPapHead</code>).</p></div><div class="api-edges"><details><summary>Imports <code>7</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Counted/ClosurePlacement.html"><code>CertiLean.EndToEnd.Closing.Counted.ClosurePlacement</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.html"><code>CertiLean.EndToEnd.Closing.Counted.OwnedPlacement</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/TableDeclarations.html"><code>CertiLean.EndToEnd.Closing.TableDeclarations</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/AppliedModule.html"><code>CertiLean.Tactic.Certify.AppliedModule</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Counted/Docs.html"><code>CertiLean.Tactic.Certify.Counted.Docs</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/SpinesClaim.html"><code>CertiLean.Tactic.Certify.SpinesClaim</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>8</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Counted/Read.html"><code>CertiLean.Tactic.Certify.Counted.Read</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Covered/Route.html"><code>CertiLean.Tactic.Certify.Covered.Route</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/RunCheck.html"><code>CertiLean.Tactic.Certify.RunCheck</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Shaped.html"><code>CertiLean.Tactic.Certify.Shaped</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html"><code>CertiLean.Tactic.Certify.Shaped.Candidate</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Claims.html"><code>CertiLean.Tactic.Certify.Verdict.Claims</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Routes.html"><code>CertiLean.Tactic.Certify.Verdict.Routes</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Steps.html"><code>CertiLean.Tactic.Certify.Verdict.Steps</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.Counted.namedPremise">Tactic.Certify.Counted.namedPremise</a></li><li><a href="#d-CertiLean.Tactic.Certify.Counted.certifyClosure">Tactic.Certify.Counted.certifyClosure</a></li><li><a href="#d-CertiLean.Tactic.Certify.Counted.afterPaps">Tactic.Certify.Counted.afterPaps</a></li><li><a href="#d-CertiLean.Tactic.Certify.Counted.closureMembers">Tactic.Certify.Counted.closureMembers</a></li><li><a href="#d-CertiLean.Tactic.Certify.Counted.certifyRoutes%3F">Tactic.Certify.Counted.certifyRoutes?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Counted.certify%3F">Tactic.Certify.Counted.certify?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Counted.papReason%3F">Tactic.Certify.Counted.papReason?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Counted.papRejection%3F">Tactic.Certify.Counted.papRejection?</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Certify.Counted.namedPremise" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Counted.namedPremise"><code>CertiLean.Tactic.Certify.Counted.namedPremise</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Counted.lean#L132-L139">Source ↗</a></h2><div class="lean-doc"><p>The premise among <code>premises</code>, the binders of the telescope of a claim, whose binder is named
+<code>name</code>: the claims of the closure route keep their premise of the code pointers of the partially
+applied functions under the name <code>pointers</code>, at a place that depends on the claim. Throws when no
+binder has the name.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Counted.namedPremise (premises : Array Lean.Expr)
+  (name : Lean.Name) : Lean.Meta.MetaM Lean.Expr</code></pre></article><article id="d-CertiLean.Tactic.Certify.Counted.certifyClosure" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Counted.certifyClosure"><code>CertiLean.Tactic.Certify.Counted.certifyClosure</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Counted.lean#L141-L1190">Source ↗</a></h2><div class="lean-doc"><p>The counted route for <code>f</code> on the line route when its body starts with closure applications
+<code>let x := f y₁ … yₙ</code> at <code>1 ≤ n ≤ closureMaxArgs</code> arguments and natural literals, boxes,
+constructors with a field, scalar stores and nonpersistent increments before them
+(<code>closureApplications</code>, the steps
+<code>applications</code> before the body <code>tail</code>), with <code>increments</code> nonpersistent increments.
+When <code>f</code> calls other definitions of the C file (<code>context.module?</code>), the members of its module other
+than <code>f</code> are those of <code>Module.addMembers</code>, of the line route, with their inputs and readiness;
+otherwise there are none. It adds</p><p>* <code>f.certified.callee.g.body_ready</code> for every member <code>g</code>: for every call relation <code>call</code>,
+  <code>CalleeBodyReadyAt … true</code> of the body of <code>g</code> over its generated callee
+  <code>Closing.Input.LineCalleeReady.callee</code> in the runtime <code>ClosureApplicationRuntimeLayer.extend</code> of
+  <code>EndToEnd.dispatcher</code> of the program of <code>f</code>, for the module of the members, the function map
+  <code>Closing.moduleLinkedFunctions</code> of the members and the primitives with the closure applications
+  <code>MatchedApplyClosure call</code> and the partial applications at the arities of <code>f</code> and the members:
+  one kernel evaluation of <code>BodyModule.validateAt</code> at <code>counted = true</code> under the profile
+  <code>BodyProfile.closureApplication</code>, one call target per member and one per <code>lean.h</code> function with
+  a header row that the body calls (<code>context.headerTargets</code>) at the links <code>context.links?</code>
+  (<code>BodyModule.validateAt_sound</code>);
+* <code>f.certified.body_ready</code>: for every call relation <code>call</code>, <code>ClosureBodyReady</code> of the body over the
+  generated callee <code>Closing.Input.LineCalleeReady.callee</code> in the same runtime, module, function map
+  and primitives: one <code>ClosureBodyReadyOn.apply</code> per application (<code>applicationReady</code>), one
+  <code>ClosureBodyReadyOn.natural</code> per natural literal (<code>naturalReady</code>), one <code>ClosureBodyReadyOn.box</code>
+  per box (<code>boxReady</code>), one <code>ClosureBodyReadyOn.constructor</code> per constructor (<code>constructorReady</code>),
+  one <code>ClosureBodyReadyOn.scalarSet</code> per scalar store (<code>scalarSetReady</code>), one
+  <code>ClosureBodyReadyOn.increment</code> per increment (<code>incrementReady</code>) and, for <code>tail</code>,
+  <code>ClosureBodyReadyOn.counted</code> of one kernel evaluation of <code>BodyModule.validateAt</code> at
+  <code>counted = true</code> under the same profile and call targets; when the steps end with a <code>cases</code>
+  block on the C <code>if</code> route (<code>ClosureStep.branch</code>), <code>ClosureBodyReadyOn.scalarIf</code> of the block, each
+  arm by the same steps and <code>ClosureBodyReadyOn.counted</code>, the discriminant type, the route and the
+  join points of the arms by <code>Eq.refl</code>;
+* <code>f.certified.refines</code>: for every call relation <code>call</code> and code map <code>code</code> whose calls are counted
+  runs of the functions <code>code</code> points to (<code>CalleesRun</code>), keep the locals and return objects,
+  <code>EndToEnd.ModuleEntryClosureCountedRefinesWith</code> at headroom 0 and the module of the members, from
+  <code>Closing.Input.LineCalleeReady.entryClosureCountedRefines</code>, with the premise <code>closurePremise</code>;
+  the premise on the members is the theorems <code>f.certified.callee.g.body_ready</code> at <code>call</code>
+  (<code>Module.forallMem</code>), and their names are distinct and not modeled externs by <code>decide</code>. When the
+  steps partially apply functions of the C file (<code>ClosureStep.pap</code>, one <code>ClosureBodyReadyOn.pap</code>
+  each, <code>papReady</code>), the claim is <code>Closing.Input.CalleeEntryReady.entryClosurePapRefines</code> at the
+  list of those functions, with its premise <code>pointers</code> (the code map points each of them to the
+  block of its emitted C function) as a premise of the theorem. With no call, both claims are
+  <code>Closing.Input.CalleeEntryReady.entryClosureRefinesAt</code> (<code>lineRoute</code>), whose <code>pointers</code> is
+  asked of every function, and the theorem is <code>EndToEnd.ModuleEntryClosureCountedInitialRefines</code>
+  (<code>initialClaim</code>), which adds a witness that the caller conditions are satisfiable at the initial
+  memory (at a source heap with no object).</p><p>The members among <code>calleeNames</code>, whose bodies start with closure applications, are the callees
+<code>others</code> of the closure map <code>Closing.moduleFunctions others</code> instead: a call <code>let y := g ys</code> of one
+of them (<code>ClosureStep.call</code>) ends the steps by <code>ClosureBodyReadyOn.ofCheckCall</code> (<code>callReady</code>: one
+kernel evaluation of <code>BodyModule.checkCall</code> over the module of one call target per callee and of
+<code>ordinaryCall</code>, by <code>Eq.refl</code>, and <code>CalleeBodyReadyAt … true</code> of the body after it), the body of
+each callee <code>g</code> is <code>f.certified.callee.g.body_ready</code>, <code>ClosureBodyReady</code> by the same steps over its
+generated callee (<code>stepsReadyAt</code>), and the claim is
+<code>Closing.Input.CalleeEntryReady.entryClosureCalleesRefines</code> with the premises <code>closureCallees</code>
+from these theorems and <code>unlinked</code> by <code>Eq.refl</code>; it throws when the steps also release or
+partially apply. At the pointed relation (<code>pointedBody</code>) it is <code>entryClosureCalleesRefinesAt</code>
+(<code>calleesHead</code>), with <code>pointers</code> of every function, and the theorem states
+<code>ModuleEntryClosureCountedInitialRefines</code>. At the inline-closure header, when a callee releases
+owned parameters before its applications (<code>ownedPrefix</code>) and the steps of <code>f</code> are one call and
+release nothing (<code>ownedCalls</code>), each callee&#x27;s theorem is <code>ClosureCasesReadyWith.owned</code> of
+<code>ownedReady</code> of its owned head on the parameters that it releases (or of
+<code>ClosureOwnedBodyReady.closure</code> without one), and the body of <code>f</code> is <code>ClosureCasesReadyWith.owned</code>
+of <code>ClosureOwnedBodyReady.ofCheckCall</code> of the call, on the parameters of <code>f</code> that it passes to those
+parameters (each of a constructor type or a closure), under the premise of
+<code>Closing.Input.CalleeEntryReady.headerEntryClosureOwnedCallsRefines</code>, the claim; a callee that
+is one <code>cases</code> block on a parameter of object type with constructor alternatives
+(<code>casesCallee?</code>, below), whose arms release and apply closures, has that block as
+<code>ClosureCasesReadyWith.objectCases</code>, and the call of <code>f</code> is then
+<code>ClosureOwnedBodyReady.ofCheckCallWith</code> at <code>ClosureOwnedBodyReady.papCallNodeCases</code> at the empty
+list of partially applied functions, whose premise <code>pointers</code> holds. A callee whose body is a
+tree of <code>cases</code> blocks on the parameters of object type that every path inspects (<code>pathsTree?</code>:
+a release before its first block, or blocks on two such parameters) has that tree as its theorem
+(<code>pathsReady</code>), and the call of <code>f</code> is <code>ClosureOwnedBodyReady.ofCheckCallWith</code> at
+<code>ClosureOwnedBodyReady.papCallNodePaths</code>. When an owned
+head applies closures (<code>headApplies</code>), the theorems take the premise
+<code>ApplicationsKeepReady (MatchedApplyClosure call)</code> after <code>call</code> (<code>withKeeps</code>); every body keeps the
+counts in their range, as an increment does (<code>ownedReady</code>).
+A member among <code>calleeNames</code> whose head releases before partial applications and a return
+(<code>releasesBeforePap</code>), or that is one <code>cases</code> block with such a head in an arm
+(<code>releasesBeforePapCases</code>), the pap callees, is a callee of <code>others</code> there as well, of the
+validator route or of the line route after partial applications (<code>Module.addMemberReady</code>, its
+generated callee by <code>memberCalleeE</code>): its steps are those of <code>papHead?</code>, or its <code>cases</code> block as
+one step (<code>papCases?</code>); its theorem is <code>ClosureCasesReadyWith.owned</code> of <code>ownedReady</code> of its owned
+head with <code>ClosureBodyReadyOn.ofCheckPap</code> for its partial applications at its own input
+(<code>papReady</code>), over the globals of the arities of the members and of the functions of the C file
+that they partially apply, or, for a <code>cases</code> block on a parameter of object type with constructor
+alternatives (<code>casesCallee?</code>), the block itself as <code>ClosureCasesReadyWith.objectCases</code> at the
+tagged locals <code>discriminantTagged</code> of its discriminant. The claim is at the list of the functions
+that the callees partially apply, the call of <code>f</code> is <code>ClosureOwnedBodyReady.ofCheckCallWith</code> at
+<code>ClosureOwnedBodyReady.papCallNode</code>, or at <code>ClosureOwnedBodyReady.papCallNodeCases</code> for such a
+block, and the premise <code>pointers</code> of the claim is a premise of the theorem.</p><p>At the inline-closure header (<code>context.header</code>), the head may also project fields
+(<code>ClosureBodyReadyOn.projection</code>, one per projection, <code>projectionReady</code>): it adds
+<code>f.certified.inline_closure</code> (<code>addInlineClosure</code>), the members are evaluated with that header, the
+program, runtime and projection identifiers are <code>Closing.Input.headerProgram</code>, the closure layer
+over <code>Closing.Input.headerRuntime</code> and the generated-main projection identifiers, the profile is
+<code>BodyProfile.closureHeader</code>, the helper headers are those of the build of the header
+(<code>Closing.Input.inlineHeader_build_eq</code>), and the claims are the ones above at that program (with
+the instance <code>Closing.Input.sameInput_headerProgram</code>), runtime and projection identifiers, at the
+profile <code>BodyProfile.closurePapHeader</code> for partial applications; when the head releases owned
+parameters, the claim is <code>Closing.Input.LineCalleeReady.headerEntryClosureSpinesRefines</code>, or
+<code>Closing.Input.CalleeEntryReady.headerEntryClosureOwnedPapRefines</code> with the premise <code>pointers</code>
+after partial applications, and the body is <code>ClosureCasesReadyWith.owned</code> of the head. When that
+head is one <code>cases</code> block on a parameter of object type, the parameter is the one that <code>tagged</code>
+selects and the block is <code>ClosureCasesReadyWith.objectCases</code> (<code>objectCasesReady</code>), with its
+membership by <code>memberProof</code> and the object-tag layer <code>ObjectTagLayer.header</code> of the header; the
+releases <code>dec x 1 c false none</code> at the heads of its arms of parameters not of a constructor type
+(<code>sharedRelease?</code>) are <code>ClosureCasesReadyWith.decrementShared</code>, those parameters are the ones that
+<code>shared</code> selects, and each arm is <code>ClosureCasesReadyWith.owned</code> of its body after them. A released
+owned parameter is of a constructor type (<code>constructorParam</code>), one that a closure application
+consumes (<code>releasedParams</code>), or, when no arm releases a shared parameter, a closure
+(<code>closureParam</code>): the claim is then at <code>closures := true</code>, from callers whose kept arguments are
+<code>ArgumentsReady</code> at <code>closures := true</code>, with the premise
+<code>closures = true → ∀ param, shared param = false</code> by <code>rfl</code>.</p><p>It throws when a member is not of the line route or the search leaves a hole in <code>tail</code> or in the
+body of a member.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Counted.certifyClosure
+  (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>)
+  (context : <a href="../../../../api/CertiLean/Tactic/Certify/Counted/Module.html#d-CertiLean.Tactic.Certify.Counted.Context">CertiLean.Tactic.Certify.Counted.Context</a>) (increments : Nat)
+  (applications : Array <a href="../../../../api/CertiLean/Tactic/Certify/Closure/Steps.html#d-CertiLean.Tactic.Certify.Counted.ClosureStep">CertiLean.Tactic.Certify.Counted.ClosureStep</a>) (tail : Lean.Expr)
+  (calleeNames : List Lean.Name)
+  (contract? : Option (Array <a href="../../../../api/CertiLean/Tactic/Certify/Closure/Steps.html#d-CertiLean.Tactic.Certify.Counted.ClosureStep">CertiLean.Tactic.Certify.Counted.ClosureStep</a>) :=
+    Option.none) :
+  Lean.Elab.Term.TermElabM <a href="../../../../api/CertiLean/Tactic/Certify/Counted/Module.html#d-CertiLean.Tactic.Certify.Counted.Outcome">CertiLean.Tactic.Certify.Counted.Outcome</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.Counted.afterPaps" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Counted.afterPaps"><code>CertiLean.Tactic.Certify.Counted.afterPaps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Counted.lean#L1192-L1196">Source ↗</a></h2><div class="lean-doc"><p>The impure body <code>code</code> after its leading partial applications.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Counted.afterPaps :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+    Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure</code></pre></article><article id="d-CertiLean.Tactic.Certify.Counted.closureMembers" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Counted.closureMembers"><code>CertiLean.Tactic.Certify.Counted.closureMembers</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Counted.lean#L1198-L1220">Source ↗</a></h2><div class="lean-doc"><p>The members of <code>module</code> other than its first whose bodies start with closure applications
+(<code>closureTail?</code>) or, at the inline-closure header
+(<code>header</code>), release before partial applications and a return (<code>releasesBeforePap</code>) or are one
+<code>cases</code> block with such a head in an arm (<code>releasesBeforePapCases</code>), and, with <code>applies</code>, the
+members that partially apply among their closure applications (<code>papsApply</code>) and those whose first
+<code>let</code> after their leading partial applications is a full application of a member of this list. The
+steps of the line route may call them (<code>ClosureStep.call</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Counted.closureMembers
+  (module : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Context">CertiLean.Tactic.Certify.Module.Context</a>) (header applies : Bool) :
+  List Lean.Name</code></pre></article><article id="d-CertiLean.Tactic.Certify.Counted.certifyRoutes?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Counted.certifyRoutes%3F"><code>CertiLean.Tactic.Certify.Counted.certifyRoutes?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Counted.lean#L1222-L1423">Source ↗</a></h2><div class="lean-doc"><p>The closure route, the module route and the route of one declaration of the counted route for <code>f</code>
+(see the module documentation): <code>some</code> with the theorems they add, or <code>none</code>, with the environment
+restored, when they do not take the body.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Counted.certifyRoutes?
+  (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>)
+  (context : <a href="../../../../api/CertiLean/Tactic/Certify/Counted/Module.html#d-CertiLean.Tactic.Certify.Counted.Context">CertiLean.Tactic.Certify.Counted.Context</a>) :
+  Lean.Elab.Term.TermElabM (Option <a href="../../../../api/CertiLean/Tactic/Certify/Counted/Module.html#d-CertiLean.Tactic.Certify.Counted.Outcome">CertiLean.Tactic.Certify.Counted.Outcome</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Counted.certify?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Counted.certify%3F"><code>CertiLean.Tactic.Certify.Counted.certify?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Counted.lean#L1425-L1456">Source ↗</a></h2><div class="lean-doc"><p>The counted route for <code>f</code>: <code>certifyRoutes?</code>. At the pass <code>context.applies</code>, first the module
+route with the functions that the module partially applies as members (<code>certifyBuilt</code>), whose claim
+derives their runs; then <code>certifyRoutes?</code>; then, when a body of the module of <code>f</code> applies a closure
+(<code>appliesAnywhere</code>), the module route with closure applications (<code>certifyApplied</code>). <code>some</code> with the
+theorems it adds, or <code>none</code>, with the environment and the messages restored, when it does not take
+the body. At that pass the claims of the last two have the runs of the closures that the module
+builds as a premise (<code>builtHooks</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Counted.certify? (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>)
+  (context : <a href="../../../../api/CertiLean/Tactic/Certify/Counted/Module.html#d-CertiLean.Tactic.Certify.Counted.Context">CertiLean.Tactic.Certify.Counted.Context</a>) :
+  Lean.Elab.Term.TermElabM (Option <a href="../../../../api/CertiLean/Tactic/Certify/Counted/Module.html#d-CertiLean.Tactic.Certify.Counted.Outcome">CertiLean.Tactic.Certify.Counted.Outcome</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Counted.papReason?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Counted.papReason%3F"><code>CertiLean.Tactic.Certify.Counted.papReason?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Counted.lean#L1458-L1487">Source ↗</a></h2><div class="lean-doc"><p>Why the counted route does not take a partial application <code>let x := pap g ys</code> of the body <code>code</code>
+of a definition of the C file whose functions have the declarations <code>declarations</code>, or <code>none</code>.
+<code>BodyProfile.checkPap</code> takes it only when every argument is a variable or erased (EmitC passes
+<code>lean_box(0)</code> for an erased one; the counted profile has the header of <code>lean_box</code>) and the
+arities of the profile (<code>GlobalInfo.ofDecls</code> of the declaration and of the other functions of
+the C file that the body partially applies, <code>papTargetsE?</code>) give <code>g</code> its number of parameters,
+which is above the number of arguments and below <code>2 ^ 16</code>; so <code>g</code> is a function of the function
+table of the C file: a definition, or a function of another module that the C file declares, such
+as a boxed wrapper <code>h._boxed</code>. The other routes of the validator leave a hole at every partial
+application, so a body with such a <code>let</code> ends in G.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Counted.papReason?
+  (declarations : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Option String</code></pre></article><article id="d-CertiLean.Tactic.Certify.Counted.papRejection?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Counted.papRejection%3F"><code>CertiLean.Tactic.Certify.Counted.papRejection?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Counted.lean#L1489-L1497">Source ↗</a></h2><div class="lean-doc"><p><code>papReason?</code> for the body of the definition <code>index</code> of the evaluation <code>compiled</code>, at the
+declarations of its definitions and of the functions of other modules it partially applies
+(<code>tablePapTargets</code>); <code>none</code> when the evaluation failed.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Counted.papRejection?
+  (compiled : Except <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Error">CertiLean.EndToEnd.Evaluation.Error</a> <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (index : Nat) : Option String</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

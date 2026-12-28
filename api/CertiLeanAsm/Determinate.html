@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLeanAsm.Determinate · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLeanAsm.Determinate · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/reference.css">
+<script defer src="../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../index.html">Overview</a><a href="../../start.html">Get started</a><a href="../../how.html">How it works</a><a href="../../progress.html">Coverage</a><a href="../../assembly.html">Assembly</a><a href="../../compare.html">Comparison</a><a href="../../roadmap.html">Roadmap</a><a href="../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../api.html">Lean API</a> / <a href="../../api.html#CertiLeanAsm">CertiLeanAsm</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/Determinate.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLeanAsm.Determinate</code></h1>
+<div class="api-import"><code>import CertiLeanAsm.Determinate</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The only behaviour of a determinate semantics with an output-only run</h3><p>For every <code>determinate</code> semantics <code>L</code> (<code>terminates_unique</code>): if <code>Terminates t r</code> is a behaviour of
+the program and the trace <code>t</code> is an <code>output_trace</code> (only volatile stores and annotations; the empty
+trace <code>E0</code> is one), then it is the only behaviour of the program. CompCert&#x27;s <code>Asm.semantics</code> is
+<code>determinate</code>, so this applies to every compiled program.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><code>CompCert4Lean.Common.Behaviors</code></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../api/CertiLeanAsm/ClightAsm.html"><code>CertiLeanAsm.ClightAsm</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Determinate.output_trace_app">Determinate.output_trace_app</a></li><li><a href="#d-CertiLean.Determinate.match_traces_output">Determinate.match_traces_output</a></li><li><a href="#d-CertiLean.Determinate.step_output_unique">Determinate.step_output_unique</a></li><li><a href="#d-CertiLean.Determinate.final_no_star">Determinate.final_no_star</a></li><li><a href="#d-CertiLean.Determinate.state_terminates_unique">Determinate.state_terminates_unique</a></li><li><a href="#d-CertiLean.Determinate.terminates_unique">Determinate.terminates_unique</a></li></ul></details></div>
+<article id="d-CertiLean.Determinate.output_trace_app" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Determinate.output_trace_app"><code>CertiLean.Determinate.output_trace_app</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/Determinate.lean#L26-L31">Source ↗</a></h2><div class="lean-doc"><p>Both parts of an output trace are output traces.</p></div><pre class="type"><code>CertiLean.Determinate.output_trace_app {t1 t2 : CompCert4Lean.Common.Events.trace}
+  (h :
+    CompCert4Lean.Common.Events.output_trace (CompCert4Lean.Common.Events.Eapp t1 t2)) :
+  CompCert4Lean.Common.Events.output_trace t1 ∧
+    CompCert4Lean.Common.Events.output_trace t2</code></pre></article><article id="d-CertiLean.Determinate.match_traces_output" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Determinate.match_traces_output"><code>CertiLean.Determinate.match_traces_output</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/Determinate.lean#L33-L36">Source ↗</a></h2><div class="lean-doc"><p>Traces that match an output trace are equal to it.</p></div><pre class="type"><code>CertiLean.Determinate.match_traces_output {ge : CompCert4Lean.Common.Globalenvs.Senv.t}
+  {t1 t2 : CompCert4Lean.Common.Events.trace}
+  (m : CompCert4Lean.Common.Events.match_traces ge t1 t2)
+  (o : CompCert4Lean.Common.Events.output_trace t1) : t1 = t2</code></pre></article><article id="d-CertiLean.Determinate.step_output_unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Determinate.step_output_unique"><code>CertiLean.Determinate.step_output_unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/Determinate.lean#L38-L44">Source ↗</a></h2><div class="lean-doc"><p>In a determinate semantics, a step with an output trace is the only step of its state.</p></div><pre class="type"><code>CertiLean.Determinate.step_output_unique {L : CompCert4Lean.Common.Smallstep.semantics}
+  (det : CompCert4Lean.Common.Smallstep.determinate L) {s s1 s2 : L.state}
+  {t1 t2 : CompCert4Lean.Common.Events.trace} (h1 : L.step L.globalenv s t1 s1)
+  (o : CompCert4Lean.Common.Events.output_trace t1) (h2 : L.step L.globalenv s t2 s2) :
+  t2 = t1 ∧ s2 = s1</code></pre></article><article id="d-CertiLean.Determinate.final_no_star" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Determinate.final_no_star"><code>CertiLean.Determinate.final_no_star</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/Determinate.lean#L46-L51">Source ↗</a></h2><div class="lean-doc"><p>A final state of a determinate semantics takes no step.</p></div><pre class="type"><code>CertiLean.Determinate.final_no_star {L : CompCert4Lean.Common.Smallstep.semantics}
+  (det : CompCert4Lean.Common.Smallstep.determinate L) {s s&#x27; : L.state}
+  {r : CompCert4Lean.Lib.Integers.int} {t : CompCert4Lean.Common.Events.trace}
+  (f : L.final_state s r)
+  (h : CompCert4Lean.Common.Smallstep.star L.step L.globalenv s t s&#x27;) :
+  t = CompCert4Lean.Common.Events.E0 ∧ s&#x27; = s</code></pre></article><article id="d-CertiLean.Determinate.state_terminates_unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Determinate.state_terminates_unique"><code>CertiLean.Determinate.state_terminates_unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/Determinate.lean#L67-L123">Source ↗</a></h2><div class="lean-doc"><p>In a determinate semantics, every behaviour of a state that reaches a final state with result
+<code>r</code> by an output trace <code>t</code> is <code>Terminates t r</code>.</p></div><pre class="type"><code>CertiLean.Determinate.state_terminates_unique
+  {L : CompCert4Lean.Common.Smallstep.semantics}
+  (det : CompCert4Lean.Common.Smallstep.determinate L) {s s&#x27; : L.state}
+  {t : CompCert4Lean.Common.Events.trace} {r : CompCert4Lean.Lib.Integers.int}
+  (h : CompCert4Lean.Common.Smallstep.star L.step L.globalenv s t s&#x27;) :
+  CompCert4Lean.Common.Events.output_trace t →
+    L.final_state s&#x27; r →
+      ∀ (b : CompCert4Lean.Common.Behaviors.program_behavior),
+        CompCert4Lean.Common.Behaviors.state_behaves L s b →
+          b = CompCert4Lean.Common.Behaviors.program_behavior.Terminates t r</code></pre></article><article id="d-CertiLean.Determinate.terminates_unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Determinate.terminates_unique"><code>CertiLean.Determinate.terminates_unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/packages/Asm/CertiLeanAsm/Determinate.lean#L125-L139">Source ↗</a></h2><div class="lean-doc"><p>In a determinate semantics, a terminating behaviour <code>Terminates t r</code> of a program whose trace
+<code>t</code> is an output trace is its only behaviour.</p></div><pre class="type"><code>CertiLean.Determinate.terminates_unique {L : CompCert4Lean.Common.Smallstep.semantics}
+  (det : CompCert4Lean.Common.Smallstep.determinate L)
+  {t : CompCert4Lean.Common.Events.trace} {r : CompCert4Lean.Lib.Integers.int}
+  (hp :
+    CompCert4Lean.Common.Behaviors.program_behaves L
+      (CompCert4Lean.Common.Behaviors.program_behavior.Terminates t r))
+  (o : CompCert4Lean.Common.Events.output_trace t)
+  (b : CompCert4Lean.Common.Behaviors.program_behavior) :
+  CompCert4Lean.Common.Behaviors.program_behaves L b →
+    b = CompCert4Lean.Common.Behaviors.program_behavior.Terminates t r</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

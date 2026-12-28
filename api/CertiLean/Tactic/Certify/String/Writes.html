@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.String.Writes · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.String.Writes · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.String.Writes</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.String.Writes</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>String writes beside the reference counts</h3></div><div class="api-edges"><details><summary>Imports <code>8</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Array/Held.html"><code>CertiLean.Contract.Array.Held</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Certify/StringCall.html"><code>CertiLean.Contract.Certify.StringCall</code></a></li><li><a href="../../../../../api/CertiLean/Contract/String/Append.html"><code>CertiLean.Contract.String.Append</code></a></li><li><a href="../../../../../api/CertiLean/Contract/String/Area.html"><code>CertiLean.Contract.String.Area</code></a></li><li><a href="../../../../../api/CertiLean/Source/Claim/StringWrite.html"><code>CertiLean.Source.Claim.StringWrite</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Array/WriteCall.html"><code>CertiLean.Tactic.Certify.Array.WriteCall</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/InPlaceCall.html"><code>CertiLean.Tactic.Certify.InPlaceCall</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/String/PushCall.html"><code>CertiLean.Tactic.Certify.String.PushCall</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/String/SetCall.html"><code>CertiLean.Tactic.Certify.String.SetCall</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CompCert.V318.Concrete.Runtime.StringBlock</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.mk">CompCert.V318.Concrete.Runtime.StringBlock.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.rep">CompCert.V318.Concrete.Runtime.StringBlock.rep</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.one">CompCert.V318.Concrete.Runtime.StringBlock.one</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.cap">CompCert.V318.Concrete.Runtime.StringBlock.cap</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.fits">CompCert.V318.Concrete.Runtime.StringBlock.fits</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.header">CompCert.V318.Concrete.Runtime.StringBlock.header</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.writable">CompCert.V318.Concrete.Runtime.StringBlock.writable</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.validAccess">CompCert.V318.Concrete.Runtime.StringBlock.validAccess</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.kept">CompCert.V318.Concrete.Runtime.StringBlock.kept</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.of_storage">CompCert.V318.Concrete.Runtime.StringBlock.of_storage</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.append">CompCert.V318.Concrete.Runtime.StringBlock.append</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.InPlaceWrite.afterAllocation">CompCert.V318.Concrete.Runtime.InPlaceWrite.afterAllocation</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CompCert.V318.Concrete.Runtime.StringWriteLaws</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.mk">CompCert.V318.Concrete.Runtime.StringWriteLaws.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.reads">CompCert.V318.Concrete.Runtime.StringWriteLaws.reads</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.capacity">CompCert.V318.Concrete.Runtime.StringWriteLaws.capacity</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.area">CompCert.V318.Concrete.Runtime.StringWriteLaws.area</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.new">CompCert.V318.Concrete.Runtime.StringWriteLaws.new</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.allocation">CompCert.V318.Concrete.Runtime.StringWriteLaws.allocation</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.replacement">CompCert.V318.Concrete.Runtime.StringWriteLaws.replacement</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.decrement">CompCert.V318.Concrete.Runtime.StringWriteLaws.decrement</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.release">CompCert.V318.Concrete.Runtime.StringWriteLaws.release</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.exclusive">CompCert.V318.Concrete.Runtime.StringWriteLaws.exclusive</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.giveUp">CompCert.V318.Concrete.Runtime.StringWriteLaws.giveUp</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.allocate">CompCert.V318.Concrete.Runtime.StringWriteLaws.allocate</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.suffix_kept">CompCert.V318.Concrete.Runtime.StringWriteLaws.suffix_kept</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.copy">CompCert.V318.Concrete.Runtime.StringWriteLaws.copy</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.append">CompCert.V318.Concrete.Runtime.StringWriteLaws.append</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L30-L39">Source ↗</a></h2><div class="lean-doc"><p>The writable block of a string with one reference. The capacity word, including
+space for the terminator, agrees with the capacity of the source payload.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock
+  (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) (text : String) (capacity : Nat) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L32">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.mk
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String} {capacity : Nat}
+  (rep :
+    CertiLean.Source.Claim.stringRep.holds memory text
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>))
+  (one :
+    memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> block 0 =
+      Option.some
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a>
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.one">CertiLean.CompCert.V318.Concrete.Word32.one</a>))
+  (cap :
+    memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 16 =
+      Option.some (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (UInt64.ofNat capacity)))
+  (fits : 32 + capacity &lt; UInt64.size)
+  (header :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a>
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag.string">CertiLean.Runtime.SpecialTag.string</a> memory block)
+  (writable :
+    memory.rangePermission <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current">CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current</a>
+        block (-8) (32 + ↑capacity)
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+      Bool.true) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text capacity</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.rep" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.rep"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.rep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L34">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.rep
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String} {capacity : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text capacity) :
+  CertiLean.Source.Claim.stringRep.holds memory text
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.one" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.one"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.one</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L35">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.one
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String} {capacity : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text capacity) :
+  memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> block 0 =
+    Option.some
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a>
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.one">CertiLean.CompCert.V318.Concrete.Word32.one</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.cap" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.cap"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.cap</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L36">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.cap
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String} {capacity : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text capacity) :
+  memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 16 =
+    Option.some (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (UInt64.ofNat capacity))</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.fits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.fits"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.fits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L37">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.fits
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String} {capacity : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text capacity) :
+  32 + capacity &lt; UInt64.size</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.header" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.header"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.header</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L38">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.header
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String} {capacity : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text capacity) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a>
+    <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag.string">CertiLean.Runtime.SpecialTag.string</a> memory block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.writable" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.writable"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.writable</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L39">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.writable
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String} {capacity : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text capacity) :
+  memory.rangePermission <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current">CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current</a>
+      block (-8) (32 + ↑capacity)
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+    Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.validAccess" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.validAccess"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.validAccess</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L46-L53">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.validAccess
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String} {capacity : Nat}
+  (held : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text capacity)
+  {chunk : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk">CertiLean.CompCert.V318.Clight.MemoryChunk</a>} {offset : Int} (lo : 0 ≤ offset)
+  (hi :
+    offset + ↑(<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.chunkSize">CertiLean.CompCert.V318.Concrete.Memory.chunkSize</a> chunk) ≤ 32 + ↑capacity)
+  (aligned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.aligned">CertiLean.CompCert.V318.Concrete.Memory.aligned</a> chunk offset = Bool.true) :
+  memory.validAccess chunk block offset
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+    Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.kept" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.kept"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.kept</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L55-L61">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.kept
+  {memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text out : String} {capacity : Nat}
+  (held : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text capacity)
+  (same :
+    <a href="../../../../../api/CertiLean/Contract/Array/Copy.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayHeaderKept">CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayHeaderKept</a> block memory later)
+  (rep :
+    CertiLean.Source.Claim.stringRep.holds later out
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> later block out capacity</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.of_storage" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.of_storage"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.of_storage</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L63-L103">Source ↗</a></h2><div class="lean-doc"><p>The fresh block has its malloc size, permissions and string header after the copy.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.of_storage
+  {memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {text : String}
+  {capacity : Nat}
+  (made :
+    <a href="../../../../../api/CertiLean/Contract/String/Copy.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringStorage">CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringStorage</a> memory later capacity
+      text.length
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.injectBytes">CertiLean.CompCert.V318.Concrete.Memory.injectBytes</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text)))
+  (room : text.utf8ByteSize + 1 ≤ capacity) (fits : 32 + capacity &lt; UInt64.size) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> later memory.nextBlock text
+    capacity</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.append" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.append"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.append</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L105-L147">Source ↗</a></h2><div class="lean-doc"><p>One append in an exclusive block. The size and length change, the capacity stays fixed.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringBlock.append
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block source : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text suffix : String}
+  {capacity : Nat}
+  (held : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text capacity)
+  (right :
+    CertiLean.Source.Claim.stringObjectRep.holds memory suffix
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> source
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>))
+  (ne : block ≠ source) (room : (text ++ suffix).utf8ByteSize + 1 ≤ capacity) :
+  ∃ later,
+    <a href="../../../../../api/CertiLean/Contract/String/Append.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringAppendAt">CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringAppendAt</a>
+        <a href="../../../../../api/CertiLean/Simulation/Claim/Fresh.html#d-CertiLean.Source.Claim.stringObjectRep">CertiLean.Source.Claim.stringObjectRep</a>
+        [<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+            <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> source
+            <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>]
+        memory
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+        later ∧
+      <a href="../../../../../api/CertiLean/Tactic/Certify/InPlaceCall.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InPlaceWrite">CertiLean.CompCert.V318.Concrete.Runtime.InPlaceWrite</a> block memory later ∧
+        <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> later block (text ++ suffix)
+          capacity</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.InPlaceWrite.afterAllocation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.InPlaceWrite.afterAllocation"><code>CertiLean.CompCert.V318.Concrete.Runtime.InPlaceWrite.afterAllocation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L154-L164">Source ↗</a></h2><div class="lean-doc"><p>A write to the new block preserves the allocation transition.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.InPlaceWrite.afterAllocation
+  {memory middle later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (write :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/InPlaceCall.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InPlaceWrite">CertiLean.CompCert.V318.Concrete.Runtime.InPlaceWrite</a> memory.nextBlock middle later)
+  (made : <a href="../../../../../api/CertiLean/Runtime/Concrete/Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectAllocationMemory">CertiLean.CompCert.V318.Concrete.Runtime.ObjectAllocationMemory</a> memory middle) :
+  <a href="../../../../../api/CertiLean/Runtime/Concrete/Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectAllocationMemory">CertiLean.CompCert.V318.Concrete.Runtime.ObjectAllocationMemory</a> memory later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L166-L188">Source ↗</a></h2><div class="lean-doc"><p>The tie reads both arguments, gives the full block for an exclusive target,
+and accepts a new or updated string with one reference.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws
+  (fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L168">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.mk
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (reads :
+    ∀ {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {text : String}
+      {a : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>},
+      good world state memory →
+        <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.StringAt">CertiLean.Source.Model.StringAt</a> state text (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a) →
+          CertiLean.Source.Claim.stringObjectRep.holds memory text
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> (world.embedding.toBlock a)
+              <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>))
+  (capacity :
+    ∀ {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+      {a : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {o : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+      {size old len : Nat} {bytes : List UInt8},
+      good world state memory →
+        state.heap a = Option.some o →
+          o.payload = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size old len bytes →
+            memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a>
+                (world.embedding.toBlock a) 16 =
+              Option.some
+                (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (UInt64.ofNat old)))
+  (area :
+    ∀ {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+      {a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+      {o : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {text : String} {old : Nat},
+      <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good world state memory →
+        a &lt; world.sourceNext →
+          state.heap a = Option.some o →
+            o.payload =
+                <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> (text.utf8ByteSize + 1) old text.length
+                  (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text) →
+              o.header.references ≠ <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a> →
+                <a href="../../../../../api/CertiLean/Contract/String/Area.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringArea">CertiLean.CompCert.V318.Concrete.Runtime.StringArea</a> memory
+                    (world.embedding.toBlock a) old ∧
+                  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a>
+                    <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag.string">CertiLean.Runtime.SpecialTag.string</a> memory
+                    (world.embedding.toBlock a))
+  (new :
+    ∀ {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+      {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String} {cap : Nat},
+      <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text cap →
+        fresh world (<a href="../../../../../api/CertiLean/Source/Claim/StringWrite.html#d-CertiLean.Source.Model.stringObject">CertiLean.Source.Model.stringObject</a> text cap) memory block)
+  (allocation : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/NewObject.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsAllocation">CertiLean.CompCert.V318.Concrete.Runtime.KeepsAllocation</a> fresh good)
+  (replacement : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/NewObject.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsReplacement">CertiLean.CompCert.V318.Concrete.Runtime.KeepsReplacement</a> fresh good)
+  (decrement : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement">CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement</a> good)
+  (release : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease">CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease</a> good) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.reads" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.reads"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.reads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L171">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.reads
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good)
+  {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {text : String}
+  {a : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} :
+  good world state memory →
+    <a href="../../../../../api/CertiLean/Source/Claim/NameCall.html#d-CertiLean.Source.Model.StringAt">CertiLean.Source.Model.StringAt</a> state text (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a) →
+      CertiLean.Source.Claim.stringObjectRep.holds memory text
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> (world.embedding.toBlock a)
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.capacity" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.capacity"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.capacity</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L174">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.capacity
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good)
+  {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {a : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {o : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {size old len : Nat} {bytes : List UInt8} :
+  good world state memory →
+    state.heap a = Option.some o →
+      o.payload = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size old len bytes →
+        memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a>
+            (world.embedding.toBlock a) 16 =
+          Option.some (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (UInt64.ofNat old))</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.area" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.area"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.area</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L177">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.area
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good)
+  {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {o : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {text : String} {old : Nat} :
+  <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good world state memory →
+    a &lt; world.sourceNext →
+      state.heap a = Option.some o →
+        o.payload =
+            <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> (text.utf8ByteSize + 1) old text.length
+              (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text) →
+          o.header.references ≠ <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a> →
+            <a href="../../../../../api/CertiLean/Contract/String/Area.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringArea">CertiLean.CompCert.V318.Concrete.Runtime.StringArea</a> memory
+                (world.embedding.toBlock a) old ∧
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a>
+                <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag.string">CertiLean.Runtime.SpecialTag.string</a> memory (world.embedding.toBlock a)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.new" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.new"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.new</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L183">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.new
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good)
+  {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String} {cap : Nat} :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory block text cap →
+    fresh world (<a href="../../../../../api/CertiLean/Source/Claim/StringWrite.html#d-CertiLean.Source.Model.stringObject">CertiLean.Source.Model.stringObject</a> text cap) memory block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.allocation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.allocation"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.allocation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L185">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.allocation
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/NewObject.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsAllocation">CertiLean.CompCert.V318.Concrete.Runtime.KeepsAllocation</a> fresh good</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.replacement" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.replacement"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.replacement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L186">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.replacement
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/NewObject.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsReplacement">CertiLean.CompCert.V318.Concrete.Runtime.KeepsReplacement</a> fresh good</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.decrement" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.decrement"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.decrement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L187">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.decrement
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement">CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement</a> good</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.release" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.release"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.release</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L188">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.release
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease">CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease</a> good</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.exclusive" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.exclusive"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.exclusive</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L198-L210">Source ↗</a></h2><div class="lean-doc"><p>At count one the ordinary header, contents and write permissions give an exclusive block.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.exclusive
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {o : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {text : String} {old : Nat}
+  (laws : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good)
+  (held : <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good world s memory)
+  (below : a &lt; world.sourceNext) (found : s.heap a = Option.some o)
+  (payload :
+    o.payload =
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> (text.utf8ByteSize + 1) old text.length
+        (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text))
+  (one : o.header.references = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.singleThreaded">CertiLean.Runtime.RefCount.singleThreaded</a> 1) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> memory (world.embedding.toBlock a)
+    text old</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.giveUp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.giveUp"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.giveUp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L214-L244">Source ↗</a></h2><div class="lean-doc"><p>Execute the old block&#x27;s release separately from the new allocation.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.giveUp
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s middle : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {o : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {text : String} {old : Nat} {exclusive : Bool}
+  (laws : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good)
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved world s
+      memory)
+  (held : <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good world s memory)
+  (found : s.heap a = Option.some o)
+  (payload :
+    o.payload =
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> (text.utf8ByteSize + 1) old text.length
+        (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text))
+  (give : <a href="../../../../../api/CertiLean/Source/Claim/StringWrite.html#d-CertiLean.Source.Model.ReleaseString">CertiLean.Source.Model.ReleaseString</a> a o s exclusive middle) :
+  ∃ afterDrop,
+    <a href="../../../../../api/CertiLean/Contract/StepsTo.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StepsTo">CertiLean.CompCert.V318.Concrete.Runtime.StepsTo</a>
+        (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good) ids reserved world
+        memory world middle afterDrop ∧
+      <a href="../../../../../api/CertiLean/Contract/RunsBeside.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RunsBeside">CertiLean.CompCert.V318.Concrete.Runtime.RunsBeside</a>
+        (<a href="../../../../../api/CertiLean/Contract/String/Copy.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.GiveUpString">CertiLean.CompCert.V318.Concrete.Runtime.Contract.GiveUpString</a> exclusive
+          (world.embedding.toBlock a))
+        memory afterDrop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.allocate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.allocate"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.allocate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L246-L263">Source ↗</a></h2><div class="lean-doc"><p>A new string is admitted beside the counts with no count headroom.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.allocate
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {out : String}
+  (laws : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good)
+  {finalMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {cap : Nat}
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved world s
+      memory)
+  (held : <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good world s memory)
+  (valid :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block)
+  (made :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectAllocationMemory">CertiLean.CompCert.V318.Concrete.Runtime.ObjectAllocationMemory</a> memory finalMemory)
+  (room : out.utf8ByteSize + 1 ≤ cap)
+  (block :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> finalMemory memory.nextBlock out
+      cap) :
+  <a href="../../../../../api/CertiLean/Contract/StepsTo.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StepsTo">CertiLean.CompCert.V318.Concrete.Runtime.StepsTo</a>
+      (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good) ids reserved world
+      memory world.extend (s.allocate (<a href="../../../../../api/CertiLean/Source/Claim/StringWrite.html#d-CertiLean.Source.Model.stringObject">CertiLean.Source.Model.stringObject</a> out cap)).fst
+      finalMemory ∧
+    world.extend.ValueRelation (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> s.next)
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> memory.nextBlock
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.suffix_kept" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.suffix_kept"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.suffix_kept</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L265-L282">Source ↗</a></h2><div class="lean-doc"><p>A borrowed string survives dropping another reference to itself.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.suffix_kept
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {exclusive : Bool}
+  {afterDrop : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {target source : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {suffix : String}
+  (right :
+    CertiLean.Source.Claim.stringObjectRep.holds memory suffix
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> source
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>))
+  (different :
+    exclusive = Bool.true ∨
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> memory target
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> (-1) →
+      target ≠ source)
+  (run :
+    <a href="../../../../../api/CertiLean/Contract/String/Copy.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.GiveUpString">CertiLean.CompCert.V318.Concrete.Runtime.Contract.GiveUpString</a> exclusive target memory
+      afterDrop) :
+  CertiLean.Source.Claim.stringObjectRep.holds afterDrop suffix
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> source
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.copy" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.copy"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.copy</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L284-L356">Source ↗</a></h2><div class="lean-doc"><p>The copy can be followed by any in-place write on the fresh string. In particular,
+the write can still read an argument that aliases the old target after a nonfinal drop.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.copy
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {world : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s middle : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {o : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {text out : String} {old : Nat} {exclusive : Bool}
+  (laws : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good)
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved world s
+      memory)
+  (held : <a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good world s memory)
+  (valid :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block)
+  (found : s.heap a = Option.some o)
+  (payload :
+    o.payload =
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> (text.utf8ByteSize + 1) old text.length
+        (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text))
+  (give : <a href="../../../../../api/CertiLean/Source/Claim/StringWrite.html#d-CertiLean.Source.Model.ReleaseString">CertiLean.Source.Model.ReleaseString</a> a o s exclusive middle)
+  {op : <a href="../../../../../api/CertiLean/Contract/String/Copy.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringCopyRule">CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringCopyRule</a>}
+  {words : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (grow : exclusive = Bool.true → old &lt; op.minimum (text.utf8ByteSize + 1))
+  (fits : 32 + op.capacity exclusive (text.utf8ByteSize + 1) old &lt; UInt64.size)
+  (room : out.utf8ByteSize + 1 ≤ op.capacity exclusive (text.utf8ByteSize + 1) old)
+  {write :
+    List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (run :
+    ∀ {afterDrop copied : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      <a href="../../../../../api/CertiLean/Contract/RunsBeside.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RunsBeside">CertiLean.CompCert.V318.Concrete.Runtime.RunsBeside</a>
+          (<a href="../../../../../api/CertiLean/Contract/String/Copy.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.GiveUpString">CertiLean.CompCert.V318.Concrete.Runtime.Contract.GiveUpString</a> exclusive
+            (world.embedding.toBlock a))
+          memory afterDrop →
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectAllocationMemory">CertiLean.CompCert.V318.Concrete.Runtime.ObjectAllocationMemory</a> afterDrop copied →
+          <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> copied memory.nextBlock
+              text (op.capacity exclusive (text.utf8ByteSize + 1) old) →
+            ∃ finalMemory,
+              write
+                  (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> memory.nextBlock
+                      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> ::
+                    words)
+                  copied
+                  (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> memory.nextBlock
+                    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+                  finalMemory ∧
+                <a href="../../../../../api/CertiLean/Tactic/Certify/InPlaceCall.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InPlaceWrite">CertiLean.CompCert.V318.Concrete.Runtime.InPlaceWrite</a> memory.nextBlock
+                    copied finalMemory ∧
+                  <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringBlock">CertiLean.CompCert.V318.Concrete.Runtime.StringBlock</a> finalMemory
+                    memory.nextBlock out
+                    (op.capacity exclusive (text.utf8ByteSize + 1) old)) :
+  ∃ finalMemory,
+    <a href="../../../../../api/CertiLean/Contract/String/Copy.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringAfterCopy">CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringAfterCopy</a> op write
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> (world.embedding.toBlock a)
+            <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> ::
+          words)
+        memory
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> memory.nextBlock
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+        finalMemory ∧
+      <a href="../../../../../api/CertiLean/Contract/StepsTo.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StepsTo">CertiLean.CompCert.V318.Concrete.Runtime.StepsTo</a>
+          (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good) ids reserved world
+          memory world.extend
+          (middle.allocate
+              (<a href="../../../../../api/CertiLean/Source/Claim/StringWrite.html#d-CertiLean.Source.Model.stringObject">CertiLean.Source.Model.stringObject</a> out
+                (op.capacity exclusive (text.utf8ByteSize + 1) old))).fst
+          finalMemory ∧
+        world.extend.ValueRelation (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> middle.next)
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> memory.nextBlock
+            <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.append" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.append"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.append</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/String/Writes.lean#L358-L405">Source ↗</a></h2><div class="lean-doc"><p>Append refines both Lean entry points. The nonexclusive case allows the two addresses
+to coincide, including for an uncounted target in read-only memory.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws.append
+  {fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {good :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {s later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (laws : <a href="../../../../../api/CertiLean/Tactic/Certify/String/Writes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws">CertiLean.CompCert.V318.Concrete.Runtime.StringWriteLaws</a> fresh good)
+  {args : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {r : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (step : CertiLean.Source.Model.StringWriteOp.append.Step args s later r) :
+  <a href="../../../../../api/CertiLean/Contract/StepsTo.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RuleRefines">CertiLean.CompCert.V318.Concrete.Runtime.RuleRefines</a>
+    (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good) ids
+    <a href="../../../../../api/CertiLean/Contract/String/Append.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringAppend">CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringAppend</a> args s later r</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

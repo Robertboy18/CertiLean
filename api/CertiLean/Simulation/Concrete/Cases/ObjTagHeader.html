@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Cases.ObjTagHeader · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Cases.ObjTagHeader · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Cases.ObjTagHeader</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Cases.ObjTagHeader</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The tag of an object of any kind</h3><p><code>exists_clight1ObjectTagCallee</code> runs <code>lean_obj_tag</code> on a constructor discriminant, whose tag the
+constructor heap relation holds. A case split with a <code>default</code> arm also reaches heap objects of
+other kinds (closures, arrays, strings, ...); their tag is held by the header tag relation
+<code>EmbeddedHeaderHeapRelation</code>, which states the <code>m_tag</code> byte of every heap object.</p><p>* <code>ObjectHeaderDiscriminant state value</code>: <code>value</code> is a tagged scalar whose payload is below
+  <code>2 ^ 32</code>, or a heap object of any kind;
+* <code>ObjectHeaderDiscriminant.of_objectTag</code>: every constructor discriminant
+  (<code>ObjectTagDiscriminant</code>) is one;
+* <code>exists_clight1ObjectTagHeaderCallee</code>: the Clight1 <code>lean_obj_tag</code> callee on the target value of
+  such a discriminant returns its source case tag, below <code>2 ^ 32</code>, with a final memory that
+  preserves every block of the entry memory, in every world with the header tag relation;
+* <code>objectTagCallee_of_headers</code>: the same for every value read for a local, the callee premise
+  of <code>LocatedEntryRelation.objectTagIfSimulation_of_callee</code>.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Cases/ObjTag.html"><code>CertiLean.Simulation.Concrete.Cases.ObjTag</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Header/Heap.html"><code>CertiLean.Simulation.Concrete.Heap.Header.Heap</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ObjTagCallee.html"><code>CertiLean.Simulation.Concrete.Body.ObjTagCallee</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Header/Shape.html"><code>CertiLean.Simulation.Concrete.Heap.Header.Shape</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant">CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.tagged">CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.tagged</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.heap">CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.heap</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.of_objectTag">CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.of_objectTag</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.exists_clight1ObjectTagHeaderCallee">CompCert.V318.Concrete.Runtime.exists_clight1ObjectTagHeaderCallee</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectTagCallee_of_headers">CompCert.V318.Concrete.Runtime.objectTagCallee_of_headers</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant"><code>CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.lean#L43-L51">Source ↗</a></h2><div class="lean-doc"><p>The source discriminant of an object <code>cases</code> with a <code>default</code> arm: a tagged scalar whose
+payload is below <code>2^32</code>, or a heap object of any kind.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant
+  (state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.tagged" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.tagged"><code>CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.tagged</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.lean#L47-L48">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.tagged
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} (payload : Nat) (fits : payload &lt; UInt32.size) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant">CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant</a> state
+    (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> payload)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.heap" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.heap"><code>CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.heap</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.lean#L49-L51">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.heap
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>)
+  (object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>)
+  (lookup : state.heap address = Option.some object) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant">CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant</a> state
+    (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.of_objectTag" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.of_objectTag"><code>CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.of_objectTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.lean#L53-L59">Source ↗</a></h2><div class="lean-doc"><p>Every constructor discriminant is a discriminant of any kind.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant.of_objectTag
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (discriminant :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Cases/ObjTag.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagDiscriminant">CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagDiscriminant</a> state value) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant">CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant</a> state value</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.exists_clight1ObjectTagHeaderCallee" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.exists_clight1ObjectTagHeaderCallee"><code>CertiLean.CompCert.V318.Concrete.Runtime.exists_clight1ObjectTagHeaderCallee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.lean#L79-L125">Source ↗</a></h2><div class="lean-doc"><p>The Clight1 <code>lean_obj_tag</code> callee on the target value of a discriminant of any kind
+(<code>ObjectHeaderDiscriminant</code>) related in the current world: the source case tag is below <code>2^32</code>,
+and the call returns it as an <code>unsigned int</code> with a final memory that preserves every block of the
+entry memory.</p><p>A tagged scalar is a constructor discriminant (<code>exists_clight1ObjectTagCallee</code>); for a heap object
+of any kind the <code>m_tag</code> read and the block validity come from the header tag relation <code>headers</code>
+and this is <code>exists_clight1ObjectTagHeapCallee</code>. Both assume <code>IsScalarRuntimeLayer.Call</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.exists_clight1ObjectTagHeaderCallee
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  (slice :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Cases/ObjTag.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagSlice</a>
+      program ids)
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation sourceState memory)
+  (headers :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Header/Heap.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedHeaderHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedHeaderHeapRelation</a>
+      allocation.embedding sourceState.heap memory)
+  {sourceDiscriminant : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {targetValue : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (valueRelated : allocation.ValueRelation sourceDiscriminant targetValue)
+  (discriminant :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant">CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant</a> sourceState
+      sourceDiscriminant)
+  {sourceTag : Nat}
+  (tagRead : sourceDiscriminant.caseTag? sourceState = Option.some sourceTag)
+  (result : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (callerLocals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)))
+  (callerTemps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))) :
+  sourceTag &lt; UInt32.size ∧
+    ∃ finalMemory,
+      Nonempty
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Call.html#d-CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution">CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution</a>
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+              (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+              (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+            (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.objectTagFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.objectTagFunction</a> ids)
+            targetValue
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> (UInt32.ofNat sourceTag)) result
+            callerLocals callerTemps memory finalMemory) ∧
+        memory.PreservesExistingBlocks finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.objectTagCallee_of_headers" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectTagCallee_of_headers"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectTagCallee_of_headers</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.lean#L127-L165">Source ↗</a></h2><div class="lean-doc"><p>**The callee premise of the object <code>cases</code> from the header tag relation.**</p><p>In every world with the header tag relation <code>headers</code>, if every value read for the local
+<code>discriminant</code> is an <code>ObjectHeaderDiscriminant</code>, then on every such value with source case tag
+<code>sourceTag</code> and every related target value the Clight1 <code>lean_obj_tag</code> callee returns
+<code>sourceTag</code> (<code>exists_clight1ObjectTagHeaderCallee</code>). This is the premise <code>tagCallee</code> of
+<code>LocatedEntryRelation.objectTagIfSimulation_of_callee</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectTagCallee_of_headers
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  (slice :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Cases/ObjTag.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagSlice</a>
+      program ids)
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation sourceState memory)
+  (headers :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Header/Heap.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedHeaderHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedHeaderHeapRelation</a>
+      allocation.embedding sourceState.heap memory)
+  {discriminant : Lean.FVarId}
+  (discriminants :
+    ∀ (value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      sourceState.read discriminant = Option.some value →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Cases/ObjTagHeader.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant">CertiLean.CompCert.V318.Concrete.Runtime.ObjectHeaderDiscriminant</a> sourceState
+          value)
+  (value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  sourceState.read discriminant = Option.some value →
+    ∀ (sourceTag : Nat),
+      value.caseTag? sourceState = Option.some sourceTag →
+        ∀ {targetValue : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>},
+          allocation.ValueRelation value targetValue →
+            ∀ (result : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+              (callerLocals :
+                <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+                  (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                    (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                      base)))
+              (callerTemps :
+                <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                  (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                    (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                      base))),
+              sourceTag &lt; UInt32.size ∧
+                ∃ finalMemory,
+                  Nonempty
+                      (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Call.html#d-CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution">CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution</a>
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                          (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                            base))
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a>
+                          program
+                          (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                            base))
+                        (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.objectTagFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.objectTagFunction</a>
+                          ids)
+                        targetValue
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a>
+                          (UInt32.ofNat sourceTag))
+                        result callerLocals callerTemps memory finalMemory) ∧
+                    memory.PreservesExistingBlocks finalMemory</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Ownership.Covered · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Ownership.Covered · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Ownership.Covered</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Ownership.Covered</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The checker state of an owned list</h3><p>The covered route&#x27;s body check keeps the variables a body owns as a list with repetitions: an id
+occurs once per reference the body holds, and the results of <code>unbox</code> and of literals, which are
+scalars, occur in it too. <code>ownedListState types owned</code> is the state of the ownership checker
+(<code>Source/Ownership/Check.lean</code>) for such a list: every id of <code>owned</code> once, of kind <code>owned n</code> with
+<code>n</code> its number of occurrences when <code>types</code> gives it a reference type, and of kind <code>scalar</code>
+otherwise. For every list and every typing:</p><p>* <code>ownedListState_get?</code>: an id of the list has exactly that kind;
+* <code>ownedListState_nodup</code>: no id occurs twice in the state, as <code>Holds.of_entry</code> needs;
+* <code>tokensOf_ownedListState</code>: its tokens in a logical state are, up to order, the values of the
+  ids of the list at a reference type, one per occurrence (<code>varTokens_listVar</code> per id);
+* <code>consume_ownedListState</code>: the checker&#x27;s <code>consume</code> of an id of the list succeeds, and the tokens
+  after it are, up to order, those of <code>ownedListState types (owned.erase x)</code>;
+* <code>consume_ownedListState_of_consumeOwned</code>: the same for the list <code>kept</code> that the covered route&#x27;s
+  <code>Runtime.consumeOwned [x] owned</code> returns;
+* <code>Holds.of_ownedList</code>: <code>Entry</code> for those values and a frame gives <code>Holds</code> for the checker state of
+  the list;
+* <code>nodup_eraseDups</code>: <code>List.eraseDups</code> has no repeated element (for any type with a lawful <code>BEq</code>).</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html"><code>CertiLean.Simulation.Concrete.Body.Covered.Check</code></a></li><li><a href="../../../../api/CertiLean/Source/Ownership/Decrement.html"><code>CertiLean.Source.Ownership.Decrement</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean.html"><code>CertiLean</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Ownership.Invariant.listVar">Source.Ownership.Invariant.listVar</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.ownedListState">Source.Ownership.Invariant.ownedListState</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.nodup_eraseDups">Source.Ownership.Invariant.nodup_eraseDups</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.ownedListState_get%3F">Source.Ownership.Invariant.ownedListState_get?</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.ownedListState_nodup">Source.Ownership.Invariant.ownedListState_nodup</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.varTokens_listVar">Source.Ownership.Invariant.varTokens_listVar</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.tokensOf_ownedListState">Source.Ownership.Invariant.tokensOf_ownedListState</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.consume_ownedListState">Source.Ownership.Invariant.consume_ownedListState</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.consume_ownedListState_of_consumeOwned">Source.Ownership.Invariant.consume_ownedListState_of_consumeOwned</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Holds.of_ownedList">Source.Ownership.Invariant.Holds.of_ownedList</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Ownership.Invariant.listVar" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.listVar"><code>CertiLean.Source.Ownership.Invariant.listVar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean#L41-L46">Source ↗</a></h2><div class="lean-doc"><p>The kind of an id that occurs <code>n</code> times in an owned list, by its type <code>type</code>: <code>owned n</code> at a
+reference type, <code>scalar</code> otherwise.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.listVar (type : Option Lean.Expr) (n : Nat) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a></code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.ownedListState" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.ownedListState"><code>CertiLean.Source.Ownership.Invariant.ownedListState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean#L48-L51">Source ↗</a></h2><div class="lean-doc"><p>The checker state of an owned list: each id of <code>owned</code> once, with as many tokens as it occurs
+in <code>owned</code> when its type is a reference.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.ownedListState
+  (types : Lean.FVarId → Option Lean.Expr) (owned : List Lean.FVarId) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a></code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.nodup_eraseDups" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.nodup_eraseDups"><code>CertiLean.Source.Ownership.Invariant.nodup_eraseDups</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean#L53-L61">Source ↗</a></h2><div class="lean-doc"><p><code>List.eraseDups</code> has no repeated element.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.nodup_eraseDups {α : Type} [BEq α] [LawfulBEq α]
+  (l : List α) : l.eraseDups.Nodup</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.ownedListState_get?" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.ownedListState_get%3F"><code>CertiLean.Source.Ownership.Invariant.ownedListState_get?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean#L63-L78">Source ↗</a></h2><div class="lean-doc"><p>An id of the list has, in <code>ownedListState</code>, the kind of its type and its number of
+occurrences.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.ownedListState_get?
+  (types : Lean.FVarId → Option Lean.Expr) {owned : List Lean.FVarId} {x : Lean.FVarId}
+  (hx : x ∈ owned) :
+  (<a href="../../../../api/CertiLean/Simulation/Ownership/Covered.html#d-CertiLean.Source.Ownership.Invariant.ownedListState">CertiLean.Source.Ownership.Invariant.ownedListState</a> types owned).get? x =
+    Option.some
+      (<a href="../../../../api/CertiLean/Simulation/Ownership/Covered.html#d-CertiLean.Source.Ownership.Invariant.listVar">CertiLean.Source.Ownership.Invariant.listVar</a> (types x) (List.count x owned))</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.ownedListState_nodup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.ownedListState_nodup"><code>CertiLean.Source.Ownership.Invariant.ownedListState_nodup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean#L80-L83">Source ↗</a></h2><div class="lean-doc"><p>No id occurs twice in <code>ownedListState</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.ownedListState_nodup
+  (types : Lean.FVarId → Option Lean.Expr) (owned : List Lean.FVarId) :
+  (List.map (fun x =&gt; x.fst)
+      (<a href="../../../../api/CertiLean/Simulation/Ownership/Covered.html#d-CertiLean.Source.Ownership.Invariant.ownedListState">CertiLean.Source.Ownership.Invariant.ownedListState</a> types owned)).Nodup</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.varTokens_listVar" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.varTokens_listVar"><code>CertiLean.Source.Ownership.Invariant.varTokens_listVar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean#L85-L93">Source ↗</a></h2><div class="lean-doc"><p>The tokens of an id with <code>n</code> occurrences: <code>n</code> copies of its value at a reference type.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.varTokens_listVar (logical : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (types : Lean.FVarId → Option Lean.Expr) (a : Lean.FVarId) (n : Nat) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.varTokens">CertiLean.Source.Ownership.Invariant.varTokens</a> logical a
+      (<a href="../../../../api/CertiLean/Simulation/Ownership/Covered.html#d-CertiLean.Source.Ownership.Invariant.listVar">CertiLean.Source.Ownership.Invariant.listVar</a> (types a) n) =
+    List.filterMap logical.read
+      (List.filter (fun x =&gt; ((types x).bind <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.refType">CertiLean.Source.Ownership.refType</a>).isSome)
+        (List.replicate n a))</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.tokensOf_ownedListState" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.tokensOf_ownedListState"><code>CertiLean.Source.Ownership.Invariant.tokensOf_ownedListState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean#L95-L124">Source ↗</a></h2><div class="lean-doc"><p>The tokens of <code>ownedListState</code> are, up to order, the values of the ids of the list at a
+reference type, one per occurrence.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.tokensOf_ownedListState
+  (logical : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (types : Lean.FVarId → Option Lean.Expr)
+  (owned : List Lean.FVarId) :
+  (<a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical
+        (<a href="../../../../api/CertiLean/Simulation/Ownership/Covered.html#d-CertiLean.Source.Ownership.Invariant.ownedListState">CertiLean.Source.Ownership.Invariant.ownedListState</a> types owned)).Perm
+    (List.filterMap logical.read
+      (List.filter (fun x =&gt; ((types x).bind <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.refType">CertiLean.Source.Ownership.refType</a>).isSome)
+        owned))</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.consume_ownedListState" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.consume_ownedListState"><code>CertiLean.Source.Ownership.Invariant.consume_ownedListState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean#L126-L171">Source ↗</a></h2><div class="lean-doc"><p><code>consume</code> of an id of the list takes one of its occurrences: it succeeds, and the tokens of the
+state after it are, up to order, those of the state of the list without that occurrence.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.consume_ownedListState
+  (logical : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (types : Lean.FVarId → Option Lean.Expr)
+  {owned : List Lean.FVarId} {x : Lean.FVarId} (hx : x ∈ owned) :
+  ∃ state&#x27;,
+    <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.consume">CertiLean.Source.Ownership.consume</a>
+          (<a href="../../../../api/CertiLean/Simulation/Ownership/Covered.html#d-CertiLean.Source.Ownership.Invariant.ownedListState">CertiLean.Source.Ownership.Invariant.ownedListState</a> types owned) x =
+        Except.ok state&#x27; ∧
+      (<a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical state&#x27;).Perm
+        (<a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical
+          (<a href="../../../../api/CertiLean/Simulation/Ownership/Covered.html#d-CertiLean.Source.Ownership.Invariant.ownedListState">CertiLean.Source.Ownership.Invariant.ownedListState</a> types (owned.erase x)))</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.consume_ownedListState_of_consumeOwned" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.consume_ownedListState_of_consumeOwned"><code>CertiLean.Source.Ownership.Invariant.consume_ownedListState_of_consumeOwned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean#L174-L188">Source ↗</a></h2><div class="lean-doc"><p>When the covered route&#x27;s <code>consumeOwned [x] owned</code> keeps <code>kept</code>, the checker&#x27;s <code>consume</code> of <code>x</code>
+succeeds, and the tokens after it are, up to order, those of <code>ownedListState types kept</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.consume_ownedListState_of_consumeOwned
+  (logical : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (types : Lean.FVarId → Option Lean.Expr)
+  {owned kept : List Lean.FVarId} {x : Lean.FVarId}
+  (h : <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a> [x] owned = Option.some kept) :
+  ∃ state&#x27;,
+    <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.consume">CertiLean.Source.Ownership.consume</a>
+          (<a href="../../../../api/CertiLean/Simulation/Ownership/Covered.html#d-CertiLean.Source.Ownership.Invariant.ownedListState">CertiLean.Source.Ownership.Invariant.ownedListState</a> types owned) x =
+        Except.ok state&#x27; ∧
+      (<a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical state&#x27;).Perm
+        (<a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical
+          (<a href="../../../../api/CertiLean/Simulation/Ownership/Covered.html#d-CertiLean.Source.Ownership.Invariant.ownedListState">CertiLean.Source.Ownership.Invariant.ownedListState</a> types kept))</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Holds.of_ownedList" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Holds.of_ownedList"><code>CertiLean.Source.Ownership.Invariant.Holds.of_ownedList</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean#L191-L200">Source ↗</a></h2><div class="lean-doc"><p><code>Entry</code> for the values of the ids of an owned list at a reference type, one per occurrence, and
+a frame gives <code>Holds</code> for the checker state of the list, with no reuse cells.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Holds.of_ownedList
+  {types : Lean.FVarId → Option Lean.Expr} {owned : List Lean.FVarId}
+  {frame : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {logical counted : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (hentry :
+    <a href="../../../../api/CertiLean/Source/Ownership/Invariant.html#d-CertiLean.Source.Ownership.Invariant.Entry">CertiLean.Source.Ownership.Invariant.Entry</a>
+      (List.filterMap logical.read
+          (List.filter
+            (fun x =&gt; ((types x).bind <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.refType">CertiLean.Source.Ownership.refType</a>).isSome)
+            owned) ++
+        frame)
+      logical counted) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.Holds">CertiLean.Source.Ownership.Invariant.Holds</a>
+    (<a href="../../../../api/CertiLean/Simulation/Ownership/Covered.html#d-CertiLean.Source.Ownership.Invariant.ownedListState">CertiLean.Source.Ownership.Invariant.ownedListState</a> types owned) frame [] logical
+    counted</code></pre></article><details class="api-generated"><summary>Generated declarations <code>5</code></summary><article id="d-CertiLean.Source.Ownership.Invariant.listVar.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.listVar.match_1.congr_eq_1"><code>CertiLean.Source.Ownership.Invariant.listVar.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.Invariant.listVar.match_1.congr_eq_1.{u_1}
+  (motive : Option Bool → Sort u_1) (x✝ : Option Bool)
+  (h_1 : (definite : Bool) → motive (Option.some definite))
+  (h_2 : Unit → motive Option.none) (definite : Bool)
+  (heq_1 : x✝ = Option.some definite) :
+  (match x✝ with
+    | Option.some definite =&gt; h_1 definite
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 definite</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.listVar.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.listVar.match_1.congr_eq_2"><code>CertiLean.Source.Ownership.Invariant.listVar.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.Invariant.listVar.match_1.congr_eq_2.{u_1}
+  (motive : Option Bool → Sort u_1) (x✝ : Option Bool)
+  (h_1 : (definite : Bool) → motive (Option.some definite))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some definite =&gt; h_1 definite
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.tokensOf.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.tokensOf.eq_def"><code>CertiLean.Source.Ownership.Invariant.tokensOf.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.Invariant.tokensOf.eq_def (logical : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (x✝ : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical x✝ =
+    match x✝ with
+    | [] =&gt; []
+    | (x, var) :: rest =&gt;
+      <a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.varTokens">CertiLean.Source.Ownership.Invariant.varTokens</a> logical x var ++
+        <a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical rest</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.tokensOf.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.tokensOf.match_1.congr_eq_1"><code>CertiLean.Source.Ownership.Invariant.tokensOf.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.Invariant.tokensOf.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>) (h_1 : Unit → motive [])
+  (h_2 :
+    (x : Lean.FVarId) →
+      (var : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>) →
+        (rest : List (Lean.FVarId × <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>)) →
+          motive ((x, var) :: rest))
+  (heq_1 : x✝ = []) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | (x, var) :: rest =&gt; h_2 x var rest) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.tokensOf.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.tokensOf.match_1.congr_eq_2"><code>CertiLean.Source.Ownership.Invariant.tokensOf.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ownership/Covered.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.Invariant.tokensOf.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>) (h_1 : Unit → motive [])
+  (h_2 :
+    (x : Lean.FVarId) →
+      (var : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>) →
+        (rest : List (Lean.FVarId × <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>)) →
+          motive ((x, var) :: rest))
+  (x : Lean.FVarId) (var : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>)
+  (rest : List (Lean.FVarId × <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>))
+  (heq_1 : x✝ = (x, var) :: rest) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | (x, var) :: rest =&gt; h_2 x var rest) ≍
+    h_2 x var rest</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

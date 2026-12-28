@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Joined.Module · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Joined.Module · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Joined/Module.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Joined.Module</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Joined.Module</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Modules whose members may declare join points</h3><p><code>Closing.moduleCallRefinesAt_of_joinedMembers</code> is the module theorem of <code>Closing.Module</code> for
+members whose bodies may declare join points: if the declaration of every input of <code>members</code>,
+linked with header-table functions, is an <code>EntriesCallee</code> or a <code>JoinedModuleCallee</code> of the linked
+function map <code>moduleLinkedFunctions members links</code> (<code>Nonempty</code>, so that the premise is a
+proposition over the members), the Clight function of every member refines its body with the
+calls of the module closed (<code>ModuleCallRefinesAt</code>). The calls of the module are closed from the
+arguments that the C functions take (<code>callsRefineEntriesWith_closeCalls</code>), so a body may call a
+member with a void parameter. <code>Closing.moduleCallRefinesAt_of_joinedCallees</code> is the case where
+every member is a <code>JoinedModuleCallee</code>. Compiler IR → C refinement, for every module and every member.</p><p><code>Closing.Input.CalleeEntryReady.joinCallsModuleCallee_check</code> gives a <code>JoinedModuleCallee</code> for a
+member of the join route with call <code>let</code>s, from the kernel&#x27;s reductions of its body check and of
+the header certificates of the profile; <code>ReadyCallee.entriesCallee</code> gives an <code>EntriesCallee</code> for
+a member of the line route.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Joined/Calls.html"><code>CertiLean.EndToEnd.Closing.Joined.Calls</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Module.html"><code>CertiLean.EndToEnd.Closing.Module</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Call/EntriesKnot.html"><code>CertiLean.Simulation.Concrete.Call.EntriesKnot</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Module.html"><code>CertiLean.Simulation.Concrete.Jump.Module</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/JoinedModule.html"><code>CertiLean.Tactic.Certify.JoinedModule</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_joinedMembers">EndToEnd.Closing.moduleCallRefinesAt_of_joinedMembers</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_joinedCallees">EndToEnd.Closing.moduleCallRefinesAt_of_joinedCallees</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinCallsModuleCallee_check">EndToEnd.Closing.Input.CalleeEntryReady.joinCallsModuleCallee_check</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_joinedMembers" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_joinedMembers"><code>CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_joinedMembers</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Joined/Module.lean#L47-L138">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module whose callees may declare join points refine under the closed calls
+of the module (compiler IR → C refinement).** For a list <code>links</code> of extern names with Clight functions
+(<code>Header.ExternLink</code>) and a module of the inputs <code>members</code> whose names are no modeled extern
+(<code>notExtern</code>): if the declaration of every member is an <code>EntriesCallee</code> (a member of the line
+route, <code>ReadyCallee.entriesCallee</code>) or a <code>JoinedModuleCallee</code> for the top-half primitives with
+the partial applications at the arities of the module and the linked function map
+<code>moduleLinkedFunctions members links</code>, then the Clight function of every member that the map
+finds refines its body with the calls of the module closed (<code>ModuleCallRefinesAt</code>). The bodies of
+the module refine from the arguments that the C functions take (<code>BodiesRefineEntriesWith</code>): under
+calls that refine so, the calls also refine from all the arguments (<code>CallsRefineWith.ofEntries</code>),
+which is what a <code>JoinedModuleCallee</code> takes (<code>JoinedModuleCallee.bodyRefines</code>), while an
+<code>EntriesCallee</code> takes both (<code>EntriesCallee.bodyRefines</code>); <code>callsRefineEntriesWith_closeCalls</code>
+closes the calls of the module, from primitive calls whose names no member has
+(<code>CallsRefineWith.entries</code>). For every module.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_joinedMembers
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  (runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (callees :
+    ∀ (member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members →
+        Nonempty
+            (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Entries.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EntriesCallee">CertiLean.CompCert.V318.Concrete.Runtime.EntriesCallee</a> input.program runtime
+              projectionIds
+              (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+              (CertiLean.Source.Model.prims.withPartialApply
+                (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a>
+                  (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)))
+              (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links)
+              member.declaration) ∨
+          Nonempty
+            (<a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedModuleCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedModuleCallee</a> input.program
+              runtime projectionIds
+              (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+              (CertiLean.Source.Model.prims.withPartialApply
+                (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a>
+                  (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)))
+              (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links)
+              member.declaration))
+  (notExtern :
+    ∀ (member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (mem : member ∈ members)
+  (value : member.declaration.value = Lean.Compiler.LCNF.DeclValue.code member.code)
+  (lookup :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links
+        member.declaration.name =
+      Option.some member.function) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Callee.html#d-CertiLean.EndToEnd.ModuleCallRefinesAt">CertiLean.EndToEnd.ModuleCallRefinesAt</a> input.program runtime projectionIds
+    (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) member.function
+    member.declaration member.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_joinedCallees" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_joinedCallees"><code>CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_joinedCallees</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Joined/Module.lean#L140-L164">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module whose callees are <code>JoinedModuleCallee</code>s refine under the closed calls
+of the module (compiler IR → C refinement):** <code>moduleCallRefinesAt_of_joinedMembers</code> when the declaration of
+every member is a <code>JoinedModuleCallee</code> of the linked function map `moduleLinkedFunctions members
+links`. For every module.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_joinedCallees
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  (runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (callees :
+    ∀ (member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members →
+        Nonempty
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedModuleCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedModuleCallee</a> input.program
+            runtime projectionIds
+            (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a>
+                (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)))
+            (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links)
+            member.declaration))
+  (notExtern :
+    ∀ (member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (mem : member ∈ members)
+  (value : member.declaration.value = Lean.Compiler.LCNF.DeclValue.code member.code)
+  (lookup :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links
+        member.declaration.name =
+      Option.some member.function) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Callee.html#d-CertiLean.EndToEnd.ModuleCallRefinesAt">CertiLean.EndToEnd.ModuleCallRefinesAt</a> input.program runtime projectionIds
+    (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) member.function
+    member.declaration member.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinCallsModuleCallee_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinCallsModuleCallee_check"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinCallsModuleCallee_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Joined/Module.lean#L168-L192">Source ↗</a></h2><div class="lean-doc"><p>The <code>JoinedModuleCallee</code> of <code>CalleeEntryReady.joinCallsModuleCallee</code> at a profile at the header
+of the input, from the kernel&#x27;s reduction of the body check <code>joinStepsBodyWith</code> with the call
+<code>let</code>s of <code>JoinCallStep.check</code> over the module <code>P</code> (<code>checked</code>) and of the profile&#x27;s header
+certificates of the specialized boxing helpers (<code>boxes</code>) and of <code>lean_ctor_set</code> (<code>setter</code>): the
+form certify uses. For every module, function map, profile and call table.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinCallsModuleCallee_check
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (profile :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> input.program
+      (<a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program) <a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a>
+      input.header
+      (CertiLean.Source.Model.prims.withPartialApply (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)))
+  (module : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> input.program functions)
+  (checked :
+    input.joinStepsBodyWith
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check</a> profile module P
+          input.directContext input.function)
+        (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.Closing.lineArity">CertiLean.EndToEnd.Closing.lineArity</a> input.directContext) =
+      Bool.true)
+  (lookup : functions input.declaration.name = Option.some input.function)
+  (boxes : profile.scalarBoxHeader.isSome = Bool.true)
+  (setter : profile.setterHeader.isSome = Bool.true) :
+  Nonempty
+    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedModuleCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedModuleCallee</a> input.program
+      (<a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program) <a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> P
+      (CertiLean.Source.Model.prims.withPartialApply (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))
+      functions input.declaration)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

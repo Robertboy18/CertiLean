@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Deep.FieldsRun · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Deep.FieldsRun · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/FieldsRun.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Deep.FieldsRun</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Deep.FieldsRun</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The calls and bodies with checked drops that project nested constructor objects</h3><p><code>MpzGhost.Framed.deepFieldsCallRun</code> is the call of a body with checked drops
+(<code>MpzGhost.Framed.countedInvariantCallRun</code>) at the invariant
+<code>State.HeapBelowNext ∧ State.DeepBig deep</code>, for a list <code>deep</code> of locals with a depth each: the
+locals that the checked drops release are big numbers (depth <code>0</code>), and a projection of a local of
+depth <code>depth + 1</code> has depth <code>depth</code> (<code>DeepFieldLet.of_objectProjection</code>), so a body may project a
+field of a projected field and write the local of the inner object. The body has no <code>del</code> and no
+<code>oset</code> (<code>DelFree</code>, <code>SetFree</code>), so its runs and the closed calls of its module keep the heap fields
+(<code>Primitives.KeepsBigFields.closedCall</code>). <code>MpzGhost.Framed.deepSetsBodiesRefineOn</code> is the same for
+the bodies of a module, at a list of locals and depths for each body, from the calls of
+<code>deepSetsArguments</code>. It holds for every program.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Counted/Drops.html"><code>CertiLean.Contract.Counted.Drops</code></a></li><li><a href="../../../../api/CertiLean/Contract/Deep/Fields.html"><code>CertiLean.Contract.Deep.Fields</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Deep/Sets.html"><code>CertiLean.Contract.Deep.Sets</code></a></li><li><a href="../../../../api/CertiLean/Contract/Deep/SetsTail.html"><code>CertiLean.Contract.Deep.SetsTail</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepFieldsCallRun">CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepFieldsCallRun</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.deepSetsArguments">CompCert.V318.Concrete.Runtime.deepSetsArguments</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepSetsBodiesRefineOn">CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepSetsBodiesRefineOn</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepFieldsCallRun" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepFieldsCallRun"><code>CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepFieldsCallRun</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/FieldsRun.lean#L38-L150">Source ↗</a></h2><div class="lean-doc"><p>**The call of a body with checked drops that projects nested constructor objects refines under the
+counts and the tie.**</p><p>At the premises of <code>MpzGhost.Framed.countedInvariantCallRun</code> without the invariant, with
+primitives that keep the big numbers and the heap fields (<code>primitivesKeep</code>, <code>fieldsKeep</code>), a
+module whose bodies have no <code>del</code> and no <code>oset</code> (<code>free</code>), a list <code>deep</code> of locals and depths that
+has the locals that the checked drops release at depth <code>0</code> (<code>decs</code>), <code>let</code>s that are
+<code>DeepFieldLet</code> at <code>deep</code> (<code>deepLets</code>; <code>DeepFieldLet.of_objectProjection</code> for a projection of a
+local one depth deeper), calls of <code>R</code> that refine from the calls of a precondition <code>pre</code>
+(<code>refined</code>), also from the arguments that the C functions take (<code>entries</code>, <code>EntriesRun</code>), that the
+invariant gives at the values of the arguments of each call of the body (<code>callsPre</code>), and arguments
+of the depths of the parameters (<code>deepParams</code>, <code>State.DeepParams</code>) in the caller state: the call is
+a <code>ClightCallRunAt</code> under <code>WithCounts 0 (MpzTied ghost.headed entry)</code> from the arguments of the
+parameters that are not void (<code>nonvoidEntries</code>). It is <code>MpzGhost.Framed.countedInvariantCallRun</code>
+at the invariant <code>State.HeapBelowNext ∧ State.DeepBig deep</code>, which <code>State.KeepsBigBelow.deepBig</code>
+(increments, stores and checked drops) and <code>State.DeepBig.letPreserves</code> (the <code>let</code>s, over
+<code>Primitives.KeepsBigFields.closedCall</code>) keep, and which holds at the entry by
+<code>State.heap_next_of_bindParams</code> and <code>State.DeepBig.of_enter_bindParams</code>. It holds for every
+program.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepFieldsCallRun
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>} (framed : ghost.Framed)
+  {entry : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  (checkedProgramInput : program.input = certified.program)
+  {callee : <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedCallee">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedCallee</a> program runtime}
+  (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary) {drops : Bool}
+  (bodyReady :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified program runtime
+      projectionIds P primitives functions callee.toJoinedCallee Bool.true [] []
+      Bool.false drops callee.code)
+  {checked : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {excluded : List Lean.Name}
+  (line :
+    <a href="../../../../api/CertiLean/Simulation/Contract/CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCountedWith">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCountedWith</a> drops excluded
+        checked callee.code =
+      Bool.true)
+  (primitivesKeep : primitives.KeepsBig) (fieldsKeep : primitives.KeepsBigFields)
+  (free :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code body →
+            <a href="../../../../api/CertiLean/Runtime/RefCount/RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> body ∧ <a href="../../../../api/CertiLean/Runtime/RefCount/RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> body)
+  {deep : List (Lean.FVarId × Nat)}
+  (decs :
+    ∀ ⦃objectId : Lean.FVarId⦄,
+      objectId ∈ <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.countedDecIds">CertiLean.CompCert.V318.Concrete.Runtime.countedDecIds</a> callee.code →
+        (objectId, 0) ∈ deep)
+  {R : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (closed :
+    ∀ (name : Lean.Name) (arguments : List (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state finalState : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name arguments state finalState result →
+        <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P primitives.call <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+          <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state finalState result)
+  (deepLets :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈
+          <a href="../../../../api/CertiLean/Simulation/Contract/CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets</a> callee.code →
+        <a href="../../../../api/CertiLean/Contract/Deep/Fields.html#d-CertiLean.Runtime.DeepFieldLet">CertiLean.Runtime.DeepFieldLet</a>
+          { byteOrder := primitives.byteOrder, literal := primitives.literal, call := R,
+            partialApply := primitives.partialApply,
+            applyClosure := primitives.applyClosure, reset := primitives.reset,
+            reuse := primitives.reuse, box := primitives.box, unbox := primitives.unbox,
+            decrement := primitives.decrement, delete := primitives.delete,
+            smallTags := primitives.smallTags }
+          deep declaration)
+  {pre : Lean.Name → List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  (refined :
+    <a href="../../../../api/CertiLean/Simulation/Contract/Knot.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineOn">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineOn</a> pre
+      (<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+        (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost.headed entry))
+      program runtime projectionIds P functions R)
+  (entries :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineWith">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineWith</a>
+      (fun name function resultTyped arguments state finalState result =&gt;
+        pre name arguments state →
+          <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Entries.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EntriesRun">CertiLean.CompCert.V318.Concrete.Runtime.EntriesRun</a>
+            (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+              (<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+                (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost.headed entry))
+              program runtime projectionIds)
+            P name function resultTyped arguments state finalState result)
+      P functions R)
+  (callsPre :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈
+          <a href="../../../../api/CertiLean/Simulation/Contract/CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets</a> callee.code →
+        ∀ (name : Lean.Name)
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+          declaration.value =
+              Lean.Compiler.LCNF.LetValue.fap name arguments
+                CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepFieldsCallRun._proof_1 →
+            ∀ ⦃source : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄ ⦃values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>⦄,
+              source.HeapBelowNext ∧ source.DeepBig deep →
+                <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a>
+                    (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                      { byteOrder := primitives.byteOrder, literal := primitives.literal,
+                        call := R, partialApply := primitives.partialApply,
+                        applyClosure := primitives.applyClosure,
+                        reset := primitives.reset, reuse := primitives.reuse,
+                        box := primitives.box, unbox := primitives.unbox,
+                        decrement := primitives.decrement, delete := primitives.delete,
+                        smallTags := primitives.smallTags })
+                    source arguments.toList values →
+                  pre name values source)
+  {arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state entryState bodyState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (typed :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a>
+      callee.declaration.params.toList arguments)
+  (bound :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)
+        callee.declaration.params.toList arguments (<a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState)
+  (deepParams : state.DeepParams deep callee.declaration.params.toList arguments)
+  (execution :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) R)
+      <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState callee.code
+      (<a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState)) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+    (<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+      (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost.headed entry))
+    program runtime projectionIds callee.lowered.function
+    (fun x =&gt;
+      <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x
+        callee.declaration.type)
+    (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a>
+      callee.declaration.params.toList arguments)
+    state (<a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) result</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.deepSetsArguments" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.deepSetsArguments"><code>CertiLean.CompCert.V318.Concrete.Runtime.deepSetsArguments</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/FieldsRun.lean#L153-L159">Source ↗</a></h2><div class="lean-doc"><p><code>deepSetsArguments P deep name values state</code>: for every declaration <code>d</code> of <code>P</code> named <code>name</code> with
+a body <code>code</code>, the arguments <code>values</code> are <code>State.DeepParams (deep d code)</code> in <code>state</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.deepSetsArguments
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (deep :
+    Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → List (Lean.FVarId × Nat))
+  (name : Lean.Name) (values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepSetsBodiesRefineOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepSetsBodiesRefineOn"><code>CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepSetsBodiesRefineOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Deep/FieldsRun.lean#L161-L241">Source ↗</a></h2><div class="lean-doc"><p>**The bodies of a module with checked drops refine from the calls of <code>deepSetsArguments</code> at lists
+of locals and depths chosen for each body.**</p><p>For a checked program assembled from <code>certified</code> (<code>checkedProgramInput</code>), a module <code>P</code> each of whose
+declarations has a generated callee emitted in the context of <code>resolved</code>, whose lowered function
+<code>functions</code> maps its name to, with a body certified at <code>counted = true</code>, with no once read and no
+self tail call, at the same <code>drops</code> (<code>callees</code>), that passes `ContractLine.checkCountedWith drops
+excluded checked<code> (</code>lines<code>), a list </code>deep d code<code> of locals and depths of the body </code>code` of each
+declaration <code>d</code> that has the locals that the checked drops release at depth <code>0</code> (<code>decs</code>), <code>let</code>s
+that are <code>DeepFieldLet</code> at <code>deep d code</code> under every call relation within the closed calls of <code>P</code>
+(<code>deepLets</code>), and the values of the arguments of each call of the body in a state with
+<code>State.DeepBig (deep d code)</code> that are <code>deepSetsArguments P deep</code> (<code>callsSets</code>), primitives that
+keep the big numbers and the heap fields (<code>primitivesKeep</code>, <code>fieldsKeep</code>), a module without <code>del</code>
+and <code>oset</code> (<code>free</code>) and a ghost with the frame law: the bodies of <code>P</code> refine under
+<code>WithCounts 0 (MpzTied ghost.headed entry)</code> from the calls of <code>deepSetsArguments P deep</code>, from the
+arguments of their parameters that are not void (<code>BodiesRefineOnEntries</code>). Each body is
+<code>MpzGhost.Framed.deepFieldsCallRun</code> at <code>deep d code</code>. It holds for every program.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepSetsBodiesRefineOn
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>} (framed : ghost.Framed)
+  {entry : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  (checkedProgramInput : program.input = certified.program) {drops : Bool}
+  (callees :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∃ callee,
+          callee.declaration = d ∧
+            callee.baseContext = resolved.context runtimeBoundary ∧
+              functions d.name = Option.some callee.lowered.function ∧
+                <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified
+                  program runtime projectionIds P primitives functions
+                  callee.toJoinedCallee Bool.true [] [] Bool.false drops callee.code)
+  {checked : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {excluded : List Lean.Name}
+  (lines :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code code →
+            <a href="../../../../api/CertiLean/Simulation/Contract/CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCountedWith">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCountedWith</a> drops
+                excluded checked code =
+              Bool.true)
+  {deep :
+    Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → List (Lean.FVarId × Nat)}
+  (decs :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code code →
+            ∀ ⦃objectId : Lean.FVarId⦄,
+              objectId ∈ <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.countedDecIds">CertiLean.CompCert.V318.Concrete.Runtime.countedDecIds</a> code →
+                (objectId, 0) ∈ deep d code)
+  (callsSets :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code code →
+            ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+              declaration ∈
+                  <a href="../../../../api/CertiLean/Simulation/Contract/CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets</a> code →
+                ∀ (name : Lean.Name)
+                  (arguments :
+                    Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+                  declaration.value =
+                      Lean.Compiler.LCNF.LetValue.fap name arguments
+                        CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.deepFieldsCallRun._proof_1 →
+                    ∀ ⦃calls : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>⦄
+                      ⦃source : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+                      ⦃values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>⦄,
+                      source.DeepBig (deep d code) →
+                        <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> calls) source
+                            arguments.toList values →
+                          <a href="../../../../api/CertiLean/Contract/Deep/FieldsRun.html#d-CertiLean.CompCert.V318.Concrete.Runtime.deepSetsArguments">CertiLean.CompCert.V318.Concrete.Runtime.deepSetsArguments</a> P
+                            deep name values source)
+  (deepLets :
+    ∀ (R : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)),
+      (∀ (name : Lean.Name) (arguments : List (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+          (state finalState : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+          (result : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+          R name arguments state finalState result →
+            <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P primitives.call <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+              <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state finalState result) →
+        ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d ∈ P →
+            ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+              d.value = Lean.Compiler.LCNF.DeclValue.code code →
+                ∀
+                  (declaration :
+                    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+                  declaration ∈
+                      <a href="../../../../api/CertiLean/Simulation/Contract/CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets</a>
+                        code →
+                    <a href="../../../../api/CertiLean/Contract/Deep/Fields.html#d-CertiLean.Runtime.DeepFieldLet">CertiLean.Runtime.DeepFieldLet</a>
+                      { byteOrder := primitives.byteOrder, literal := primitives.literal,
+                        call := R, partialApply := primitives.partialApply,
+                        applyClosure := primitives.applyClosure,
+                        reset := primitives.reset, reuse := primitives.reuse,
+                        box := primitives.box, unbox := primitives.unbox,
+                        decrement := primitives.decrement, delete := primitives.delete,
+                        smallTags := primitives.smallTags }
+                      (deep d code) declaration)
+  (primitivesKeep : primitives.KeepsBig) (fieldsKeep : primitives.KeepsBigFields)
+  (free :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code body →
+            <a href="../../../../api/CertiLean/Runtime/RefCount/RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> body ∧ <a href="../../../../api/CertiLean/Runtime/RefCount/RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> body) :
+  <a href="../../../../api/CertiLean/Simulation/Contract/Knot.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodiesRefineOnEntries">CertiLean.CompCert.V318.Concrete.Runtime.BodiesRefineOnEntries</a>
+    (<a href="../../../../api/CertiLean/Contract/Deep/FieldsRun.html#d-CertiLean.CompCert.V318.Concrete.Runtime.deepSetsArguments">CertiLean.CompCert.V318.Concrete.Runtime.deepSetsArguments</a> P deep)
+    (<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+      (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost.headed entry))
+    program runtime projectionIds P primitives functions</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

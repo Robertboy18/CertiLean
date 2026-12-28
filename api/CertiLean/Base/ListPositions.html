@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Base.ListPositions · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Base.ListPositions · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/reference.css">
+<script defer src="../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../index.html">Overview</a><a href="../../../start.html">Get started</a><a href="../../../how.html">How it works</a><a href="../../../progress.html">Coverage</a><a href="../../../assembly.html">Assembly</a><a href="../../../compare.html">Comparison</a><a href="../../../roadmap.html">Roadmap</a><a href="../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLean.Base">CertiLean.Base</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Base/ListPositions.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Base.ListPositions</code></h1>
+<div class="api-import"><code>import CertiLean.Base.ListPositions</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>A test at increasing positions of a list</h3><p>A check that reads the value at each position of a list by <code>values[position]?</code> walks from the first value for every
+position, so a kernel evaluation takes a number of steps quadratic in the lengths. <code>allAt</code> goes through the values once
+and tests the value at each position when it gets there. It needs increasing positions and fails without them
+(<code>allAt_sound</code>), so a check that asks for increasing positions needs no comparison of every two of them either.</p></div><div class="api-edges"><details><summary>Imports <code>1</code></summary><ul><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../api/CertiLean/EndToEnd/Closing/Static/World.html"><code>CertiLean.EndToEnd.Closing.Static.World</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.ListPositions.allAt">ListPositions.allAt</a></li><li><a href="#d-CertiLean.ListPositions.allAt_from">ListPositions.allAt_from</a></li><li><a href="#d-CertiLean.ListPositions.allAt_sound">ListPositions.allAt_sound</a></li></ul></details></div>
+<article id="d-CertiLean.ListPositions.allAt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.ListPositions.allAt"><code>CertiLean.ListPositions.allAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Base/ListPositions.lean#L22-L30">Source ↗</a></h2><div class="lean-doc"><p>Whether <code>test position value</code> holds for the value of <code>values</code> at each position of <code>positions</code>, in one pass over
+<code>values</code>, whose first value has the position <code>start</code>. It fails for a position that is not above the one before it and
+for one after the last value.</p></div><pre class="type"><code>CertiLean.ListPositions.allAt {α : Type} (test : Nat → α → Bool) :
+  Nat → List α → List Nat → Bool</code></pre></article><article id="d-CertiLean.ListPositions.allAt_from" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ListPositions.allAt_from"><code>CertiLean.ListPositions.allAt_from</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Base/ListPositions.lean#L32-L67">Source ↗</a></h2><div class="lean-doc"><p><code>allAt</code> from the position <code>start</code> on: the positions increase, none is below <code>start</code>, and each has a value that
+passes the test.</p></div><pre class="type"><code>CertiLean.ListPositions.allAt_from {α : Type} {test : Nat → α → Bool} {values : List α}
+  {start : Nat} {positions : List Nat}
+  (checked : <a href="../../../api/CertiLean/Base/ListPositions.html#d-CertiLean.ListPositions.allAt">CertiLean.ListPositions.allAt</a> test start values positions = Bool.true) :
+  List.Pairwise (fun x1 x2 =&gt; x1 &lt; x2) positions ∧
+    ∀ (position : Nat),
+      position ∈ positions →
+        start ≤ position ∧
+          ∃ value,
+            values[position - start]? = Option.some value ∧
+              test position value = Bool.true</code></pre></article><article id="d-CertiLean.ListPositions.allAt_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ListPositions.allAt_sound"><code>CertiLean.ListPositions.allAt_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Base/ListPositions.lean#L69-L74">Source ↗</a></h2><div class="lean-doc"><p>**<code>allAt</code> over a whole list**: the positions increase, and each is the position of a value that passes the test.</p></div><pre class="type"><code>CertiLean.ListPositions.allAt_sound {α : Type} {test : Nat → α → Bool} {values : List α}
+  {positions : List Nat}
+  (checked : <a href="../../../api/CertiLean/Base/ListPositions.html#d-CertiLean.ListPositions.allAt">CertiLean.ListPositions.allAt</a> test 0 values positions = Bool.true) :
+  List.Pairwise (fun x1 x2 =&gt; x1 &lt; x2) positions ∧
+    ∀ (position : Nat),
+      position ∈ positions →
+        ∃ value, values[position]? = Option.some value ∧ test position value = Bool.true</code></pre></article><details class="api-generated"><summary>Generated declarations <code>4</code></summary><article id="d-CertiLean.ListPositions.allAt.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ListPositions.allAt.eq_def"><code>CertiLean.ListPositions.allAt.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Base/ListPositions.lean">File ↗</a></h2><pre class="type"><code>CertiLean.ListPositions.allAt.eq_def {α : Type} (test : Nat → α → Bool) (x✝ : Nat)
+  (x✝¹ : List α) (x✝² : List Nat) :
+  <a href="../../../api/CertiLean/Base/ListPositions.html#d-CertiLean.ListPositions.allAt">CertiLean.ListPositions.allAt</a> test x✝ x✝¹ x✝² =
+    match x✝, x✝¹, x✝² with
+    | x, x_1, [] =&gt; Bool.true
+    | x, [], head :: tail =&gt; Bool.false
+    | start, value :: values, position :: rest =&gt;
+      bif position.beq start then
+        test position value &amp;&amp; <a href="../../../api/CertiLean/Base/ListPositions.html#d-CertiLean.ListPositions.allAt">CertiLean.ListPositions.allAt</a> test (start + 1) values rest
+      else <a href="../../../api/CertiLean/Base/ListPositions.html#d-CertiLean.ListPositions.allAt">CertiLean.ListPositions.allAt</a> test (start + 1) values (position :: rest)</code></pre></article><article id="d-CertiLean.ListPositions.allAt.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ListPositions.allAt.match_1.congr_eq_1"><code>CertiLean.ListPositions.allAt.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Base/ListPositions.lean">File ↗</a></h2><pre class="type"><code>CertiLean.ListPositions.allAt.match_1.congr_eq_1.{u_1} {α : Type}
+  (motive : Nat → List α → List Nat → Sort u_1) (x✝ : Nat) (x✝¹ : List α) (x✝² : List Nat)
+  (h_1 : (x : Nat) → (x_1 : List α) → motive x x_1 [])
+  (h_2 : (x head : Nat) → (tail : List Nat) → motive x [] (head :: tail))
+  (h_3 :
+    (start : Nat) →
+      (value : α) →
+        (values : List α) →
+          (position : Nat) →
+            (rest : List Nat) → motive start (value :: values) (position :: rest))
+  (x✝³ : Nat) (x✝⁴ : List α) (heq_1 : x✝ = x✝³) (heq_2 : x✝¹ = x✝⁴) (heq_3 : x✝² = []) :
+  (match x✝, x✝¹, x✝² with
+    | x, x_1, [] =&gt; h_1 x x_1
+    | x, [], head :: tail =&gt; h_2 x head tail
+    | start, value :: values, position :: rest =&gt; h_3 start value values position rest) ≍
+    h_1 x✝³ x✝⁴</code></pre></article><article id="d-CertiLean.ListPositions.allAt.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ListPositions.allAt.match_1.congr_eq_2"><code>CertiLean.ListPositions.allAt.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Base/ListPositions.lean">File ↗</a></h2><pre class="type"><code>CertiLean.ListPositions.allAt.match_1.congr_eq_2.{u_1} {α : Type}
+  (motive : Nat → List α → List Nat → Sort u_1) (x✝ : Nat) (x✝¹ : List α) (x✝² : List Nat)
+  (h_1 : (x : Nat) → (x_1 : List α) → motive x x_1 [])
+  (h_2 : (x head : Nat) → (tail : List Nat) → motive x [] (head :: tail))
+  (h_3 :
+    (start : Nat) →
+      (value : α) →
+        (values : List α) →
+          (position : Nat) →
+            (rest : List Nat) → motive start (value :: values) (position :: rest))
+  (x✝³ head✝ : Nat) (tail✝ : List Nat) (heq_1 : x✝ = x✝³) (heq_2 : x✝¹ = [])
+  (heq_3 : x✝² = head✝ :: tail✝) :
+  (match x✝, x✝¹, x✝² with
+    | x, x_1, [] =&gt; h_1 x x_1
+    | x, [], head :: tail =&gt; h_2 x head tail
+    | start, value :: values, position :: rest =&gt; h_3 start value values position rest) ≍
+    h_2 x✝³ head✝ tail✝</code></pre></article><article id="d-CertiLean.ListPositions.allAt.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ListPositions.allAt.match_1.congr_eq_3"><code>CertiLean.ListPositions.allAt.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Base/ListPositions.lean">File ↗</a></h2><pre class="type"><code>CertiLean.ListPositions.allAt.match_1.congr_eq_3.{u_1} {α : Type}
+  (motive : Nat → List α → List Nat → Sort u_1) (x✝ : Nat) (x✝¹ : List α) (x✝² : List Nat)
+  (h_1 : (x : Nat) → (x_1 : List α) → motive x x_1 [])
+  (h_2 : (x head : Nat) → (tail : List Nat) → motive x [] (head :: tail))
+  (h_3 :
+    (start : Nat) →
+      (value : α) →
+        (values : List α) →
+          (position : Nat) →
+            (rest : List Nat) → motive start (value :: values) (position :: rest))
+  (start : Nat) (value : α) (values : List α) (position : Nat) (rest : List Nat)
+  (heq_1 : x✝ = start) (heq_2 : x✝¹ = value :: values) (heq_3 : x✝² = position :: rest) :
+  (match x✝, x✝¹, x✝² with
+    | x, x_1, [] =&gt; h_1 x x_1
+    | x, [], head :: tail =&gt; h_2 x head tail
+    | start, value :: values, position :: rest =&gt; h_3 start value values position rest) ≍
+    h_3 start value values position rest</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

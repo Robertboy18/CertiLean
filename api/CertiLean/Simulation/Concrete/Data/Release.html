@@ -1,0 +1,1346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Data.Release · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Data.Release · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Data.Release</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Data.Release</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Releasing a constructor or a big number whose count reaches zero</h3><p>The source and target facts that the final <code>dec x</code> of a constructor needs, for a constructor
+whose object fields stay alive (<code>KeptFields</code>, <code>Runtime.RefCount.KeptFields</code>), and those of a big
+number:</p><p>* <code>State.PreservesExistingBlocks.freeExisting</code>, <code>State.PreservesExistingBlocks.mallocFreeExisting</code>,
+  <code>LocalAllocationInvariant.free_of_ne</code>, <code>LocalAllocationInvariant.ofAgreesAt</code> and
+  <code>LocalAllocationInvariant.ofAgreesAt_of_le</code>: a free (or a <code>malloc</code> free) of a block that was
+  valid earlier succeeds later, and a free of a non-local block, or any change that keeps (or
+  does not lower) the frontier and keeps the local blocks, keeps the frame invariant.
+* <code>AllocationStateRelation.release</code>, <code>GeneratedFunctionStateRelation.release</code>,
+  <code>CountsReady.release</code> and <code>CountsAbove.eraseObject</code>: the world relations and count
+  invariants survive the pair of the source erasure and the target free.
+* <code>DecRef.exists_decRefColdExecution_of_coldRelease</code>: one complete Clight1 call
+  <code>lean_dec_ref(o)</code> on an object whose count word is neither above 1 nor 0 (a count of 1, a
+  thread-shared count or a stuck one), whose call of the external <code>lean_dec_ref_cold</code> is a
+  <code>ColdRelease</code> transition of the runtime layer, given that transition from every memory that
+  preserves the entry blocks; <code>DecRef.coldRelease_of_preservesExistingBlocks</code> moves that
+  premise to a later memory, and <code>DecRef.exists_decHeapColdExecution_of_coldRelease</code> is the
+  heap path of <code>lean_dec(o)</code> around the same call.
+* <code>LocatedEntryRelation.exists_finalReleaseStep_of_keptFields</code>: the step for a
+  constructor of count 1 whose fields stay alive, for any target call that runs from a cold
+  release of the block (the deletion loop drops each field and frees the block,
+  <code>GeneratedFunctionStateRelation.exists_fieldDrops</code>) to a memory past that release; the
+  final memory keeps every valid block set that the world avoids.
+* <code>SpecialHeader kind memory block</code>: the header of an object of the special kind <code>kind</code> that
+  <code>lean_del_core</code> reads before it frees the block, the <code>m_tag</code> byte of <code>kind</code> and a size word
+  whose range <code>free</code> may release; <code>MpzHeader</code> is its case at a big number (<code>LeanMPZ</code>, 250).
+  <code>SpecialHeader.iff_of_agreesAt</code> and <code>SpecialHeader.iff_of_storeCount</code>: it depends on the block
+  only and not on its count word. <code>SpecialHeader.mallocFree</code>: on such a block the <code>mi_free</code> of
+  <code>lean_del_core</code> succeeds. <code>MpzHeader.mpzRelease</code>: on the block of a big number with the header
+  <code>lean_del_core</code> frees the block (<code>RefCountRuntimeLayer.MpzRelease</code>).
+* <code>LocatedEntryRelation.exists_finalReleaseStep_of_mpz</code>: the step for a big number of count 1
+  whose block has the header, for the same target calls (the cold release reads the count and
+  frees the block, <code>RefCountRuntimeLayer.Cascade.mpz</code>). <code>Freeable</code>: an object that one of the two
+  steps frees.
+* <code>LocatedEntryRelation.exists_finalDecRefStep</code>: that step for the Clight1 <code>lean_dec_ref</code>, with
+  the extension of every recursive simulation of the continuation, at every result relation;
+  <code>LocatedEntryRelation.exists_finalDecStep</code> is the same for the Clight1 <code>lean_dec</code>, on a tagged
+  value, an uncounted (persistent) object, whose count 0 makes <code>lean_dec_ref</code> return at once
+  (<code>DecRef.exists_decHeapZeroExecution</code>), a stuck object, which <code>lean_dec_ref_cold</code> keeps, a
+  thread-shared object of count above 1, whose count word <code>lean_dec_ref_cold</code> raises by one, or a
+  <code>Freeable</code> object (such a constructor or such a big number) of a final count, single-threaded
+  or thread-shared 1.
+* <code>LocatedEntryRelation.decReleaseSimulation_of_keptFields</code> and
+  <code>checkedDecReleaseSimulation_of_keptFields</code>: the recursive basic-block cases of
+  <code>dec x 1 false false none; next</code> and <code>dec x 1 true false none; next</code> for a constructor whose
+  fields stay alive (and, for the checked form, a tagged value), the final counterparts of
+  <code>countedDecRecursive</code> and <code>countedCheckedDecRecursive</code> (<code>Heap/Counted.lean</code>).
+* <code>LocatedEntryRelation.decReleasePairRecursive</code>: the unchecked decrement as a
+  <code>FactLocatedRecursive</code> combinator at the fact <code>CountsAbove floor ∧ PairCell x y fieldCount</code>,
+  which discharges the release premise (<code>PairCell.keptFields</code>); the checked decrement takes the
+  same premise in <code>checkedDecReleaseSimulation_of_keptFields</code>.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html"><code>CertiLean.Simulation.Concrete.Data.ColdRelease</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>13</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Nat/Abs.html"><code>CertiLean.Contract.Nat.Abs</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithBig.html"><code>CertiLean.Contract.Rows.Nat.ArithBig</code></a></li><li><a href="../../../../../api/CertiLean/Contract/RunsBeside.html"><code>CertiLean.Contract.RunsBeside</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Scalar/Empty.html"><code>CertiLean.Contract.Scalar.Empty</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/Counts.html"><code>CertiLean.Simulation.Concrete.Closure.Counts</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/Let.html"><code>CertiLean.Simulation.Concrete.Closure.Let</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Data/AtBlocks.html"><code>CertiLean.Simulation.Concrete.Data.AtBlocks</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Data/DropPass.html"><code>CertiLean.Simulation.Concrete.Data.DropPass</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ReleaseMpz.html"><code>CertiLean.Simulation.Concrete.Data.ReleaseMpz</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counted/Release.html"><code>CertiLean.Simulation.Concrete.Heap.Counted.Release</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Header/Heap.html"><code>CertiLean.Simulation.Concrete.Heap.Header.Heap</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Contract/Increment.html"><code>CertiLean.Simulation.Contract.Increment</code></a></li><li><a href="../../../../../api/CertiLeanExamples/FirstExport/Body.html"><code>CertiLeanExamples.FirstExport.Body</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CompCert.V318.Concrete.Runtime.SpecialHeader</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.mk">CompCert.V318.Concrete.Runtime.SpecialHeader.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.tagRead">CompCert.V318.Concrete.Runtime.SpecialHeader.tagRead</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.sizeWord">CompCert.V318.Concrete.Runtime.SpecialHeader.sizeWord</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.sized">CompCert.V318.Concrete.Runtime.SpecialHeader.sized</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader">CompCert.V318.Concrete.Runtime.MpzHeader</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_eq">CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_eq</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_agreesAt">CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_agreesAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_storeCount">CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_storeCount</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.mallocFree">CompCert.V318.Concrete.Runtime.SpecialHeader.mallocFree</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader.mpzRelease">CompCert.V318.Concrete.Runtime.MpzHeader.mpzRelease</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Freeable">CompCert.V318.Concrete.Runtime.Freeable</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_mpz">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_mpz</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecRefStep">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecRefStep</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleaseSimulation_of_keptFields">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleaseSimulation_of_keptFields</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStepWith">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStepWith</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStep">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStep</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.checkedDecReleaseSimulation_of_keptFields">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.checkedDecReleaseSimulation_of_keptFields</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleasePairRecursive">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleasePairRecursive</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L81-L103">Source ↗</a></h2><div class="lean-doc"><p>The header of an object of the special kind <code>kind</code> at the block <code>block</code> of <code>memory</code>, as
+<code>lean_del_core</code> of Lean 4.37 <code>object.cpp</code> reads it when it frees the block:</p><p>* <code>tagRead</code>: the <code>m_tag</code> byte (bits 24 to 31 of the 32-bit word at byte 4) is the tag of <code>kind</code>
+  (<code>SpecialTag.encode kind</code>: <code>LeanMPZ</code> 250, <code>LeanString</code> 249, <code>LeanScalarArray</code> 248, <code>LeanArray</code>
+  246, <code>LeanThunk</code> 251, <code>LeanRef</code> 253);
+* <code>sizeWord</code>: the 64-bit word at byte <code>-8</code> is a size <code>size</code> (the word <code>malloc</code> stores) and the
+  bytes from <code>-8</code> to <code>size</code> are freeable, so CompCert&#x27;s <code>free</code> of the block succeeds;
+* <code>sized</code>: a string, an array and a scalar array have their capacity word at byte 16, and the size
+  that the C computes from it is the size word, and an external object has the class word of a
+  plain class at byte 8 (<code>RefCountRuntimeLayer.SizedBlock</code>). It asks nothing of the other kinds.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader
+  (kind : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag">CertiLean.Runtime.SpecialTag</a>)
+  (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L94">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.mk
+  {kind : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag">CertiLean.Runtime.SpecialTag</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (tagRead :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.dereference">CertiLean.CompCert.V318.Concrete.Memory.dereference</a>
+      <a href="../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.signedIntType">CertiLean.EmitC.ScalarClight.signedIntType</a> memory block
+      <a href="../../../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.bits">CertiLean.CompCert.V318.Concrete.Bitfield.bits</a>
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i32">CertiLean.CompCert.V318.Clight.IntSize.i32</a>
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.unsigned">CertiLean.CompCert.V318.Clight.Signedness.unsigned</a> 24 8)
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> (UInt32.ofNat kind.encode)))
+  (sizeWord :
+    ∃ size,
+      memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block (-8) =
+          Option.some (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> size) ∧
+        memory.rangePermission
+            <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current">CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current</a> block (-8)
+            (Int.ofNat size.toNat)
+            <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.freeable">CertiLean.CompCert.V318.Concrete.Memory.Permission.freeable</a> =
+          Bool.true)
+  (sized :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.SizedBlock">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.SizedBlock</a> kind memory
+      block) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a> kind memory block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.tagRead" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.tagRead"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.tagRead</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L96">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.tagRead
+  {kind : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag">CertiLean.Runtime.SpecialTag</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (self : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a> kind memory block) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.dereference">CertiLean.CompCert.V318.Concrete.Memory.dereference</a>
+    <a href="../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.signedIntType">CertiLean.EmitC.ScalarClight.signedIntType</a> memory block
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset</a>
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.bits">CertiLean.CompCert.V318.Concrete.Bitfield.bits</a>
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i32">CertiLean.CompCert.V318.Clight.IntSize.i32</a>
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.unsigned">CertiLean.CompCert.V318.Clight.Signedness.unsigned</a> 24 8)
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> (UInt32.ofNat kind.encode))</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.sizeWord" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.sizeWord"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.sizeWord</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L100">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.sizeWord
+  {kind : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag">CertiLean.Runtime.SpecialTag</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (self : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a> kind memory block) :
+  ∃ size,
+    memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block (-8) =
+        Option.some (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> size) ∧
+      memory.rangePermission
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current">CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current</a> block (-8)
+          (Int.ofNat size.toNat)
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.freeable">CertiLean.CompCert.V318.Concrete.Memory.Permission.freeable</a> =
+        Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.sized" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.sized"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.sized</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L103">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.sized
+  {kind : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag">CertiLean.Runtime.SpecialTag</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (self : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a> kind memory block) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.SizedBlock">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.SizedBlock</a> kind memory
+    block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader"><code>CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L105-L107">Source ↗</a></h2><div class="lean-doc"><p>The header of a big number at the block <code>block</code> of <code>memory</code> (<code>m_tag</code> 250).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader
+  (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_eq"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L113-L158">Source ↗</a></h2><div class="lean-doc"><p>The header depends on the <code>m_tag</code> byte, the size word and the permissions of the block only, and
+of the kinds whose release computes the size of the block (<code>RefCountRuntimeLayer.SizedBlock</code>) also
+on what it reads for that: the capacity word of a string, an array or a scalar array (<code>capacityEq</code>)
+and the field <code>m_other</code> of a scalar array (<code>otherEq</code>). For an external object it depends on the class
+word (<code>classEq</code>). For every other kind, a big number for example, <code>nofun</code> proves the last three,
+which is their default.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_eq
+  {kind : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag">CertiLean.Runtime.SpecialTag</a>}
+  {memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (tagEq :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.dereferenceLocation">CertiLean.CompCert.V318.Concrete.Memory.dereferenceLocation</a>
+        <a href="../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.signedIntType">CertiLean.EmitC.ScalarClight.signedIntType</a> later block
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.bits">CertiLean.CompCert.V318.Concrete.Bitfield.bits</a>
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i32">CertiLean.CompCert.V318.Clight.IntSize.i32</a>
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.unsigned">CertiLean.CompCert.V318.Clight.Signedness.unsigned</a> 24 8) =
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.dereferenceLocation">CertiLean.CompCert.V318.Concrete.Memory.dereferenceLocation</a>
+        <a href="../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.signedIntType">CertiLean.EmitC.ScalarClight.signedIntType</a> memory block
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.bits">CertiLean.CompCert.V318.Concrete.Bitfield.bits</a>
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i32">CertiLean.CompCert.V318.Clight.IntSize.i32</a>
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.unsigned">CertiLean.CompCert.V318.Clight.Signedness.unsigned</a> 24 8))
+  (sizeEq :
+    later.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block (-8) =
+      memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block (-8))
+  (permissionEq :
+    ∀ (high : Int),
+      later.rangePermission <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current">CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current</a>
+          block (-8) high <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.freeable">CertiLean.CompCert.V318.Concrete.Memory.Permission.freeable</a> =
+        memory.rangePermission
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current">CertiLean.CompCert.V318.Concrete.Memory.PermissionKind.current</a> block (-8) high
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.freeable">CertiLean.CompCert.V318.Concrete.Memory.Permission.freeable</a>)
+  (capacityEq :
+    kind = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag.string">CertiLean.Runtime.SpecialTag.string</a> ∨
+        kind = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag.array">CertiLean.Runtime.SpecialTag.array</a> ∨
+          kind = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag.scalarArray">CertiLean.Runtime.SpecialTag.scalarArray</a> →
+      later.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 16 =
+        memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 16 := by
+    nofun)
+  (otherEq :
+    kind = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag.scalarArray">CertiLean.Runtime.SpecialTag.scalarArray</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.dereferenceLocation">CertiLean.CompCert.V318.Concrete.Memory.dereferenceLocation</a>
+          <a href="../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.signedIntType">CertiLean.EmitC.ScalarClight.signedIntType</a> later block
+          <a href="../../../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.bits">CertiLean.CompCert.V318.Concrete.Bitfield.bits</a>
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i32">CertiLean.CompCert.V318.Clight.IntSize.i32</a>
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.unsigned">CertiLean.CompCert.V318.Clight.Signedness.unsigned</a> 16 8) =
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.dereferenceLocation">CertiLean.CompCert.V318.Concrete.Memory.dereferenceLocation</a>
+          <a href="../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.signedIntType">CertiLean.EmitC.ScalarClight.signedIntType</a> memory block
+          <a href="../../../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.bits">CertiLean.CompCert.V318.Concrete.Bitfield.bits</a>
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i32">CertiLean.CompCert.V318.Clight.IntSize.i32</a>
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.unsigned">CertiLean.CompCert.V318.Clight.Signedness.unsigned</a> 16 8) := by
+    nofun)
+  (classEq :
+    kind = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag.external">CertiLean.Runtime.SpecialTag.external</a> →
+      later.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 8 =
+        memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 8 := by
+    nofun) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a> kind later block ↔
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a> kind memory block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_agreesAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_agreesAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_agreesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L160-L166">Source ↗</a></h2><div class="lean-doc"><p>A change that keeps the contents and permissions of the block keeps the header.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_agreesAt
+  {kind : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag">CertiLean.Runtime.SpecialTag</a>}
+  {memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (agreement : memory.AgreesAt later block) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a> kind later block ↔
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a> kind memory block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_storeCount" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_storeCount"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_storeCount</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L168-L178">Source ↗</a></h2><div class="lean-doc"><p>A store of the count word at byte 0 of the block (the <code>int32</code> store of <code>lean_inc</code> and of a
+non-final <code>lean_dec</code>) keeps the header.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_storeCount
+  {kind : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag">CertiLean.Runtime.SpecialTag</a>}
+  {memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {word : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (stored :
+    memory.store <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> block 0 word =
+      Option.some later) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a> kind later block ↔
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a> kind memory block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.mallocFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.mallocFree"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.mallocFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L180-L195">Source ↗</a></h2><div class="lean-doc"><p>On a block with the header, the <code>mi_free</code> of <code>lean_del_core</code> succeeds: CompCert&#x27;s <code>free</code> of
+the range that the size word names.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.mallocFree
+  {kind : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.SpecialTag">CertiLean.Runtime.SpecialTag</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (header : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader">CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader</a> kind memory block) :
+  ∃ freed high,
+    memory.mallocFree block = Option.some freed ∧
+      memory.free block (-8) high = Option.some freed</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader.mpzRelease" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader.mpzRelease"><code>CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader.mpzRelease</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L199-L206">Source ↗</a></h2><div class="lean-doc"><p>On a block with the header of a big number, <code>lean_del_core</code> frees the block, by CompCert&#x27;s
+<code>free</code> of the range that the size word names.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader.mpzRelease
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (header : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader">CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader</a> memory block) :
+  ∃ freed high,
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.MpzRelease">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.MpzRelease</a> memory block
+        freed ∧
+      memory.free block (-8) high = Option.some freed</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Freeable" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Freeable"><code>CertiLean.CompCert.V318.Concrete.Runtime.Freeable</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L208-L222">Source ↗</a></h2><div class="lean-doc"><p>An object at <code>address</code> that the final <code>lean_dec</code> frees, at the world <code>allocation</code>, the source
+state <code>source</code> and the memory <code>memory</code>: a constructor whose object fields the source release
+keeps alive (<code>KeptFields</code>), at most <code>heapFields</code> of them heap objects
+(<code>LocatedEntryRelation.exists_finalReleaseStep_of_keptFields</code>), or a big number whose block has
+the header of a big number (<code>MpzHeader</code>, <code>LocatedEntryRelation.exists_finalReleaseStep_of_mpz</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Freeable
+  (allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (source : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) (heapFields : Nat)
+  (address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>)
+  (object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L268-L490">Source ↗</a></h2><div class="lean-doc"><p>The final <code>dec x n c false k; next</code> emitted as one void call, on the constructor at
+<code>address</code> of a final count (single-threaded or thread-shared 1, encoded by <code>1</code> or <code>-1</code>,
+<code>RefCount.Final.encodes_eq</code>) whose object fields the source release keeps alive
+(<code>kept</code>: each is tagged, an uncounted object, or a single-threaded object whose count is above
+the number of times the fields name it). The source release from <code>sourceState</code> to <code>laterState</code>
+(<code>release</code>) erases the object and decrements its heap fields in order; the C deletion loop of
+<code>lean_dec_ref_cold</code> on the object&#x27;s block runs <code>FieldDrops</code> over the same fields, a count write
+<code>rc - 1</code> or a skip for each, and frees the block (<code>exists_fieldDrops</code>), reaching a memory
+<code>cascadeMemory</code> related to <code>laterState</code>. Suppose that, given a word <code>rc</code> that encodes the count,
+the block&#x27;s validity, its count <code>rc</code>, the frontier of <code>cascadeMemory</code> and a <code>ColdRelease</code> of the
+block from every memory that preserves the blocks of <code>targetMemory</code>, to a memory that preserves
+the blocks of <code>cascadeMemory</code>, has the same frontier and agrees on every block not valid in
+<code>targetMemory</code>, the target call reaches a memory satisfying <code>Call</code> that preserves every block of
+<code>cascadeMemory</code> (<code>call</code>). Then there are a final memory satisfying <code>Call</code> and a world extending
+<code>allocation</code> such that the located entry of <code>next</code> holds at the later world, <code>laterState</code> and the
+final memory, and so do <code>CountsReady headroom</code> and <code>CountsAbove</code> at <code>floor</code> lowered by the
+number of heap fields. The final memory keeps every set of blocks <code>reserved</code> that is valid in
+<code>targetMemory</code> and that <code>allocation.embedding</code> avoids: the deletion loop writes only counts of
+heap objects and frees the object&#x27;s block. Every further entry premise kept by the count writes
+(<code>KeepsDecrement</code>), the free (<code>KeepsRelease</code>) and target-only activity preserving every existing
+block (<code>KeepsPreserveTarget</code>) holds at the later world, <code>laterState</code> and the final memory if it
+holds at the start. <code>DecRef.exists_decRefColdExecution_of_coldRelease</code>
+gives <code>call</code> for <code>lean_dec_ref</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {functionStringTable : <a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>}
+  {functionContinuation :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {loweringState : <a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetTemps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceJoins : <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {sourceState laterState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {objectId : Lean.FVarId} {count : Nat} {check : Bool} {objects : Option Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {clightTail : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  {surfaceFunction : <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {surfaceArguments : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {clightFunction : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {clightArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {childSurface : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {objectFields : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {usizeFields : List UInt64} {scalarBytes : List UInt8} {headroom : Nat}
+  {floor : Lean.FVarId → Nat}
+  {Call : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (located :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+      projectionIds directContext function functionStringTable functionContinuation
+      loweringState targetLocals targetTemps allocation targetMemory sourceJoins
+      sourceState
+      (Lean.Compiler.LCNF.Code.dec objectId count check Bool.false objects next
+        CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+      clightTail root)
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation sourceState
+      targetMemory)
+  (countsAbove : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a> floor sourceState)
+  (lookup : sourceState.heap address = Option.some object)
+  (final : object.header.references.Final)
+  (payload :
+    object.payload =
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes)
+  (kept : <a href="../../../../../api/CertiLean/Runtime/RefCount/KeptFields.html#d-CertiLean.Runtime.KeptFields">CertiLean.Runtime.KeptFields</a> sourceState objectFields)
+  (release :
+    <a href="../../../../../api/CertiLean/Runtime/Release.html#d-CertiLean.Runtime.SynchronousRelease">CertiLean.Runtime.SynchronousRelease</a> [<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address]
+      sourceState [] laterState)
+  (call :
+    ∀ {cascadeMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {rc : Int32},
+      object.header.references.Encodes rc →
+        targetMemory.validBlock (allocation.embedding.toBlock address) →
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> targetMemory
+              (allocation.embedding.toBlock address)
+              <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> rc →
+            cascadeMemory.nextBlock = targetMemory.nextBlock →
+              (∀ (inner : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+                  targetMemory.PreservesExistingBlocks inner →
+                    ∃ innerFinal,
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.ColdRelease">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.ColdRelease</a>
+                          inner (allocation.embedding.toBlock address) innerFinal ∧
+                        cascadeMemory.PreservesExistingBlocks innerFinal ∧
+                          innerFinal.nextBlock = inner.nextBlock ∧
+                            ∀ (other : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                              ¬targetMemory.validBlock other →
+                                inner.AgreesAt innerFinal other) →
+                ∃ finalMemory,
+                  Call finalMemory ∧ cascadeMemory.PreservesExistingBlocks finalMemory)
+  (parentEmission :
+    <a href="../../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.emitBasicBlock">CertiLean.EmitC.Direct.emitBasicBlock</a> directContext
+        (Lean.Compiler.LCNF.Code.dec objectId count check Bool.false objects next
+          CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1) =
+      Except.ok
+        (<a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Statement.expression">CertiLean.EmitC.Surface.Statement.expression</a>
+            (surfaceFunction.call surfaceArguments <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.CType.void">CertiLean.EmitC.Surface.CType.void</a>) ::
+          childSurface))
+  (childEmission :
+    <a href="../../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.emitBasicBlock">CertiLean.EmitC.Direct.emitBasicBlock</a> directContext next = Except.ok childSurface)
+  (functionLowering :
+    StateT.run
+        (<a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.lowerExpr">CertiLean.EmitC.ToClight.lowerExpr</a> <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+          surfaceFunction)
+        loweringState =
+      Except.ok ({ setup := [], value := clightFunction }, loweringState))
+  (argumentsLowering :
+    StateT.run
+        (<a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.lowerExprList">CertiLean.EmitC.ToClight.lowerExprList</a> <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+          surfaceArguments)
+        loweringState =
+      Except.ok (([], clightArguments), loweringState)) :
+  ∃ finalMemory laterAllocation,
+    Call finalMemory ∧
+      allocation.Extends laterAllocation ∧
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+            projectionIds directContext function functionStringTable functionContinuation
+            loweringState targetLocals targetTemps laterAllocation finalMemory sourceJoins
+            laterState next clightTail root ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom laterAllocation
+              laterState finalMemory ∧
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a>
+                (fun fvarId =&gt; floor fvarId - <a href="../../../../../api/CertiLean/Runtime/RefCount/KeptFields.html#d-CertiLean.Runtime.heapCount">CertiLean.Runtime.heapCount</a> objectFields)
+                laterState ∧
+              (∀ (reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop),
+                  (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                      reserved block → targetMemory.validBlock block) →
+                    allocation.embedding.Avoids reserved →
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a>
+                        reserved targetMemory finalMemory) ∧
+                ∀
+                  (premise :
+                    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+                      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+                        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop),
+                  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement">CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement</a> premise →
+                    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease">CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease</a> premise →
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a>
+                          premise →
+                        premise allocation sourceState targetMemory →
+                          premise laterAllocation laterState finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_mpz" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_mpz"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_mpz</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L492-L656">Source ↗</a></h2><div class="lean-doc"><p>The final <code>dec x n c false k; next</code> emitted as one void call, on the big number at <code>address</code> of
+a final count (single-threaded or thread-shared 1, encoded by <code>1</code> or <code>-1</code>) whose block has the
+header of a big number (<code>header</code>, <code>MpzHeader</code>). The source release from <code>sourceState</code> to
+<code>laterState</code> (<code>release</code>) erases the object, which names no other object; the deletion loop of
+<code>lean_dec_ref_cold</code> on the block runs <code>lean_del_core</code> on the big number, which frees the block
+(<code>RefCountRuntimeLayer.Cascade.mpz</code>, <code>MpzHeader.mpzRelease</code>), reaching a memory <code>cascadeMemory</code>
+related to <code>laterState</code>. Given the premise <code>call</code> of <code>exists_finalReleaseStep_of_keptFields</code> (the
+target call reaches a memory satisfying <code>Call</code> that preserves every block of <code>cascadeMemory</code> from
+the cold release of the block), there are a final memory satisfying <code>Call</code> and a world extending
+<code>allocation</code> such that the located entry of <code>next</code> holds at the later world, <code>laterState</code> and the
+final memory, and so do <code>CountsReady headroom</code> and <code>CountsAbove floor</code>. The final memory keeps
+every set of blocks <code>reserved</code> that is valid in <code>targetMemory</code> and that <code>allocation.embedding</code>
+avoids, and every further entry premise kept by the free (<code>KeepsRelease</code>) and target-only activity
+preserving every existing block (<code>KeepsPreserveTarget</code>) holds at the later world, <code>laterState</code> and
+the final memory if it holds at the start.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_mpz
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {functionStringTable : <a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>}
+  {functionContinuation :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {loweringState : <a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetTemps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceJoins : <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {sourceState laterState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {objectId : Lean.FVarId} {count : Nat} {check : Bool} {objects : Option Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {clightTail : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  {surfaceFunction : <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {surfaceArguments : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {clightFunction : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {clightArguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {childSurface : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {value : Int} {headroom : Nat}
+  {floor : Lean.FVarId → Nat}
+  {Call : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (located :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+      projectionIds directContext function functionStringTable functionContinuation
+      loweringState targetLocals targetTemps allocation targetMemory sourceJoins
+      sourceState
+      (Lean.Compiler.LCNF.Code.dec objectId count check Bool.false objects next
+        CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+      clightTail root)
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation sourceState
+      targetMemory)
+  (countsAbove : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a> floor sourceState)
+  (lookup : sourceState.heap address = Option.some object)
+  (final : object.header.references.Final)
+  (payload : object.payload = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.mpz">CertiLean.Runtime.Payload.mpz</a> value)
+  (header :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader">CertiLean.CompCert.V318.Concrete.Runtime.MpzHeader</a> targetMemory
+      (allocation.embedding.toBlock address))
+  (release :
+    <a href="../../../../../api/CertiLean/Runtime/Release.html#d-CertiLean.Runtime.SynchronousRelease">CertiLean.Runtime.SynchronousRelease</a> [<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address]
+      sourceState [] laterState)
+  (call :
+    ∀ {cascadeMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {rc : Int32},
+      object.header.references.Encodes rc →
+        targetMemory.validBlock (allocation.embedding.toBlock address) →
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> targetMemory
+              (allocation.embedding.toBlock address)
+              <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> rc →
+            cascadeMemory.nextBlock = targetMemory.nextBlock →
+              (∀ (inner : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+                  targetMemory.PreservesExistingBlocks inner →
+                    ∃ innerFinal,
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.ColdRelease">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.ColdRelease</a>
+                          inner (allocation.embedding.toBlock address) innerFinal ∧
+                        cascadeMemory.PreservesExistingBlocks innerFinal ∧
+                          innerFinal.nextBlock = inner.nextBlock ∧
+                            ∀ (other : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                              ¬targetMemory.validBlock other →
+                                inner.AgreesAt innerFinal other) →
+                ∃ finalMemory,
+                  Call finalMemory ∧ cascadeMemory.PreservesExistingBlocks finalMemory)
+  (parentEmission :
+    <a href="../../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.emitBasicBlock">CertiLean.EmitC.Direct.emitBasicBlock</a> directContext
+        (Lean.Compiler.LCNF.Code.dec objectId count check Bool.false objects next
+          CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1) =
+      Except.ok
+        (<a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.Statement.expression">CertiLean.EmitC.Surface.Statement.expression</a>
+            (surfaceFunction.call surfaceArguments <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.CType.void">CertiLean.EmitC.Surface.CType.void</a>) ::
+          childSurface))
+  (childEmission :
+    <a href="../../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.emitBasicBlock">CertiLean.EmitC.Direct.emitBasicBlock</a> directContext next = Except.ok childSurface)
+  (functionLowering :
+    StateT.run
+        (<a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.lowerExpr">CertiLean.EmitC.ToClight.lowerExpr</a> <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+          surfaceFunction)
+        loweringState =
+      Except.ok ({ setup := [], value := clightFunction }, loweringState))
+  (argumentsLowering :
+    StateT.run
+        (<a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.lowerExprList">CertiLean.EmitC.ToClight.lowerExprList</a> <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+          surfaceArguments)
+        loweringState =
+      Except.ok (([], clightArguments), loweringState)) :
+  ∃ finalMemory laterAllocation,
+    Call finalMemory ∧
+      allocation.Extends laterAllocation ∧
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+            projectionIds directContext function functionStringTable functionContinuation
+            loweringState targetLocals targetTemps laterAllocation finalMemory sourceJoins
+            laterState next clightTail root ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom laterAllocation
+              laterState finalMemory ∧
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a> floor laterState ∧
+              (∀ (reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop),
+                  (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                      reserved block → targetMemory.validBlock block) →
+                    allocation.embedding.Avoids reserved →
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a>
+                        reserved targetMemory finalMemory) ∧
+                ∀
+                  (premise :
+                    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+                      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+                        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop),
+                  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease">CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease</a> premise →
+                    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a> premise →
+                      premise allocation sourceState targetMemory →
+                        premise laterAllocation laterState finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecRefStep" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecRefStep"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecRefStep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L688-L903">Source ↗</a></h2><div class="lean-doc"><p>One final step of a nonpersistent single decrement <code>dec x 1 false false none</code>, emitted as
+<code>lean_dec_ref(x)</code>, for every result relation. From a located entry of the <code>dec</code> at
+<code>targetMemory</code> where <code>CountsReady headroom</code> and <code>CountsAbove floor</code> hold, a typed source state,
+<code>x</code> reading a constructor at <code>address</code> of single-threaded count 1 whose object fields the source
+release keeps alive (<code>kept</code>: each is tagged, an uncounted object, or a single-threaded object
+whose count is above the number of times the fields name it) and a source decrement of it,
+there are a final memory and a world extending <code>allocation</code> at which the located entry of
+<code>next</code>, <code>CountsReady headroom</code>, <code>CountsAbove</code> at <code>floor</code> lowered by the number of heap fields
+and the source typing hold of the released state. The call keeps every set of blocks that is
+valid in <code>targetMemory</code> and that the world avoids
+(<code>exists_finalReleaseStep_of_keptFields</code>), and every further entry premise kept by
+<code>KeepsDecrement</code>, <code>KeepsRelease</code> and <code>KeepsPreserveTarget</code> holds at the later world, state and
+memory if it holds at the start. Every recursive simulation of <code>next</code> from there, for
+any result relation and source result, extends to one of the <code>dec</code> from <code>targetMemory</code>: the
+target runs one call of the Clight1 <code>lean_dec_ref</code>, whose call of <code>lean_dec_ref_cold</code> is the
+<code>ColdRelease.released</code> transition of a runtime that includes the reference-count layer
+(<code>includes</code>). The premises <code>decrementRefinement</code>, <code>checkedProgramInput</code>, <code>release</code>,
+<code>objectLayout</code>, <code>namesNodup</code> and <code>functionNames</code> are those of <code>exists_nonfinalDecRefStep</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecRefStep
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {sourceJoins : <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  (decrementRefinement : <a href="../../../../../api/CertiLean/Runtime/DecrementRefinement.html#d-CertiLean.Runtime.DecrementRefinement">CertiLean.Runtime.DecrementRefinement</a> primitives)
+  (checkedProgramInput : program.input = certified.program)
+  (release :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Data.html#d-CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate">CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate</a>
+      <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader ids)
+  (includes :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime)
+  (objectLayout :
+    program.composites ids.projection.objectComposite =
+      Option.some ids.projection.objectLayout)
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (functionNames :
+    <a href="../../../../../api/CertiLean/Simulation/Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  {objectId : Lean.FVarId}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {headroom : Nat}
+  {floor : Lean.FVarId → Nat} {loweringState : <a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetTemps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceState laterState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {objectFields : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {usizeFields : List UInt64} {scalarBytes : List UInt8}
+  (located :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+      ids.projection directContext lowered.function lowered.stringTable
+      functionContinuation loweringState targetLocals targetTemps allocation targetMemory
+      sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.false Bool.false Option.none next
+        CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+      [])
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation sourceState
+      targetMemory)
+  (countsAbove : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a> floor sourceState)
+  (sourceTyped :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext sourceState)
+  (valueRead :
+    (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).read sourceState objectId =
+      Option.some (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address))
+  (decrementStep :
+    (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).decrement (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address)
+      1 Bool.false Bool.false Option.none sourceState laterState)
+  (lookup : sourceState.heap address = Option.some object)
+  (single : object.header.references = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.singleThreaded">CertiLean.Runtime.RefCount.singleThreaded</a> 1)
+  (payload :
+    object.payload =
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes)
+  (kept : <a href="../../../../../api/CertiLean/Runtime/RefCount/KeptFields.html#d-CertiLean.Runtime.KeptFields">CertiLean.Runtime.KeptFields</a> sourceState objectFields) :
+  ∃ finalMemory laterAllocation,
+    allocation.Extends laterAllocation ∧
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+          ids.projection directContext lowered.function lowered.stringTable
+          functionContinuation loweringState targetLocals targetTemps laterAllocation
+          finalMemory sourceJoins laterState next [] ∧
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom laterAllocation
+            laterState finalMemory ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a>
+              (fun fvarId =&gt; floor fvarId - <a href="../../../../../api/CertiLean/Runtime/RefCount/KeptFields.html#d-CertiLean.Runtime.heapCount">CertiLean.Runtime.heapCount</a> objectFields)
+              laterState ∧
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext
+                laterState ∧
+              (∀ (reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop),
+                  (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                      reserved block → targetMemory.validBlock block) →
+                    allocation.embedding.Avoids reserved →
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a>
+                        reserved targetMemory finalMemory) ∧
+                (∀
+                    (premise :
+                      <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+                        <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+                          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop),
+                    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement">CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement</a> premise →
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease">CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease</a> premise →
+                        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a>
+                            premise →
+                          premise allocation sourceState targetMemory →
+                            premise laterAllocation laterState finalMemory) ∧
+                  ∀
+                    {resultRelation :
+                      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+                        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+                            (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                              runtime) →
+                          Prop}
+                    {sourceResult :
+                      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+                    (a :
+                      <a href="../../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+                        resultRelation directContext
+                        <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a>
+                          program runtime)
+                        lowered.function executionContinuation targetLocals targetTemps
+                        finalMemory sourceJoins laterState next sourceResult),
+                    Nonempty
+                      (<a href="../../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+                        resultRelation directContext
+                        <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a>
+                          program runtime)
+                        lowered.function executionContinuation targetLocals targetTemps
+                        targetMemory sourceJoins sourceState
+                        (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.false Bool.false
+                          Option.none next
+                          CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+                        sourceResult)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleaseSimulation_of_keptFields" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleaseSimulation_of_keptFields"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleaseSimulation_of_keptFields</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L905-L1003">Source ↗</a></h2><div class="lean-doc"><p>A nonpersistent single decrement <code>dec x 1 false false none</code>, emitted as <code>lean_dec_ref(x)</code>,
+at an entry where <code>x</code> reads a constructor at <code>address</code> of single-threaded count 1 whose
+object fields the source release keeps alive (<code>cascade</code>: each field is tagged, an uncounted
+object, or a single-threaded object whose count is above the number of times the fields name
+it; at most <code>heapFields</code> fields are heap objects), extends a counted recursive simulation of
+its continuation <code>next</code> at <code>headroom</code> and <code>floor</code> lowered by <code>heapFields</code> to a recursive
+basic-block simulation of <code>dec x 1 false false none; next</code> at that entry. The source release
+erases the object and decrements its heap fields; the target runs one call of the Clight1
+<code>lean_dec_ref</code>, whose call of <code>lean_dec_ref_cold</code> is the <code>ColdRelease.released</code> transition of
+a runtime that includes the reference-count layer (<code>includes</code>): the deletion loop drops the
+fields in order and frees the block (<code>exists_finalDecRefStep</code>). The primitive decrement refines
+the concrete one (<code>decrementRefinement</code>), the runtime header of the checked program carries the
+Clight1 release chain <code>release</code>, <code>checkedProgramInput</code> fixes the checked program,
+<code>objectLayout</code> the <code>lean_object</code> composite, <code>namesNodup</code> the distinct global names and
+<code>functionNames</code> the function&#x27;s emitted names.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleaseSimulation_of_keptFields
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceJoins : <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (decrementRefinement : <a href="../../../../../api/CertiLean/Runtime/DecrementRefinement.html#d-CertiLean.Runtime.DecrementRefinement">CertiLean.Runtime.DecrementRefinement</a> primitives)
+  (checkedProgramInput : program.input = certified.program)
+  (release :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Data.html#d-CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate">CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate</a>
+      <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader ids)
+  (includes :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime)
+  (objectLayout :
+    program.composites ids.projection.objectComposite =
+      Option.some ids.projection.objectLayout)
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (functionNames :
+    <a href="../../../../../api/CertiLean/Simulation/Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  {objectId : Lean.FVarId}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {headroom : Nat}
+  {floor : Lean.FVarId → Nat} {heapFields : Nat}
+  (nextRecursive :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedLocatedRecursive">CertiLean.CompCert.V318.Concrete.Runtime.CountedLocatedRecursive</a> program runtime
+      primitives ids.projection directContext lowered functionContinuation
+      executionContinuation targetLocals rootAllocation sourceJoins sourceResult headroom
+      (fun fvarId =&gt; floor fvarId - heapFields) next)
+  {loweringState : <a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetTemps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (located :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program runtime
+      ids.projection directContext lowered.function lowered.stringTable
+      functionContinuation loweringState targetLocals targetTemps allocation targetMemory
+      sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.false Bool.false Option.none next
+        CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+      [])
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation sourceState
+      targetMemory)
+  (countsAbove : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a> floor sourceState)
+  (sourceTyped :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext sourceState)
+  (rootExtension : rootAllocation.Extends allocation)
+  (sourceExecution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.false Bool.false Option.none next
+        CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+      sourceResult)
+  (cascade :
+    ∀ (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      sourceState.read objectId = Option.some (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) →
+        ∃ object objectFields usizeFields scalarBytes,
+          sourceState.heap address = Option.some object ∧
+            object.header.references = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.singleThreaded">CertiLean.Runtime.RefCount.singleThreaded</a> 1 ∧
+              object.payload =
+                  <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields
+                    scalarBytes ∧
+                <a href="../../../../../api/CertiLean/Runtime/RefCount/KeptFields.html#d-CertiLean.Runtime.KeptFields">CertiLean.Runtime.KeptFields</a> sourceState objectFields ∧
+                  <a href="../../../../../api/CertiLean/Runtime/RefCount/KeptFields.html#d-CertiLean.Runtime.heapCount">CertiLean.Runtime.heapCount</a> objectFields ≤ heapFields) :
+  Nonempty
+    (<a href="../../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+      (<a href="../../../../../api/CertiLean/Simulation/Body.html#d-CertiLean.EmitC.Simulation.PinnedResultRelation">CertiLean.EmitC.Simulation.PinnedResultRelation</a>
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Leaf.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation">CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation</a> program runtime
+          primitives ids.projection executionContinuation.callContinuation targetLocals
+          rootAllocation)
+        sourceResult)
+      directContext <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+      lowered.function executionContinuation targetLocals targetTemps targetMemory
+      sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.false Bool.false Option.none next
+        CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+      sourceResult)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStepWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStepWith"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStepWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L1036-L1423">Source ↗</a></h2><div class="lean-doc"><p>Complete a final or cold decrement using the heap helper selected by
+the checked unit. The source, frame, and recursive simulation are common
+to internal and external helpers.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStepWith
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))}
+  {targetLocals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))}
+  {sourceJoins : <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  (decrementRefinement : <a href="../../../../../api/CertiLean/Runtime/DecrementRefinement.html#d-CertiLean.Runtime.DecrementRefinement">CertiLean.Runtime.DecrementRefinement</a> primitives)
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (site : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Decrement.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CheckedSite">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CheckedSite</a> program ids)
+  (zeroRun :
+    ∀ {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+      {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>},
+      memory.validBlock block →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> memory block
+            <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> 0 →
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Decrement.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun</a> program
+            (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+            ids block memory memory)
+  (coldRun :
+    ∀
+      (locals :
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+            (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)))
+      (temps :
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+            (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)))
+      {memory cascadeMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+      {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {rc : Int32},
+      memory.validBlock block →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> memory block
+            <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> rc →
+          ¬1 &lt; rc →
+            rc ≠ 0 →
+              cascadeMemory.nextBlock = memory.nextBlock →
+                (∀ (inner : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+                    memory.PreservesExistingBlocks inner →
+                      ∃ dropped,
+                        <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.ColdRelease">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.ColdRelease</a>
+                            inner block dropped ∧
+                          cascadeMemory.PreservesExistingBlocks dropped ∧
+                            dropped.nextBlock = inner.nextBlock ∧
+                              ∀ (other : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                                ¬memory.validBlock other → inner.AgreesAt dropped other) →
+                  ∃ final,
+                    Nonempty
+                        (<a href="../../../../../api/CertiLean/Runtime/Header/Release.html#d-CertiLean.EmitC.CtorReleaseExecution.UnaryVoidInternalCalleeExecution">CertiLean.EmitC.CtorReleaseExecution.UnaryVoidInternalCalleeExecution</a>
+                          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                            (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                              base))
+                          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a>
+                            program
+                            (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                              base))
+                          (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.decFunction">CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.decFunction</a>
+                            ids)
+                          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+                            <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+                          locals temps memory final) ∧
+                      cascadeMemory.PreservesExistingBlocks final)
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (functionNames :
+    <a href="../../../../../api/CertiLean/Simulation/Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  {objectId : Lean.FVarId}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {clightTail : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>} {headroom : Nat}
+  {floor : Lean.FVarId → Nat} {heapFields : Nat}
+  {loweringState : <a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetTemps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceState laterState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (located :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      projectionIds directContext lowered.function lowered.stringTable
+      functionContinuation loweringState targetLocals targetTemps allocation targetMemory
+      sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.true Bool.false Option.none next
+        CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+      clightTail root)
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation sourceState
+      targetMemory)
+  (countsAbove : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a> floor sourceState)
+  (sourceTyped :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext sourceState)
+  (valueRead :
+    (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).read sourceState objectId = Option.some value)
+  (decrementStep :
+    (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).decrement value 1 Bool.true Bool.false
+      Option.none sourceState laterState)
+  (cascade :
+    ∀ (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      value = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address →
+        ∃ object,
+          sourceState.heap address = Option.some object ∧
+            (((object.header.references = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a> ∨
+                  object.header.references = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.stuck">CertiLean.Runtime.RefCount.stuck</a>) ∨
+                ∃ references,
+                  object.header.references =
+                    <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.multiThreaded">CertiLean.Runtime.RefCount.multiThreaded</a> (references + 2)) ∨
+              object.header.references.Final ∧
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Freeable">CertiLean.CompCert.V318.Concrete.Runtime.Freeable</a> allocation sourceState
+                  targetMemory heapFields address object)) :
+  ∃ finalMemory laterAllocation,
+    allocation.Extends laterAllocation ∧
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+          projectionIds directContext lowered.function lowered.stringTable
+          functionContinuation loweringState targetLocals targetTemps laterAllocation
+          finalMemory sourceJoins laterState next clightTail root ∧
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom laterAllocation
+            laterState finalMemory ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a>
+              (fun fvarId =&gt; floor fvarId - heapFields) laterState ∧
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext
+                laterState ∧
+              (∀ (reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop),
+                  (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                      reserved block → targetMemory.validBlock block) →
+                    allocation.embedding.Avoids reserved →
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a>
+                        reserved targetMemory finalMemory) ∧
+                (∀
+                    (premise :
+                      <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+                        <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+                          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop),
+                    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement">CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement</a> premise →
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease">CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease</a> premise →
+                        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a>
+                            premise →
+                          premise allocation sourceState targetMemory →
+                            premise laterAllocation laterState finalMemory) ∧
+                  ∀
+                    {resultRelation :
+                      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+                        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+                            (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                              (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                                base)) →
+                          Prop}
+                    {sourceResult :
+                      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+                    (a :
+                      <a href="../../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+                        resultRelation directContext
+                        <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a>
+                          program
+                          (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                            base))
+                        lowered.function executionContinuation targetLocals targetTemps
+                        finalMemory sourceJoins laterState next sourceResult clightTail),
+                    Nonempty
+                      (<a href="../../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+                        resultRelation directContext
+                        <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a>
+                          program
+                          (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                            base))
+                        lowered.function executionContinuation targetLocals targetTemps
+                        targetMemory sourceJoins sourceState
+                        (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.true Bool.false
+                          Option.none next
+                          CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+                        sourceResult clightTail)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStep" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStep"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L1425-L1612">Source ↗</a></h2><div class="lean-doc"><p>One step of a nonpersistent single decrement <code>dec x 1 true false none</code>, emitted as <code>lean_dec(x)</code>,
+other than the store of <code>rc - 1</code> at a single-threaded count above 1 (<code>exists_nonfinalDecStep</code>),
+for every result relation, on the concrete model whose runtime includes the adapted
+<code>lean_is_scalar</code> (<code>IsScalarRuntimeLayer.extend base</code>) and the reference-count layer (<code>includes</code>).
+From a located entry of the <code>dec</code> at <code>targetMemory</code> where <code>CountsReady headroom</code> and `CountsAbove
+floor<code> hold, a typed source state, </code>x<code> reading </code>value<code> and a source decrement of it to </code>laterState`,
+where a heap <code>value</code> is an uncounted (persistent) object, a stuck object, a thread-shared object of
+count above 1 or an object of a final count (<code>RefCount.Final</code>: single-threaded or thread-shared 1,
+encoded by <code>1</code> or <code>-1</code>) that the final <code>lean_dec</code> frees (<code>cascade</code>, <code>Freeable</code>: a constructor whose
+object fields the source release keeps alive, at most <code>heapFields</code> of them heap objects, or a big
+number whose block has the header of a big number),
+there are a final memory and a world extending <code>allocation</code> at which the located entry of <code>next</code>,
+<code>CountsReady headroom</code>, <code>CountsAbove</code> at <code>floor</code> lowered by <code>heapFields</code> and the source typing hold
+of <code>laterState</code>. The call keeps every set of blocks that is valid in <code>targetMemory</code> and that the
+world avoids, and every further entry premise kept by <code>KeepsDecrement</code>, <code>KeepsRelease</code> and
+<code>KeepsPreserveTarget</code> holds at the later world, state and memory if it holds at the start. Every
+recursive simulation of <code>next</code> from there, for any result relation and source result, extends to one
+of the <code>dec</code> from <code>targetMemory</code>. On a tagged value the source state is unchanged and the target
+runs the scalar path of the Clight1 <code>lean_dec</code> (<code>DecRef.exists_decScalarExecution</code>). On the
+uncounted object the source state is unchanged too, and the target runs the heap path of
+<code>lean_dec</code>, whose inner <code>lean_dec_ref</code> reads the count 0 twice and returns
+(<code>DecRef.exists_decHeapZeroExecution</code>). On the stuck object the source state is unchanged as
+well, and the inner <code>lean_dec_ref</code> calls <code>lean_dec_ref_cold</code>, which returns at once on a word of
+the drop band (<code>RefCountRuntimeLayer.ColdRelease.retained</code>,
+<code>DecRef.exists_decHeapColdExecution_of_coldRelease</code>). On the thread-shared object of count above 1
+the source decrement lowers its count by one, and the inner <code>lean_dec_ref</code> calls
+<code>lean_dec_ref_cold</code>, which adds one to the negative count word and stores it
+(<code>RcModel.decRef_of_live_mt</code>, <code>RefCountRuntimeLayer.ColdRelease.counted</code>,
+<code>exists_nonfinalDecrementStep</code>). On the constructor the source release
+erases the object and decrements its heap fields, and the target runs the heap path of <code>lean_dec</code>,
+whose inner <code>lean_dec_ref</code> call is the cold release that drops the fields in order and frees the
+block (<code>exists_finalReleaseStep_of_keptFields</code> with
+<code>DecRef.exists_decHeapColdExecution_of_coldRelease</code>).
+On the big number the source release erases the object and the cold release frees its block
+(<code>exists_finalReleaseStep_of_mpz</code>). The premises <code>decrementRefinement</code>, <code>checkedProgramInput</code>,
+<code>release</code>, <code>objectLayout</code>, <code>namesNodup</code> and <code>functionNames</code> are those of <code>exists_finalDecRefStep</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalDecStep
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))}
+  {targetLocals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))}
+  {sourceJoins : <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  (decrementRefinement : <a href="../../../../../api/CertiLean/Runtime/DecrementRefinement.html#d-CertiLean.Runtime.DecrementRefinement">CertiLean.Runtime.DecrementRefinement</a> primitives)
+  (checkedProgramInput : program.input = certified.program)
+  (release :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Data.html#d-CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate">CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate</a>
+      <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader ids)
+  (includes :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a>
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+  (objectLayout :
+    program.composites ids.projection.objectComposite =
+      Option.some ids.projection.objectLayout)
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (functionNames :
+    <a href="../../../../../api/CertiLean/Simulation/Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  {objectId : Lean.FVarId}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {clightTail : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>} {headroom : Nat}
+  {floor : Lean.FVarId → Nat} {heapFields : Nat}
+  {loweringState : <a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetTemps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceState laterState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (located :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      ids.projection directContext lowered.function lowered.stringTable
+      functionContinuation loweringState targetLocals targetTemps allocation targetMemory
+      sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.true Bool.false Option.none next
+        CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+      clightTail root)
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation sourceState
+      targetMemory)
+  (countsAbove : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a> floor sourceState)
+  (sourceTyped :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext sourceState)
+  (valueRead :
+    (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).read sourceState objectId = Option.some value)
+  (decrementStep :
+    (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).decrement value 1 Bool.true Bool.false
+      Option.none sourceState laterState)
+  (cascade :
+    ∀ (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      value = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address →
+        ∃ object,
+          sourceState.heap address = Option.some object ∧
+            (((object.header.references = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a> ∨
+                  object.header.references = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.stuck">CertiLean.Runtime.RefCount.stuck</a>) ∨
+                ∃ references,
+                  object.header.references =
+                    <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.multiThreaded">CertiLean.Runtime.RefCount.multiThreaded</a> (references + 2)) ∨
+              object.header.references.Final ∧
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Freeable">CertiLean.CompCert.V318.Concrete.Runtime.Freeable</a> allocation sourceState
+                  targetMemory heapFields address object)) :
+  ∃ finalMemory laterAllocation,
+    allocation.Extends laterAllocation ∧
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+          ids.projection directContext lowered.function lowered.stringTable
+          functionContinuation loweringState targetLocals targetTemps laterAllocation
+          finalMemory sourceJoins laterState next clightTail root ∧
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom laterAllocation
+            laterState finalMemory ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a>
+              (fun fvarId =&gt; floor fvarId - heapFields) laterState ∧
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext
+                laterState ∧
+              (∀ (reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop),
+                  (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                      reserved block → targetMemory.validBlock block) →
+                    allocation.embedding.Avoids reserved →
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a>
+                        reserved targetMemory finalMemory) ∧
+                (∀
+                    (premise :
+                      <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+                        <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+                          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop),
+                    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement">CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement</a> premise →
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease">CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease</a> premise →
+                        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a>
+                            premise →
+                          premise allocation sourceState targetMemory →
+                            premise laterAllocation laterState finalMemory) ∧
+                  ∀
+                    {resultRelation :
+                      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+                        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+                            (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                              (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                                base)) →
+                          Prop}
+                    {sourceResult :
+                      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+                    (a :
+                      <a href="../../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+                        resultRelation directContext
+                        <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a>
+                          program
+                          (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                            base))
+                        lowered.function executionContinuation targetLocals targetTemps
+                        finalMemory sourceJoins laterState next sourceResult clightTail),
+                    Nonempty
+                      (<a href="../../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+                        resultRelation directContext
+                        <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+                        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a>
+                          program
+                          (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                            base))
+                        lowered.function executionContinuation targetLocals targetTemps
+                        targetMemory sourceJoins sourceState
+                        (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.true Bool.false
+                          Option.none next
+                          CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+                        sourceResult clightTail)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.checkedDecReleaseSimulation_of_keptFields" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.checkedDecReleaseSimulation_of_keptFields"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.checkedDecReleaseSimulation_of_keptFields</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L1614-L1715">Source ↗</a></h2><div class="lean-doc"><p>A nonpersistent single decrement <code>dec x 1 true false none</code>, emitted as <code>lean_dec(x)</code>, at an
+entry where <code>x</code> reads a tagged value or a constructor at <code>address</code> of single-threaded count 1
+whose object fields the source release keeps alive (<code>cascade</code>: each field is tagged, an
+uncounted object, or a single-threaded object whose count is above the number of times the
+fields name it; at most <code>heapFields</code> fields are heap objects), extends a counted recursive
+simulation of its continuation <code>next</code> at <code>headroom</code> and <code>floor</code> lowered by <code>heapFields</code> to a
+recursive basic-block simulation of <code>dec x 1 true false none; next</code> at that entry, on the
+concrete model whose runtime includes the adapted <code>lean_is_scalar</code>
+(<code>IsScalarRuntimeLayer.extend base</code>) and the reference-count layer (<code>includes</code>). On a tagged
+value the source state is unchanged and the target runs the scalar path of the Clight1
+<code>lean_dec</code> (<code>DecRef.exists_decScalarExecution</code>). On the constructor the source release erases
+the object and decrements its heap fields, and the target runs the heap path of <code>lean_dec</code>,
+whose inner <code>lean_dec_ref</code> call is the cold release that drops the fields in order and frees
+the block (<code>exists_finalDecStep</code>). The primitive decrement refines the
+concrete one (<code>decrementRefinement</code>), the runtime header of the checked program carries the
+Clight1 release chain <code>release</code>, <code>checkedProgramInput</code> fixes the checked program,
+<code>objectLayout</code> the <code>lean_object</code> composite, <code>namesNodup</code> the distinct global names and
+<code>functionNames</code> the function&#x27;s emitted names.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.checkedDecReleaseSimulation_of_keptFields
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))}
+  {targetLocals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))}
+  {rootAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceJoins : <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (decrementRefinement : <a href="../../../../../api/CertiLean/Runtime/DecrementRefinement.html#d-CertiLean.Runtime.DecrementRefinement">CertiLean.Runtime.DecrementRefinement</a> primitives)
+  (checkedProgramInput : program.input = certified.program)
+  (release :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Data.html#d-CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate">CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate</a>
+      <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader ids)
+  (includes :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a>
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+  (objectLayout :
+    program.composites ids.projection.objectComposite =
+      Option.some ids.projection.objectLayout)
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (functionNames :
+    <a href="../../../../../api/CertiLean/Simulation/Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  {objectId : Lean.FVarId}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {headroom : Nat}
+  {floor : Lean.FVarId → Nat} {heapFields : Nat}
+  (nextRecursive :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedLocatedRecursive">CertiLean.CompCert.V318.Concrete.Runtime.CountedLocatedRecursive</a> program
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      primitives ids.projection directContext lowered functionContinuation
+      executionContinuation targetLocals rootAllocation sourceJoins sourceResult headroom
+      (fun fvarId =&gt; floor fvarId - heapFields) next)
+  {loweringState : <a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetTemps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {targetMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (located :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Entry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation">CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation</a> program
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+      ids.projection directContext lowered.function lowered.stringTable
+      functionContinuation loweringState targetLocals targetTemps allocation targetMemory
+      sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.true Bool.false Option.none next
+        CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+      [])
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation sourceState
+      targetMemory)
+  (countsAbove : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a> floor sourceState)
+  (sourceTyped :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext sourceState)
+  (rootExtension : rootAllocation.Extends allocation)
+  (sourceExecution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.true Bool.false Option.none next
+        CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+      sourceResult)
+  (cascade :
+    ∀ (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      sourceState.read objectId = Option.some (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) →
+        ∃ object objectFields usizeFields scalarBytes,
+          sourceState.heap address = Option.some object ∧
+            object.header.references = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.singleThreaded">CertiLean.Runtime.RefCount.singleThreaded</a> 1 ∧
+              object.payload =
+                  <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields
+                    scalarBytes ∧
+                <a href="../../../../../api/CertiLean/Runtime/RefCount/KeptFields.html#d-CertiLean.Runtime.KeptFields">CertiLean.Runtime.KeptFields</a> sourceState objectFields ∧
+                  <a href="../../../../../api/CertiLean/Runtime/RefCount/KeptFields.html#d-CertiLean.Runtime.heapCount">CertiLean.Runtime.heapCount</a> objectFields ≤ heapFields) :
+  Nonempty
+    (<a href="../../../../../api/CertiLean/Simulation/Block/Derivation.html#d-CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation">CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation</a>
+      (<a href="../../../../../api/CertiLean/Simulation/Body.html#d-CertiLean.EmitC.Simulation.PinnedResultRelation">CertiLean.EmitC.Simulation.PinnedResultRelation</a>
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Leaf.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation">CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation</a> program
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+          primitives ids.projection executionContinuation.callContinuation targetLocals
+          rootAllocation)
+        sourceResult)
+      directContext <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> loweringState
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+      lowered.function executionContinuation targetLocals targetTemps targetMemory
+      sourceJoins sourceState
+      (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.true Bool.false Option.none next
+        CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)
+      sourceResult)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleasePairRecursive" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleasePairRecursive"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleasePairRecursive</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/Release.lean#L1719-L1791">Source ↗</a></h2><div class="lean-doc"><p>A nonpersistent single decrement <code>dec x 1 false false none</code>, emitted as <code>lean_dec_ref(x)</code>,
+extends a counted recursive simulation of its continuation <code>next</code> at <code>headroom</code> and <code>floor</code>
+lowered by one to a recursive simulation of <code>dec x 1 false false none; next</code> at <code>headroom</code> and
+the fact <code>CountsAbove floor ∧ PairCell x y fieldCount</code> with <code>1 &lt; fieldCount</code>: <code>x</code> reads a
+constructor of count 1 with object fields <code>[v, .tagged n]</code>, <code>y</code> reads <code>v</code>, and <code>v</code> is tagged
+or an object of count <code>fieldCount</code>.  <code>PairCell.keptFields</code> gives the release premise of
+<code>decReleaseSimulation_of_keptFields</code> with one heap field; the other hypotheses are those of
+<code>decReleaseSimulation_of_keptFields</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.decReleasePairRecursive
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceJoins : <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (decrementRefinement : <a href="../../../../../api/CertiLean/Runtime/DecrementRefinement.html#d-CertiLean.Runtime.DecrementRefinement">CertiLean.Runtime.DecrementRefinement</a> primitives)
+  (checkedProgramInput : program.input = certified.program)
+  (release :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Data.html#d-CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate">CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate</a>
+      <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader ids)
+  (includes :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime)
+  (objectLayout :
+    program.composites ids.projection.objectComposite =
+      Option.some ids.projection.objectLayout)
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (functionNames :
+    <a href="../../../../../api/CertiLean/Simulation/Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  {objectId : Lean.FVarId}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {headroom : Nat}
+  {floor : Lean.FVarId → Nat} {fieldId : Lean.FVarId} {fieldCount : Nat}
+  (fieldCount_gt : 1 &lt; fieldCount)
+  (nextRecursive :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedLocatedRecursive">CertiLean.CompCert.V318.Concrete.Runtime.CountedLocatedRecursive</a> program runtime
+      primitives ids.projection directContext lowered functionContinuation
+      executionContinuation targetLocals rootAllocation sourceJoins sourceResult headroom
+      (fun fvarId =&gt; floor fvarId - 1) next) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FactLocatedRecursive">CertiLean.CompCert.V318.Concrete.Runtime.FactLocatedRecursive</a> program runtime primitives
+    ids.projection directContext lowered functionContinuation executionContinuation
+    targetLocals rootAllocation sourceJoins sourceResult headroom
+    (fun source =&gt;
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountsAbove</a> floor source ∧
+        <a href="../../../../../api/CertiLean/Runtime/RefCount/KeptFields.html#d-CertiLean.Runtime.PairCell">CertiLean.Runtime.PairCell</a> objectId fieldId fieldCount source)
+    (Lean.Compiler.LCNF.Code.dec objectId 1 Bool.false Bool.false Option.none next
+      CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.exists_finalReleaseStep_of_keptFields._proof_1)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

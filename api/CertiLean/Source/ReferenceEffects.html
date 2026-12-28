@@ -1,0 +1,1618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Source.ReferenceEffects · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Source.ReferenceEffects · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/reference.css">
+<script defer src="../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../index.html">Overview</a><a href="../../../start.html">Get started</a><a href="../../../how.html">How it works</a><a href="../../../progress.html">Coverage</a><a href="../../../assembly.html">Assembly</a><a href="../../../compare.html">Comparison</a><a href="../../../roadmap.html">Roadmap</a><a href="../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLean.Source">CertiLean.Source</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Source.ReferenceEffects</code></h1>
+<div class="api-import"><code>import CertiLean.Source.ReferenceEffects</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Runs that take no release step</h3><p><code>Exec</code> reads the decrement and delete relations of a model only at a <code>dec</code> and a <code>del</code>. Code
+with neither, under join points with neither, has the same runs whatever these two relations are.</p><p>* <code>releaseFree c</code>: <code>c</code> has no <code>dec</code> and no <code>del</code>, in its continuations, the bodies of its join
+  points and its alternatives; <code>JoinsReleaseFree J</code>: every join point of <code>J</code> has a release-free
+  body.
+* <code>withReferenceEffects rt decrement delete</code>: <code>rt</code> with the decrement relation <code>decrement</code> and the
+  delete relation <code>delete</code>.
+* <code>exec_withReferenceEffects</code>: a run of release-free code under release-free join points at <code>rt</code>
+  is a run at <code>withReferenceEffects rt decrement delete</code> with the same result.
+* <code>exec_withReferenceEffects_iff</code>: the two models have the same runs of such code.</p></div><div class="lean-doc"><h3>Release-free code</h3></div><div class="lean-doc"><h3>Runs that take no release step</h3></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../api/CertiLean/Impure/Semantics.html"><code>CertiLean.Impure.Semantics</code></a></li><li><code>Init</code></li><li><code>Lean.Compiler.LCNF.Basic</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../api/CertiLean/Source/Model.html"><code>CertiLean.Source.Model</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.releaseFree">Source.releaseFree</a></li><li><a href="#d-CertiLean.Source.releaseFreeFunDecl">Source.releaseFreeFunDecl</a></li><li><a href="#d-CertiLean.Source.releaseFreeCases">Source.releaseFreeCases</a></li><li><a href="#d-CertiLean.Source.releaseFreeAlts">Source.releaseFreeAlts</a></li><li><a href="#d-CertiLean.Source.releaseFreeAltList">Source.releaseFreeAltList</a></li><li><a href="#d-CertiLean.Source.releaseFreeAlt">Source.releaseFreeAlt</a></li><li><a href="#d-CertiLean.Source.releaseFreeFunDecl_eq">Source.releaseFreeFunDecl_eq</a></li><li><a href="#d-CertiLean.Source.JoinsReleaseFree">Source.JoinsReleaseFree</a></li><li><a href="#d-CertiLean.Source.joinsReleaseFree_empty">Source.joinsReleaseFree_empty</a></li><li><a href="#d-CertiLean.Source.JoinsReleaseFree.insert">Source.JoinsReleaseFree.insert</a></li><li><a href="#d-CertiLean.Source.releaseFree_of_selectAlt%3F">Source.releaseFree_of_selectAlt?</a></li><li><a href="#d-CertiLean.Source.withReferenceEffects">Source.withReferenceEffects</a></li><li><a href="#d-CertiLean.ExecResult.withReferenceEffects">ExecResult.withReferenceEffects</a></li><li><a href="#d-CertiLean.Source.evalArg_withReferenceEffects">Source.evalArg_withReferenceEffects</a></li><li><a href="#d-CertiLean.Source.evalArgs_withReferenceEffects">Source.evalArgs_withReferenceEffects</a></li><li><a href="#d-CertiLean.Source.evalLet_withReferenceEffects">Source.evalLet_withReferenceEffects</a></li><li><a href="#d-CertiLean.Source.bindParams_withReferenceEffects">Source.bindParams_withReferenceEffects</a></li><li><a href="#d-CertiLean.Source.exec_withReferenceEffects">Source.exec_withReferenceEffects</a></li><li><a href="#d-CertiLean.Source.exec_withReferenceEffects_iff">Source.exec_withReferenceEffects_iff</a></li></ul></details></div>
+<article id="d-CertiLean.Source.releaseFree" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree"><code>CertiLean.Source.releaseFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L38-L54">Source ↗</a></h2><div class="lean-doc"><p><code>c</code> has no <code>dec</code> and no <code>del</code>, in its continuations, join points and alternatives.</p></div><pre class="type"><code>CertiLean.Source.releaseFree :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.Source.releaseFreeFunDecl" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeFunDecl"><code>CertiLean.Source.releaseFreeFunDecl</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L56-L59">Source ↗</a></h2><div class="lean-doc"><p>The body of a join point is release-free.</p></div><pre class="type"><code>CertiLean.Source.releaseFreeFunDecl :
+  Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.Source.releaseFreeCases" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeCases"><code>CertiLean.Source.releaseFreeCases</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L61-L64">Source ↗</a></h2><div class="lean-doc"><p>Every alternative of a <code>cases</code> is release-free.</p></div><pre class="type"><code>CertiLean.Source.releaseFreeCases :
+  Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.Source.releaseFreeAlts" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAlts"><code>CertiLean.Source.releaseFreeAlts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L66-L69">Source ↗</a></h2><div class="lean-doc"><p>Every alternative of an array is release-free.</p></div><pre class="type"><code>CertiLean.Source.releaseFreeAlts :
+  Array (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Bool</code></pre></article><article id="d-CertiLean.Source.releaseFreeAltList" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAltList"><code>CertiLean.Source.releaseFreeAltList</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L71-L75">Source ↗</a></h2><div class="lean-doc"><p><code>releaseFreeAlts</code> on a list.</p></div><pre class="type"><code>CertiLean.Source.releaseFreeAltList :
+  List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Bool</code></pre></article><article id="d-CertiLean.Source.releaseFreeAlt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAlt"><code>CertiLean.Source.releaseFreeAlt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L77-L82">Source ↗</a></h2><div class="lean-doc"><p>The code of an alternative is release-free.</p></div><pre class="type"><code>CertiLean.Source.releaseFreeAlt :
+  Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.Source.releaseFreeFunDecl_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeFunDecl_eq"><code>CertiLean.Source.releaseFreeFunDecl_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L85-L89">Source ↗</a></h2><div class="lean-doc"><p>A join point is release-free when its body is.</p></div><pre class="type"><code>CertiLean.Source.releaseFreeFunDecl_eq
+  (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) :
+  <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeFunDecl">CertiLean.Source.releaseFreeFunDecl</a> d = <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> d.value</code></pre></article><article id="d-CertiLean.Source.JoinsReleaseFree" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.JoinsReleaseFree"><code>CertiLean.Source.JoinsReleaseFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L91-L93">Source ↗</a></h2><div class="lean-doc"><p>Every join point of <code>J</code> has a release-free body.</p></div><pre class="type"><code>CertiLean.Source.JoinsReleaseFree (J : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) : Prop</code></pre></article><article id="d-CertiLean.Source.joinsReleaseFree_empty" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.joinsReleaseFree_empty"><code>CertiLean.Source.joinsReleaseFree_empty</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L95-L96">Source ↗</a></h2><div class="lean-doc"><p>The empty join environment is release-free.</p></div><pre class="type"><code>CertiLean.Source.joinsReleaseFree_empty :
+  <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.JoinsReleaseFree">CertiLean.Source.JoinsReleaseFree</a> <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a></code></pre></article><article id="d-CertiLean.Source.JoinsReleaseFree.insert" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.JoinsReleaseFree.insert"><code>CertiLean.Source.JoinsReleaseFree.insert</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L98-L106">Source ↗</a></h2><div class="lean-doc"><p>Adding a join point with a release-free body keeps a join environment release-free.</p></div><pre class="type"><code>CertiLean.Source.JoinsReleaseFree.insert {J : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  (hJ : <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.JoinsReleaseFree">CertiLean.Source.JoinsReleaseFree</a> J)
+  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  (hdecl : <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> decl.value = Bool.true) :
+  <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.JoinsReleaseFree">CertiLean.Source.JoinsReleaseFree</a> (J.insert decl)</code></pre></article><article id="d-CertiLean.Source.releaseFree_of_selectAlt?" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree_of_selectAlt%3F"><code>CertiLean.Source.releaseFree_of_selectAlt?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L108-L126">Source ↗</a></h2><div class="lean-doc"><p>The body selected from a release-free <code>cases</code> is release-free.</p></div><pre class="type"><code>CertiLean.Source.releaseFree_of_selectAlt?
+  {cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure}
+  (hcs : <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeCases">CertiLean.Source.releaseFreeCases</a> cs = Bool.true) {tag : Nat}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (hselect : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.selectAlt%3F">CertiLean.selectAlt?</a> tag cs.alts.toList = Option.some body) :
+  <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> body = Bool.true</code></pre></article><article id="d-CertiLean.Source.withReferenceEffects" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.withReferenceEffects"><code>CertiLean.Source.withReferenceEffects</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L130-L134">Source ↗</a></h2><div class="lean-doc"><p><code>rt</code> with the decrement relation <code>decrement</code> and the delete relation <code>delete</code>.</p></div><pre class="type"><code>CertiLean.Source.withReferenceEffects (rt : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>)
+  (decrement : rt.Value → Nat → Bool → Bool → Option Nat → rt.State → rt.State → Prop)
+  (delete : rt.Value → rt.State → rt.State → Prop) : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a></code></pre></article><article id="d-CertiLean.ExecResult.withReferenceEffects" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.ExecResult.withReferenceEffects"><code>CertiLean.ExecResult.withReferenceEffects</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L140-L145">Source ↗</a></h2><div class="lean-doc"><p>An <code>ExecResult</code> of <code>rt</code>, read in <code>withReferenceEffects rt decrement delete</code> (the two models
+share values and states).</p></div><pre class="type"><code>CertiLean.ExecResult.withReferenceEffects {rt : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {decrement : rt.Value → Nat → Bool → Bool → Option Nat → rt.State → rt.State → Prop}
+  {delete : rt.Value → rt.State → rt.State → Prop} :
+  <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> rt →
+    <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.withReferenceEffects">CertiLean.Source.withReferenceEffects</a> rt decrement delete)</code></pre></article><article id="d-CertiLean.Source.evalArg_withReferenceEffects" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.evalArg_withReferenceEffects"><code>CertiLean.Source.evalArg_withReferenceEffects</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L147-L151">Source ↗</a></h2><div class="lean-doc"><p>Argument evaluation does not depend on the decrement and delete relations.</p></div><pre class="type"><code>CertiLean.Source.evalArg_withReferenceEffects {rt : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {decrement : rt.Value → Nat → Bool → Bool → Option Nat → rt.State → rt.State → Prop}
+  {delete : rt.Value → rt.State → rt.State → Prop} {s : rt.State}
+  {a : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure} {v : rt.Value} :
+  <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArg">CertiLean.EvalArg</a> rt s a v →
+    <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArg">CertiLean.EvalArg</a> (<a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.withReferenceEffects">CertiLean.Source.withReferenceEffects</a> rt decrement delete) s a v</code></pre></article><article id="d-CertiLean.Source.evalArgs_withReferenceEffects" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.evalArgs_withReferenceEffects"><code>CertiLean.Source.evalArgs_withReferenceEffects</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L153-L158">Source ↗</a></h2><div class="lean-doc"><p>Argument-list evaluation does not depend on the decrement and delete relations.</p></div><pre class="type"><code>CertiLean.Source.evalArgs_withReferenceEffects {rt : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {decrement : rt.Value → Nat → Bool → Bool → Option Nat → rt.State → rt.State → Prop}
+  {delete : rt.Value → rt.State → rt.State → Prop} {s : rt.State}
+  {«as» : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {vs : List rt.Value} :
+  <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> rt s «as» vs →
+    <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.withReferenceEffects">CertiLean.Source.withReferenceEffects</a> rt decrement delete) s «as»
+      vs</code></pre></article><article id="d-CertiLean.Source.evalLet_withReferenceEffects" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.evalLet_withReferenceEffects"><code>CertiLean.Source.evalLet_withReferenceEffects</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L160-L164">Source ↗</a></h2><div class="lean-doc"><p>Let-value evaluation does not depend on the decrement and delete relations.</p></div><pre class="type"><code>CertiLean.Source.evalLet_withReferenceEffects {rt : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {decrement : rt.Value → Nat → Bool → Bool → Option Nat → rt.State → rt.State → Prop}
+  {delete : rt.Value → rt.State → rt.State → Prop} {s s&#x27; : rt.State} {ty : Lean.Expr}
+  {lv : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure} {v : rt.Value}
+  (h : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> rt s ty lv s&#x27; v) :
+  <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.withReferenceEffects">CertiLean.Source.withReferenceEffects</a> rt decrement delete) s ty lv s&#x27;
+    v</code></pre></article><article id="d-CertiLean.Source.bindParams_withReferenceEffects" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.bindParams_withReferenceEffects"><code>CertiLean.Source.bindParams_withReferenceEffects</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L166-L173">Source ↗</a></h2><div class="lean-doc"><p>Parameter binding does not depend on the decrement and delete relations.</p></div><pre class="type"><code>CertiLean.Source.bindParams_withReferenceEffects {rt : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {decrement : rt.Value → Nat → Bool → Bool → Option Nat → rt.State → rt.State → Prop}
+  {delete : rt.Value → rt.State → rt.State → Prop}
+  (ps : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (vs : List rt.Value) (s : rt.State) :
+  <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.withReferenceEffects">CertiLean.Source.withReferenceEffects</a> rt decrement delete) ps vs
+      s =
+    <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> rt ps vs s</code></pre></article><article id="d-CertiLean.Source.exec_withReferenceEffects" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.exec_withReferenceEffects"><code>CertiLean.Source.exec_withReferenceEffects</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L175-L204">Source ↗</a></h2><div class="lean-doc"><p>**A run of release-free code takes no release step.** A run at <code>rt</code> of code without <code>dec</code>
+and <code>del</code>, under join points without them, is a run at <code>withReferenceEffects rt decrement delete</code>,
+for every <code>decrement</code> and <code>delete</code>, with the same result.</p></div><pre class="type"><code>CertiLean.Source.exec_withReferenceEffects {rt : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {decrement : rt.Value → Nat → Bool → Bool → Option Nat → rt.State → rt.State → Prop}
+  {delete : rt.Value → rt.State → rt.State → Prop} {J : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {s : rt.State}
+  {c : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {r : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> rt} (h : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> rt J s c r)
+  (hc : <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> c = Bool.true)
+  (hJ : <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.JoinsReleaseFree">CertiLean.Source.JoinsReleaseFree</a> J) :
+  <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.withReferenceEffects">CertiLean.Source.withReferenceEffects</a> rt decrement delete) J s c
+    r.withReferenceEffects</code></pre></article><article id="d-CertiLean.Source.exec_withReferenceEffects_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.exec_withReferenceEffects_iff"><code>CertiLean.Source.exec_withReferenceEffects_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean#L206-L217">Source ↗</a></h2><div class="lean-doc"><p>**Release-free code has the same runs at every reference effect.** Code without <code>dec</code> and
+<code>del</code>, under join points without them, has the same runs at <code>rt</code> and at
+<code>withReferenceEffects rt decrement delete</code>, with the same results.</p></div><pre class="type"><code>CertiLean.Source.exec_withReferenceEffects_iff {rt : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {decrement : rt.Value → Nat → Bool → Bool → Option Nat → rt.State → rt.State → Prop}
+  {delete : rt.Value → rt.State → rt.State → Prop} {J : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {s : rt.State}
+  {c : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (hc : <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> c = Bool.true)
+  (hJ : <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.JoinsReleaseFree">CertiLean.Source.JoinsReleaseFree</a> J) {r : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> rt} :
+  <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.withReferenceEffects">CertiLean.Source.withReferenceEffects</a> rt decrement delete) J s c
+      r.withReferenceEffects ↔
+    <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> rt J s c r</code></pre></article><details class="api-generated"><summary>Generated declarations <code>28</code></summary><article id="d-CertiLean.Source.releaseFree.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.eq_def"><code>CertiLean.Source.releaseFree.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.eq_def
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> x✝ =
+    match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; Bool.true
+    | Lean.Compiler.LCNF.Code.jp d k =&gt;
+      <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeFunDecl">CertiLean.Source.releaseFreeFunDecl</a> d &amp;&amp; <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; Bool.true
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeCases">CertiLean.Source.releaseFreeCases</a> cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; Bool.true
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; Bool.true
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> k
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> k
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> k
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> k
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> k
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt; Bool.false
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; Bool.false</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_1"><code>CertiLean.Source.releaseFree.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (decl✝ : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.let decl✝ k) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_1 decl✝ k</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_10" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_10"><code>CertiLean.Source.releaseFree.match_1.congr_eq_10</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_10.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (fvarId✝ : Lean.FVarId) (i✝ offset✝ : Nat) (y✝ : Lean.FVarId) (ty✝ : Lean.Expr)
+  (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.sset fvarId✝ i✝ offset✝ y✝ ty✝ k h✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_10 fvarId✝ i✝ offset✝ y✝ ty✝ k h✝</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_11" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_11"><code>CertiLean.Source.releaseFree.match_1.congr_eq_11</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_11.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (fvarId✝ : Lean.FVarId) (cidx✝ : Nat)
+  (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.setTag fvarId✝ cidx✝ k h✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_11 fvarId✝ cidx✝ k h✝</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_12" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_12"><code>CertiLean.Source.releaseFree.match_1.congr_eq_12</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_12.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (fvarId✝ : Lean.FVarId) (n✝ : Nat) (check✝ persistent✝ : Bool)
+  (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.inc fvarId✝ n✝ check✝ persistent✝ k h✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_12 fvarId✝ n✝ check✝ persistent✝ k h✝</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_13" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_13"><code>CertiLean.Source.releaseFree.match_1.congr_eq_13</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_13.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (fvarId✝ : Lean.FVarId) (n✝ : Nat) (check✝ persistent✝ : Bool) (objs?✝ : Option Nat)
+  (k✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.dec fvarId✝ n✝ check✝ persistent✝ objs?✝ k✝ h✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_13 fvarId✝ n✝ check✝ persistent✝ objs?✝ k✝ h✝</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_14" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_14"><code>CertiLean.Source.releaseFree.match_1.congr_eq_14</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_14.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (fvarId✝ : Lean.FVarId) (k✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.del fvarId✝ k✝ h✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_14 fvarId✝ k✝ h✝</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_2"><code>CertiLean.Source.releaseFree.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (decl✝ : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure)
+  (k✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.fun decl✝ k✝ h✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_2 decl✝ k✝ h✝</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_3"><code>CertiLean.Source.releaseFree.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_3.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure)
+  (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.jp d k) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_3 d k</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_4"><code>CertiLean.Source.releaseFree.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_4.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (fvarId✝ : Lean.FVarId)
+  (args✝ : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.jmp fvarId✝ args✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_4 fvarId✝ args✝</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_5"><code>CertiLean.Source.releaseFree.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_5.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.cases cs) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_5 cs</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_6" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_6"><code>CertiLean.Source.releaseFree.match_1.congr_eq_6</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_6.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (fvarId✝ : Lean.FVarId) (heq_1 : x✝ = Lean.Compiler.LCNF.Code.return fvarId✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_6 fvarId✝</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_7" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_7"><code>CertiLean.Source.releaseFree.match_1.congr_eq_7</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_7.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (type✝ : Lean.Expr) (heq_1 : x✝ = Lean.Compiler.LCNF.Code.unreach type✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_7 type✝</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_8" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_8"><code>CertiLean.Source.releaseFree.match_1.congr_eq_8</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_8.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (fvarId✝ : Lean.FVarId) (i✝ : Nat)
+  (y✝ : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+  (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.oset fvarId✝ i✝ y✝ k h✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_8 fvarId✝ i✝ y✝ k h✝</code></pre></article><article id="d-CertiLean.Source.releaseFree.match_1.congr_eq_9" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFree.match_1.congr_eq_9"><code>CertiLean.Source.releaseFree.match_1.congr_eq_9</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFree.match_1.congr_eq_9.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl k))
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+          motive (Lean.Compiler.LCNF.Code.fun decl k h))
+  (h_3 :
+    (d : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.jp d k))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId args))
+  (h_5 :
+    (cs : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Code.cases cs))
+  (h_6 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_7 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_8 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.oset fvarId i y k h))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (i : Nat) →
+        (y : Lean.FVarId) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.uset fvarId i y k h))
+  (h_10 :
+    (fvarId : Lean.FVarId) →
+      (i offset : Nat) →
+        (y : Lean.FVarId) →
+          (ty : Lean.Expr) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h))
+  (h_11 :
+    (fvarId : Lean.FVarId) →
+      (cidx : Nat) →
+        (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.setTag fvarId cidx k h))
+  (h_12 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h))
+  (h_13 :
+    (fvarId : Lean.FVarId) →
+      (n : Nat) →
+        (check persistent : Bool) →
+          (objs? : Option Nat) →
+            (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+                motive (Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h))
+  (h_14 :
+    (fvarId : Lean.FVarId) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Code.del fvarId k h))
+  (fvarId✝ : Lean.FVarId) (i✝ : Nat) (y✝ : Lean.FVarId)
+  (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.uset fvarId✝ i✝ y✝ k h✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl k =&gt; h_1 decl k
+    | Lean.Compiler.LCNF.Code.fun decl k h =&gt; h_2 decl k h
+    | Lean.Compiler.LCNF.Code.jp d k =&gt; h_3 d k
+    | Lean.Compiler.LCNF.Code.jmp fvarId args =&gt; h_4 fvarId args
+    | Lean.Compiler.LCNF.Code.cases cs =&gt; h_5 cs
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_6 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_7 type
+    | Lean.Compiler.LCNF.Code.oset fvarId i y k h =&gt; h_8 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.uset fvarId i y k h =&gt; h_9 fvarId i y k h
+    | Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k h =&gt;
+      h_10 fvarId i offset y ty k h
+    | Lean.Compiler.LCNF.Code.setTag fvarId cidx k h =&gt; h_11 fvarId cidx k h
+    | Lean.Compiler.LCNF.Code.inc fvarId n check persistent k h =&gt;
+      h_12 fvarId n check persistent k h
+    | Lean.Compiler.LCNF.Code.dec fvarId n check persistent objs? k h =&gt;
+      h_13 fvarId n check persistent objs? k h
+    | Lean.Compiler.LCNF.Code.del fvarId k h =&gt; h_14 fvarId k h) ≍
+    h_9 fvarId✝ i✝ y✝ k h✝</code></pre></article><article id="d-CertiLean.Source.releaseFreeAlt.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAlt.eq_def"><code>CertiLean.Source.releaseFreeAlt.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeAlt.eq_def
+  (x✝ : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) :
+  <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeAlt">CertiLean.Source.releaseFreeAlt</a> x✝ =
+    match x✝ with
+    | Lean.Compiler.LCNF.Alt.alt ctorName params code h =&gt; Bool.true
+    | Lean.Compiler.LCNF.Alt.ctorAlt info k h =&gt; <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> k
+    | Lean.Compiler.LCNF.Alt.default k =&gt; <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> k</code></pre></article><article id="d-CertiLean.Source.releaseFreeAlt.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAlt.match_1.congr_eq_1"><code>CertiLean.Source.releaseFreeAlt.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeAlt.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (ctorName : Lean.Name) →
+      (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+        (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+            motive (Lean.Compiler.LCNF.Alt.alt ctorName params code h))
+  (h_2 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Alt.ctorAlt info k h))
+  (h_3 :
+    (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Alt.default k))
+  (ctorName✝ : Lean.Name)
+  (params✝ : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (code✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Alt.alt ctorName✝ params✝ code✝ h✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Alt.alt ctorName params code h =&gt; h_1 ctorName params code h
+    | Lean.Compiler.LCNF.Alt.ctorAlt info k h =&gt; h_2 info k h
+    | Lean.Compiler.LCNF.Alt.default k =&gt; h_3 k) ≍
+    h_1 ctorName✝ params✝ code✝ h✝</code></pre></article><article id="d-CertiLean.Source.releaseFreeAlt.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAlt.match_1.congr_eq_2"><code>CertiLean.Source.releaseFreeAlt.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeAlt.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (ctorName : Lean.Name) →
+      (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+        (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+            motive (Lean.Compiler.LCNF.Alt.alt ctorName params code h))
+  (h_2 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Alt.ctorAlt info k h))
+  (h_3 :
+    (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Alt.default k))
+  (info✝ : Lean.Compiler.LCNF.CtorInfo)
+  (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Alt.ctorAlt info✝ k h✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Alt.alt ctorName params code h =&gt; h_1 ctorName params code h
+    | Lean.Compiler.LCNF.Alt.ctorAlt info k h =&gt; h_2 info k h
+    | Lean.Compiler.LCNF.Alt.default k =&gt; h_3 k) ≍
+    h_2 info✝ k h✝</code></pre></article><article id="d-CertiLean.Source.releaseFreeAlt.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAlt.match_1.congr_eq_3"><code>CertiLean.Source.releaseFreeAlt.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeAlt.match_1.congr_eq_3.{u_1}
+  (motive : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (ctorName : Lean.Name) →
+      (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+        (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+            motive (Lean.Compiler.LCNF.Alt.alt ctorName params code h))
+  (h_2 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          motive (Lean.Compiler.LCNF.Alt.ctorAlt info k h))
+  (h_3 :
+    (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.Alt.default k))
+  (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Alt.default k) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Alt.alt ctorName params code h =&gt; h_1 ctorName params code h
+    | Lean.Compiler.LCNF.Alt.ctorAlt info k h =&gt; h_2 info k h
+    | Lean.Compiler.LCNF.Alt.default k =&gt; h_3 k) ≍
+    h_3 k</code></pre></article><article id="d-CertiLean.Source.releaseFreeAltList.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAltList.eq_def"><code>CertiLean.Source.releaseFreeAltList.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeAltList.eq_def
+  (x✝ : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeAltList">CertiLean.Source.releaseFreeAltList</a> x✝ =
+    match x✝ with
+    | [] =&gt; Bool.true
+    | a :: alts =&gt;
+      <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeAlt">CertiLean.Source.releaseFreeAlt</a> a &amp;&amp; <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeAltList">CertiLean.Source.releaseFreeAltList</a> alts</code></pre></article><article id="d-CertiLean.Source.releaseFreeAltList.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAltList.match_1.congr_eq_1"><code>CertiLean.Source.releaseFreeAltList.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeAltList.match_1.congr_eq_1.{u_1}
+  (motive : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (h_1 : Unit → motive [])
+  (h_2 :
+    (a : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) →
+      (alts : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+        motive (a :: alts))
+  (heq_1 : x✝ = []) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | a :: alts =&gt; h_2 a alts) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.Source.releaseFreeAltList.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAltList.match_1.congr_eq_2"><code>CertiLean.Source.releaseFreeAltList.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeAltList.match_1.congr_eq_2.{u_1}
+  (motive : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (h_1 : Unit → motive [])
+  (h_2 :
+    (a : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) →
+      (alts : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+        motive (a :: alts))
+  (a : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)
+  (alts : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = a :: alts) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | a :: alts =&gt; h_2 a alts) ≍
+    h_2 a alts</code></pre></article><article id="d-CertiLean.Source.releaseFreeAlts.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAlts.eq_def"><code>CertiLean.Source.releaseFreeAlts.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeAlts.eq_def
+  (x✝ : Array (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeAlts">CertiLean.Source.releaseFreeAlts</a> x✝ =
+    match x✝ with
+    | { toList := alts } =&gt; <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeAltList">CertiLean.Source.releaseFreeAltList</a> alts</code></pre></article><article id="d-CertiLean.Source.releaseFreeAlts.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeAlts.match_1.congr_eq_1"><code>CertiLean.Source.releaseFreeAlts.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeAlts.match_1.congr_eq_1.{u_1}
+  (motive : Array (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : Array (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (h_1 :
+    (alts : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+      motive { toList := alts })
+  (alts : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = { toList := alts }) :
+  (match x✝ with
+    | { toList := alts } =&gt; h_1 alts) ≍
+    h_1 alts</code></pre></article><article id="d-CertiLean.Source.releaseFreeCases.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeCases.eq_def"><code>CertiLean.Source.releaseFreeCases.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeCases.eq_def
+  (x✝ : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) :
+  <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeCases">CertiLean.Source.releaseFreeCases</a> x✝ =
+    match x✝ with
+    | Lean.Compiler.LCNF.Cases.mk typeName resultType discr alts =&gt;
+      <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeAlts">CertiLean.Source.releaseFreeAlts</a> alts</code></pre></article><article id="d-CertiLean.Source.releaseFreeCases.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeCases.match_1.congr_eq_1"><code>CertiLean.Source.releaseFreeCases.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeCases.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (typeName : Lean.Name) →
+      (resultType : Lean.Expr) →
+        (discr : Lean.FVarId) →
+          (alts : Array (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive (Lean.Compiler.LCNF.Cases.mk typeName resultType discr alts))
+  (typeName✝ : Lean.Name) (resultType✝ : Lean.Expr) (discr✝ : Lean.FVarId)
+  (alts : Array (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Cases.mk typeName✝ resultType✝ discr✝ alts) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Cases.mk typeName resultType discr alts =&gt;
+      h_1 typeName resultType discr alts) ≍
+    h_1 typeName✝ resultType✝ discr✝ alts</code></pre></article><article id="d-CertiLean.Source.releaseFreeFunDecl.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeFunDecl.eq_def"><code>CertiLean.Source.releaseFreeFunDecl.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeFunDecl.eq_def
+  (x✝ : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) :
+  <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFreeFunDecl">CertiLean.Source.releaseFreeFunDecl</a> x✝ =
+    match x✝ with
+    | Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type b =&gt;
+      <a href="../../../api/CertiLean/Source/ReferenceEffects.html#d-CertiLean.Source.releaseFree">CertiLean.Source.releaseFree</a> b</code></pre></article><article id="d-CertiLean.Source.releaseFreeFunDecl.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.releaseFreeFunDecl.match_1.congr_eq_1"><code>CertiLean.Source.releaseFreeFunDecl.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/ReferenceEffects.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.releaseFreeFunDecl.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (fvarId : Lean.FVarId) →
+      (binderName : Lean.Name) →
+        (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+          (type : Lean.Expr) →
+            (b : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type b))
+  (fvarId✝ : Lean.FVarId) (binderName✝ : Lean.Name)
+  (params✝ : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (type✝ : Lean.Expr) (b : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.FunDecl.mk fvarId✝ binderName✝ params✝ type✝ b) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type b =&gt;
+      h_1 fvarId binderName params type b) ≍
+    h_1 fvarId✝ binderName✝ params✝ type✝ b</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

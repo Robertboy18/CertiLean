@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Jump.Returning · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Jump.Returning · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Jump/Returning.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Jump.Returning</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Jump.Returning</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The call of a generated function whose body declares join points</h3><p><code>JoinedCallee.returning_keptAt</code> is the call of a callee whose body may declare join points,
+returning to <code>stop</code> from one caller world, from a located recursive simulation of its body
+anchored at the parameters and body of the callee, at the roots that extend that world and the
+caller&#x27;s memory, whose result relation keeps a part <code>kept</code> of the caller&#x27;s blocks, under entry
+premises that hold at the callee&#x27;s entry (none by default). It is the instance at <code>ResultRelation</code>
+of <code>JoinedCallee.returning_keptWith</code>, the same call at every result relation whose related Clight
+states return to <code>stop</code> with a final fact <code>final</code> of the final world and memory.
+<code>JoinedCallee.returning_of_framedOnAt</code> is its form at <code>kept := reserved</code>, from a framed simulation
+(<code>FramedLocatedRecursiveOn</code>), and <code>JoinedCallee.returning_of_framedOn</code> is that form at every
+caller world, from a simulation at every root. It enters the callee with lexical entries anchored
+there (<code>JoinedCallee.locatedRootAt</code>), takes the body certificate of the located root under the
+lowered join points (<code>LocatedRoot.body_of_locatedJoins</code>) and its internal execution
+(<code>BodyCertificate.internalExecution</code>), and leaves the callee&#x27;s frame
+(<code>AllocationStateRelation.leave</code>).</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html"><code>CertiLean.Simulation.Concrete.Call.Callee</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Framed.html"><code>CertiLean.Simulation.Concrete.Jump.Framed</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>6</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/JoinedCall.html"><code>CertiLean.Contract.JoinedCall</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/JoinedRun.html"><code>CertiLean.Simulation.Concrete.Heap.JoinedRun</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/JoinedRunAt.html"><code>CertiLean.Simulation.Concrete.Heap.JoinedRunAt</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Premised.html"><code>CertiLean.Simulation.Concrete.Jump.Premised</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Spine.html"><code>CertiLean.Simulation.Concrete.Jump.Spine</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Contract/Route.html"><code>CertiLean.Simulation.Contract.Route</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptWith">CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptWith</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptAt">CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOnAt">CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOnAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOn">CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOn</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptWith"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Jump/Returning.lean#L45-L183">Source ↗</a></h2><div class="lean-doc"><p>**The call of a callee whose body declares join points, with continuation <code>stop</code>, from one caller
+world, at every result relation.**</p><p><code>JoinedCallee.returning_keptAt</code> with the result relation <code>resultRelation</code> in place of
+<code>ResultRelation</code> (the simulation <code>recursive</code> at the entry locals that the entry of
+<code>callee.lowered.function</code> allocates): when every Clight state that
+<code>resultRelation entryLocals rootAllocation</code> relates to <code>.returned result bodyState</code> is a return to
+<code>stop</code> in a final world extending <code>rootAllocation</code> in which <code>AllocationStateRelation</code> relates
+<code>bodyState</code> to the final memory at the blocks of <code>entryLocals</code>, <code>final</code> holds of the final world and
+memory, and the returned value is related to <code>result</code> (<code>returned</code>), the call returns as in
+<code>returning_keptAt</code> and <code>final</code> holds of its final world and memory. The body simulation is needed
+only at the Clight tails that are empty when the body emits no join point (the tail of the lowered
+join points of the body is then empty, <code>EmittedCodeLowering.clightJoins_eq_nil</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptWith
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (callee : <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime)
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {invariant : Option (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop)}
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state entryState bodyState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {reserved kept : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {argumentValues : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {premises :
+    List
+      (<a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop)}
+  {resultRelation :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+      <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+          <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {final :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (recursive :
+    ∀
+      (entryLocals :
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1LocalAllocation">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1LocalAllocation</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+          callee.lowered.function entryLocals →
+        ∀ (rootAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>),
+          allocation.Extends rootAllocation →
+            ∀ (clightTail : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>),
+              (<a href="../../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.emitJoinPoints">CertiLean.EmitC.Direct.emitJoinPoints</a> callee.directContext callee.code =
+                    Except.ok [] →
+                  clightTail = []) →
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a>
+                  (Option.some
+                    { reserved := reserved, rootMemory := memory,
+                      returnType := callee.declaration.type })
+                  invariant program runtime primitives projectionIds callee.directContext
+                  callee.lowered <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a>
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> entryLocals
+                  rootAllocation <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a>
+                  (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState)
+                  (<a href="../../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.resultRelation">CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.resultRelation</a>
+                    (Option.some
+                      { reserved := kept, rootMemory := memory,
+                        returnType := callee.declaration.type })
+                    (resultRelation entryLocals rootAllocation))
+                  callee.code clightTail
+                  (Option.some
+                    {
+                      parameters :=
+                        List.filter (fun parameter =&gt; !parameter.type.isVoid)
+                          callee.declaration.params.toList,
+                      body := callee.code })
+                  premises)
+  (returned :
+    ∀
+      (entryLocals :
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+      (rootAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (target :
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+      resultRelation entryLocals rootAllocation
+          (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState) target →
+        ∃ resultValue finalMemory finalAllocation,
+          target =
+              <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> resultValue
+                <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> finalMemory ∧
+            rootAllocation.Extends finalAllocation ∧
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a>
+                  projectionIds
+                  (<a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock">CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock</a> entryLocals)
+                  finalAllocation bodyState finalMemory ∧
+                final finalAllocation finalMemory ∧
+                  finalAllocation.ValueRelation result resultValue)
+  (bound :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)
+        callee.declaration.params.toList arguments (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState)
+  (typed :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> callee.directContext
+      entryState)
+  (entryFact :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InvariantHolds">CertiLean.CompCert.V318.Concrete.Runtime.InvariantHolds</a> invariant entryState)
+  (execution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState
+      callee.code (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState))
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation state memory)
+  (reservedValid :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block)
+  (related :
+    allocation.ArgumentsRelation
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a>
+        callee.declaration.params.toList arguments)
+      argumentValues)
+  (casted :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted">CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted</a> program runtime memory
+      (List.map Prod.snd callee.lowered.function.parameters) argumentValues)
+  (entryReady :
+    ∀ (entryAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (entryMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      allocation.Extends entryAllocation →
+        memory.PreservesExistingBlocks entryMemory →
+          ∀
+            (premise :
+              <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+                <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop),
+            premise ∈ premises → premise entryAllocation entryState entryMemory := by
+    intro _ _ _ _ _ member; cases member) :
+  ∃ resultValue finalMemory finalAllocation traces,
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> callee.lowered.function)
+          argumentValues <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory)
+        traces
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> resultValue
+          <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> finalMemory) ∧
+      allocation.Extends finalAllocation ∧
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a> kept memory
+            finalMemory ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+              reserved finalAllocation (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState)
+              finalMemory ∧
+            final finalAllocation finalMemory ∧
+              finalAllocation.ValueRelation result resultValue ∧
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> result
+                  callee.declaration.type</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Jump/Returning.lean#L185-L280">Source ↗</a></h2><div class="lean-doc"><p>**The call of a callee whose body declares join points, with continuation <code>stop</code>, from one caller
+world, from a simulation of its body whose result keeps a part <code>kept</code> of the caller&#x27;s blocks.**</p><p>Let <code>callee</code> be a callee whose body <code>callee.code</code> has, for every entry locals allocated by the entry
+of <code>callee.lowered.function</code> (<code>FunctionEntry1LocalAllocation</code>), root world that extends the caller
+world <code>allocation</code> and Clight tail, a located recursive simulation (<code>LocatedRecursiveWith</code>) under
+<code>stop</code> at the root frame <code>⟨reserved, memory, _⟩</code> of the caller&#x27;s blocks and memory, on the source
+states that satisfy <code>invariant</code> (<code>InvariantHolds</code>), with lexical entries anchored at the parameters
+and body of the callee and the entry premises <code>premises</code> (none by default), of the source run to
+<code>.returned result bodyState</code>, with the result relation at the root frame <code>⟨kept, memory, _⟩</code> of a
+set <code>kept</code> of blocks. Under the premises of <code>JoinedCallee.returning_of_framedOnAt</code>, when every
+member of <code>premises</code> holds at the entry state for every world extending <code>allocation</code> and every
+memory preserving the blocks of <code>memory</code> (<code>entryReady</code>, nothing to show at the empty list), the call
+of <code>callee.lowered.function</code> with continuation <code>stop</code> steps to a return to <code>stop</code> in a memory that
+keeps the <code>kept</code> blocks of <code>memory</code>, in a world extending <code>allocation</code> in which
+<code>AllocationStateRelation</code> relates <code>Source.Model.leave state bodyState</code> to the final memory at
+<code>reserved</code>, with the returned value related to <code>result</code>, and <code>result</code> has the generated type
+<code>callee.declaration.type</code>. At <code>kept := reserved</code> it is <code>JoinedCallee.returning_of_framedOnAt</code>; a
+body whose once reads write the slot and the cell of a cold cell keeps the caller&#x27;s blocks outside
+them. It is <code>JoinedCallee.returning_keptWith</code> at <code>ResultRelation</code> with the final fact <code>True</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_keptAt
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (callee : <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime)
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {invariant : Option (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop)}
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state entryState bodyState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {reserved kept : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {argumentValues : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {premises :
+    List
+      (<a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop)}
+  (recursive :
+    ∀
+      (entryLocals :
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1LocalAllocation">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1LocalAllocation</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+          callee.lowered.function entryLocals →
+        ∀ (rootAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>),
+          allocation.Extends rootAllocation →
+            ∀ (clightTail : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>),
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a>
+                (Option.some
+                  { reserved := reserved, rootMemory := memory,
+                    returnType := callee.declaration.type })
+                invariant program runtime primitives projectionIds callee.directContext
+                callee.lowered <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a>
+                <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> entryLocals
+                rootAllocation <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a>
+                (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState)
+                (<a href="../../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.resultRelation">CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.resultRelation</a>
+                  (Option.some
+                    { reserved := kept, rootMemory := memory,
+                      returnType := callee.declaration.type })
+                  (<a href="../../../../../api/CertiLean/Simulation/Concrete/Leaf.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation">CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation</a> program runtime
+                    primitives projectionIds
+                    CertiLean.CompCert.V318.ClightSemantics.Continuation.stop.callContinuation
+                    entryLocals rootAllocation))
+                callee.code clightTail
+                (Option.some
+                  {
+                    parameters :=
+                      List.filter (fun parameter =&gt; !parameter.type.isVoid)
+                        callee.declaration.params.toList,
+                    body := callee.code })
+                premises)
+  (bound :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)
+        callee.declaration.params.toList arguments (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState)
+  (typed :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> callee.directContext
+      entryState)
+  (entryFact :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InvariantHolds">CertiLean.CompCert.V318.Concrete.Runtime.InvariantHolds</a> invariant entryState)
+  (execution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState
+      callee.code (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState))
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation state memory)
+  (reservedValid :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block)
+  (related :
+    allocation.ArgumentsRelation
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a>
+        callee.declaration.params.toList arguments)
+      argumentValues)
+  (casted :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted">CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted</a> program runtime memory
+      (List.map Prod.snd callee.lowered.function.parameters) argumentValues)
+  (entryReady :
+    ∀ (entryAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (entryMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      allocation.Extends entryAllocation →
+        memory.PreservesExistingBlocks entryMemory →
+          ∀
+            (premise :
+              <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+                <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop),
+            premise ∈ premises → premise entryAllocation entryState entryMemory := by
+    intro _ _ _ _ _ member; cases member) :
+  ∃ resultValue finalMemory finalAllocation traces,
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> callee.lowered.function)
+          argumentValues <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory)
+        traces
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> resultValue
+          <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> finalMemory) ∧
+      allocation.Extends finalAllocation ∧
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a> kept memory
+            finalMemory ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+              reserved finalAllocation (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState)
+              finalMemory ∧
+            finalAllocation.ValueRelation result resultValue ∧
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> result
+                callee.declaration.type</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOnAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOnAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOnAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Jump/Returning.lean#L282-L351">Source ↗</a></h2><div class="lean-doc"><p>**The call of a callee whose body declares join points, with continuation <code>stop</code>, from one caller
+world, from a framed simulation of its body at the roots that extend that world.**</p><p>Let <code>callee</code> be a callee whose body <code>callee.code</code> has, for every entry locals allocated by the entry
+of <code>callee.lowered.function</code> (<code>FunctionEntry1LocalAllocation</code>), root world that extends the caller
+world <code>allocation</code> and Clight tail, at the <code>reserved</code> blocks and the caller&#x27;s memory <code>memory</code>, a
+framed simulation under <code>stop</code> on the source states that satisfy <code>invariant</code>, with lexical entries
+anchored at the parameters and body of the callee, of the source run to
+<code>.returned result bodyState</code>. When <code>bindParams</code> binds the parameters of <code>callee.declaration</code> to
+<code>arguments</code> in the frame <code>Source.Model.enter state</code>, giving a source state typed by the body&#x27;s
+context that satisfies <code>invariant</code>, and the body runs from it to <code>result</code> in <code>bodyState</code>, then with
+<code>AllocationStateRelation</code> between <code>state</code> and <code>memory</code> in <code>allocation</code>, every <code>reserved</code> block valid
+in <code>memory</code> and argument values related to <code>arguments</code> in <code>allocation</code> and fixed by the cast to the
+parameter types of <code>callee.lowered.function</code>, the call of <code>callee.lowered.function</code> with
+continuation <code>stop</code> steps to a return to <code>stop</code> in a memory that keeps the <code>reserved</code> blocks of
+<code>memory</code>, in a world extending <code>allocation</code> in which <code>AllocationStateRelation</code> relates
+<code>Source.Model.leave state bodyState</code> to the final memory, with the returned value related to
+<code>result</code>, and <code>result</code> has the generated type <code>callee.declaration.type</code>: <code>returning_keptAt</code> at
+<code>kept := reserved</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOnAt
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (callee : <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime)
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {invariant : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state entryState bodyState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {argumentValues : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (recursive :
+    ∀
+      (entryLocals :
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1LocalAllocation">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1LocalAllocation</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+          callee.lowered.function entryLocals →
+        ∀ (rootAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>),
+          allocation.Extends rootAllocation →
+            ∀ (clightTail : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>),
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Framed.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FramedLocatedRecursiveOn">CertiLean.CompCert.V318.Concrete.Runtime.FramedLocatedRecursiveOn</a> invariant
+                program runtime primitives projectionIds callee.directContext
+                callee.lowered <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a>
+                <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> entryLocals
+                rootAllocation reserved memory callee.declaration.type
+                <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState)
+                callee.code clightTail
+                (Option.some
+                  {
+                    parameters :=
+                      List.filter (fun parameter =&gt; !parameter.type.isVoid)
+                        callee.declaration.params.toList,
+                    body := callee.code }))
+  (bound :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)
+        callee.declaration.params.toList arguments (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState)
+  (typed :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> callee.directContext
+      entryState)
+  (entryFact : invariant entryState)
+  (execution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState
+      callee.code (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState))
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation state memory)
+  (reservedValid :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block)
+  (related :
+    allocation.ArgumentsRelation
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a>
+        callee.declaration.params.toList arguments)
+      argumentValues)
+  (casted :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted">CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted</a> program runtime memory
+      (List.map Prod.snd callee.lowered.function.parameters) argumentValues) :
+  ∃ resultValue finalMemory finalAllocation traces,
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> callee.lowered.function)
+          argumentValues <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory)
+        traces
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> resultValue
+          <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> finalMemory) ∧
+      allocation.Extends finalAllocation ∧
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a> reserved
+            memory finalMemory ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+              reserved finalAllocation (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState)
+              finalMemory ∧
+            finalAllocation.ValueRelation result resultValue ∧
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> result
+                callee.declaration.type</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOn"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Jump/Returning.lean#L353-L412">Source ↗</a></h2><div class="lean-doc"><p>**The call of a callee whose body declares join points, with continuation <code>stop</code>, from a framed
+simulation of its body.** <code>JoinedCallee.returning_of_framedOnAt</code> at every caller world, from a
+framed simulation at every root: for every <code>reserved</code> blocks, caller world <code>allocation</code> and
+memory <code>memory</code> with <code>AllocationStateRelation</code> between <code>state</code> and <code>memory</code> in <code>allocation</code>,
+every <code>reserved</code> block valid in <code>memory</code> and argument values related to <code>arguments</code> and fixed by
+the cast to the parameter types of <code>callee.lowered.function</code>, the call returns to <code>stop</code> as
+there.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.returning_of_framedOn
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (callee : <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime)
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {invariant : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state entryState bodyState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (recursive :
+    ∀
+      (entryLocals :
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1LocalAllocation">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1LocalAllocation</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+          callee.lowered.function entryLocals →
+        ∀ (rootAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+          (reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+          (rootMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+          (clightTail : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>),
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Framed.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FramedLocatedRecursiveOn">CertiLean.CompCert.V318.Concrete.Runtime.FramedLocatedRecursiveOn</a> invariant
+            program runtime primitives projectionIds callee.directContext callee.lowered
+            <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a>
+            <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> entryLocals
+            rootAllocation reserved rootMemory callee.declaration.type
+            <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState)
+            callee.code clightTail
+            (Option.some
+              {
+                parameters :=
+                  List.filter (fun parameter =&gt; !parameter.type.isVoid)
+                    callee.declaration.params.toList,
+                body := callee.code }))
+  (bound :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)
+        callee.declaration.params.toList arguments (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState)
+  (typed :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> callee.directContext
+      entryState)
+  (entryFact : invariant entryState)
+  (execution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState
+      callee.code (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState))
+  (reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (argumentValues : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds reserved
+      allocation state memory →
+    (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+        reserved block → memory.validBlock block) →
+      allocation.ArgumentsRelation
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a>
+            callee.declaration.params.toList arguments)
+          argumentValues →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted">CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted</a> program runtime memory
+            (List.map Prod.snd callee.lowered.function.parameters) argumentValues →
+          ∃ resultValue finalMemory finalAllocation traces,
+            <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+                (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+                (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+                  runtime)
+                (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+                  (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> callee.lowered.function)
+                  argumentValues <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a>
+                  memory)
+                traces
+                (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> resultValue
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> finalMemory) ∧
+              allocation.Extends finalAllocation ∧
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a>
+                    reserved memory finalMemory ∧
+                  <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a>
+                      projectionIds reserved finalAllocation
+                      (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) finalMemory ∧
+                    finalAllocation.ValueRelation result resultValue ∧
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> result
+                        callee.declaration.type</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

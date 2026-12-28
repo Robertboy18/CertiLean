@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Counted.CellInitial · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Counted.CellInitial · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Counted/CellInitial.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Counted.CellInitial</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Counted.CellInitial</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The counted claims with table reads at a reached memory with the once cells stored</h3><p>The counted drops claims of the modules that read a table of ground statics or once cells give
+<code>f.certified.refines_reached</code>: for every map <code>value</code> of values of the IR types of the cells,
+<code>CountedStaticReachedRuns</code> at the caller premise <code>Closing.TablesWarm</code> with the values <code>value</code>, the
+run from every memory reached from an initial world with statics where the tables are warm. This
+module discharges that caller premise at one reached memory:</p><p>* <code>CountedCellInitialRuns</code>: some reached memory, at every code map, where each cell has its value
+  and the tables are warm, together with the run from every reached memory where they are warm, at
+  the values of the cells and the heap values of the statics (<code>Closing.groundCellValue</code>);
+* <code>CountedStaticReachedRuns.cellInitialRuns</code>: the kernel&#x27;s checks of the statics and the cells
+  (those of <code>Closing.Input.cellStaticReached</code>) and the reached claim at every map of values of the
+  types of the cells give <code>CountedCellInitialRuns</code>;
+* <code>OnceInitRefinesAt</code>, <code>CellsInitializedAt</code>: the initializers of the cells return the stored
+  values at the runtime interfaces of the claim, from a <code>Computes</code> run of each
+  (<code>OnceInitRefinesAt.of_computes</code>, its scalar and tagged instances);
+* <code>CountedClosedCellRuns</code>: <code>CountedCellInitialRuns</code> together with the initializers of the cells,
+  which return the stored values (<code>CellsInitializedAt</code>);
+* <code>ContractOnceClosedCellRunsAt</code>: the run of the contract or <code>Int</code> arithmetic once route from the
+  initial memory with the cells stored (<code>ContractWarmCellInitialRunsOver</code>) together with the
+  initializers, which return the stored values at the runtime interfaces of that claim
+  (<code>CellsInitializedAt</code>), as <code>ContractOnceClosedCellRuns</code> states them at the dispatcher.</p><h3>Scope</h3><p>Every program, every module, every table of ground statics and once cells that passes the checks,
+and every body: the theorems are not about one example. They state a call from a reached memory,
+not the startup of the whole program; <code>CountedClosedCellRuns</code> relates the stored values to the
+initializers only through their calls (<code>OnceInitRefinesAt</code>), each of which returns the value
+stored in its cell.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/CellStaticReached.html"><code>CertiLean.EndToEnd.Closing.CellStaticReached</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/StaticReached.html"><code>CertiLean.EndToEnd.Closing.Counted.StaticReached</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Contract/TablesCellInitial.html"><code>CertiLean.EndToEnd.Contract.TablesCellInitial</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>6</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/AfterStores.html"><code>CertiLean.EndToEnd.Closing.Counted.AfterStores</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/NestedCellInitial.html"><code>CertiLean.EndToEnd.Closing.NestedCellInitial</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Tagged/Inputs.html"><code>CertiLean.EndToEnd.Closing.Tagged.Inputs</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Rows/IntBuilderFresh.html"><code>CertiLean.EndToEnd.Rows.IntBuilderFresh</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Built/Stored.html"><code>CertiLean.Tactic.Certify.Built.Stored</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Warm/Module.html"><code>CertiLean.Tactic.Certify.Warm.Module</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.CountedCellInitialRuns">EndToEnd.CountedCellInitialRuns</a></li><li><a href="#d-CertiLean.EndToEnd.CountedStaticReachedRuns.cellInitialRuns">EndToEnd.CountedStaticReachedRuns.cellInitialRuns</a></li><li><a href="#d-CertiLean.EndToEnd.OnceInitRefinesAt">EndToEnd.OnceInitRefinesAt</a></li><li><a href="#d-CertiLean.EndToEnd.OnceInitRefinesAt.of_computes">EndToEnd.OnceInitRefinesAt.of_computes</a></li><li><a href="#d-CertiLean.EndToEnd.OnceInitRefinesAt.of_computes_scalar">EndToEnd.OnceInitRefinesAt.of_computes_scalar</a></li><li><a href="#d-CertiLean.EndToEnd.OnceInitRefinesAt.of_computes_tagged">EndToEnd.OnceInitRefinesAt.of_computes_tagged</a></li><li><a href="#d-CertiLean.EndToEnd.CellsInitializedAt">EndToEnd.CellsInitializedAt</a></li><li><a href="#d-CertiLean.EndToEnd.CountedClosedCellRuns">EndToEnd.CountedClosedCellRuns</a></li><li><a href="#d-CertiLean.EndToEnd.ContractOnceClosedCellRunsAt">EndToEnd.ContractOnceClosedCellRunsAt</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.CountedCellInitialRuns" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedCellInitialRuns"><code>CertiLean.EndToEnd.CountedCellInitialRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Counted/CellInitial.lean#L59-L96">Source ↗</a></h2><div class="lean-doc"><p>The run of a member of a module with checked drops and reads of the table of ground statics
+<code>pointers</code> and the table of once cells <code>cells</code> with the values <code>cellValue</code>, from a reached memory
+where the tables are warm: for some source addresses <code>address</code> of the statics, world <code>allocation</code>,
+objects <code>objects</code> and memory <code>memory</code>, every cell has its own value at the stored values
+<code>Closing.groundCellValue pointers address cellValue</code>; at every code map <code>memory</code> is reached from an
+initial world with statics (<code>ClosureStaticReached</code>) at the source state
+<code>GroundStatics.initialSourceOf</code> of the objects and the reserved blocks
+<code>Closing.groundCellReserved</code>; the tables are warm there (<code>Closing.TablesWarm</code> over the direct
+contexts of <code>members</code>); and <code>CountedStaticReachedRuns</code> holds at those stored values, over the
+source primitives <code>primitives</code> of them, at the caller premise <code>Closing.TablesWarm</code> and the
+premise <code>pre</code> on the arguments. So the caller premise of that run holds at <code>memory</code>, and the
+premise left is <code>pre</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedCellInitialRuns
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (primitives :
+    (Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+      <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (entries : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cellValue : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (pre : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.CountedStaticReachedRuns.cellInitialRuns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedStaticReachedRuns.cellInitialRuns"><code>CertiLean.EndToEnd.CountedStaticReachedRuns.cellInitialRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Counted/CellInitial.lean#L98-L148">Source ↗</a></h2><div class="lean-doc"><p>**The counted claims with table reads at a reached memory with the cells stored.** For the
+table <code>pointers</code> of the names <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> with their LP64 Clight identifiers and a table of once cells
+<code>cells</code> with the values <code>cellValue</code> that pass the checks of <code>Closing.Input.cellStaticReached</code>
+(<code>table</code>, <code>read</code>, <code>checked</code>, <code>objectsChecked</code>, <code>fits</code>, <code>cellsChecked</code>, <code>distinct</code>,
+<code>apartChecked</code>, <code>targets</code>), values of the types of the cells (<code>typed</code>), and a reached claim at
+<code>Closing.TablesWarm</code> at every map of values of the types of the cells (<code>reached</code>, the form of
+<code>f.certified.refines_reached</code> of the counted drops claims with table reads),
+<code>CountedCellInitialRuns</code> holds: the memory of <code>Closing.Input.cellStaticReached</code>, at whose stored
+values the cells keep their values, so the reached claim applies at them. For every certify
+input, tables that pass the checks, runtime map, primitives, premise and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedStaticReachedRuns.cellInitialRuns
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List (Lean.Name × String)}
+  (table :
+    pointers =
+      List.map
+        (fun entry =&gt;
+          (entry.fst, <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+        <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a>)
+  (read : input.groundReadCheck <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> = Bool.true) {strings : List (Lean.Name × String)}
+  (checked : input.groundValueCheck <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> strings = Bool.true)
+  {members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (objectsChecked :
+    <a href="../../../../../api/CertiLean/EndToEnd/Contract/TablesInitial.html#d-CertiLean.EndToEnd.Closing.Input.tableObjectsCheck">CertiLean.EndToEnd.Closing.Input.tableObjectsCheck</a> members pointers = Bool.true)
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cellValue : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {chunk : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk">CertiLean.CompCert.V318.Clight.MemoryChunk</a>}
+  (fits :
+    ∀
+      (entry :
+        Lean.Name ×
+          Lean.Expr ×
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ cells →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.chunkSize">CertiLean.CompCert.V318.Concrete.Memory.chunkSize</a>
+            (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Once/Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a>
+              (cellValue entry.fst)) ≤
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.chunkSize">CertiLean.CompCert.V318.Concrete.Memory.chunkSize</a> (chunk entry.fst))
+  (cellsChecked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Once/Cold.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.cellsDefinedCheck">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.cellsDefinedCheck</a>
+        input.evaluation.lowered.definitions
+        (List.map (fun entry =&gt; (entry.fst, entry.snd.snd)) cells) chunk =
+      Bool.true)
+  (distinct :
+    (List.flatMap (fun entry =&gt; [entry.snd.fst, entry.snd.snd])
+        (List.map (fun entry =&gt; (entry.fst, entry.snd.snd)) cells)).Nodup)
+  (apartChecked : input.cellsApartCheck <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> cells = Bool.true)
+  (targets :
+    ∀
+      (entry :
+        Lean.Name ×
+          Lean.Expr ×
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ cells →
+        ∀ (allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>),
+          ∃ target,
+            <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedValueRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedValueRelation</a>
+                allocation.embedding (cellValue entry.fst) target ∧
+              <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.decode">CertiLean.CompCert.V318.Concrete.Memory.decode</a>
+                  (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Once/Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a>
+                    (cellValue entry.fst))
+                  (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.encode">CertiLean.CompCert.V318.Concrete.Memory.encode</a>
+                    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Once/Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a>
+                      (cellValue entry.fst))
+                    target) =
+                target)
+  (typed :
+    ∀
+      (entry :
+        Lean.Name ×
+          Lean.Expr ×
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ cells →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> (cellValue entry.fst)
+          entry.snd.fst)
+  {runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {primitives :
+    (Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+      <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {entries : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {pre : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  (reached :
+    ∀ (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>),
+      (∀
+          (entry :
+            Lean.Name ×
+              Lean.Expr ×
+                <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> ×
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+          entry ∈ cells →
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> (value entry.fst)
+              entry.snd.fst) →
+        <a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/StaticReached.html#d-CertiLean.EndToEnd.CountedStaticReachedRuns">CertiLean.EndToEnd.CountedStaticReachedRuns</a> input.program runtime projectionIds
+          (primitives value) entries
+          (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members input.program.input pointers
+            cells value)
+          function declaration code pre) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/CellInitial.html#d-CertiLean.EndToEnd.CountedCellInitialRuns">CertiLean.EndToEnd.CountedCellInitialRuns</a> input.program runtime projectionIds primitives
+    entries members pointers cells cellValue function declaration code pre</code></pre></article><article id="d-CertiLean.EndToEnd.OnceInitRefinesAt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OnceInitRefinesAt"><code>CertiLean.EndToEnd.OnceInitRefinesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Counted/CellInitial.lean#L150-L162">Source ↗</a></h2><div class="lean-doc"><p>The initializer <code>initFunction</code> of a once cell that stores <code>value</code> at the runtime map
+<code>runtime</code> of a counted claim: <code>initFunction</code> has no parameter, and at every entry world <code>entry</code>
+and source heap <code>entryHeap</code>, its call in <code>clightModel program (runtime entry entryHeap)</code> refines,
+from every source state, a run that returns <code>value</code> and leaves the state unchanged
+(<code>ClightCallRun</code> at <code>dispatcherIds</code>). It is <code>OnceInitRefines</code> with the runtime interfaces of the
+claim in place of the dispatcher, whose contracts the initializers under the LP64 header call
+(the header&#x27;s external <code>lean_unbox</code> of <code>lean_nat_to_int</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.OnceInitRefinesAt
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (initFunction : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.OnceInitRefinesAt.of_computes" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OnceInitRefinesAt.of_computes"><code>CertiLean.EndToEnd.OnceInitRefinesAt.of_computes</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Counted/CellInitial.lean#L164-L182">Source ↗</a></h2><div class="lean-doc"><p>**<code>OnceInitRefinesAt</code> of an initializer that computes.** An initializer <code>initFunction</code>
+without parameters that computes (<code>Computes</code>), in <code>clightModel program (runtime entry entryHeap)</code>
+at every <code>entry</code> and <code>entryHeap</code> from no argument, a word <code>word</code> related to <code>value</code> in every
+world, meets <code>OnceInitRefinesAt program runtime initFunction value</code>
+(<code>Header.ClightCallRun.of_computes</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.OnceInitRefinesAt.of_computes
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {initFunction : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {word : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (parameters : initFunction.parameters = [])
+  (computes :
+    ∀ (entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (entryHeap : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>),
+      <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program (runtime entry entryHeap)
+        initFunction [] word)
+  (related :
+    ∀ (allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>),
+      allocation.ValueRelation value word) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/CellInitial.html#d-CertiLean.EndToEnd.OnceInitRefinesAt">CertiLean.EndToEnd.OnceInitRefinesAt</a> program runtime initFunction value</code></pre></article><article id="d-CertiLean.EndToEnd.OnceInitRefinesAt.of_computes_scalar" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OnceInitRefinesAt.of_computes_scalar"><code>CertiLean.EndToEnd.OnceInitRefinesAt.of_computes_scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Counted/CellInitial.lean#L184-L194">Source ↗</a></h2><div class="lean-doc"><p><code>OnceInitRefinesAt.of_computes</code> at the Clight value <code>scalarValue scalar</code> of a scalar, with the
+stored value <code>.scalar scalar</code> (<code>valueRelation_scalarValue</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.OnceInitRefinesAt.of_computes_scalar
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {initFunction : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>} (parameters : initFunction.parameters = [])
+  (computes :
+    ∀ (entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (entryHeap : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>),
+      <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program (runtime entry entryHeap)
+        initFunction [] (<a href="../../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> scalar)) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/CellInitial.html#d-CertiLean.EndToEnd.OnceInitRefinesAt">CertiLean.EndToEnd.OnceInitRefinesAt</a> program runtime initFunction
+    (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)</code></pre></article><article id="d-CertiLean.EndToEnd.OnceInitRefinesAt.of_computes_tagged" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OnceInitRefinesAt.of_computes_tagged"><code>CertiLean.EndToEnd.OnceInitRefinesAt.of_computes_tagged</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Counted/CellInitial.lean#L196-L208">Source ↗</a></h2><div class="lean-doc"><p><code>OnceInitRefinesAt.of_computes</code> at the tagged word <code>taggedWord payload</code> of <code>lean_box(payload)</code>
+with <code>payload</code> below the small-number bound of the 64-bit runtime, with the stored value
+<code>.tagged payload</code> (<code>ValueRelation.tagged</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.OnceInitRefinesAt.of_computes_tagged
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {initFunction : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {payload : Nat}
+  (fits : payload &lt; <a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.smallNatBound">CertiLean.Runtime.smallNatBound</a> <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  (parameters : initFunction.parameters = [])
+  (computes :
+    ∀ (entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (entryHeap : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>),
+      <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program (runtime entry entryHeap)
+        initFunction []
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="../../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> payload))) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/CellInitial.html#d-CertiLean.EndToEnd.OnceInitRefinesAt">CertiLean.EndToEnd.OnceInitRefinesAt</a> program runtime initFunction
+    (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> payload)</code></pre></article><article id="d-CertiLean.EndToEnd.CellsInitializedAt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CellsInitializedAt"><code>CertiLean.EndToEnd.CellsInitializedAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Counted/CellInitial.lean#L210-L220">Source ↗</a></h2><div class="lean-doc"><p>The initializers of the once cells <code>cells</code> return their values <code>cellValue</code> at the runtime
+map <code>runtime</code>: for each cell <code>(c, _, _, _)</code>, the identifier <code>init</code> of <code>c</code> in <code>inits</code>, a function
+<code>initFunction</code> defined at <code>init</code> in the program, and `OnceInitRefinesAt program runtime
+initFunction (cellValue c)`.</p></div><pre class="type"><code>CertiLean.EndToEnd.CellsInitializedAt
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (inits : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cellValue : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.CountedClosedCellRuns" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedClosedCellRuns"><code>CertiLean.EndToEnd.CountedClosedCellRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Counted/CellInitial.lean#L222-L238">Source ↗</a></h2><div class="lean-doc"><p><code>CountedCellInitialRuns</code> together with the initializers <code>inits</code> of the cells, which return
+their values <code>cellValue</code> at the runtime interfaces of the claim (<code>CellsInitializedAt</code>): the value
+stored in each cell of the reached memory is the value its initializer returns, and the premise
+left is <code>pre</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedClosedCellRuns
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (primitives :
+    (Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+      <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (entries : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (inits : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cellValue : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (pre : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ContractOnceClosedCellRunsAt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ContractOnceClosedCellRunsAt"><code>CertiLean.EndToEnd.ContractOnceClosedCellRunsAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Counted/CellInitial.lean#L240-L260">Source ↗</a></h2><div class="lean-doc"><p>The run of a member of a module of the contract or <code>Int</code> arithmetic once route over the base
+runtime <code>base</code> of every ghost from the initial memory of the program with the values <code>cellValue</code> of
+the once cells <code>cells</code> stored and no ground static (<code>ContractWarmCellInitialRunsOver</code> at the empty
+table of statics), together with the initializers <code>inits</code> of the cells, which return those values
+at the runtime interfaces of the claim (<code>CellsInitializedAt</code> at `ContractLayer.extend (base ghost)
+ghost<code> of the ghost </code>MpzGhost.withWord entry entryHeap`, the runtime of
+<code>ContractWarmModuleCallRefinesOver</code>). It is <code>ContractOnceClosedCellRuns</code> with the initializers run
+at the contracts of the claim in place of the dispatcher, whose contracts the initializers under
+the LP64 header call (the header&#x27;s external <code>lean_unbox</code> of <code>lean_nat_to_int</code>): the value stored
+in each cell is the value its initializer returns, and no premise about the caller world is
+left.</p></div><pre class="type"><code>CertiLean.EndToEnd.ContractOnceClosedCellRunsAt
+  (base :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (declarations : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (inits : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cellValue : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

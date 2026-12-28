@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Route.Images · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Route.Images · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Route.Images</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Route.Images</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Counted calls from constructor images</h3><p>The image boundary gives every constructor block, its count and its scalar area.
+This suffices for a held heap even with repeated roots or shared fields. The
+counted call proof checks the actual operations on the reference counts.
+The conclusion is conditional on a terminating source call, as for the covered
+route. At unrestricted switches there is no shape, sharing or tag premise.
+For a default arm at entry, the bounded variant keeps only the existing bounds
+on boxed tags. Both variants support constructor sharing.</p></div><div class="api-edges"><details><summary>Imports <code>8</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Cases.html"><code>CertiLean.Simulation.Concrete.Body.Covered.Cases</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Call/External.html"><code>CertiLean.Simulation.Concrete.Call.External</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counted/Cascade.html"><code>CertiLean.Simulation.Concrete.Heap.Counted.Cascade</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Module/Boundary.html"><code>CertiLean.Simulation.Concrete.Heap.Module.Boundary</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/Built.html"><code>CertiLean.Tactic.Certify.Route.Built</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/Submodule.html"><code>CertiLean.Tactic.Certify.Route.Submodule</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/TagSwitch.html"><code>CertiLean.Tactic.Certify.Route.TagSwitch</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Counted/Images.html"><code>CertiLean.Tactic.Certify.Counted.Images</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.HeapBoundary.imageHeld">EndToEnd.HeapBoundary.imageHeld</a></li><li><a href="#d-CertiLean.EndToEnd.ImageTags">EndToEnd.ImageTags</a></li><li><a href="#d-CertiLean.EndToEnd.ImageTags.fits">EndToEnd.ImageTags.fits</a></li><li><a href="#d-CertiLean.EndToEnd.ImageCall">EndToEnd.ImageCall</a></li><li><a href="#d-CertiLean.EndToEnd.ImageRuns">EndToEnd.ImageRuns</a></li><li><a href="#d-CertiLean.EndToEnd.TaggedImageRuns">EndToEnd.TaggedImageRuns</a></li><li><a href="#d-CertiLean.EndToEnd.BuiltRuns.imageCall">EndToEnd.BuiltRuns.imageCall</a></li><li><a href="#d-CertiLean.EndToEnd.BuiltRuns.images">EndToEnd.BuiltRuns.images</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines.imageCall">EndToEnd.HeaderRouteModuleCallRefines.imageCall</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines.images">EndToEnd.HeaderRouteModuleCallRefines.images</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines.taggedImages">EndToEnd.HeaderRouteModuleCallRefines.taggedImages</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.HeapBoundary.imageHeld" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeapBoundary.imageHeld"><code>CertiLean.EndToEnd.HeapBoundary.imageHeld</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean#L37-L83">Source ↗</a></h2><div class="lean-doc"><p>A placed image supplies the entire memory relation, including constructor
+scalar bytes. Neither ownership of the roots nor any shape of the input is required.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeapBoundary.imageHeld
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {inputs : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Boundary.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments">CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments</a>}
+  {initial : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {budget : Nat}
+  (boundary :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Boundary.html#d-CertiLean.Simulation.Concrete.Heap.HeapBoundary">CertiLean.Simulation.Concrete.Heap.HeapBoundary</a> ids
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock">CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock</a>
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.noLocals">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.noLocals</a>)
+      (fun x =&gt; Option.none) budget allocation inputs.image.source
+      (inputs.image.target initial).fst)
+  (scalar :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarHeap.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedConstructorScalarHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedConstructorScalarHeapRelation</a>
+      allocation.embedding inputs.image.source.heap (inputs.image.target initial).fst)
+  (need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>)
+  (codes : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) (strings : Prop) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Object.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapHeld">CertiLean.CompCert.V318.Concrete.Runtime.HeapHeld</a> need codes strings
+    (<a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock">CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock</a>
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.noLocals">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.noLocals</a>)
+    allocation inputs.image.source (inputs.image.target initial).fst</code></pre></article><article id="d-CertiLean.EndToEnd.ImageTags" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ImageTags"><code>CertiLean.EndToEnd.ImageTags</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean#L87-L91">Source ↗</a></h2><div class="lean-doc"><p>The tag bounds already used in the covered operations at entry.
+No field layout or reference-count uniqueness is needed.</p></div><pre class="type"><code>CertiLean.EndToEnd.ImageTags
+  (inputs : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Boundary.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments">CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ImageTags.fits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ImageTags.fits"><code>CertiLean.EndToEnd.ImageTags.fits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean#L93-L113">Source ↗</a></h2><div class="lean-doc"><p>After binding the arguments, a discriminant is a bounded tagged
+value or points to a constructor whose header is present at the boundary.</p></div><pre class="type"><code>CertiLean.EndToEnd.ImageTags.fits
+  {inputs : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Boundary.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments">CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments</a>}
+  {ps : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {shapes : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>} {room : Nat}
+  {a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {m : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (tags : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Images.html#d-CertiLean.EndToEnd.ImageTags">CertiLean.EndToEnd.ImageTags</a> inputs)
+  (boundary :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Boundary.html#d-CertiLean.Simulation.Concrete.Heap.HeapBoundary">CertiLean.Simulation.Concrete.Heap.HeapBoundary</a> ids reserved shapes room a
+      inputs.image.source m)
+  (bound :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) ps inputs.sources
+        (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> inputs.image.source) =
+      Option.some entry) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/TagSwitch.html#d-CertiLean.EndToEnd.TagSwitch.Fits">CertiLean.EndToEnd.TagSwitch.Fits</a> entry</code></pre></article><article id="d-CertiLean.EndToEnd.ImageCall" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ImageCall"><code>CertiLean.EndToEnd.ImageCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean#L115-L138">Source ↗</a></h2><div class="lean-doc"><p>One image, with the concrete call stack, ownership relation and result
+of the ordinary counted image claim, at every table of digits.</p></div><pre class="type"><code>CertiLean.EndToEnd.ImageCall (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (inputs : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Boundary.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments">CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ImageRuns" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ImageRuns"><code>CertiLean.EndToEnd.ImageRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean#L140-L145">Source ↗</a></h2><div class="lean-doc"><p>A counted call on any placed constructor image. The world is chosen from the
+placement before the source call, and supports every terminating run of the call.</p></div><pre class="type"><code>CertiLean.EndToEnd.ImageRuns (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.TaggedImageRuns" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.TaggedImageRuns"><code>CertiLean.EndToEnd.TaggedImageRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean#L147-L151">Source ↗</a></h2><div class="lean-doc"><p>Image calls with tags that fit the source switch check.</p></div><pre class="type"><code>CertiLean.EndToEnd.TaggedImageRuns
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.BuiltRuns.imageCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.BuiltRuns.imageCall"><code>CertiLean.EndToEnd.BuiltRuns.imageCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean#L153-L206">Source ↗</a></h2><div class="lean-doc"><p>Transfer the source execution to the counted run, checking tags when
+the counted certificate has that restriction.</p></div><pre class="type"><code>CertiLean.EndToEnd.BuiltRuns.imageCall {small : Bool}
+  {need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>}
+  {codes : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (runs :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Built.html#d-CertiLean.EndToEnd.BuiltRuns">CertiLean.EndToEnd.BuiltRuns</a> need codes (fun x x_1 x_2 =&gt; True) program runtime
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.primsAt">CertiLean.Source.Model.primsAt</a> small))
+      function d code)
+  (notPrim : ¬d.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (unique :
+    ∀ (e : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      e ∈ P → e.name = d.name → e = d)
+  (body : d.value = Lean.Compiler.LCNF.DeclValue.code code)
+  (inputs : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Boundary.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments">CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments</a>)
+  (ok :
+    small = Bool.true → <a href="../../../../../api/CertiLean/Tactic/Certify/Route/TagSwitch.html#d-CertiLean.EndToEnd.TagSwitch.checked">CertiLean.EndToEnd.TagSwitch.checked</a> Bool.true code = Bool.true)
+  (tags : small = Bool.true → <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Images.html#d-CertiLean.EndToEnd.ImageTags">CertiLean.EndToEnd.ImageTags</a> inputs) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Images.html#d-CertiLean.EndToEnd.ImageCall">CertiLean.EndToEnd.ImageCall</a> program runtime P function d inputs</code></pre></article><article id="d-CertiLean.EndToEnd.BuiltRuns.images" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.BuiltRuns.images"><code>CertiLean.EndToEnd.BuiltRuns.images</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean#L208-L221">Source ↗</a></h2><div class="lean-doc"><p>Invert the closed call at its unique entry. Run the counted body in the
+world of the image, then return to the supplied call continuation.</p></div><pre class="type"><code>CertiLean.EndToEnd.BuiltRuns.images
+  {need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>}
+  {codes : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (runs :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Built.html#d-CertiLean.EndToEnd.BuiltRuns">CertiLean.EndToEnd.BuiltRuns</a> need codes (fun x x_1 x_2 =&gt; True) program runtime
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>) function d
+      code)
+  (notPrim : ¬d.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (unique :
+    ∀ (e : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      e ∈ P → e.name = d.name → e = d)
+  (body : d.value = Lean.Compiler.LCNF.DeclValue.code code) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Images.html#d-CertiLean.EndToEnd.ImageRuns">CertiLean.EndToEnd.ImageRuns</a> program runtime P function d</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines.imageCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines.imageCall"><code>CertiLean.EndToEnd.HeaderRouteModuleCallRefines.imageCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean#L223-L252">Source ↗</a></h2><div class="lean-doc"><p>Lift the smaller module before restricting switches in the entry body.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderRouteModuleCallRefines.imageCall {small : Bool}
+  (need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>)
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (helpers : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  {asked : List <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a>}
+  {base :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (claim :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines">CertiLean.EndToEnd.HeaderRouteModuleCallRefines</a> { toRouteNeeds := need } program
+      (d :: helpers) function d code <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs.none">CertiLean.Source.Model.Externs.none</a> small asked)
+  (runtime :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.RouteRuntime">CertiLean.EndToEnd.RouteRuntime</a> program base <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs.none">CertiLean.Source.Model.Externs.none</a>
+      asked)
+  (notPrim : ¬d.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (fresh : ¬d.name ∈ List.map (fun x =&gt; x.name) helpers)
+  (body : d.value = Lean.Compiler.LCNF.DeclValue.code code)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (found : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Submodule.html#d-CertiLean.EndToEnd.Submodule.lookup">CertiLean.EndToEnd.Submodule.lookup</a> P (d :: helpers) = P)
+  (ok : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Submodule.html#d-CertiLean.EndToEnd.Submodule.arities">CertiLean.EndToEnd.Submodule.arities</a> P (d :: helpers) = Bool.true)
+  (safe :
+    small = Bool.true → <a href="../../../../../api/CertiLean/Tactic/Certify/Route/TagSwitch.html#d-CertiLean.EndToEnd.TagSwitch.checked">CertiLean.EndToEnd.TagSwitch.checked</a> Bool.true code = Bool.true)
+  (inputs : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Boundary.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments">CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments</a>)
+  (tags : small = Bool.true → <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Images.html#d-CertiLean.EndToEnd.ImageTags">CertiLean.EndToEnd.ImageTags</a> inputs) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Images.html#d-CertiLean.EndToEnd.ImageCall">CertiLean.EndToEnd.ImageCall</a> program
+    (fun entry heap =&gt;
+      base
+        (<a href="../../../../../api/CertiLean/Contract/MallocGhost.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc</a> entry heap).headed)
+    P function d inputs</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines.images" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines.images"><code>CertiLean.EndToEnd.HeaderRouteModuleCallRefines.images</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean#L254-L272">Source ↗</a></h2><div class="lean-doc"><p>Apply the counted proof at an entry distinct from all its helpers and
+primitive names. The code is checked against the declaration in the source module.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderRouteModuleCallRefines.images
+  (need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>)
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (helpers : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  {asked : List <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a>}
+  {base :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (claim :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines">CertiLean.EndToEnd.HeaderRouteModuleCallRefines</a> { toRouteNeeds := need } program
+      (d :: helpers) function d code <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs.none">CertiLean.Source.Model.Externs.none</a> Bool.false asked)
+  (runtime :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.RouteRuntime">CertiLean.EndToEnd.RouteRuntime</a> program base <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs.none">CertiLean.Source.Model.Externs.none</a>
+      asked)
+  (notPrim : ¬d.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (fresh : ¬d.name ∈ List.map (fun x =&gt; x.name) helpers)
+  (body : d.value = Lean.Compiler.LCNF.DeclValue.code code)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (found : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Submodule.html#d-CertiLean.EndToEnd.Submodule.lookup">CertiLean.EndToEnd.Submodule.lookup</a> P (d :: helpers) = P)
+  (ok : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Submodule.html#d-CertiLean.EndToEnd.Submodule.arities">CertiLean.EndToEnd.Submodule.arities</a> P (d :: helpers) = Bool.true) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Images.html#d-CertiLean.EndToEnd.ImageRuns">CertiLean.EndToEnd.ImageRuns</a> program
+    (fun entry heap =&gt;
+      base
+        (<a href="../../../../../api/CertiLean/Contract/MallocGhost.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc</a> entry heap).headed)
+    P function d</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines.taggedImages" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines.taggedImages"><code>CertiLean.EndToEnd.HeaderRouteModuleCallRefines.taggedImages</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Route/Images.lean#L274-L292">Source ↗</a></h2><div class="lean-doc"><p>Retain only the covered tag bounds in the presence of a default arm.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderRouteModuleCallRefines.taggedImages
+  (need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>)
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (helpers : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  {asked : List <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a>}
+  {base :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (claim :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines">CertiLean.EndToEnd.HeaderRouteModuleCallRefines</a> { toRouteNeeds := need } program
+      (d :: helpers) function d code <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs.none">CertiLean.Source.Model.Externs.none</a> Bool.true asked)
+  (runtime :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.RouteRuntime">CertiLean.EndToEnd.RouteRuntime</a> program base <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs.none">CertiLean.Source.Model.Externs.none</a>
+      asked)
+  (notPrim : ¬d.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (fresh : ¬d.name ∈ List.map (fun x =&gt; x.name) helpers)
+  (body : d.value = Lean.Compiler.LCNF.DeclValue.code code)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (found : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Submodule.html#d-CertiLean.EndToEnd.Submodule.lookup">CertiLean.EndToEnd.Submodule.lookup</a> P (d :: helpers) = P)
+  (ok : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Submodule.html#d-CertiLean.EndToEnd.Submodule.arities">CertiLean.EndToEnd.Submodule.arities</a> P (d :: helpers) = Bool.true)
+  (safe : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/TagSwitch.html#d-CertiLean.EndToEnd.TagSwitch.checked">CertiLean.EndToEnd.TagSwitch.checked</a> Bool.true code = Bool.true) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Images.html#d-CertiLean.EndToEnd.TaggedImageRuns">CertiLean.EndToEnd.TaggedImageRuns</a> program
+    (fun entry heap =&gt;
+      base
+        (<a href="../../../../../api/CertiLean/Contract/MallocGhost.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc</a> entry heap).headed)
+    P function d</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

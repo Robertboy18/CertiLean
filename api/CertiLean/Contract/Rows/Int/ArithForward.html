@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Rows.Int.ArithForward · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Rows.Int.ArithForward · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/ArithForward.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Rows.Int.ArithForward</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Rows.Int.ArithForward</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Helpers that return a marked parameter in the <code>Int</code> arithmetic table route</h3><p>A helper in <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> may return one of its parameters if that parameter is at a position that
+<code>marks</code> gives for the helper. At those positions the precondition <code>countedBigArgumentsAt</code> makes
+the arguments big numbers.</p><p>* <code>unmarkedParams</code> lists the other parameters.
+* <code>forwardingResult</code> runs <code>bigResultBodyAt</code> on a helper body, which may not return an unmarked
+  parameter.
+* <code>forwardingWarm</code> combines <code>forwardingResult</code> with the module checks <code>warmBigLetsModuleAt</code> and
+  <code>closedMarks</code>, and requires that no name of <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> is in <code>reads</code>, the names with stored values.
+* <code>forwardingLets</code> proves from these checks that every counted <code>let</code> of each body is a <code>BigLet</code> at
+  the locals that the body drops or passes at a marked position, for any relation of closed calls.
+  It needs a module without <code>del</code> and stored values only at names of <code>reads</code>.
+* <code>Closing.Input.CalleeEntryReady.forwardingTables</code> uses <code>forwardingLets</code> to prove
+  <code>CountedDropsWarmModuleCallRefinesOn</code> for a member of the arithmetic table route. The
+  precondition is <code>countedBigArgumentsAt</code>, over the warm tables of <code>pointers</code> and <code>cells</code>. This is a
+  refinement of the member&#x27;s terminating runs.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithMarkedTables.html"><code>CertiLean.Contract.Rows.Int.ArithMarkedTables</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/ContractModule/Plan.html"><code>CertiLean.Tactic.Certify.ContractModule.Plan</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/ContractModule/Profile.html"><code>CertiLean.Tactic.Certify.ContractModule.Profile</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.unmarkedParams">CompCert.V318.Concrete.Runtime.unmarkedParams</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult">CompCert.V318.Concrete.Runtime.forwardingResult</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingWarm">CompCert.V318.Concrete.Runtime.forwardingWarm</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingLets">CompCert.V318.Concrete.Runtime.forwardingLets</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.forwardingTables">EndToEnd.Closing.Input.CalleeEntryReady.forwardingTables</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.unmarkedParams" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.unmarkedParams"><code>CertiLean.CompCert.V318.Concrete.Runtime.unmarkedParams</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/ArithForward.lean#L38-L43">Source ↗</a></h2><div class="lean-doc"><p>Parameters without a numeric guarantee at the call site. The result
+validator excludes precisely these parameters from the returned locals.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.unmarkedParams
+  (marks : Lean.Name → Option (List Nat))
+  (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) :
+  List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult"><code>CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/ArithForward.lean#L45-L51">Source ↗</a></h2><div class="lean-doc"><p>A helper may forward a parameter at a checked numeric position.
+Every other result and the accesses to stored values keep their usual checks.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> reads : List Lean.Name) (marks : Lean.Name → Option (List Nat))
+  (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingWarm" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingWarm"><code>CertiLean.CompCert.V318.Concrete.Runtime.forwardingWarm</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/ArithForward.lean#L53-L58">Source ↗</a></h2><div class="lean-doc"><p>Check the marked call positions and the result summaries together.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.forwardingWarm
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (reads <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List Lean.Name) (marks : Lean.Name → Option (List Nat)) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingLets" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingLets"><code>CertiLean.CompCert.V318.Concrete.Runtime.forwardingLets</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/ArithForward.lean#L60-L160">Source ↗</a></h2><div class="lean-doc"><p>The marked values at an inner call include all forwarded parameters.
+This also works for callers returning an argument without a local binding.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.forwardingLets
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {reads <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List Lean.Name} {marks : Lean.Name → Option (List Nat)}
+  (checked :
+    <a href="../../../../../api/CertiLean/Contract/Marked/Warm.html#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt">CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt</a> P reads <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> marks =
+      Bool.true)
+  (members :
+    (P.all fun d =&gt;
+        !names.contains d.name ||
+          <a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithForward.html#d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult">CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult</a> P <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> reads marks
+            d) =
+      Bool.true)
+  (closed : <a href="../../../../../api/CertiLean/Contract/Marked/Drops.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MarksClosed">CertiLean.CompCert.V318.Concrete.Runtime.MarksClosed</a> P marks)
+  (unread : ∀ (name : Lean.Name), name ∈ <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> → ¬name ∈ reads)
+  (free :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code body → <a href="../../../../../api/CertiLean/Runtime/RefCount/RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> body)
+  {stored : Lean.Name → Option <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (storedReads : ∀ (name : Lean.Name), (stored name).isSome = Bool.true → name ∈ reads)
+  (R :
+    <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        ((CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+          (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)))) :
+  (∀ (name : Lean.Name)
+      (arguments :
+        List
+          (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+              ((CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+                (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value)
+      (state finalState :
+        (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            ((CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).State)
+      (result :
+        (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            ((CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value),
+      R name arguments state finalState result →
+        <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P
+          ((CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)).call
+          <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state
+          finalState result) →
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code code →
+            ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+              declaration ∈
+                  <a href="../../../../../api/CertiLean/Simulation/Contract/CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets</a> code →
+                <a href="../../../../../api/CertiLean/Simulation/Contract/Drops.html#d-CertiLean.Runtime.BigLet">CertiLean.Runtime.BigLet</a>
+                  (have __src :=
+                    (CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+                      (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P);
+                  { byteOrder := __src.byteOrder, literal := __src.literal, call := R,
+                    partialApply := __src.partialApply,
+                    applyClosure := __src.applyClosure, reset := __src.reset,
+                    reuse := __src.reuse, box := __src.box, unbox := __src.unbox,
+                    decrement := __src.decrement, delete := __src.delete,
+                    smallTags := __src.smallTags })
+                  (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.countedDecIds">CertiLean.CompCert.V318.Concrete.Runtime.countedDecIds</a> code ++
+                    <a href="../../../../../api/CertiLean/Contract/Marked/Drops.html#d-CertiLean.CompCert.V318.Concrete.Runtime.countedCallIdsAt">CertiLean.CompCert.V318.Concrete.Runtime.countedCallIdsAt</a> marks code)
+                  declaration</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.forwardingTables" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.forwardingTables"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.forwardingTables</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/ArithForward.lean#L179-L237">Source ↗</a></h2><div class="lean-doc"><p>The arithmetic table route with checked forwarding summaries.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.forwardingTables
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (isScalar : <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> base)
+  {selection : <a href="../../../../../api/CertiLean/Contract/Closing.html#d-CertiLean.EndToEnd.Closing.ContractSelection">CertiLean.EndToEnd.Closing.ContractSelection</a>}
+  (sliced : selection.Slices input.program) {intSelected : Bool}
+  {intIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ToIntDefinitions.html#d-CertiLean.EmitC.NatToIntClight.Identifiers">CertiLean.EmitC.NatToIntClight.Identifiers</a>}
+  (intSliced :
+    intSelected = Bool.true →
+      <a href="../../../../../api/CertiLean/Contract/IntOfNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntOfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntOfNat.Slice</a> input.program
+        intIds)
+  {arithSelected : List <a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntDivDefinitions.html#d-CertiLean.EmitC.IntArithClight.Kind">CertiLean.EmitC.IntArithClight.Kind</a>}
+  (arithSliced :
+    ∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntDivDefinitions.html#d-CertiLean.EmitC.IntArithClight.Kind">CertiLean.EmitC.IntArithClight.Kind</a>),
+      kind ∈ arithSelected →
+        <a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithRoute.html#d-CertiLean.Tactic.Header.IntArithRun.SliceCore">CertiLean.Tactic.Header.IntArithRun.SliceCore</a> input.program kind)
+  {drops : Bool} {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (undeclared :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members →
+        (∀ (pointer : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+            pointer ∈ pointers → d.name ≠ pointer.fst) ∧
+          ∀
+            (cellEntry :
+              Lean.Name ×
+                Lean.Expr ×
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> ×
+                    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+            cellEntry ∈ cells → d.name ≠ cellEntry.fst)
+  (callees :
+    input.IntArithTablesCallees members links base projectionIds selection intSelected
+      intIds arithSelected pointers cells drops)
+  (notExtern :
+    ∀ (member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {checked : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {excluded : List Lean.Name}
+  (lines :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members →
+        ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code code →
+            <a href="../../../../../api/CertiLean/Simulation/Contract/CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCountedWith">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCountedWith</a> drops
+                excluded checked code =
+              Bool.true)
+  {<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List Lean.Name} {marks : Lean.Name → Option (List Nat)}
+  (marked :
+    <a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithForward.html#d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingWarm">CertiLean.CompCert.V318.Concrete.Runtime.forwardingWarm</a>
+        (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+        (List.map (fun x =&gt; x.fst) pointers ++ List.map (fun x =&gt; x.fst) cells) <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a>
+        marks =
+      Bool.true)
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (valueTyped :
+    ∀
+      (entry :
+        Lean.Name ×
+          Lean.Expr ×
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ cells →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> (value entry.fst)
+          entry.snd.fst)
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (member : declaration ∈ List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (isCode : declaration.value = Lean.Compiler.LCNF.DeclValue.code code)
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (mapped :
+    input.contractModuleTableFunctionsInt members links selection intSelected intIds
+        arithSelected pointers cells declaration.name =
+      Option.some function) :
+  <a href="../../../../../api/CertiLean/Contract/DropsOnceModule.html#d-CertiLean.EndToEnd.CountedDropsWarmModuleCallRefinesOn">CertiLean.EndToEnd.CountedDropsWarmModuleCallRefinesOn</a>
+    (<a href="../../../../../api/CertiLean/Contract/Marked/Drops.html#d-CertiLean.CompCert.V318.Concrete.Runtime.countedBigArgumentsAt">CertiLean.CompCert.V318.Concrete.Runtime.countedBigArgumentsAt</a>
+      (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) marks)
+    (CertiLean.Source.Model.prims.withWarmCells
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells value))
+    (<a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithRoute.html#d-CertiLean.Tactic.Header.IntArithRun.extend">CertiLean.Tactic.Header.IntArithRun.extend</a> base)
+    <a href="../../../../../api/CertiLean/Contract/MallocGhost.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc</a> input.program
+    projectionIds
+    (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members input.program.input pointers cells
+      value)
+    (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) function declaration
+    code</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/ArithForward.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.DeclValue.code body))
+  (h_2 : (x : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.DeclValue.code body) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.DeclValue.code body =&gt; h_1 body
+    | x =&gt; h_2 x) ≍
+    h_1 body</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/ArithForward.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.forwardingResult.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.DeclValue.code body))
+  (h_2 : (x : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+      x✝¹ = Lean.Compiler.LCNF.DeclValue.code body → False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.DeclValue.code body =&gt; h_1 body
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,1268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Heap.OwnedFlowCheck · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Heap.OwnedFlowCheck · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.OwnedFlowCheck</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.OwnedFlowCheck</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The check of the owned locals along the code</h3><p>* <code>OwnedFlow.mono</code>: an <code>OwnedFlow</code> stays one at every larger headroom, for every code.
+* <code>ownedFlowCheck signature fuel owned code</code>: the least headroom of an <code>OwnedFlow</code> of <code>code</code> on the
+  owned locals <code>owned</code> that the check builds node by node, or <code>none</code>. It takes the <code>return</code> of an
+  owned local, <code>unreach</code>, nonpersistent <code>inc x n</code> (<code>n</code> more owned copies of <code>x</code>, <code>n</code> more headroom),
+  the nonpersistent <code>dec x 1 c false none</code> of an owned local (one copy removed by <code>consumeOwned</code>),
+  the persistent <code>inc</code> and <code>dec</code>, a read <code>let</code> (<code>ReadLet</code>) whose local no owned local names, a call
+  <code>let</code> on locals that are all owned, of a callee that <code>signature</code> gives (the copies at the owned
+  positions removed by <code>consumeOwned</code>, the result owned, the cost added), a constructor <code>let</code> with a
+  runtime field on locals (their copies removed, the result owned), <code>sset</code> and <code>uset</code>, and a <code>cases</code>
+  whose alternatives all pass on the same owned locals (the largest of their headrooms). The locals
+  are compared by the UTF-8 bytes of their names (<code>Utf8.FVarId.bytesBEq</code>).
+* <code>ownedFlowCheck_sound</code>: every result of the check is an <code>OwnedFlow</code> at that headroom, for every
+  signature, fuel, list of owned locals and code; <code>OwnedFlow.Holds.of_check</code> gives <code>Holds</code> at a
+  state with the covered fact and room for that headroom.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/LeafCheck.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.LeafCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlow.html"><code>CertiLean.Simulation.Concrete.Heap.OwnedFlow</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Counted/OwnedReturn.html"><code>CertiLean.Contract.Counted.OwnedReturn</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Counted/ReadDrops.html"><code>CertiLean.Contract.Counted.ReadDrops</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.instDecidablePredLetValueImpureReadLet">CompCert.V318.Concrete.Runtime.instDecidablePredLetValueImpureReadLet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.mono">CompCert.V318.Concrete.Runtime.OwnedFlow.mono</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CompCert.V318.Concrete.Runtime.ownedFlowCheck</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck_sound">CompCert.V318.Concrete.Runtime.ownedFlowCheck_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.Holds.of_check">CompCert.V318.Concrete.Runtime.OwnedFlow.Holds.of_check</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.instDecidablePredLetValueImpureReadLet" class="decl" data-kind="instance"><h2><span>instance</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.instDecidablePredLetValueImpureReadLet"><code>CertiLean.CompCert.V318.Concrete.Runtime.instDecidablePredLetValueImpureReadLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean#L39-L41">Source ↗</a></h2><div class="lean-doc"><p><code>ReadLet</code> is decidable, by cases on the let value.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.instDecidablePredLetValueImpureReadLet :
+  DecidablePred <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlow.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadLet">CertiLean.CompCert.V318.Concrete.Runtime.ReadLet</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.mono" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.mono"><code>CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.mono</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean#L43-L73">Source ↗</a></h2><div class="lean-doc"><p>An <code>OwnedFlow</code> at a headroom is one at every larger headroom: the headroom bounds the
+increments and call costs along each path. For every signature, owned locals and code.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.mono
+  {signature : Lean.Name → Option (List Bool × Nat)} {headroom : Nat}
+  {owned : List Lean.FVarId}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlow.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow">CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow</a> signature headroom owned code →
+    ∀ {larger : Nat},
+      headroom ≤ larger →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlow.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow">CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow</a> signature larger owned code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean#L79-L137">Source ↗</a></h2><div class="lean-doc"><p><code>ownedFlowCheck signature fuel owned code</code>: the headroom of an <code>OwnedFlow</code> of <code>code</code> on the
+owned locals <code>owned</code>, within <code>fuel</code> nested nodes, or <code>none</code> (see the module docstring for the
+nodes it takes).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck
+  (signature : Lean.Name → Option (List Bool × Nat)) :
+  Nat →
+    List Lean.FVarId →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Option Nat</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean#L139-L248">Source ↗</a></h2><div class="lean-doc"><p>**<code>ownedFlowCheck</code> is sound**: every headroom it returns has an <code>OwnedFlow</code> of the code on the
+owned locals. By induction over the fuel; for every signature, fuel, owned locals and code.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck_sound
+  {signature : Lean.Name → Option (List Bool × Nat)} {fuel : Nat}
+  {owned : List Lean.FVarId}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {headroom : Nat} :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel owned code =
+      Option.some headroom →
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlow.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow">CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow</a> signature headroom owned code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.Holds.of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.Holds.of_check"><code>CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.Holds.of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean#L252-L264">Source ↗</a></h2><div class="lean-doc"><p>**<code>Holds</code> from the check**: a code that <code>ownedFlowCheck</code> accepts on <code>owned</code> at <code>headroom</code>
+holds at every state with the covered fact of <code>owned</code>, no unboxed scalar at an owned local of
+object type in <code>context</code>, and room for <code>headroom</code> below the largest count. For every signature,
+context, frame, fuel, code and state.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.Holds.of_check
+  {signature : Lean.Name → Option (List Bool × Nat)}
+  {context : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>} {frame : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {fuel headroom : Nat} {owned : List Lean.FVarId}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (checked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel owned code =
+      Option.some headroom)
+  (fact : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/Fact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact">CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact</a> frame owned state)
+  (boxed : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/BoxedLocals.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectLocalsBoxed">CertiLean.CompCert.V318.Concrete.Runtime.ObjectLocalsBoxed</a> context owned state)
+  (fits : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> headroom state)
+  (bounded : 1 + headroom &lt; 2 ^ 31) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlow.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.Holds">CertiLean.CompCert.V318.Concrete.Runtime.OwnedFlow.Holds</a> signature context frame code
+    state</code></pre></article><details class="api-generated"><summary>Generated declarations <code>18</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.eq_def
+  (signature : Lean.Name → Option (List Bool × Nat)) (x✝ : Nat) (x✝¹ : List Lean.FVarId)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature x✝ x✝¹ x✝² =
+    match x✝, x✝¹, x✝² with
+    | 0, x, x_1 =&gt; Option.none
+    | n.succ, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt;
+      if List.elem fvarId owned = Bool.true then Option.some 0 else Option.none
+    | n.succ, x, Lean.Compiler.LCNF.Code.unreach type =&gt; Option.some 0
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      if persistent = Bool.true then
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel owned next
+      else
+        Option.map (fun x =&gt; x + count)
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel
+            (List.replicate count objectId ++ owned) next)
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      if persistent = Bool.true then
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel owned next
+      else
+        if count = 1 ∧ objects = Option.none then
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a> [objectId] owned).bind fun kept =&gt;
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel kept
+              next
+        else Option.none
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      match declaration.value with
+      | Lean.Compiler.LCNF.LetValue.fap callee arguments ⋯ =&gt;
+        match <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/LeafCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.argumentLocals">CertiLean.CompCert.V318.Concrete.Runtime.argumentLocals</a> arguments.toList,
+          signature callee with
+        | Option.some ids, Option.some (flags, cost) =&gt;
+          if (ids.all fun id =&gt; List.elem id owned) = Bool.true then
+            match
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a> (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a> flags ids)
+                owned with
+            | Option.some kept =&gt;
+              if
+                  (kept.all fun other =&gt;
+                      Decidable.decide (other.name ≠ declaration.fvarId.name)) =
+                    Bool.true then
+                Option.map (fun x =&gt; x + cost)
+                  (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel
+                    (declaration.fvarId :: kept) next)
+              else Option.none
+            | Option.none =&gt; Option.none
+          else Option.none
+        | x, x_1 =&gt; Option.none
+      | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt;
+        if
+            (Decidable.decide (info.size = 0) &amp;&amp; Decidable.decide (info.usize = 0) &amp;&amp;
+                Decidable.decide (info.ssize = 0)) =
+              Bool.true then
+          Option.none
+        else
+          match
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/LeafCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.argumentLocals">CertiLean.CompCert.V318.Concrete.Runtime.argumentLocals</a> arguments.toList with
+          | Option.some ids =&gt;
+            match <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a> ids owned with
+            | Option.some kept =&gt;
+              if
+                  (kept.all fun other =&gt;
+                      Decidable.decide (other.name ≠ declaration.fvarId.name)) =
+                    Bool.true then
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel
+                  (declaration.fvarId :: kept) next
+              else Option.none
+            | Option.none =&gt; Option.none
+          | Option.none =&gt; Option.none
+      | value =&gt;
+        if
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlow.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadLet">CertiLean.CompCert.V318.Concrete.Runtime.ReadLet</a> value ∧
+              (owned.all fun other =&gt;
+                  Decidable.decide (other.name ≠ declaration.fvarId.name)) =
+                Bool.true then
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel owned
+            next
+        else Option.none
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.cases switch =&gt;
+      have arms :=
+        List.map
+          (fun alternative =&gt;
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel owned
+              alternative.getCode)
+          switch.alts.toList;
+      if arms.all Option.isSome = Bool.true then
+        Option.some (List.foldl Max.max 0 (List.map (fun x =&gt; x.getD 0) arms))
+      else Option.none
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ =&gt;
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel owned next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ =&gt;
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck">CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck</a> signature fuel owned next
+    | n.succ, x, x_1 =&gt; Option.none</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_1.{u_1}
+  (motive :
+    Nat →
+      List Lean.FVarId →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Nat) (x✝¹ : List Lean.FVarId)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : List Lean.FVarId) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive 0 x x_1)
+  (h_2 :
+    (n : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (type : Lean.Expr) → motive n.succ x (Lean.Compiler.LCNF.Code.unreach type))
+  (h_4 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_5 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_6 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_7 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+          motive fuel.succ owned (Lean.Compiler.LCNF.Code.cases switch))
+  (h_8 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯))
+  (h_9 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned (Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯))
+  (h_10 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive n.succ x x_1)
+  (x✝³ : List Lean.FVarId)
+  (x✝⁴ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = 0)
+  (heq_2 : x✝¹ = x✝³) (heq_3 : x✝² = x✝⁴) :
+  (match x✝, x✝¹, x✝² with
+    | 0, x, x_1 =&gt; h_1 x x_1
+    | n.succ, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n owned fvarId
+    | n.succ, x, Lean.Compiler.LCNF.Code.unreach type =&gt; h_3 n x type
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_4 fuel owned objectId count check persistent next
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 fuel owned objectId count check persistent objects next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_6 fuel owned declaration next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.cases switch =&gt; h_7 fuel owned switch
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ =&gt;
+      h_8 fuel owned fvarId i offset y ty next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ =&gt;
+      h_9 fuel owned fvarId i y next
+    | n.succ, x, x_1 =&gt; h_10 n x x_1) ≍
+    h_1 x✝³ x✝⁴</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_10" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_10"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_10</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_10.{u_1}
+  (motive :
+    Nat →
+      List Lean.FVarId →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Nat) (x✝¹ : List Lean.FVarId)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : List Lean.FVarId) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive 0 x x_1)
+  (h_2 :
+    (n : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (type : Lean.Expr) → motive n.succ x (Lean.Compiler.LCNF.Code.unreach type))
+  (h_4 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_5 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_6 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_7 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+          motive fuel.succ owned (Lean.Compiler.LCNF.Code.cases switch))
+  (h_8 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯))
+  (h_9 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned (Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯))
+  (h_10 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive n.succ x x_1)
+  (n✝ : Nat) (x✝³ : List Lean.FVarId)
+  (x✝⁴ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = n✝.succ)
+  (heq_2 : x✝¹ = x✝³) (heq_3 : x✝² = x✝⁴) :
+  (∀ (fvarId : Lean.FVarId), x✝⁴ = Lean.Compiler.LCNF.Code.return fvarId → False) →
+    (∀ (type : Lean.Expr), x✝⁴ = Lean.Compiler.LCNF.Code.unreach type → False) →
+      (∀ (objectId : Lean.FVarId) (count : Nat) (check persistent : Bool)
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          x✝⁴ = Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ →
+            False) →
+        (∀ (objectId : Lean.FVarId) (count : Nat) (check persistent : Bool)
+            (objects : Option Nat)
+            (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+            x✝⁴ =
+                Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                  ⋯ →
+              False) →
+          (∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+              x✝⁴ = Lean.Compiler.LCNF.Code.let declaration next → False) →
+            (∀ (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure),
+                x✝⁴ = Lean.Compiler.LCNF.Code.cases switch → False) →
+              (∀ (fvarId : Lean.FVarId) (i offset : Nat) (y : Lean.FVarId)
+                  (ty : Lean.Expr)
+                  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+                  x✝⁴ = Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ →
+                    False) →
+                (∀ (fvarId : Lean.FVarId) (i : Nat) (y : Lean.FVarId)
+                    (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+                    x✝⁴ = Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ → False) →
+                  (match x✝, x✝¹, x✝² with
+                    | 0, x, x_1 =&gt; h_1 x x_1
+                    | n.succ, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt;
+                      h_2 n owned fvarId
+                    | n.succ, x, Lean.Compiler.LCNF.Code.unreach type =&gt; h_3 n x type
+                    | fuel.succ, owned,
+                      Lean.Compiler.LCNF.Code.inc objectId count check persistent next
+                        ⋯ =&gt;
+                      h_4 fuel owned objectId count check persistent next
+                    | fuel.succ, owned,
+                      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                        next ⋯ =&gt;
+                      h_5 fuel owned objectId count check persistent objects next
+                    | fuel.succ, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+                      h_6 fuel owned declaration next
+                    | fuel.succ, owned, Lean.Compiler.LCNF.Code.cases switch =&gt;
+                      h_7 fuel owned switch
+                    | fuel.succ, owned,
+                      Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ =&gt;
+                      h_8 fuel owned fvarId i offset y ty next
+                    | fuel.succ, owned, Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ =&gt;
+                      h_9 fuel owned fvarId i y next
+                    | n.succ, x, x_1 =&gt; h_10 n x x_1) ≍
+                    h_10 n✝ x✝³ x✝⁴</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_2.{u_1}
+  (motive :
+    Nat →
+      List Lean.FVarId →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Nat) (x✝¹ : List Lean.FVarId)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : List Lean.FVarId) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive 0 x x_1)
+  (h_2 :
+    (n : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (type : Lean.Expr) → motive n.succ x (Lean.Compiler.LCNF.Code.unreach type))
+  (h_4 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_5 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_6 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_7 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+          motive fuel.succ owned (Lean.Compiler.LCNF.Code.cases switch))
+  (h_8 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯))
+  (h_9 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned (Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯))
+  (h_10 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive n.succ x x_1)
+  (n✝ : Nat) (owned : List Lean.FVarId) (fvarId : Lean.FVarId) (heq_1 : x✝ = n✝.succ)
+  (heq_2 : x✝¹ = owned) (heq_3 : x✝² = Lean.Compiler.LCNF.Code.return fvarId) :
+  (match x✝, x✝¹, x✝² with
+    | 0, x, x_1 =&gt; h_1 x x_1
+    | n.succ, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n owned fvarId
+    | n.succ, x, Lean.Compiler.LCNF.Code.unreach type =&gt; h_3 n x type
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_4 fuel owned objectId count check persistent next
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 fuel owned objectId count check persistent objects next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_6 fuel owned declaration next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.cases switch =&gt; h_7 fuel owned switch
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ =&gt;
+      h_8 fuel owned fvarId i offset y ty next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ =&gt;
+      h_9 fuel owned fvarId i y next
+    | n.succ, x, x_1 =&gt; h_10 n x x_1) ≍
+    h_2 n✝ owned fvarId</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_3.{u_1}
+  (motive :
+    Nat →
+      List Lean.FVarId →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Nat) (x✝¹ : List Lean.FVarId)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : List Lean.FVarId) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive 0 x x_1)
+  (h_2 :
+    (n : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (type : Lean.Expr) → motive n.succ x (Lean.Compiler.LCNF.Code.unreach type))
+  (h_4 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_5 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_6 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_7 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+          motive fuel.succ owned (Lean.Compiler.LCNF.Code.cases switch))
+  (h_8 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯))
+  (h_9 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned (Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯))
+  (h_10 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive n.succ x x_1)
+  (n✝ : Nat) (x✝³ : List Lean.FVarId) (type✝ : Lean.Expr) (heq_1 : x✝ = n✝.succ)
+  (heq_2 : x✝¹ = x✝³) (heq_3 : x✝² = Lean.Compiler.LCNF.Code.unreach type✝) :
+  (match x✝, x✝¹, x✝² with
+    | 0, x, x_1 =&gt; h_1 x x_1
+    | n.succ, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n owned fvarId
+    | n.succ, x, Lean.Compiler.LCNF.Code.unreach type =&gt; h_3 n x type
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_4 fuel owned objectId count check persistent next
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 fuel owned objectId count check persistent objects next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_6 fuel owned declaration next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.cases switch =&gt; h_7 fuel owned switch
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ =&gt;
+      h_8 fuel owned fvarId i offset y ty next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ =&gt;
+      h_9 fuel owned fvarId i y next
+    | n.succ, x, x_1 =&gt; h_10 n x x_1) ≍
+    h_3 n✝ x✝³ type✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_4"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_4.{u_1}
+  (motive :
+    Nat →
+      List Lean.FVarId →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Nat) (x✝¹ : List Lean.FVarId)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : List Lean.FVarId) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive 0 x x_1)
+  (h_2 :
+    (n : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (type : Lean.Expr) → motive n.succ x (Lean.Compiler.LCNF.Code.unreach type))
+  (h_4 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_5 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_6 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_7 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+          motive fuel.succ owned (Lean.Compiler.LCNF.Code.cases switch))
+  (h_8 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯))
+  (h_9 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned (Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯))
+  (h_10 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive n.succ x x_1)
+  (fuel : Nat) (owned : List Lean.FVarId) (objectId : Lean.FVarId) (count : Nat)
+  (check✝ persistent : Bool)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = fuel.succ) (heq_2 : x✝¹ = owned)
+  (heq_3 : x✝² = Lean.Compiler.LCNF.Code.inc objectId count check✝ persistent next ⋯) :
+  (match x✝, x✝¹, x✝² with
+    | 0, x, x_1 =&gt; h_1 x x_1
+    | n.succ, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n owned fvarId
+    | n.succ, x, Lean.Compiler.LCNF.Code.unreach type =&gt; h_3 n x type
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_4 fuel owned objectId count check persistent next
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 fuel owned objectId count check persistent objects next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_6 fuel owned declaration next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.cases switch =&gt; h_7 fuel owned switch
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ =&gt;
+      h_8 fuel owned fvarId i offset y ty next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ =&gt;
+      h_9 fuel owned fvarId i y next
+    | n.succ, x, x_1 =&gt; h_10 n x x_1) ≍
+    h_4 fuel owned objectId count check✝ persistent next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_5"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_5.{u_1}
+  (motive :
+    Nat →
+      List Lean.FVarId →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Nat) (x✝¹ : List Lean.FVarId)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : List Lean.FVarId) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive 0 x x_1)
+  (h_2 :
+    (n : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (type : Lean.Expr) → motive n.succ x (Lean.Compiler.LCNF.Code.unreach type))
+  (h_4 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_5 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_6 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_7 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+          motive fuel.succ owned (Lean.Compiler.LCNF.Code.cases switch))
+  (h_8 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯))
+  (h_9 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned (Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯))
+  (h_10 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive n.succ x x_1)
+  (fuel : Nat) (owned : List Lean.FVarId) (objectId : Lean.FVarId) (count : Nat)
+  (check✝ persistent : Bool) (objects : Option Nat)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = fuel.succ) (heq_2 : x✝¹ = owned)
+  (heq_3 :
+    x✝² = Lean.Compiler.LCNF.Code.dec objectId count check✝ persistent objects next ⋯) :
+  (match x✝, x✝¹, x✝² with
+    | 0, x, x_1 =&gt; h_1 x x_1
+    | n.succ, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n owned fvarId
+    | n.succ, x, Lean.Compiler.LCNF.Code.unreach type =&gt; h_3 n x type
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_4 fuel owned objectId count check persistent next
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 fuel owned objectId count check persistent objects next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_6 fuel owned declaration next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.cases switch =&gt; h_7 fuel owned switch
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ =&gt;
+      h_8 fuel owned fvarId i offset y ty next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ =&gt;
+      h_9 fuel owned fvarId i y next
+    | n.succ, x, x_1 =&gt; h_10 n x x_1) ≍
+    h_5 fuel owned objectId count check✝ persistent objects next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_6" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_6"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_6</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_6.{u_1}
+  (motive :
+    Nat →
+      List Lean.FVarId →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Nat) (x✝¹ : List Lean.FVarId)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : List Lean.FVarId) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive 0 x x_1)
+  (h_2 :
+    (n : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (type : Lean.Expr) → motive n.succ x (Lean.Compiler.LCNF.Code.unreach type))
+  (h_4 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_5 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_6 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_7 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+          motive fuel.succ owned (Lean.Compiler.LCNF.Code.cases switch))
+  (h_8 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯))
+  (h_9 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned (Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯))
+  (h_10 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive n.succ x x_1)
+  (fuel : Nat) (owned : List Lean.FVarId)
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = fuel.succ) (heq_2 : x✝¹ = owned)
+  (heq_3 : x✝² = Lean.Compiler.LCNF.Code.let declaration next) :
+  (match x✝, x✝¹, x✝² with
+    | 0, x, x_1 =&gt; h_1 x x_1
+    | n.succ, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n owned fvarId
+    | n.succ, x, Lean.Compiler.LCNF.Code.unreach type =&gt; h_3 n x type
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_4 fuel owned objectId count check persistent next
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 fuel owned objectId count check persistent objects next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_6 fuel owned declaration next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.cases switch =&gt; h_7 fuel owned switch
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ =&gt;
+      h_8 fuel owned fvarId i offset y ty next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ =&gt;
+      h_9 fuel owned fvarId i y next
+    | n.succ, x, x_1 =&gt; h_10 n x x_1) ≍
+    h_6 fuel owned declaration next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_7" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_7"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_7</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_7.{u_1}
+  (motive :
+    Nat →
+      List Lean.FVarId →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Nat) (x✝¹ : List Lean.FVarId)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : List Lean.FVarId) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive 0 x x_1)
+  (h_2 :
+    (n : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (type : Lean.Expr) → motive n.succ x (Lean.Compiler.LCNF.Code.unreach type))
+  (h_4 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_5 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_6 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_7 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+          motive fuel.succ owned (Lean.Compiler.LCNF.Code.cases switch))
+  (h_8 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯))
+  (h_9 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned (Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯))
+  (h_10 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive n.succ x x_1)
+  (fuel : Nat) (owned : List Lean.FVarId)
+  (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = fuel.succ) (heq_2 : x✝¹ = owned)
+  (heq_3 : x✝² = Lean.Compiler.LCNF.Code.cases switch) :
+  (match x✝, x✝¹, x✝² with
+    | 0, x, x_1 =&gt; h_1 x x_1
+    | n.succ, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n owned fvarId
+    | n.succ, x, Lean.Compiler.LCNF.Code.unreach type =&gt; h_3 n x type
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_4 fuel owned objectId count check persistent next
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 fuel owned objectId count check persistent objects next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_6 fuel owned declaration next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.cases switch =&gt; h_7 fuel owned switch
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ =&gt;
+      h_8 fuel owned fvarId i offset y ty next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ =&gt;
+      h_9 fuel owned fvarId i y next
+    | n.succ, x, x_1 =&gt; h_10 n x x_1) ≍
+    h_7 fuel owned switch</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_8" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_8"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_8</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_8.{u_1}
+  (motive :
+    Nat →
+      List Lean.FVarId →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Nat) (x✝¹ : List Lean.FVarId)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : List Lean.FVarId) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive 0 x x_1)
+  (h_2 :
+    (n : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (type : Lean.Expr) → motive n.succ x (Lean.Compiler.LCNF.Code.unreach type))
+  (h_4 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_5 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_6 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_7 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+          motive fuel.succ owned (Lean.Compiler.LCNF.Code.cases switch))
+  (h_8 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯))
+  (h_9 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned (Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯))
+  (h_10 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive n.succ x x_1)
+  (fuel : Nat) (owned : List Lean.FVarId) (fvarId✝ : Lean.FVarId) (i✝ offset✝ : Nat)
+  (y✝ : Lean.FVarId) (ty✝ : Lean.Expr)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = fuel.succ) (heq_2 : x✝¹ = owned)
+  (heq_3 : x✝² = Lean.Compiler.LCNF.Code.sset fvarId✝ i✝ offset✝ y✝ ty✝ next ⋯) :
+  (match x✝, x✝¹, x✝² with
+    | 0, x, x_1 =&gt; h_1 x x_1
+    | n.succ, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n owned fvarId
+    | n.succ, x, Lean.Compiler.LCNF.Code.unreach type =&gt; h_3 n x type
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_4 fuel owned objectId count check persistent next
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 fuel owned objectId count check persistent objects next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_6 fuel owned declaration next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.cases switch =&gt; h_7 fuel owned switch
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ =&gt;
+      h_8 fuel owned fvarId i offset y ty next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ =&gt;
+      h_9 fuel owned fvarId i y next
+    | n.succ, x, x_1 =&gt; h_10 n x x_1) ≍
+    h_8 fuel owned fvarId✝ i✝ offset✝ y✝ ty✝ next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_9" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_9"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_9</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_10.congr_eq_9.{u_1}
+  (motive :
+    Nat →
+      List Lean.FVarId →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Nat) (x✝¹ : List Lean.FVarId)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : List Lean.FVarId) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive 0 x x_1)
+  (h_2 :
+    (n : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (type : Lean.Expr) → motive n.succ x (Lean.Compiler.LCNF.Code.unreach type))
+  (h_4 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_5 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_6 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_7 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (switch : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+          motive fuel.succ owned (Lean.Compiler.LCNF.Code.cases switch))
+  (h_8 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ owned
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯))
+  (h_9 :
+    (fuel : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ owned (Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯))
+  (h_10 :
+    (n : Nat) →
+      (x : List Lean.FVarId) →
+        (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive n.succ x x_1)
+  (fuel : Nat) (owned : List Lean.FVarId) (fvarId✝ : Lean.FVarId) (i✝ : Nat)
+  (y✝ : Lean.FVarId) (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = fuel.succ) (heq_2 : x✝¹ = owned)
+  (heq_3 : x✝² = Lean.Compiler.LCNF.Code.uset fvarId✝ i✝ y✝ next ⋯) :
+  (match x✝, x✝¹, x✝² with
+    | 0, x, x_1 =&gt; h_1 x x_1
+    | n.succ, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n owned fvarId
+    | n.succ, x, Lean.Compiler.LCNF.Code.unreach type =&gt; h_3 n x type
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_4 fuel owned objectId count check persistent next
+    | fuel.succ, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 fuel owned objectId count check persistent objects next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_6 fuel owned declaration next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.cases switch =&gt; h_7 fuel owned switch
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty next ⋯ =&gt;
+      h_8 fuel owned fvarId i offset y ty next
+    | fuel.succ, owned, Lean.Compiler.LCNF.Code.uset fvarId i y next ⋯ =&gt;
+      h_9 fuel owned fvarId i y next
+    | n.succ, x, x_1 =&gt; h_10 n x x_1) ≍
+    h_9 fuel owned fvarId✝ i✝ y✝ next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_2.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_2.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_2.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_2.congr_eq_1.{u_1}
+  (motive : Option (List Lean.FVarId) → Sort u_1) (x✝ : Option (List Lean.FVarId))
+  (h_1 : (kept : List Lean.FVarId) → motive (Option.some kept))
+  (h_2 : Unit → motive Option.none) (kept : List Lean.FVarId)
+  (heq_1 : x✝ = Option.some kept) :
+  (match x✝ with
+    | Option.some kept =&gt; h_1 kept
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 kept</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_2.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_2.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_2.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_2.congr_eq_2.{u_1}
+  (motive : Option (List Lean.FVarId) → Sort u_1) (x✝ : Option (List Lean.FVarId))
+  (h_1 : (kept : List Lean.FVarId) → motive (Option.some kept))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some kept =&gt; h_1 kept
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_4.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_4.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_4.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_4.congr_eq_1.{u_1}
+  (motive : Option (List Lean.FVarId) → Option (List Bool × Nat) → Sort u_1)
+  (x✝ : Option (List Lean.FVarId)) (x✝¹ : Option (List Bool × Nat))
+  (h_1 :
+    (ids : List Lean.FVarId) →
+      (flags : List Bool) →
+        (cost : Nat) → motive (Option.some ids) (Option.some (flags, cost)))
+  (h_2 :
+    (x : Option (List Lean.FVarId)) → (x_1 : Option (List Bool × Nat)) → motive x x_1)
+  (ids : List Lean.FVarId) (flags : List Bool) (cost : Nat) (heq_1 : x✝ = Option.some ids)
+  (heq_2 : x✝¹ = Option.some (flags, cost)) :
+  (match x✝, x✝¹ with
+    | Option.some ids, Option.some (flags, cost) =&gt; h_1 ids flags cost
+    | x, x_1 =&gt; h_2 x x_1) ≍
+    h_1 ids flags cost</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_4.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_4.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_4.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_4.congr_eq_2.{u_1}
+  (motive : Option (List Lean.FVarId) → Option (List Bool × Nat) → Sort u_1)
+  (x✝ : Option (List Lean.FVarId)) (x✝¹ : Option (List Bool × Nat))
+  (h_1 :
+    (ids : List Lean.FVarId) →
+      (flags : List Bool) →
+        (cost : Nat) → motive (Option.some ids) (Option.some (flags, cost)))
+  (h_2 :
+    (x : Option (List Lean.FVarId)) → (x_1 : Option (List Bool × Nat)) → motive x x_1)
+  (x✝² : Option (List Lean.FVarId)) (x✝³ : Option (List Bool × Nat)) (heq_1 : x✝ = x✝²)
+  (heq_2 : x✝¹ = x✝³) :
+  (∀ (ids : List Lean.FVarId) (flags : List Bool) (cost : Nat),
+      x✝² = Option.some ids → x✝³ = Option.some (flags, cost) → False) →
+    (match x✝, x✝¹ with
+      | Option.some ids, Option.some (flags, cost) =&gt; h_1 ids flags cost
+      | x, x_1 =&gt; h_2 x x_1) ≍
+      h_2 x✝² x✝³</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (callee : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap callee arguments ⋯))
+  (h_2 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_3 :
+    (value : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive value)
+  (callee : Lean.Name)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.fap callee arguments ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.fap callee arguments ⋯ =&gt; h_1 callee arguments
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_2 info arguments
+    | value =&gt; h_3 value) ≍
+    h_1 callee arguments</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (callee : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap callee arguments ⋯))
+  (h_2 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_3 :
+    (value : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive value)
+  (info : Lean.Compiler.LCNF.CtorInfo)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.fap callee arguments ⋯ =&gt; h_1 callee arguments
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_2 info arguments
+    | value =&gt; h_3 value) ≍
+    h_2 info arguments</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/OwnedFlowCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ownedFlowCheck.match_7.congr_eq_3.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (callee : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap callee arguments ⋯))
+  (h_2 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_3 :
+    (value : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive value)
+  (value : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = value) :
+  (∀ (callee : Lean.Name)
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+      value = Lean.Compiler.LCNF.LetValue.fap callee arguments ⋯ → False) →
+    (∀ (info : Lean.Compiler.LCNF.CtorInfo)
+        (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+        value = Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ → False) →
+      (match x✝ with
+        | Lean.Compiler.LCNF.LetValue.fap callee arguments ⋯ =&gt; h_1 callee arguments
+        | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_2 info arguments
+        | value =&gt; h_3 value) ≍
+        h_3 value</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

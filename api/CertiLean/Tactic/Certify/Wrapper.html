@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Wrapper · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Wrapper · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Wrapper</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Wrapper</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The wrapper route of <code>certilean</code></h3><p>A body <code>let y := g arguments; return x</code> of the callee route is a candidate of the wrapper route
+(<code>candidate?</code>) when <code>g</code> is the only other definition of the evaluation that it reaches
+(<code>Module.members?</code>; or <code>g</code> and the members it calls, below), the body of <code>g</code> is a candidate of the shaped route (<code>Shaped.candidate?</code>)
+without call targets, or with the functions of <code>lean.h</code> with a header row as call targets
+(<code>Shaped.Candidate.headerCalls</code>) and only persistent increments and decrements
+(<code>Module.persistentCounts</code>), whose route has no claim context (<code>Shaped.Candidate.field</code>), and the
+argument at the parameter of <code>g</code> that its object <code>cases</code> is on is a parameter of the body. The
+wrapper <code>f</code> calls <code>g</code> and then returns a local value <code>x</code>, which need not be the result <code>y</code> of the
+call. The body of <code>T.ctorIdx</code>, for an inductive type <code>T</code> with a
+parameter, which calls <code>T.ctorIdx._redArg</code> and returns its result, is one. The body may bind
+literals and constructors without fields before the call (<code>afterLiterals</code>), as <code>lastOr xs 0</code> and
+<code>Zipper.prependMap t .done</code> do, when the route of <code>g</code> is the
+counted one and the body of <code>g</code> has none of the forms that the shape checker rejects at every
+witness (<code>codeShapeOk</code> at the signature <code>unclaimed</code>). <code>certify?</code> adds, for <code>g</code>:</p><p>* <code>f.certified.callee.g.input</code>, evaluated with the inline-closure header, and
+  <code>f.certified.callee.g.ready</code>, its readiness for the line route (<code>Module.addMembers</code>);
+* <code>f.certified.callee.g.links</code>, when the body of <code>g</code> calls functions of <code>lean.h</code>: those functions
+  (<code>Calls.lineHeaders</code>) with their Clight functions, the call targets of the shaped route of <code>g</code>;
+* <code>f.certified.callee.g.function</code>, <code>f.certified.callee.g.declaration</code> and <code>f.certified.callee.g.code</code>,
+  and the theorems of the shaped route of <code>g</code> under <code>f.certified.callee.g</code> (<code>Shaped.certify?</code>), the
+  last <code>f.certified.callee.g.refines</code>: <code>ShapedCallRefines</code> of the Clight function of <code>g</code>, or
+  <code>CountedShapedCallRefines</code> when the route of <code>g</code> is the counted one
+  (<code>Shaped.Candidate.counted</code>: its body has a nonpersistent increment), among them the body of <code>g</code>
+  that calls <code>g</code> in tail position (<code>Shaped.tailCandidate?</code>), whose claim comes from
+  <code>Closing.Input.countedShapedCallRefines_of_validateCountedShapedTails</code> at the tree shape of its
+  parameter, with <code>f.certified.callee.g.module_checked</code>, the shape checker on its declaration; such
+  a body may call functions of <code>lean.h</code> with a header row, as a sum of <code>UInt64</code> words calls
+  <code>lean_uint64_add</code>, at any increments and decrements, and its claim then comes from the <code>_linked</code>
+  form of that theorem, at the links of the C file and the call table of those functions;</p><p>and, for <code>f</code>:</p><p>* <code>f.certified.inline_closure</code>: the input is evaluated with the inline-closure header;
+* <code>f.certified.body_ready</code>: the body of <code>f</code> is certified over its generated callee at the program
+  and the runtime interface of that header (<code>CalleeBodyReady</code>) in the module <code>[g]</code>, by one kernel
+  evaluation of <code>BodyModule.validate</code> under the profile <code>BodyProfile.header</code>
+  (<code>Module.memberBodyReady</code>);
+* <code>f.certified.shapes</code>: the shape context that claims, for the parameter of <code>f</code> that <code>f</code> passes at
+  the parameter of the <code>cases</code> of <code>g</code>, the shape that <code>f.certified.callee.g.shapes</code> claims for that
+  parameter, and nothing for the other locals;
+* <code>f.certified.refines</code>: <code>ShapedModuleCallRefines</code> of the Clight function of <code>f</code> over the
+  declaration of <code>g</code> (<code>Closing.Input.wrapperCallRefines</code>), or, when the claim of <code>g</code> is
+  <code>CountedShapedCallRefines</code>, <code>CountedShapedModuleCallRefines</code>
+  (<code>CountedShapedCallRefines.wrapper_of_readyCallee</code> at the function map of the module, with
+  <code>Closing.moduleFunctions_eq_none_of_prims_call</code>); the form of the body and <code>argumentsFit</code> are
+  checked by the kernel, by <code>rfl</code>;
+* with a callee with no field claims, <code>f.certified.types</code>, <code>f.certified.types_constructors_&lt;i&gt;</code>,
+  <code>f.certified.types_covers</code> and <code>f.certified.typed</code> (<code>candidateTyped?</code>, <code>Shaped.typedClaim?</code>): the
+  type context gives each parameter of <code>f</code> with a shape the layouts of all the constructors of the
+  inductive type of the parameter of <code>g</code> it is passed at (that of the object <code>cases</code> of <code>g</code>, or of
+  a claim of the join route), and <code>f.certified.typed</code> is <code>TypedModuleCallRefines</code>
+  (<code>ShapedModuleCallRefines.typed</code>), or on the counted route <code>CountedTypedModuleCallRefines</code>
+  (<code>CountedShapedModuleCallRefines.typed</code>, with the premise <code>CountsReady 0</code> of the counted claim),
+  from arguments of the parameter types with no shape premise;
+* for a body with literals before the call, <code>f.certified.callee_checked</code> and
+  <code>f.certified.shapes_checked</code>: the shape checker accepts the declaration of <code>g</code> (<code>checkModule</code>) and
+  the body of <code>f</code> at <code>f.certified.shapes</code> (<code>codeShapeOk</code>), at the signature that claims the shape
+  context of <code>g</code> at every name and no result shape, each by one kernel evaluation to <code>true</code>; and
+  <code>f.certified.refines</code>, <code>CountedShapedModuleCallRefines</code>
+  (<code>CountedShapedCallRefines.checkedWrapper_of_readyCallee</code>).</p><p>When the body returns the result of the call (<code>let y := g arguments; return y</code>), the body of <code>g</code>
+may also be a candidate of the shaped route with field reads (<code>Shaped.Candidate.scalarReads</code>),
+whose claim <code>f.certified.callee.g.refines</code> is <code>ScalarShapedCallRefines</code> at <code>[g]</code>. <code>certify?</code> then
+adds, for <code>f</code> (<code>scalarTail</code>):</p><p>* <code>f.certified.shapes</code> and <code>f.certified.claims</code>: the shape context and the claim context that claim,
+  for each variable argument of the call, what the shape and claim contexts of <code>g</code> claim for the
+  parameter it is passed at (the first such parameter for an argument passed twice), and nothing
+  for the other locals;
+* <code>f.certified.tail_checked</code>: <code>BodyModule.checkMemberTail</code> is <code>true</code>, by one kernel evaluation, for
+  the call table of <code>g</code> over <code>Closing.moduleFunctions [g]</code>: the call is an ordinary call of <code>g</code>
+  whose arguments fit the parameter shapes of <code>g</code> (<code>callArgumentsFit</code>) and carry its parameter
+  claims (<code>argumentsClaimed</code>), and the body returns its result;
+* <code>f.certified.refines</code>: <code>ScalarShapedCallRefines</code> of the Clight function of <code>f</code> at <code>[g]</code>
+  (<code>Closing.Input.scalarMemberTailCallRefines_of_memberClaims</code>).</p><p>The body of <code>g</code> may then also call the other members <code>h</code> of the module, when each reaches no other
+definition and its body is a candidate of the shaped route with field reads (<code>leafCandidates?</code>),
+whose call targets are the functions of <code>lean.h</code> with a header row that it calls, and the body of
+<code>g</code> is a candidate with field reads that calls them (<code>Shaped.candidate?</code> with <code>memberNames</code>).
+<code>certify?</code> then adds, for each such <code>h</code>, under <code>f.certified.callee.h</code>: its input, readiness,
+function, declaration and body; <code>f.certified.callee.h.links</code> when it calls functions of <code>lean.h</code>;
+the theorems of the shaped route with field reads at the module of the members <code>g</code> and <code>h</code>
+(<code>Shaped.MemberRoute</code> without calls of members), the last
+<code>f.certified.callee.h.refines</code>; and <code>f.certified.callee.h.member_refines</code>, its `MemberCallRefines
+ScalarHeapReady<code> (</code>memberClaim<code>, </code>Closing.Input.scalarMemberCallRefines<code>). The shaped route of </code>g`
+is at that module, with the calls of members of the callees <code>h</code> (<code>Closing.Input.memberCallsOf</code>),
+whose witness has a <code>memberLet</code> or <code>memberTail</code> node at each call; <code>scalarTail</code> is at the module of
+all the members, with the signature of their shape and claim contexts (<code>memberSignature</code>).</p><p>A member <code>h</code> whose body the shaped route does not take may instead have a spine that starts with
+join points and reads of scalar or usize fields (<code>ScalarPrefix.prefixRead</code>,
+<code>LeafRoute.scalarPrefix</code>). Its readiness is then the entry facts of the join route
+(<code>Closing.Input.CalleeEntryReady</code>), and <code>f.certified.callee.h.member_refines</code> is its
+<code>MemberCallRefines ScalarHeapReady</code> at the empty shape and claim contexts (<code>prefixMemberClaim</code>,
+<code>Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees</code>), whose <code>let</code>s are calls
+of the functions of <code>lean.h</code> it calls and of the members of the prefix route that it reaches
+(<code>JoinCallStep.check</code>), from their claims. Such a member may reach only members of the prefix route,
+and no two members may reach each other; <code>certify?</code> adds the claims of the members in callee-first
+order (<code>calleeFirst?</code>). <code>scalarTail</code> takes the claim as a member claim to <code>True</code>
+(<code>MemberCallRefines.weaken</code>).</p><p>A body that is not a wrapper may itself take the place of the body of <code>g</code> (<code>topCandidate?</code>,
+<code>Candidate.top</code>): when it calls members <code>h</code> as above and is a candidate of the shaped route with
+field reads that calls them, <code>certify?</code> adds the constants and theorems of each <code>h</code> under
+<code>f.certified.callee.h</code> as above, and the theorems of the shaped route of <code>f</code> at the module of <code>f</code> and
+the members <code>h</code> under <code>f.certified</code>, with the calls of members of the callees <code>h</code>; the last is
+<code>f.certified.refines</code>, <code>ScalarShapedCallRefines</code> at that module. The body of <code>IO.FileRight.flags</code>,
+with three calls of <code>IO.AccessRight.flags</code> (join points, field reads and literals), is one.</p><p>The callee <code>g</code> may itself be a wrapper of the counted route (<code>wrappedCandidate?</code>,
+<code>Candidate.wrapped</code>): the module of <code>f</code> is <code>f</code>, <code>g</code> and one more definition <code>h</code>, that of <code>g</code> is <code>g</code>
+and <code>h</code>, the body of <code>g</code> is a candidate of the counted route above without other members (literals
+before its call of <code>h</code> allowed), no body of the module but that of <code>f</code> calls <code>g</code>, and no parameter
+of <code>g</code> is void. The body of <code>Tree.iter</code>, which calls <code>Tree.iter._redArg</code>, which binds <code>Path.done</code>
+and calls the counted <code>Path.prependMap._redArg</code>, is one. <code>certifyWrapped?</code> then adds the constants
+and theorems of the route above for <code>g</code> under <code>f.certified.callee.g</code> (with those of <code>h</code> under
+<code>f.certified.callee.g.certified.callee.h</code>), the last <code>CountedShapedModuleCallRefines</code> of the Clight
+function of <code>g</code> over the declaration of <code>h</code>, and, for <code>f</code>, <code>f.certified.inline_closure</code>,
+<code>f.certified.body_ready</code> in the module of <code>g</code> and <code>h</code>, <code>f.certified.shapes</code> and <code>f.certified.refines</code>:
+<code>CountedShapedModuleCallRefines</code> over the declarations of <code>g</code> and <code>h</code>
+(<code>CountedShapedModuleCallRefines.wrapper_of_readyCallee_cons</code> on the claim of <code>g</code>, moved to that
+module by <code>CountedShapedModuleCallRefines.cons_of_letsAll</code>).</p><p>The body of <code>g</code> may instead declare join points and take the join route with object <code>cases</code> on
+parameters and call <code>let</code>s (<code>joinCandidate?</code>, <code>Candidate.joinClaims</code>): the body of <code>f</code> is
+<code>let y := g arguments; return x</code>, its module is <code>f</code> and <code>g</code>, the body of <code>g</code> is a candidate of that
+route (<code>JoinShaped.candidate?</code>) whose calls are of the functions of <code>lean.h</code> with a header row
+(<code>Calls.untargetedCallees</code>), whose other <code>let</code>s are literals, object fields or unboxes at <code>UInt8</code>,
+<code>UInt16</code> or <code>UInt32</code> and whose increments and decrements are persistent
+(<code>Module.persistentCounts</code>), and <code>f</code> passes a parameter of its own at each parameter of <code>g</code> that
+the claims of that route are on. The body of <code>Random.sample01</code> with an unused parameter, a call of
+its callee <code>_redArg</code>, whose join point subtracts with <code>UInt64.sub</code> after an object <code>cases</code> on an
+<code>Option</code> parameter, is one. The body of <code>g</code> may also read object fields of its parameters at the
+fields shapes of <code>JoinFields.candidate?</code> (<code>Candidate.joinFields</code>) and read scalar or <code>usize</code> fields
+(<code>ScalarPrefix.readCheck</code>); the body of <code>canAcceptData</code> of the HTTP/1.1 writer at any direction, a
+call of its callee <code>_redArg</code>, which dispatches on the state field of the writer and reads its flag
+<code>userClosedBody</code>, is one. <code>certify?</code> then adds, under <code>f.certified.callee.g</code>, the input, its entry
+facts <code>f.certified.callee.g.ready</code> (<code>Closing.Input.CalleeEntryReady</code>), the links, the function,
+declaration and body, <code>f.certified.callee.g.inline_closure</code>, the shape context
+<code>f.certified.callee.g.shapes</code> of the claims (<code>JoinFields.shapesE</code>) and <code>f.certified.callee.g.refines</code>,
+its <code>ShapedCallRefines</code> (<code>joinClaim</code>, <code>Closing.Input.CalleeEntryReady.joinShapedDataRefines_linked</code>
+at the call table of the header targets), or, when it reads scalar or <code>usize</code> fields, its
+<code>ScalarShapedCallRefines</code> (<code>Closing.Input.CalleeEntryReady.joinShapedReadsRefines_header</code>), with
+the theorems of <code>scalarTail</code> for <code>f</code>; otherwise, for <code>f</code>, the theorems of the first route above,
+with <code>f.certified.shapes</code> claiming, for each variable argument of the call, the shape that
+<code>f.certified.callee.g.shapes</code> claims for the parameter it is passed at (<code>argumentContext</code>), and
+<code>f.certified.refines</code> by <code>Closing.Input.wrapperCallRefines</code>.</p><p>A body of <code>g</code> of the join route with a join point may also call comparisons of the contract
+registry or the Nat arithmetic of <code>lean.h</code> outside the header rows (<code>Candidate.contract</code>), as the
+body of <code>instBEqSearchStep.beq._redArg</code> of string patterns does with <code>Nat.decEq</code>: <code>certify?</code> then
+takes the claim of <code>g</code> on the contract route of the join route and that of <code>f</code> at the runtime of the
+contracts, <code>HeaderContractShapedModuleCallRefines</code> or <code>HeaderNatArithShapedModuleCallRefines</code>
+over <code>[g]</code> (<code>JoinShaped.wrapperClaim?</code>, <code>Closing.Input.CalleeEntryReady.joinHeaderCallerRefines</code>),
+with <code>f.certified.shapes</code> as above.</p><p>A body of <code>g</code> without join points of the counted self tail route of the contract scope
+(<code>ContractShaped.candidate?</code>, <code>Candidate.tailContract</code>), an object <code>cases</code> on a parameter whose
+arms call comparisons of the contract registry and <code>g</code> itself, as the body of
+<code>Lean.RArray.getImpl._redArg</code> does with <code>Nat.decLt</code>, is a callee too: <code>certify?</code> then takes the
+claim <code>HeaderContractShapedCallRefines</code> of <code>g</code> on that route and that of <code>f</code> at the runtime of the
+contracts, <code>HeaderContractShapedModuleCallRefines</code> over <code>[g]</code> (<code>JoinShaped.wrapperClaim?</code> with
+<code>JoinShaped.tailClaim</code>), with <code>f.certified.shapes</code> as above.</p><p>The closing theorems hold for every body and callee of these forms; the route instantiates them at
+the body at hand. The claim is by compiler IR → C refinement, with the premises <code>Shaped.premises</code> at the entry, those
+of <code>Shaped.countedPremises</code> when it is counted, or those of <code>Shaped.scalarPremises</code> when the callee
+has field reads. The route states no total. <code>certify?</code> returns
+<code>none</code>, with the environment restored, when it does not take the body.</p></div><div class="api-edges"><details><summary>Imports <code>16</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Counted/WrapperChain.html"><code>CertiLean.EndToEnd.Closing.Counted.WrapperChain</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Counted/WrapperChecked.html"><code>CertiLean.EndToEnd.Closing.Counted.WrapperChecked</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Join/Members.html"><code>CertiLean.EndToEnd.Closing.Join.Members</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Joined/Calls.html"><code>CertiLean.EndToEnd.Closing.Joined.Calls</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Scalar/Member.html"><code>CertiLean.EndToEnd.Closing.Scalar.Member</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Scalar/PrefixMembers.html"><code>CertiLean.EndToEnd.Closing.Scalar.PrefixMembers</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Calls.html"><code>CertiLean.Tactic.Certify.Calls</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Join/ContractWrapper.html"><code>CertiLean.Tactic.Certify.Join.ContractWrapper</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Join/Fields.html"><code>CertiLean.Tactic.Certify.Join.Fields</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Join/ShapedCalls.html"><code>CertiLean.Tactic.Certify.Join.ShapedCalls</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Scalar/Prefix.html"><code>CertiLean.Tactic.Certify.Scalar.Prefix</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Shaped.html"><code>CertiLean.Tactic.Certify.Shaped</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Table.html"><code>CertiLean.Tactic.Certify.Shaped.Table</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Statics.html"><code>CertiLean.Tactic.Certify.Statics</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Wrapper/Member.html"><code>CertiLean.Tactic.Certify.Wrapper.Member</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>6</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Counted/Members.html"><code>CertiLean.Tactic.Certify.Counted.Members</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Claims.html"><code>CertiLean.Tactic.Certify.Verdict.Claims</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/JoinContractModule.html"><code>CertiLean.Tactic.Certify.Verdict.JoinContractModule</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Routes.html"><code>CertiLean.Tactic.Certify.Verdict.Routes</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Steps.html"><code>CertiLean.Tactic.Certify.Verdict.Steps</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Wrapper/TopCalls.html"><code>CertiLean.Tactic.Certify.Wrapper.TopCalls</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">Tactic.Certify.Wrapper.LeafRoute</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped">Tactic.Certify.Wrapper.LeafRoute.shaped</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.scalarPrefix">Tactic.Certify.Wrapper.LeafRoute.scalarPrefix</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate">Tactic.Certify.Wrapper.Candidate</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.mk">Tactic.Certify.Wrapper.Candidate.mk</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.callee">Tactic.Certify.Wrapper.Candidate.callee</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.shaped">Tactic.Certify.Wrapper.Candidate.shaped</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.argument">Tactic.Certify.Wrapper.Candidate.argument</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.leaves">Tactic.Certify.Wrapper.Candidate.leaves</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.top">Tactic.Certify.Wrapper.Candidate.top</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.literals">Tactic.Certify.Wrapper.Candidate.literals</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.wrapped">Tactic.Certify.Wrapper.Candidate.wrapped</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.memberRoute">Tactic.Certify.Wrapper.Candidate.memberRoute</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.joinClaims">Tactic.Certify.Wrapper.Candidate.joinClaims</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.joinFields">Tactic.Certify.Wrapper.Candidate.joinFields</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.contract">Tactic.Certify.Wrapper.Candidate.contract</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.tailContract">Tactic.Certify.Wrapper.Candidate.tailContract</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.join">Tactic.Certify.Wrapper.Candidate.join</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.countedClosing">Tactic.Certify.Wrapper.Candidate.countedClosing</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.calleeFirst%3F">Tactic.Certify.Wrapper.calleeFirst?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.leafCandidates%3F">Tactic.Certify.Wrapper.leafCandidates?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.afterLiterals">Tactic.Certify.Wrapper.afterLiterals</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.unclaimed">Tactic.Certify.Wrapper.unclaimed</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.directCandidate%3F">Tactic.Certify.Wrapper.directCandidate?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.wrappedCandidate%3F">Tactic.Certify.Wrapper.wrappedCandidate?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.joinCandidate%3F">Tactic.Certify.Wrapper.joinCandidate?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.tailContractCandidate%3F">Tactic.Certify.Wrapper.tailContractCandidate?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.candidate%3F">Tactic.Certify.Wrapper.candidate?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.topCandidate%3F">Tactic.Certify.Wrapper.topCandidate?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.memberSignature">Tactic.Certify.Wrapper.memberSignature</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.codeClaim">Tactic.Certify.Wrapper.codeClaim</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.memberClaim">Tactic.Certify.Wrapper.memberClaim</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.prefixMemberClaim">Tactic.Certify.Wrapper.prefixMemberClaim</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.passedArguments">Tactic.Certify.Wrapper.passedArguments</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.argumentContext">Tactic.Certify.Wrapper.argumentContext</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.scalarTail">Tactic.Certify.Wrapper.scalarTail</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.joinClaim">Tactic.Certify.Wrapper.joinClaim</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.joinMembersClaim">Tactic.Certify.Wrapper.joinMembersClaim</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.candidateTyped%3F">Tactic.Certify.Wrapper.candidateTyped?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.certifyOne%3F">Tactic.Certify.Wrapper.certifyOne?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.certifyWrapped%3F">Tactic.Certify.Wrapper.certifyWrapped?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Wrapper.certify%3F">Tactic.Certify.Wrapper.certify?</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Certify.Wrapper.LeafRoute" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L214-L221">Source ↗</a></h2><div class="lean-doc"><p>The route of a member <code>h</code> that the body of <code>g</code> reaches on the wrapper route
+(<code>leafCandidates?</code>): the shaped route with field reads, with its candidate, or the route of a body
+whose spine starts with join points and field reads (<code>ScalarPrefix.prefixRead</code>), whose member claim
+is <code>Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees</code> over the members of
+that route that it reaches.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute : Type</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L220">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped
+  (candidate : <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) :
+  <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.scalarPrefix" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.scalarPrefix"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.scalarPrefix</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L221">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.scalarPrefix :
+  <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate"><code>CertiLean.Tactic.Certify.Wrapper.Candidate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L223-L276">Source ↗</a></h2><div class="lean-doc"><p>A candidate of the wrapper route: the callee <code>g</code> of the body, the candidate of the shaped
+route in the body of <code>g</code>, and the parameter of the body passed at the parameter of its <code>cases</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate : Type</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.mk"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L225">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.mk (callee : Lean.Name)
+  (shaped : <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) (argument : Lean.FVarId)
+  (leaves : Array (Nat × <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a>)) (top : Bool)
+  (literals : Nat) (wrapped memberRoute : Bool)
+  (joinClaims : List (Lean.FVarId × Lean.Name × List Lean.Compiler.LCNF.CtorInfo))
+  (joinFields : List (Lean.FVarId × <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ObjectShape">CertiLean.Simulation.Concrete.Heap.ObjectShape</a>))
+  (contract tailContract : Bool) : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.callee" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.callee"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.callee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L227">Source ↗</a></h2><div class="lean-doc"><p>The name of <code>g</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.callee
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) : Lean.Name</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.shaped" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.shaped"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.shaped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L229">Source ↗</a></h2><div class="lean-doc"><p>The candidate of the shaped route in the body of <code>g</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.shaped
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) :
+  <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.argument" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.argument"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.argument</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L231">Source ↗</a></h2><div class="lean-doc"><p>The parameter of the body passed at the parameter of the <code>cases</code> of <code>g</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.argument
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) : Lean.FVarId</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.leaves" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.leaves"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.leaves</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L235">Source ↗</a></h2><div class="lean-doc"><p>The other members of the module, which the body of <code>g</code> calls (<code>Module.members?</code> after <code>g</code>):
+each at its position in the evaluation, with its route (<code>leafCandidates?</code>); empty when the body
+reaches <code>g</code> alone.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.leaves
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) :
+  Array (Nat × <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.top" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.top"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.top</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L238">Source ↗</a></h2><div class="lean-doc"><p>Whether the body is the body of <code>g</code> itself (<code>topCandidate?</code>): <code>g</code> is the declaration of the
+body, and the route certifies it with the members it calls, without a wrapper.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.top
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.literals" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.literals"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.literals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L241">Source ↗</a></h2><div class="lean-doc"><p>The number of <code>let</code>s of literals and constructors without fields before the call of <code>g</code> in
+the body (<code>afterLiterals</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.literals
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) : Nat</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.wrapped" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.wrapped"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.wrapped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L246">Source ↗</a></h2><div class="lean-doc"><p>Whether <code>g</code> is itself a wrapper of the counted route (<code>wrappedCandidate?</code>): the body of <code>g</code>
+calls the other member <code>h</code> of the module, <code>shaped</code> is the candidate of the shaped route in the
+body of <code>h</code>, and <code>argument</code> is the parameter of the body passed at the parameter of <code>g</code> that <code>g</code>
+passes at the parameter of the <code>cases</code> of <code>h</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.wrapped
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.memberRoute" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.memberRoute"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.memberRoute</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L251">Source ↗</a></h2><div class="lean-doc"><p>Whether, with <code>wrapped</code>, the body of <code>g</code> is an object <code>cases</code> over its member <code>h</code> with self
+tail calls (<code>memberCandidate?</code>) instead of a wrapper of <code>h</code>: <code>shaped</code> is the candidate of the
+shaped route in the body of <code>h</code>, and <code>argument</code> is the parameter of the body passed at the
+parameter of <code>g</code> that the object <code>cases</code> of <code>g</code> reads.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.memberRoute
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.joinClaims" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.joinClaims"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.joinClaims</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L258">Source ↗</a></h2><div class="lean-doc"><p>The claims of the join route with object <code>cases</code> on parameters and call <code>let</code>s in the body of
+<code>g</code> (<code>joinCandidate?</code>, <code>JoinShaped.candidate?</code>): each object parameter of <code>g</code> that an object
+<code>cases</code> of its body is on, through its join points, with its inductive type and all the
+constructors of that type; <code>shaped</code> then has the first of them as its discriminant and
+constructors, and <code>argument</code> is the parameter of the body passed there. <code>[]</code> for a callee of the
+shaped route.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.joinClaims
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) :
+  List (Lean.FVarId × Lean.Name × List Lean.Compiler.LCNF.CtorInfo)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.joinFields" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.joinFields"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.joinFields</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L265">Source ↗</a></h2><div class="lean-doc"><p>The field claims of the join route in the body of <code>g</code> (<code>joinCandidate?</code>,
+<code>JoinFields.candidate?</code>), outside the parameters of <code>joinClaims</code>: the fields shape of each object
+parameter of <code>g</code> whose fields object <code>cases</code> of its body are on, and the constructor shape of
+each read of them; with no <code>joinClaims</code>, <code>shaped</code> has the first such parameter as its
+discriminant and no constructors, and <code>argument</code> is the parameter of the body passed there. <code>[]</code>
+for a callee of the shaped route.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.joinFields
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) :
+  List (Lean.FVarId × <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ObjectShape">CertiLean.Simulation.Concrete.Heap.ObjectShape</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.contract" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.contract"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.contract</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L270">Source ↗</a></h2><div class="lean-doc"><p>Whether the body of <code>g</code> of the join route has a join point and calls functions outside the
+header rows, each a comparison of the contract registry (<code>ContractShaped.comparisonNames</code>) or a
+Nat arithmetic operation of <code>lean.h</code> (<code>Calls.natArithNames</code>) (<code>joinCandidate?</code>): the route then
+takes the contract route of the join route for <code>g</code> (<code>JoinShaped.wrapperClaim?</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.contract
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.tailContract" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.tailContract"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.tailContract</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L276">Source ↗</a></h2><div class="lean-doc"><p>Whether the body of <code>g</code> is one of the counted self tail route of the contract scope
+(<code>tailContractCandidate?</code>): <code>shaped</code> is its candidate of <code>ContractShaped.candidate?</code> with
+<code>Shaped.Candidate.counted</code> unset, <code>argument</code> the parameter of the body passed at the first
+parameter of <code>g</code> with a shape there, and the route takes the claim of <code>g</code> on that route
+(<code>JoinShaped.wrapperClaim?</code> with <code>JoinShaped.tailClaim</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.tailContract
+  (self : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.join" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.join"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.join</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L278-L281">Source ↗</a></h2><div class="lean-doc"><p>Whether the callee <code>g</code> of the candidate takes the join route: it has claims of that route
+(<code>Candidate.joinClaims</code>) or field claims (<code>Candidate.joinFields</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.join
+  (candidate : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.countedClosing" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.countedClosing"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.countedClosing</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L283-L290">Source ↗</a></h2><div class="lean-doc"><p>The closing theorem of the counted route for the candidate <code>candidate</code>: with the shape checker
+when the body binds literals before the call, and over the module of <code>g</code> and <code>h</code> when <code>g</code> is itself
+a wrapper (<code>Candidate.wrapped</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.countedClosing
+  (candidate : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) : String</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.calleeFirst?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.calleeFirst%3F"><code>CertiLean.Tactic.Certify.Wrapper.calleeFirst?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L292-L303">Source ↗</a></h2><div class="lean-doc"><p>The positions <code>positions</code> of the evaluation <code>evaluation</code> in an order in which each comes after
+the positions of <code>positions</code> that it reaches (<code>Module.members?</code>), or <code>none</code> when two of them reach
+each other.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.calleeFirst? (evaluation : <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (positions : List Nat) : Option (List Nat)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.leafCandidates?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.leafCandidates%3F"><code>CertiLean.Tactic.Certify.Wrapper.leafCandidates?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L305-L344">Source ↗</a></h2><div class="lean-doc"><p>The members at the positions <code>positions</code> of the evaluation <code>evaluation</code>, each with its route, in
+order: each a definition that reaches only definitions at <code>positions</code> (<code>Module.members?</code>), no two
+of which reach each other (<code>calleeFirst?</code>), whose body is a candidate of the shaped route with field
+reads without a claim context (<code>Shaped.Candidate.scalarReads</code>) that reaches no other definition,
+whose call targets are the functions of <code>lean.h</code> with a header row that it calls
+(<code>Calls.lineHeaders</code>), or else a body whose spine starts with join points and field reads
+(<code>ScalarPrefix.prefixRead</code>) that reaches only bodies of that route; <code>none</code> when one is neither.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.leafCandidates?
+  (evaluation : <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (positions : List Nat) :
+  Lean.Meta.MetaM (Option (Array (Nat × <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a>)))</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.afterLiterals" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.afterLiterals"><code>CertiLean.Tactic.Certify.Wrapper.afterLiterals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L346-L359">Source ↗</a></h2><div class="lean-doc"><p>The number of <code>let</code>s of literals and of constructors without fields at the head of a body,
+and the body after them. A constructor without fields (no argument and <code>CtorInfo.isScalar</code>), such
+as <code>List.nil</code> or <code>Option.none</code>, evaluates to the boxed tag of the constructor and leaves the state
+unchanged (<code>Runtime.ConstructorAllocation</code>): like a literal, it allocates nothing.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.afterLiterals :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+    Nat × Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.unclaimed" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.unclaimed"><code>CertiLean.Tactic.Certify.Wrapper.unclaimed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L361-L363">Source ↗</a></h2><div class="lean-doc"><p>The shape signature that claims no shape at any name.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.unclaimed :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeSignature">CertiLean.Simulation.Concrete.Heap.ShapeSignature</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.directCandidate?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.directCandidate%3F"><code>CertiLean.Tactic.Certify.Wrapper.directCandidate?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L365-L433">Source ↗</a></h2><div class="lean-doc"><p>The candidate of the wrapper route in the definition <code>f</code> of the evaluation <code>compiled?</code> under
+<code>Config.lp64</code> (see the module documentation) whose callee <code>g</code> is not a wrapper, or <code>none</code>; <code>none</code>
+when the body is a candidate of the shaped route (<code>shaped?</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.directCandidate? (f : Lean.Name)
+  (compiled? :
+    Option (Except <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Error">CertiLean.EndToEnd.Evaluation.Error</a> <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>))
+  (shaped? : Option <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) :
+  Lean.Meta.MetaM (Option <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.wrappedCandidate?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.wrappedCandidate%3F"><code>CertiLean.Tactic.Certify.Wrapper.wrappedCandidate?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L435-L479">Source ↗</a></h2><div class="lean-doc"><p>The candidate of the wrapper route in the definition <code>f</code> of the evaluation <code>compiled?</code> under
+<code>Config.lp64</code> whose callee <code>g</code> is itself a wrapper (<code>Candidate.wrapped</code>), or <code>none</code>; <code>none</code> when the
+body is a candidate of the shaped route (<code>shaped?</code>). The body of <code>f</code> is `let y := g arguments;
+return x<code>; the module of </code>f<code> is </code>f<code>, </code>g<code> and one more definition </code>h<code> (</code>Module.members?`), that of
+<code>g</code> is <code>g</code> and <code>h</code>; <code>g</code> is a candidate of the counted route of the wrapper route without other
+members (<code>directCandidate?</code>), and <code>f</code> passes a parameter of its own at the parameter of <code>g</code> that
+<code>g</code> passes at the parameter of the object <code>cases</code> of <code>h</code>, or else the body of <code>g</code> is an object
+<code>cases</code> over <code>h</code> with self tail calls (<code>memberCandidate?</code>, <code>Candidate.memberRoute</code>), and <code>f</code>
+passes a parameter of its own at the parameter of that <code>cases</code>; no body of the module but that of <code>f</code>
+calls <code>g</code>, and no parameter of <code>g</code> is void.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.wrappedCandidate? (f : Lean.Name)
+  (compiled? :
+    Option (Except <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Error">CertiLean.EndToEnd.Evaluation.Error</a> <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>))
+  (shaped? : Option <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) :
+  Lean.Meta.MetaM (Option <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.joinCandidate?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.joinCandidate%3F"><code>CertiLean.Tactic.Certify.Wrapper.joinCandidate?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L481-L551">Source ↗</a></h2><div class="lean-doc"><p>The candidate of the wrapper route in the definition <code>f</code> of the evaluation <code>compiled?</code> under
+<code>Config.lp64</code> whose callee <code>g</code> takes the join route with object <code>cases</code> on parameters and call
+<code>let</code>s (<code>Candidate.joinClaims</code>) or field claims (<code>Candidate.joinFields</code>), or <code>none</code>; <code>none</code> when
+the body is a candidate of the shaped route (<code>shaped?</code>). The body of <code>f</code> is
+<code>let y := g arguments; return x</code>, the module of <code>f</code> is <code>f</code> and <code>g</code> (<code>Module.members?</code>), the body of
+<code>g</code> has claims of the join route (<code>JoinShaped.candidate?</code>) or fields shapes of its parameters
+outside them (<code>JoinFields.candidate?</code>), or calls of the contract route (<code>Candidate.contract</code>), its
+calls are of the functions of <code>lean.h</code> with a header row (<code>Calls.untargetedCallees</code> at
+<code>Calls.lineHeaders</code>) or, with <code>Candidate.contract</code>, comparisons of the contract registry and Nat
+arithmetic operations of <code>lean.h</code> without field reads in a body with a join point, its <code>let</code>s are scalar or natural literals,
+calls of other functions, object fields at object types, unboxes at <code>UInt8</code>, <code>UInt16</code> or <code>UInt32</code>
+or scalar or <code>usize</code> field reads (<code>ScalarPrefix.readCheck</code>), its increments and decrements are
+persistent (<code>Module.persistentCounts</code>), and <code>f</code> passes a parameter of its own at each parameter of
+<code>g</code> that a claim or a fields shape of the route is on.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.joinCandidate? (f : Lean.Name)
+  (compiled? :
+    Option (Except <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Error">CertiLean.EndToEnd.Evaluation.Error</a> <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>))
+  (shaped? : Option <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) :
+  Lean.Meta.MetaM (Option <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.tailContractCandidate?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.tailContractCandidate%3F"><code>CertiLean.Tactic.Certify.Wrapper.tailContractCandidate?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L553-L584">Source ↗</a></h2><div class="lean-doc"><p>The candidate of the wrapper route in the definition <code>f</code> of the evaluation <code>compiled?</code> under
+<code>Config.lp64</code> whose callee <code>g</code> is a body of the counted self tail route of the contract scope
+(<code>Candidate.tailContract</code>), or <code>none</code>; <code>none</code> when the body is a candidate of the shaped route
+(<code>shaped?</code>). The body of <code>f</code> is <code>let y := g arguments; return x</code>, the module of <code>f</code> is <code>f</code> and <code>g</code>
+(<code>Module.members?</code>), the body of <code>g</code> has no join point (<code>CodeJoinFree.check</code>), calls <code>g</code> itself
+and has a candidate of <code>ContractShaped.candidate?</code>, and <code>f</code> passes a parameter of its own at each
+parameter of <code>g</code> with a shape there (<code>Shaped.Candidate.trees</code>, <code>Shaped.Candidate.objectShapes</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.tailContractCandidate? (f : Lean.Name)
+  (compiled? :
+    Option (Except <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Error">CertiLean.EndToEnd.Evaluation.Error</a> <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>))
+  (shaped? : Option <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) :
+  Lean.Meta.MetaM (Option <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.candidate?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.candidate%3F"><code>CertiLean.Tactic.Certify.Wrapper.candidate?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L586-L595">Source ↗</a></h2><div class="lean-doc"><p>The candidate of the wrapper route in the definition <code>f</code> of the evaluation <code>compiled?</code> under
+<code>Config.lp64</code> (see the module documentation): that of <code>directCandidate?</code>, else that of
+<code>wrappedCandidate?</code>, else that of <code>joinCandidate?</code>, else that of <code>tailContractCandidate?</code>, or
+<code>none</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.candidate? (f : Lean.Name)
+  (compiled? :
+    Option (Except <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Error">CertiLean.EndToEnd.Evaluation.Error</a> <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>))
+  (shaped? : Option <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) :
+  Lean.Meta.MetaM (Option <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.topCandidate?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.topCandidate%3F"><code>CertiLean.Tactic.Certify.Wrapper.topCandidate?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L597-L627">Source ↗</a></h2><div class="lean-doc"><p>The candidate of the route for the definition <code>f</code> of the evaluation <code>compiled?</code> under
+<code>Config.lp64</code> whose body takes the place of the body of <code>g</code> (<code>Candidate.top</code>), or <code>none</code>; <code>none</code>
+when the body is a candidate of the shaped route (<code>shaped?</code>). The body reaches other definitions,
+each a member that reaches no other one and that <code>leafCandidates?</code> takes; its increments and
+decrements are persistent (<code>Module.persistentCounts</code>), the search of the module route leaves a hole
+in a body of a member (<code>Module.holeFree</code> at the call targets of <code>Module.memberBodies?</code>), so that
+route does not take the module, and the body is a candidate of the shaped route
+with field reads without a claim context that calls those members (<code>Shaped.candidate?</code> with
+<code>memberNames</code>), whose call targets are the functions of <code>lean.h</code> with a header row that it calls
+(<code>Calls.lineHeaders</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.topCandidate? (f : Lean.Name)
+  (compiled? :
+    Option (Except <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Error">CertiLean.EndToEnd.Evaluation.Error</a> <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>))
+  (shaped? : Option <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) :
+  Lean.Meta.MetaM (Option <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.memberSignature" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.memberSignature"><code>CertiLean.Tactic.Certify.Wrapper.memberSignature</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L629-L645">Source ↗</a></h2><div class="lean-doc"><p>The shape signature and the parameter claims of the members <code>entries</code> of a module, each a name
+with its shape context and claim context: at the name of each member but the last, its contexts
+(<code>cond</code> on the name); at every other name, those of the last member; no result shape.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.memberSignature
+  (entries : Array (Lean.Name × Lean.Expr × Lean.Expr)) :
+  Lean.Meta.MetaM (Lean.Expr × Lean.Expr)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.codeClaim" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.codeClaim"><code>CertiLean.Tactic.Certify.Wrapper.codeClaim</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L647-L661">Source ↗</a></h2><div class="lean-doc"><p>The proof of <code>∃ body, input.declaration.value = .code body ∧ q body</code>, for the predicate <code>p</code>
+of a premise <code>∀ input ∈ inputs, ∃ body, ...</code> at the input <code>input</code>, at the body <code>input.code</code>
+(<code>Closing.Input.code</code>): the value by <code>rfl</code>, and the claim <code>claim</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.codeClaim (p input claim : Lean.Expr) :
+  Lean.Meta.MetaM Lean.Expr</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.memberClaim" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.memberClaim"><code>CertiLean.Tactic.Certify.Wrapper.memberClaim</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L663-L707">Source ↗</a></h2><div class="lean-doc"><p>The claim of a member <code>f.certified.callee.h.member_refines</code> of the member <code>leaf</code> of the module of
+<code>f</code> (<code>MemberCallRefines ScalarHeapReady</code>, <code>Closing.Input.scalarMemberCallRefines</code>), whose body
+passes the scalar validator without calls of members in <code>f.certified.callee.h.shaped_check</code> at the
+module <code>moduleP</code> and the call table of that check over the lookup of the links <code>links</code> (the list
+and its proof of <code>Header.ExternLink</code>); the module allocates no object with a scalar area and has no
+declaration named by a modeled extern, the nodes of the witness are those of the contract route
+and its <code>let</code> values allocate no object with a scalar area, each by one kernel evaluation to
+<code>true</code>. With the kernel&#x27;s heartbeats.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.memberClaim
+  (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>) (f : Lean.Name)
+  (leaf : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Member">CertiLean.Tactic.Certify.Module.Member</a>) (moduleP : Lean.Expr)
+  (links : Lean.Expr × Lean.Expr) : Lean.Elab.Term.TermElabM (Lean.Name × Nat)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.prefixMemberClaim" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.prefixMemberClaim"><code>CertiLean.Tactic.Certify.Wrapper.prefixMemberClaim</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L709-L809">Source ↗</a></h2><div class="lean-doc"><p>The claim of a member <code>f.certified.callee.h.member_refines</code> of the member <code>leaf</code> of the module of
+<code>f</code> whose body takes the prefix route (<code>LeafRoute.scalarPrefix</code>): `MemberCallRefines
+ScalarHeapReady` at the empty shape and claim contexts
+(<code>Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees</code> with the caller
+<code>leaf</code>), at the module <code>moduleP</code> of the members <code>membersListE</code> (the list literal of the inputs
+<code>inputs</code>), whose names the kernel decides are distinct and no modeled extern, over the members
+<code>callees</code> that it reaches, each with its position in <code>inputs</code> and its claim
+<code>f.certified.callee.c.member_refines</code>, and the links <code>links</code> (the list and its proof of
+<code>Header.ExternLink</code>) of the functions <code>headers</code> of <code>lean.h</code> that it calls; the <code>let</code> check is
+<code>JoinCallStep.check</code> at the profile <code>BodyProfile.header</code> and the call table of the targets of the
+callees and the headers over <code>Closing.moduleLinkedFunctions</code> of the callees and the links. The body
+facts are one kernel evaluation of <code>Closing.Input.scalarPrefixBodyWith</code> and one of
+<code>ScalarPrefix.check</code>. It adds <code>f.certified.callee.h.inline_closure</code> first. With the kernel&#x27;s
+heartbeats of each theorem, and the shape and claim contexts of the claim.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.prefixMemberClaim
+  (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>) (f : Lean.Name)
+  (leaf : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Member">CertiLean.Tactic.Certify.Module.Member</a>) (membersListE moduleP : Lean.Expr)
+  (inputs : List Lean.Expr)
+  (callees : Array (<a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Member">CertiLean.Tactic.Certify.Module.Member</a> × Nat))
+  (headers : List <a href="../../../../api/CertiLean/Tactic/Certify/Calls.html#d-CertiLean.Tactic.Certify.Calls.HeaderNode">CertiLean.Tactic.Certify.Calls.HeaderNode</a>)
+  (links : Lean.Expr × Lean.Expr) :
+  Lean.Elab.Term.TermElabM (Array (Lean.Name × Nat) × Lean.Expr × Lean.Expr)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.passedArguments" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.passedArguments"><code>CertiLean.Tactic.Certify.Wrapper.passedArguments</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L811-L818">Source ↗</a></h2><div class="lean-doc"><p>The variable arguments of <code>arguments</code>, each with the parameter of <code>parameters</code> at its position,
+the parameter of the callee that it is passed at, in order.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.passedArguments
+  (parameters : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) :
+  List (Lean.FVarId × Lean.FVarId)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.argumentContext" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.argumentContext"><code>CertiLean.Tactic.Certify.Wrapper.argumentContext</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L820-L831">Source ↗</a></h2><div class="lean-doc"><p>The context over the locals that maps each variable argument of <code>passed</code> (<code>passedArguments</code>)
+to <code>memberContext</code> at its parameter (the first for an argument passed twice) and every other local
+to <code>empty</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.argumentContext
+  (passed : List (Lean.FVarId × Lean.FVarId)) (empty memberContext : Lean.Expr) :
+  Lean.Meta.MetaM Lean.Expr</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.scalarTail" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.scalarTail"><code>CertiLean.Tactic.Certify.Wrapper.scalarTail</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L833-L959">Source ↗</a></h2><div class="lean-doc"><p>The theorems of the wrapper route for a callee <code>g</code> with field reads (see the module
+documentation), for the members <code>members</code> of the module of <code>f</code>, <code>g</code> first, each of whose claims
+<code>f.certified.callee.m.refines</code> is <code>ScalarShapedCallRefines</code> at the module of the members, the
+parameters <code>parameters</code> of <code>g</code>, the arguments <code>arguments</code> of the call of <code>g</code> in the body of <code>f</code>,
+the input <code>inputE</code> of <code>f</code> and its inline-closure proof <code>inlineE</code>: the names of <code>f.certified.shapes</code>
+and <code>f.certified.claims</code>, and the theorems <code>f.certified.tail_checked</code> and <code>f.certified.refines</code> with the
+kernel&#x27;s heartbeats of each.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.scalarTail
+  (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>) (f : Lean.Name)
+  (members : Array <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Member">CertiLean.Tactic.Certify.Module.Member</a>) (inputE inlineE : Lean.Expr)
+  (parameters : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) :
+  Lean.Elab.Term.TermElabM (Lean.Name × Lean.Name × Array (Lean.Name × Nat))</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.joinClaim" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.joinClaim"><code>CertiLean.Tactic.Certify.Wrapper.joinClaim</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L961-L1034">Source ↗</a></h2><div class="lean-doc"><p>The claim of the callee <code>member</code> of the wrapper route for <code>f</code> whose body takes the join route
+with object <code>cases</code> on parameters and call <code>let</code>s at the claims <code>claims</code> (<code>Candidate.joinClaims</code>)
+and the field claims <code>fields</code> (<code>Candidate.joinFields</code>), under <code>calleeNs</code> (<code>f.certified.callee.g</code>),
+where the readiness of <code>member</code> is its entry facts (<code>Closing.Input.CalleeEntryReady</code>) and <code>links?</code>
+are the links of the functions <code>headers</code> of <code>lean.h</code> that its body calls, with their proof: it adds
+<code>calleeNs.inline_closure</code>, the shape context <code>calleeNs.shapes</code> of the claims
+(<code>JoinFields.shapesE</code>) and <code>calleeNs.refines</code>, <code>ShapedCallRefines</code> of the Clight function of
+<code>member</code> (<code>JoinShaped.callsClaim</code>) at the call table of the header targets over the lookup of the
+links, with the body facts of <code>JoinShaped.callsBody</code> at the evaluation of the recording of <code>f</code>, or,
+when the body of <code>member</code> reads scalar or <code>usize</code> fields (<code>JoinShaped.reads</code>),
+<code>ScalarShapedCallRefines</code> at the claim context with no claims; the outcome with <code>calleeNs.shapes</code>,
+those theorems and whether the body reads fields (<code>Shaped.Outcome.scalarReads</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.joinClaim (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>)
+  (module : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Context">CertiLean.Tactic.Certify.Module.Context</a>) (f : Lean.Name)
+  (member : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Member">CertiLean.Tactic.Certify.Module.Member</a>) (calleeNs : Lean.Name)
+  (claims : List (Lean.FVarId × Lean.Name × List Lean.Compiler.LCNF.CtorInfo))
+  (headers : List <a href="../../../../api/CertiLean/Tactic/Certify/Calls.html#d-CertiLean.Tactic.Certify.Calls.HeaderNode">CertiLean.Tactic.Certify.Calls.HeaderNode</a>)
+  (links? : Option (Lean.Expr × Lean.Expr))
+  (fields : List (Lean.FVarId × <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ObjectShape">CertiLean.Simulation.Concrete.Heap.ObjectShape</a>) := []) :
+  Lean.Elab.Term.TermElabM <a href="../../../../api/CertiLean/Tactic/Certify/Shaped.html#d-CertiLean.Tactic.Certify.Shaped.Outcome">CertiLean.Tactic.Certify.Shaped.Outcome</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.joinMembersClaim" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.joinMembersClaim"><code>CertiLean.Tactic.Certify.Wrapper.joinMembersClaim</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L1036-L1124">Source ↗</a></h2><div class="lean-doc"><p>The claim of the body of <code>f</code> of the join route with object <code>cases</code> on parameters and call
+<code>let</code>s (<code>Verdict.joinCallsRefines</code>) when its calls outside the header rows are calls of members of
+its module (<code>topJoinCallsCandidate?</code>, <code>Candidate.top</code>, <code>member</code> is <code>f</code>), under <code>ns</code> (<code>f.certified</code>),
+whose shape context <code>ns.shapes</code> and entry facts <code>member.ready</code> (<code>Closing.Input.CalleeEntryReady</code>)
+the join route states: it adds <code>ns.inline_closure</code> and <code>ns.refines</code>, the
+<code>ScalarShapedCallRefines</code> at the claim context with no claims of
+<code>Closing.Input.CalleeEntryReady.joinMembersRefines_header</code> at the module <code>moduleP</code> of the members,
+the links <code>links?</code> of the functions <code>headers</code> of <code>lean.h</code> that the body calls, the call table of
+the header targets over the lookup of the links, the calls of members <code>memberCalls</code> at the claim
+context with no claims (<code>Closing.Input.memberCallsOf</code>), the body facts of <code>JoinShaped.callsBodyE</code>
+at the <code>let</code> check <code>joinStepCheck</code>, <code>ScalarPrefix.readCheck</code> or <code>JoinMemberCall.check</code> at the
+evaluation of the recording of <code>f</code>, and the shape check of the body decided by the kernel; the
+outcome with <code>ns.shapes</code> and those theorems.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.joinMembersClaim
+  (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>)
+  (module : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Context">CertiLean.Tactic.Certify.Module.Context</a>)
+  (member : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Member">CertiLean.Tactic.Certify.Module.Member</a>) (ns : Lean.Name)
+  (headers : List <a href="../../../../api/CertiLean/Tactic/Certify/Calls.html#d-CertiLean.Tactic.Certify.Calls.HeaderNode">CertiLean.Tactic.Certify.Calls.HeaderNode</a>)
+  (links? : Option (Lean.Expr × Lean.Expr)) (moduleP : Lean.Expr)
+  (memberCalls : Lean.Expr → Lean.Expr → Lean.Expr → Lean.Meta.MetaM Lean.Expr) :
+  Lean.Elab.Term.TermElabM <a href="../../../../api/CertiLean/Tactic/Certify/Shaped.html#d-CertiLean.Tactic.Certify.Shaped.Outcome">CertiLean.Tactic.Certify.Shaped.Outcome</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.candidateTyped?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.candidateTyped%3F"><code>CertiLean.Tactic.Certify.Wrapper.candidateTyped?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L1126-L1162">Source ↗</a></h2><div class="lean-doc"><p>The typed claim of the wrapper route for <code>f</code> at its claim <code>f.certified.refines : refinesType</code>
+(<code>Shaped.typedClaim?</code>, counted when the claim is). For a callee <code>g</code> of the shaped route, its type
+context gives the parameter <code>candidate.argument</code> of <code>f</code>, the only local with a shape, the inductive
+type and the layouts that <code>Shaped.typedParameters?</code> takes for the discriminant of
+<code>candidate.shaped</code>. For a callee of the join route with no field claims, it gives each variable
+argument of the call of <code>g</code> (<code>passed</code>, <code>passedArguments</code>), once, the layouts of all the
+constructors of the inductive type of the claim of the parameter of <code>g</code> it is passed at
+(<code>Candidate.joinClaims</code>, <code>Shaped.typeConstructors?</code>), when the runtime does not represent that type
+in its own way. <code>none</code>, with the environment restored, when there is no such parameter, for a
+callee with field claims, or when <code>Shaped.typedClaim?</code> fails. When the type context does not cover
+the shape of a callee of the shaped route (the tree shape of a parameter that <code>g</code> walks down), the
+typed claim is the one over a type table (<code>ShapedTable.tableTyped?</code> at the type of
+<code>ShapedTable.tableParameters?</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.candidateTyped?
+  (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>) (f : Lean.Name)
+  (candidate : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>)
+  (passed : List (Lean.FVarId × Lean.FVarId)) (refinesType : Lean.Expr) :
+  Lean.Elab.Term.TermElabM (Option (Lean.Name × Lean.Name × Array (Lean.Name × Nat)))</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.certifyOne?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.certifyOne%3F"><code>CertiLean.Tactic.Certify.Wrapper.certifyOne?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L1164-L1649">Source ↗</a></h2><div class="lean-doc"><p>The wrapper route for the candidate <code>candidate?</code> whose callee is not a wrapper (see the module
+documentation), with the module data <code>module</code> of <code>f</code> whose members are <code>[index]</code> for the position
+<code>index</code> of <code>f</code> in the evaluation: <code>some</code> with the theorems it adds, or <code>none</code>, with the environment
+restored, when it does not take the body. The constants <code>input</code>, <code>ready</code>, <code>function</code>,
+<code>declaration</code> and <code>code</code> under <code>f.certified</code> exist, <code>input</code> is evaluated with the inline-closure
+header, and <code>ready</code> is the <code>LineCalleeReady</code> of <code>input</code>. With <code>typed := false</code> (the callee <code>g</code> of a
+wrapper <code>f</code> whose callee is itself a wrapper) it states no typed claim.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.certifyOne?
+  (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>)
+  (candidate? : Option <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>)
+  (module : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Context">CertiLean.Tactic.Certify.Module.Context</a>) (typed : Bool := Bool.true) :
+  Lean.Elab.Term.TermElabM (Option <a href="../../../../api/CertiLean/Tactic/Certify/Shaped.html#d-CertiLean.Tactic.Certify.Shaped.Outcome">CertiLean.Tactic.Certify.Shaped.Outcome</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.certifyWrapped?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.certifyWrapped%3F"><code>CertiLean.Tactic.Certify.Wrapper.certifyWrapped?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L1651-L1883">Source ↗</a></h2><div class="lean-doc"><p>The wrapper route for a candidate <code>candidate</code> whose callee <code>g</code> is itself a wrapper of the
+counted route (<code>Candidate.wrapped</code>), with the module data <code>module</code> of <code>f</code> whose members are
+<code>[index]</code>: <code>some</code> with the theorems it adds, or <code>none</code>, with the environment restored, when it does
+not take the body. It adds, for <code>g</code>, under <code>f.certified.callee.g.certified</code>, the constants of a body of
+the wrapper route: the input of <code>g</code>, evaluated with the inline-closure header, its readiness for
+the line route, and its function, declaration and body; then the theorems of the wrapper route for
+<code>g</code> (<code>certifyOne?</code> at the candidate of <code>directCandidate?</code> for <code>g</code>, with the module data of <code>g</code>
+under the name <code>f.certified.callee.g</code>), the last <code>f.certified.callee.g.certified.refines</code>:
+<code>CountedShapedModuleCallRefines</code> over the declaration of the other member <code>h</code>. For <code>f</code>:</p><p>* <code>f.certified.inline_closure</code>, and <code>f.certified.body_ready</code>: the body of <code>f</code> is certified over its
+  generated callee in the module of <code>g</code> and <code>h</code> (<code>Module.memberBodyReady</code>);
+* <code>f.certified.shapes</code>: the parameter of <code>f</code> passed at the parameter of <code>g</code> that the shape context
+  of <code>g</code> claims a shape for has that shape; no other local has a shape;
+* <code>f.certified.refines</code>: <code>CountedShapedModuleCallRefines</code> of the Clight function of <code>f</code> over the
+  declarations of <code>g</code> and <code>h</code> (<code>CountedShapedModuleCallRefines.wrapper_of_readyCallee_cons</code> on the
+  claim of <code>g</code> at that module, <code>CountedShapedModuleCallRefines.cons_of_letsAll</code>: the kernel
+  evaluates <code>bodiesCallBesides</code> and <code>letsAll</code> of <code>letCallsBesides</code> to <code>true</code>, so no body of the
+  module but that of <code>f</code> calls <code>g</code>). The kernel decides that the names of the module are distinct
+  and none is a modeled extern or the name of <code>f</code>, and that no parameter of <code>g</code> is void; the form
+  of the body and <code>argumentsFit</code> are checked by <code>rfl</code>;
+* <code>f.certified.typed</code>, <code>CountedTypedModuleCallRefines</code> (<code>candidateTyped?</code>), with its type context:
+  the parameter of <code>f</code> has the layouts of all the constructors of the inductive type of the
+  discriminant of the object <code>cases</code> of <code>h</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.certifyWrapped?
+  (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>)
+  (candidate : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>)
+  (module : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Context">CertiLean.Tactic.Certify.Module.Context</a>) :
+  Lean.Elab.Term.TermElabM (Option <a href="../../../../api/CertiLean/Tactic/Certify/Shaped.html#d-CertiLean.Tactic.Certify.Shaped.Outcome">CertiLean.Tactic.Certify.Shaped.Outcome</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.certify?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.certify%3F"><code>CertiLean.Tactic.Certify.Wrapper.certify?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean#L1885-L1914">Source ↗</a></h2><div class="lean-doc"><p>The wrapper route for the candidate <code>candidate?</code> (see the module documentation), with the
+module data <code>module</code> of <code>f</code> whose members are <code>[index]</code> for the position <code>index</code> of <code>f</code> in the
+evaluation: <code>certifyWrapped?</code> when the callee of the body is itself a wrapper
+(<code>Candidate.wrapped</code>), <code>JoinShaped.wrapperClaim?</code> when it takes the contract route of the join
+route (<code>Candidate.contract</code>) or the counted self tail route of the contract scope
+(<code>Candidate.tailContract</code>), else <code>certifyOne?</code>. <code>some</code> with the theorems it adds, or <code>none</code>,
+with the environment restored, when it does not take the body. The constants <code>input</code>, <code>ready</code>,
+<code>function</code>, <code>declaration</code> and <code>code</code> under <code>f.certified</code> exist, <code>input</code> is evaluated with the
+inline-closure header, and <code>ready</code> is the <code>LineCalleeReady</code> of <code>input</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.certify? (hooks : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Hooks">CertiLean.Tactic.Certify.Module.Hooks</a>)
+  (candidate? : Option <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>)
+  (module : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Context">CertiLean.Tactic.Certify.Module.Context</a>) :
+  Lean.Elab.Term.TermElabM (Option <a href="../../../../api/CertiLean/Tactic/Certify/Shaped.html#d-CertiLean.Tactic.Certify.Shaped.Outcome">CertiLean.Tactic.Certify.Shaped.Outcome</a>)</code></pre></article><details class="api-generated"><summary>Generated declarations <code>12</code></summary><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.ctorIdx"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.ctorIdx :
+  <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a> → Nat</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.mk.inj"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.mk.inj {callee : Lean.Name}
+  {shaped : <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>} {argument : Lean.FVarId}
+  {leaves : Array (Nat × <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a>)} {top : Bool}
+  {literals : Nat} {wrapped memberRoute : Bool}
+  {joinClaims : List (Lean.FVarId × Lean.Name × List Lean.Compiler.LCNF.CtorInfo)}
+  {joinFields : List (Lean.FVarId × <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ObjectShape">CertiLean.Simulation.Concrete.Heap.ObjectShape</a>)}
+  {contract tailContract : Bool} {callee✝ : Lean.Name}
+  {shaped✝ : <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>} {argument✝ : Lean.FVarId}
+  {leaves✝ : Array (Nat × <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a>)} {top✝ : Bool}
+  {literals✝ : Nat} {wrapped✝ memberRoute✝ : Bool}
+  {joinClaims✝ : List (Lean.FVarId × Lean.Name × List Lean.Compiler.LCNF.CtorInfo)}
+  {joinFields✝ : List (Lean.FVarId × <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ObjectShape">CertiLean.Simulation.Concrete.Heap.ObjectShape</a>)}
+  {contract✝ tailContract✝ : Bool} :
+  { callee := callee, shaped := shaped, argument := argument, leaves := leaves,
+        top := top, literals := literals, wrapped := wrapped, memberRoute := memberRoute,
+        joinClaims := joinClaims, joinFields := joinFields, contract := contract,
+        tailContract := tailContract } =
+      { callee := callee✝, shaped := shaped✝, argument := argument✝, leaves := leaves✝,
+        top := top✝, literals := literals✝, wrapped := wrapped✝,
+        memberRoute := memberRoute✝, joinClaims := joinClaims✝, joinFields := joinFields✝,
+        contract := contract✝, tailContract := tailContract✝ } →
+    callee = callee✝ ∧
+      shaped = shaped✝ ∧
+        argument = argument✝ ∧
+          leaves = leaves✝ ∧
+            top = top✝ ∧
+              literals = literals✝ ∧
+                wrapped = wrapped✝ ∧
+                  memberRoute = memberRoute✝ ∧
+                    joinClaims = joinClaims✝ ∧
+                      joinFields = joinFields✝ ∧
+                        contract = contract✝ ∧ tailContract = tailContract✝</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.mk.injEq"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.mk.injEq (callee : Lean.Name)
+  (shaped : <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) (argument : Lean.FVarId)
+  (leaves : Array (Nat × <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a>)) (top : Bool)
+  (literals : Nat) (wrapped memberRoute : Bool)
+  (joinClaims : List (Lean.FVarId × Lean.Name × List Lean.Compiler.LCNF.CtorInfo))
+  (joinFields : List (Lean.FVarId × <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ObjectShape">CertiLean.Simulation.Concrete.Heap.ObjectShape</a>))
+  (contract tailContract : Bool) (callee✝ : Lean.Name)
+  (shaped✝ : <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) (argument✝ : Lean.FVarId)
+  (leaves✝ : Array (Nat × <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a>)) (top✝ : Bool)
+  (literals✝ : Nat) (wrapped✝ memberRoute✝ : Bool)
+  (joinClaims✝ : List (Lean.FVarId × Lean.Name × List Lean.Compiler.LCNF.CtorInfo))
+  (joinFields✝ : List (Lean.FVarId × <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ObjectShape">CertiLean.Simulation.Concrete.Heap.ObjectShape</a>))
+  (contract✝ tailContract✝ : Bool) :
+  ({ callee := callee, shaped := shaped, argument := argument, leaves := leaves,
+        top := top, literals := literals, wrapped := wrapped, memberRoute := memberRoute,
+        joinClaims := joinClaims, joinFields := joinFields, contract := contract,
+        tailContract := tailContract } =
+      { callee := callee✝, shaped := shaped✝, argument := argument✝, leaves := leaves✝,
+        top := top✝, literals := literals✝, wrapped := wrapped✝,
+        memberRoute := memberRoute✝, joinClaims := joinClaims✝, joinFields := joinFields✝,
+        contract := contract✝, tailContract := tailContract✝ }) =
+    (callee = callee✝ ∧
+      shaped = shaped✝ ∧
+        argument = argument✝ ∧
+          leaves = leaves✝ ∧
+            top = top✝ ∧
+              literals = literals✝ ∧
+                wrapped = wrapped✝ ∧
+                  memberRoute = memberRoute✝ ∧
+                    joinClaims = joinClaims✝ ∧
+                      joinFields = joinFields✝ ∧
+                        contract = contract✝ ∧ tailContract = tailContract✝)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.mk.sizeOf_spec"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.mk.sizeOf_spec (callee : Lean.Name)
+  (shaped : <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) (argument : Lean.FVarId)
+  (leaves : Array (Nat × <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a>)) (top : Bool)
+  (literals : Nat) (wrapped memberRoute : Bool)
+  (joinClaims : List (Lean.FVarId × Lean.Name × List Lean.Compiler.LCNF.CtorInfo))
+  (joinFields : List (Lean.FVarId × <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ObjectShape">CertiLean.Simulation.Concrete.Heap.ObjectShape</a>))
+  (contract tailContract : Bool) :
+  SizeOf.sizeOf
+      { callee := callee, shaped := shaped, argument := argument, leaves := leaves,
+        top := top, literals := literals, wrapped := wrapped, memberRoute := memberRoute,
+        joinClaims := joinClaims, joinFields := joinFields, contract := contract,
+        tailContract := tailContract } =
+    1 + SizeOf.sizeOf callee + SizeOf.sizeOf shaped + SizeOf.sizeOf argument +
+                      SizeOf.sizeOf leaves +
+                    SizeOf.sizeOf top +
+                  SizeOf.sizeOf literals +
+                SizeOf.sizeOf wrapped +
+              SizeOf.sizeOf memberRoute +
+            SizeOf.sizeOf joinClaims +
+          SizeOf.sizeOf joinFields +
+        SizeOf.sizeOf contract +
+      SizeOf.sizeOf tailContract</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.Candidate.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.Candidate.noConfusionType"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.Candidate.noConfusionType.{u} (P : Sort u)
+  (t t&#x27; : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.Candidate">CertiLean.Tactic.Certify.Wrapper.Candidate</a>) : Sort u</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.ctorElimType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.ctorElimType"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.ctorElimType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.ctorElimType.{u}
+  {motive : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a> → Sort u} (ctorIdx : Nat) :
+  Sort (max 1 u)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.ctorIdx"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.ctorIdx :
+  <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a> → Nat</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.noConfusionType"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.noConfusionType.{u} (P : Sort u)
+  (t t&#x27; : <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute">CertiLean.Tactic.Certify.Wrapper.LeafRoute</a>) : Sort u</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.scalarPrefix.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.scalarPrefix.sizeOf_spec"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.scalarPrefix.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.scalarPrefix.sizeOf_spec :
+  SizeOf.sizeOf <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.scalarPrefix">CertiLean.Tactic.Certify.Wrapper.LeafRoute.scalarPrefix</a> = 1</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.inj"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.inj
+  {candidate candidate✝ : <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>} :
+  <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped">CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped</a> candidate =
+      <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped">CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped</a> candidate✝ →
+    candidate = candidate✝</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.injEq"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.injEq
+  (candidate candidate✝ : <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) :
+  (<a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped">CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped</a> candidate =
+      <a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped">CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped</a> candidate✝) =
+    (candidate = candidate✝)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.sizeOf_spec"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Wrapper.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped.sizeOf_spec
+  (candidate : <a href="../../../../api/CertiLean/Tactic/Certify/Shaped/Candidate.html#d-CertiLean.Tactic.Certify.Shaped.Candidate">CertiLean.Tactic.Certify.Shaped.Candidate</a>) :
+  SizeOf.sizeOf (<a href="../../../../api/CertiLean/Tactic/Certify/Wrapper.html#d-CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped">CertiLean.Tactic.Certify.Wrapper.LeafRoute.shaped</a> candidate) =
+    1 + SizeOf.sizeOf candidate</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

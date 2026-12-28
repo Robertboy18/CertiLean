@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Verdict · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Verdict · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Verdict.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Verdict</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Verdict</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The certification decision for one declaration</h3><p><code>certifyDeclaration f</code> (<code>Tactic.Certify.Declaration</code>) decides whether the C code Lean&#x27;s emitter
+produces for the declaration <code>f</code> of the current module is certified by the closing theorem of
+<code>EndToEnd.Closing</code>, and adds the theorems that certify it. It runs the phases of AUTOMATION_PLAN
+5.3, K to A in <code>certifyRecordedCostingWithRoots</code> (this module):</p><p>* R (record): the kind of <code>f</code> (extern, <code>implemented_by</code> or without an impure LCNF
+  declaration are reported), and <code>f.certified.record</code> unless it exists; a recording with a body whose
+  chain of <code>let</code>s is longer than <code>Size.maxChain</code> (700) is rejected as too large before any <code>addDecl</code>;
+  a recursive <code>f</code> is decided on its body as any other, and a <code>partial def</code>, a
+  <code>partial_fixpoint</code> definition or an <code>unsafe</code> definition gets no <code>f.certified.total</code> and no call
+  route (<code>noTotalReason?</code>);
+* B (bridge): <code>checkBridge</code> on the recording;
+* K (kernel evaluation): <code>f.certified.evaluation</code> with <code>evaluation_eq</code>,
+  <code>valid</code>, <code>f.certified.sections</code> with <code>sections_eq</code> (the sections of the
+  evaluation, a projection of it), <code>sections_render</code> (their rendering is the
+  initialization text of the record) and <code>checks</code>, which takes the rendering
+  from <code>valid</code> (<code>EntryCheck.Render.render_eq_of_valid</code>, which the kernel does
+  not evaluate) and the global-name checks from one kernel test,
+  <code>Evaluation.checks_of_globalsCheck</code>; when an earlier declaration <code>g</code> of the
+  module has the same sections, <code>f.certified.sections_eq</code> states them as
+  <code>g.certified.sections</code>, and neither <code>f.certified.sections</code> nor
+  <code>f.certified.sections_render</code> is added;
+* S (selection): the fragment of <code>f</code>&#x27;s body (<code>Fragment.select</code>), the first
+  LCNF node it rejects, and <code>f.certified.ready</code>, which the kernel checks from
+  <code>Closing.Input.check</code> by <code>Eq.refl true</code>, run on the input with the
+  evaluation whose identifiers are given by their digits
+  (<code>Closing.Input.of_check_of_evaluation_eq</code>);
+* I (instantiation): <code>f.certified.input</code>, <code>program</code>, <code>function</code>, <code>params</code>,
+  <code>code</code>, <code>refines</code> and, when <code>run</code> computes a scalar result on every way
+  through the body (<code>resultsOf</code>), <code>returns</code>, each built with <code>mkAppN</code> from
+  <code>Closing.Input.refines</code> and <code>Closing.Input.returns</code> (one conjunct for each
+  way);
+* for a declaration whose only parameter has the source type
+  <code>Option UInt32</code>, K evaluates under <code>Config.lp64InlineClosure</code>, S selects the
+  object fragment (<code>ObjectTagReady.select</code>: <code>tag</code> when every arm is
+  straight-line, <code>field</code> otherwise) and checks <code>ObjectTagReady</code>, and
+  <code>f.certified.ready</code> comes from <code>Closing.Input.objectCheck</code>; I adds
+  <code>f.certified.parameter</code> and states <code>refines</code> and <code>returns</code> as <code>ObjectRefines</code>,
+  with the contract <code>ObjectTagContract</code> or <code>ObjectFieldContract</code> of the
+  fragment, and <code>ObjectReturns</code>, from
+  <code>Closing.Input.objectRefines</code> and <code>Closing.Input.objectReturns</code> (one
+  conjunct for <code>none</code> and one for <code>some n</code> for every <code>n</code>);
+* the validator route, for a declaration with a parameter that is not of a scalar row but whose
+  parameters are all scalars of the rows or objects (<code>Direct.isObjectType</code>: <code>obj</code>, <code>tobj</code>,
+  <code>tagged</code> and the erased <code>◾</code>): S requires a body of the fragment <code>casesLine</code> after increments and
+  <code>let</code>s of field projections, of <code>UInt32</code> unboxes, of partial applications and of constructors
+  (<code>Closing.ProjectedLineReady</code>; the route&#x27;s text is <code>callee</code>), and <code>f.certified.ready</code> comes from
+  <code>Closing.Input.calleeCheck</code> (<code>Closing.Input.of_calleeCheck_of_evaluation_eq</code>); I adds
+  <code>f.certified.declaration</code> in place of <code>params</code>, then <code>f.certified.body_ready</code>, the certificate
+  <code>CalleeBodyReady</code> of the body over the generated callee <code>Closing.Input.CalleeReady.callee</code>, from
+  a witness written by the untrusted search of <code>body_ready</code> (<code>Tactic.Body.search</code>) and ONE kernel
+  evaluation of <code>BodyModule.validate</code> under the profile <code>BodyProfile.dispatcher</code>
+  (<code>BodyModule.validate_sound</code>), and <code>refines</code> states `EndToEnd.CallRefines f.certified.program
+  f.certified.function f.certified.declaration f.certified.code` from
+  <code>Closing.Input.CalleeReady.callRefines</code> (<code>Closing.Input.CalleeReady.callRefines_linked</code> with
+  the header targets <code>Calls.lineHeaders</code>, as on the line route); there is no <code>returns</code>;
+* the line route of the validator, for a body that the callee route or the plain fragments do
+  not take (also the body of a declaration with one <code>Option UInt32</code> parameter that the object-tag
+  route does not take, whose routes <code>certifyRecorded</code> tries again under <code>Config.lp64</code>), whose
+  parameters are those of the validator route, and that the call route may not
+  take (<code>callsCandidate?</code>) or does not certify (a rejection then has the call route&#x27;s
+  reason, and so does the missing <code>total</code>): S requires a body of <code>Closing.LineReady</code> (<code>let</code>s of
+  literals, erased values, constructor applications, field projections, boxes, unboxes, sharing
+  tests and calls of functions that the emitter context resolves with supported signatures;
+  <code>cases</code> blocks of any type; <code>inc</code>, single <code>dec</code>, scalar sets of stored scalar types, <code>return</code>
+  and <code>unreachable</code>; the route&#x27;s text is <code>line</code>) whose self calls have one argument per
+  parameter, each a variable or an erased value at a parameter of the erased or the void type
+  (<code>Closing.selfCallsCheck</code>), and <code>f.certified.ready</code> comes from
+  <code>Closing.Input.lineCalleeCheck</code> (<code>Closing.Input.of_indexedLineChecks</code>); I is
+  that of the validator route over the generated callee <code>Closing.Input.LineCalleeReady.callee</code>,
+  and <code>refines</code> states the same <code>EndToEnd.CallRefines</code> from
+  <code>Closing.Input.LineCalleeReady.callRefines</code>; when the body calls functions of <code>lean.h</code> with
+  rows of the header table of the source model whose bodies the lowered file defines
+  (<code>Calls.lineHeaders</code>), they are the call targets of the validator, <code>f.certified.links</code> lists
+  them with their Clight functions, <code>body_ready</code> is over
+  <code>Closing.Input.linkedFunctions f.certified.input f.certified.links</code> and <code>refines</code> comes from
+  <code>Closing.Input.LineCalleeReady.callRefines_linked</code>; on the module route (<code>Module.certify</code>) they
+  are call targets after the members, over <code>Closing.moduleLinkedFunctions</code>;
+* the contract route of the validator, on the callee and line routes without a closing tactic,
+  when every hole of the witness with node checks calls a comparison of the contract
+  registry (<code>Contract.contractCallee?</code>) whose <code>dec</code> wrapper the lowered file defines
+  (<code>Calls.contractNodes</code>) or <code>Int.ofNat</code>, whose <code>lean_nat_to_int</code> body the lowered file defines
+  (<code>Calls.natToIntNode?</code>), or, without once reads, <code>Nat.add</code> or <code>Nat.sub</code>, whose <code>lean_nat_add</code>
+  or <code>lean_nat_sub</code> body the lowered file defines (<code>Calls.natArithNode?</code>; then the runtime is
+  <code>EndToEnd.natArithRuntime</code> over <code>Closing.Input.contractFunctionsNat</code> under the profile
+  <code>BodyProfile.natArith</code>, and <code>refines</code> states <code>EndToEnd.NatArithCallRefines</code> from
+  <code>Closing.Input.CalleeEntryReady.natArithCallRefines_linked</code>, compiler IR → C refinement under the contract scope
+  and the contracts of <code>Contract.NatArith.family</code>; at the inline-closure header
+  <code>EndToEnd.headerNatArithRuntime</code>, <code>BodyProfile.headerNatArith</code> and
+  <code>EndToEnd.HeaderNatArithCallRefines</code>), or, without once reads and Nat arithmetic, <code>Int.neg</code>,
+  <code>Int.add</code>, <code>Int.sub</code> or <code>Int.mul</code>, whose <code>lean_int_neg</code>, <code>lean_int_add</code>, <code>lean_int_sub</code> or
+  <code>lean_int_mul</code> body the lowered file defines (<code>Calls.intArithNode?</code>; then the same with
+  <code>EndToEnd.intArithRuntime</code>, <code>Closing.Input.contractFunctionsInt</code>, <code>BodyProfile.intArith</code>,
+  <code>EndToEnd.IntArithCallRefines</code> and <code>Closing.Input.CalleeEntryReady.intArithCallRefines_linked</code>
+  and the contracts of <code>Contract.IntArith.family</code>; at the inline-closure header
+  <code>EndToEnd.headerIntArithRuntime</code>, <code>BodyProfile.headerIntArith</code> and
+  <code>EndToEnd.HeaderIntArithCallRefines</code>), and the body passes
+  <code>ContractLine.check [] [declaration]</code>:
+  <code>body_ready</code> states <code>CalleeBodyReady</code> at every entry world and entry heap for the runtime
+  <code>EndToEnd.contractRuntime</code> over <code>Closing.Input.contractFunctionsTied</code>, from one kernel
+  evaluation of <code>BodyModule.validate</code> under the profile <code>BodyProfile.contract</code> with the
+  comparisons and <code>Int.ofNat</code> as call targets, and <code>refines</code> states
+  <code>EndToEnd.ContractCallRefines</code> (the tied claim <code>EndToEnd.ContractCallRefinesTied</code> at
+  <code>dispatcher program</code>) from <code>Closing.Input.CalleeEntryReady.contractCallRefines_linked</code> (claim
+  compiler IR → C refinement under the contract scope; the fragment is <code>contract</code>); at the once reads of closed terms
+  of a body without ground statics that the once route does not take
+  (<code>Tactic.Certify.ContractOnce</code>), the search has their once targets too, <code>body_ready</code> states
+  <code>CalleeBodyReadyWith</code> at the table <code>f.certified.cells</code> of the closed terms read over
+  <code>Closing.Input.contractCellFunctions</code>, and <code>refines</code> states `∀ value, (∀ entry ∈
+  f.certified.cells, GeneratedValueType (value entry.1) entry.2.1) →
+  EndToEnd.ContractOnceCallRefines …` from
+  <code>Closing.Input.CalleeEntryReady.contractOnceCallRefinesOver_linked</code>, under the premise that the
+  once cells read are warm (<code>OnceStatics.Warm</code> of the caller world); a body whose search under the
+  contract profile leaves a hole keeps the residual of the body validator (G);
+* the array route, for a body whose search leaves holes that are all <code>let</code>s of calls of
+  <code>Array.mkEmpty</code>, <code>Array.emptyWithCapacity</code>, <code>Array.push</code>, <code>Array.size</code>,
+  <code>String.utf8ByteSize</code>, <code>String.decEq</code> or <code>String.Pos.Raw.get</code>, the operations of <code>Source.Model.ArrayOp</code>
+  (<code>arrayRouteHole</code>), with no header row, ground static or once read, that passes
+  <code>ContractLine.check [] [declaration]</code>: the body is
+  searched again with node checks under <code>BodyProfile.array</code> at a ghost bound for all ghosts,
+  <code>body_ready</code> states <code>CalleeBodyReady</code> at <code>EndToEnd.arrayRuntime</code> at every ghost, the
+  definitions of the program at the C names of the operations are the externals of the table
+  (<code>ArrayCallees.Externals</code>, each by kernel reduction), and <code>refines</code> states
+  <code>EndToEnd.ArrayCallRefines</code> from <code>Closing.Input.CalleeEntryReady.arrayCallRefines</code>, whose
+  program defines no owned read (<code>ArrayCall.not_ownedDefined</code>, by kernel reduction) (claim
+  compiler IR → C refinement with no <code>total</code>; the fragment is <code>array</code>); a body of the route whose search under
+  <code>BodyProfile.array</code> leaves a hole, or whose definitions are not the externals, is rejected in G
+  with the reason; a body with increments that passes <code>ContractLine.checkCounted</code> instead
+  (<code>ContractHeader.countedLine</code>), whose holes are such <code>let</code>s or increments, or whose program
+  defines an owned read (<code>Array.getInternal</code>, <code>Array.uget</code>, <code>Array.get!Internal</code>), is searched at
+  <code>counted = true</code>, <code>body_ready</code> states <code>CalleeBodyReadyAt … true []</code> (<code>BodyModule.validateAt</code>)
+  and <code>refines</code> states <code>EndToEnd.CountedArrayCallRefines</code> from
+  <code>Closing.Input.CalleeEntryReady.countedArrayCallRefines</code>; at the inline-closure header
+  (<code>RouteFlags.arrayHeader</code>) the same under <code>BodyProfile.headerArray</code>, with the claims
+  <code>EndToEnd.HeaderArrayCallRefines</code> and <code>HeaderCountedArrayCallRefines</code> (<code>ArrayHeader.claimProof</code>);
+  where the array route does not apply, a body whose holes belong to one table
+  (<code>Body.ExternTable.ofHoles?</code>) and that passes <code>ContractLine.check</code> is searched
+  under that table&#x27;s profile. The corresponding <code>Verdict.TableRoute</code> checks the definitions
+  of the program and closes <code>refines</code> with <code>Verdict.tableRefines</code>;
+* G (residual), on the validator route when the search leaves holes in the
+  witness (nodes the validator has no case for, or whose check fails under
+  <code>BodyProfile.dispatcher</code>, such as a field projection, whose case needs the
+  projection helpers of the generated main program): I adds
+  <code>f.certified.holes</code>, the bodies under the holes, and `f.certified.residual :
+  Prop<code>, the obligation </code>∀ hole ∈ f.certified.holes, CalleeBodyReady … hole`
+  over the same program, runtime, primitives and generated callee as
+  <code>body_ready</code>. Without a closing tactic the declaration is not certified, and
+  the rejection carries the residual (<code>Rejection.residual?</code>). With a closing
+  tactic (<code>certilean f by tac</code>), the tactic proves <code>f.certified.residual</code>,
+  and <code>body_ready</code> comes from ONE kernel evaluation of <code>BodyModule.check</code> on
+  the witness and of its holes (<code>BodyModule.check_sound_of_holes</code>); <code>refines</code>
+  is then the same statement as in the automatic case. When the validator
+  certifies the body by itself, I adds the same <code>f.certified.holes</code>, <code>[]</code>, and
+  <code>f.certified.residual</code>;
+* A (audit): the axioms of every generated theorem are within <code>propext</code>, <code>Classical.choice</code> and
+  <code>Quot.sound</code>; then the optional claim under the assumption (<code>Assumed.add?</code>), audited alone;
+* V (validation), for the executable on a module with constants named like those the
+  certification of <code>f</code> adds (<code>certificateOwner?</code>, any suffix: <code>record</code>, <code>refines</code>, <code>returns</code>,
+  <code>total</code>, <code>residual</code>, ...): <code>checkCertificate</code> accepts each only when it is the constant generated
+  afresh under its name, every constant they depend on agrees with the generated constants, and
+  their axioms pass the same audit; any other constant named like a certificate rejects.</p><p>The verdict <code>certified</code> names kernel-checked theorems of the environment; a
+rejection names its phase and its reason. The command <code>certilean</code> calls
+<code>certifyDeclaration</code>. The executable <code>certify</code> runs R and B in the environment
+of the module (<code>recordDeclaration</code>, <code>bridgeRecorded</code>) and the other phases in
+an environment that imports <code>Tactic.Certify.Certify</code> (<code>addRecorded</code>,
+<code>certifyRecorded</code>), so the module need not import it; <code>calleesOf</code> gives the
+external C functions and the functions of <code>lean.h</code> the module&#x27;s code calls. A declaration named like a
+certificate is never trusted by its name: <code>certifyDeclaration</code> rejects it, and
+<code>checkCertificate</code> compares it with the certificate generated afresh.</p><p>The texts and diagnostics of the rejections are in <code>Tactic.Certify.Diagnostics</code>;
+phase V (<code>checkCertificate</code>) is in <code>Tactic.Certify.Validation</code>; the helpers that
+state <code>returns</code> (<code>resultsOf</code>, <code>ReturnPath</code>) are in <code>Tactic.Certify.Returns</code>.</p><p>The verdict types, <code>DecisionM</code> and the phases R, B and S are in <code>Tactic.Certify.Decision</code>;
+the call route C is in <code>Tactic.Certify.Call.Route</code>; <code>certifyDeclaration</code>, <code>certifyRecorded</code>, the
+names of the certificates (<code>certificateSuffixes</code>, <code>certificateOwner?</code>) and the functions a
+declaration&#x27;s C calls (<code>headerCallsOf</code>, <code>calleesOf</code>) are in <code>Tactic.Certify.Declaration</code>.</p><p>The steps of the validator, contract, array, once, ground and total routes that
+<code>certifyRecordedCostingWithRoots</code> runs as local closures are definitions of
+<code>Tactic.Certify.Verdict.Steps</code> (<code>addResidual</code>, <code>bodyAttempt</code>, <code>ground</code>, <code>once</code>, <code>residualPath</code>,
+<code>arrayAttempt</code>, <code>contractAttempt</code>, <code>totalAttempt</code>, <code>moduleAttempt</code>, <code>calleeTotalAttempt</code>), each over
+the values of the decision that it reads.</p><p>The route flags of <code>certifyRecordedCostingWithRoots</code>, which route may take the body and under which
+configuration it is evaluated, are <code>Tactic.Certify.Verdict.RouteFlags</code>, computed by
+<code>Tactic.Certify.Verdict.routeFlagsWithRoots</code> (<code>Tactic.Certify.Verdict.Routes</code>); so is phase S on the
+compiled evaluation before the kernel steps (<code>Tactic.Certify.Verdict.selectCompiled</code>).</p><p>The claims <code>returns</code> of the object and of the scalar fragment and the cold claim of the join route
+with once reads are built by <code>Tactic.Certify.Verdict.objectReturnsClaim</code>,
+<code>Tactic.Certify.Verdict.scalarReturnsClaim</code> and <code>Tactic.Certify.Verdict.joinColdClaim</code>
+(<code>Tactic.Certify.Verdict.Claims</code>). The claims <code>refines</code> of the ground and the array route are
+added by <code>Tactic.Certify.Verdict.groundRefines</code> and <code>Tactic.Certify.Verdict.arrayRefines</code>
+(<code>Tactic.Certify.Verdict.Refines</code>), the declarations of the join route with object <code>cases</code> on
+parameters by those of <code>Tactic.Certify.Verdict.JoinShaped</code>. The closing theorem that the docstring
+of the input cites and the readiness theorem of phase S of the selected body are built by
+<code>Tactic.Certify.Verdict.inputClosing</code> and <code>Tactic.Certify.Verdict.readyClaim</code>
+(<code>Tactic.Certify.Verdict.Ready</code>).</p></div><div class="api-edges"><details><summary>Imports <code>13</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Attempts.html"><code>CertiLean.Tactic.Certify.Verdict.Attempts</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Body.html"><code>CertiLean.Tactic.Certify.Verdict.Body</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/BodyClaim.html"><code>CertiLean.Tactic.Certify.Verdict.BodyClaim</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Evaluation.html"><code>CertiLean.Tactic.Certify.Verdict.Evaluation</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/FragmentClaims.html"><code>CertiLean.Tactic.Certify.Verdict.FragmentClaims</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Instantiation.html"><code>CertiLean.Tactic.Certify.Verdict.Instantiation</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/JoinCalls.html"><code>CertiLean.Tactic.Certify.Verdict.JoinCalls</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Kept.html"><code>CertiLean.Tactic.Certify.Verdict.Kept</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Principal.html"><code>CertiLean.Tactic.Certify.Verdict.Principal</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Selection.html"><code>CertiLean.Tactic.Certify.Verdict.Selection</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Totals.html"><code>CertiLean.Tactic.Certify.Verdict.Totals</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Word.html"><code>CertiLean.Tactic.Certify.Verdict.Word</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Closure/Forward.html"><code>CertiLean.Tactic.Certify.Closure.Forward</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.certifyRecordedCostingWithRoots">Tactic.Certify.certifyRecordedCostingWithRoots</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Certify.certifyRecordedCostingWithRoots" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.certifyRecordedCostingWithRoots"><code>CertiLean.Tactic.Certify.certifyRecordedCostingWithRoots</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Verdict.lean#L240-L385">Source ↗</a></h2><div class="lean-doc"><p>K to A for the declaration <code>f</code>, whose recording <code>f.certified.record</code> is a
+constant of the environment that evaluates to <code>recording</code> and passes the
+bridge check: decide whether the C code of <code>f</code> is certified, adding the
+declarations under <code>f.certified</code> that certify it. The environment holds
+<code>EndToEnd.Closing</code>; it need not hold <code>f</code>. <code>counts</code> is <code>constructorCounts f</code> in
+an environment that holds <code>f</code>: the constructor counts of the source types of
+<code>f</code>&#x27;s parameters, which give the tags of a <code>cases</code> block&#x27;s default alternative
+in <code>f.certified.returns</code>. <code>optionParameter</code> is <code>optionParameter f</code> in that
+environment: when it holds, the object-tag path certifies <code>f</code> under
+<code>Config.lp64InlineClosure</code>. When <code>shaped</code> holds, <code>optionParameter</code> does not, and the body of <code>f</code>
+in the evaluation under <code>Config.lp64</code> is a candidate of the shaped route
+(<code>Shaped.candidate?</code>, a body of the callee route, whose search has the other definitions that it
+reaches as call targets), <code>taken</code> is set, <code>f</code> is evaluated under
+<code>Config.lp64InlineClosure</code> and certified by the shaped route (<code>Shaped.certify?</code>) or rejected.
+<code>noTotal?</code> is <code>noTotalReason? f</code> in that environment: when it is
+<code>some reason</code>, <code>f</code> takes neither the call route nor a total, and <code>reason</code> is the
+<code>totalReason?</code> of the result. A candidate of the contract module route sets <code>contractSeen?</code>, and
+without <code>contractModule</code> the body is no candidate of that route (<code>Verdict.routeFlagsWithRoots</code>); so for
+<code>intInitSeen?</code> and <code>intInit</code> and the readers of a closed small <code>Int</code> literal. <code>spent</code>
+collects the nodes of the impure LCNF
+body and the costs of the steps as they finish. On the validator route it adds
+<code>f.certified.holes</code> and <code>f.certified.residual</code> with a closing tactic <code>closeResidual?</code>
+or without one: when the body validator certifies the body by itself
+(<code>BodyModule.validate_sound</code>), they are <code>[]</code> and <code>∀ hole ∈ [], …</code>, as with a
+closing tactic when the checked search leaves no hole, so that
+<code>certilean f by tac</code> and the executable, which runs no tactic of the module, then
+add declarations of the same names, the same definitions and theorems of the
+same statements. When the call route takes a body that S selects for no other route and does not
+certify it, S selects the body for the line route or, at a body with a join point
+(<code>hasJoinPoint</code>), for the join route with call <code>let</code>s, which S leaves to the call route first,
+when one of them takes it, <code>callsFailure</code> is set to the call route&#x27;s rejection, and
+<code>totalReason?</code> is the call route&#x27;s reason. A callee route body whose search without node checks
+leaves holes (<code>uncheckedHoleRejection?</code>), with no once read, outside the closure route, and that
+the call route may take (<code>callsCandidate?</code>), does not stop in G before K: S rejects it with that
+reason, and it goes on to K and to the call route; when the call route does not certify it, also
+when the call route stops at a resource limit, the rejection is that of G, extended by the call
+route&#x27;s reason. A body that the covered route for
+object <code>cases</code> takes at the inline-closure header (<code>CoveredRoute.takesCases</code>) is left to the other
+routes while <code>casesLast</code> is unset, which is then set; with <code>casesLast</code> set it is taken. So is a
+body that the covered route after owned reads takes (<code>CoveredReadRoute.takesAt true</code>). A body
+of object <code>cases</code> that every route above leaves to the run-check route with <code>cases</code>
+(<code>RunCheck.certify?</code>, at the candidate <code>RunCheck.candidate</code> with <code>cases</code>, which needs no
+nonpersistent decrement) sets <code>runCasesSeen</code> without <code>runCases</code>, and is taken by that route with
+<code>runCases</code>. So does a body that the tagged call route may take (<code>TaggedCall.candidate</code>: it begins
+with a call of a member of its module whose body begins with object <code>cases</code>), which is taken by
+<code>TaggedCall.certify?</code> with <code>runCases</code> at the inline-closure header. At a last pass <code>last?</code>
+(<code>Verdict.Last</code>: the shaped candidate at <code>fieldMembers</code>, the contract module route at the
+conversions of the registry, the widened contract route at the reads of the <code>Array</code> table, the
+counted route with closure applications) the body is decided with that pass; without it, a body that
+a pass may take marks it in <code>seen?</code> (<code>Verdict.routeFlagsWithRoots</code>, <code>Verdict.contractArrayOr</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.certifyRecordedCostingWithRoots (shaped : Bool)
+  (taken casesLast : IO.Ref Bool)
+  (callsFailure : IO.Ref (Option <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Rejection">CertiLean.Tactic.Certify.Rejection</a>)) (runCases : Bool)
+  (runCasesSeen : IO.Ref Bool)
+  (spent : IO.Ref (Nat × Array <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.StepCost">CertiLean.Tactic.Certify.StepCost</a>)) (f : Lean.Name)
+  (recording : <a href="../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>) (counts : List (Option Nat))
+  (optionParameter : Bool)
+  (closeResidual? : Option (Lean.MVarId → Lean.Elab.Term.TermElabM Bool) := Option.none)
+  (noTotal? : Option String := Option.none)
+  (contractSeen? : Option (IO.Ref Bool) := Option.none)
+  (contractModule : Bool := Bool.true) (memberRoots : List Lean.Name := [])
+  (intInit : Bool := Bool.true) (intInitSeen? : Option (IO.Ref Bool) := Option.none)
+  (last? : Option <a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Steps.html#d-CertiLean.Tactic.Certify.Verdict.Last">CertiLean.Tactic.Certify.Verdict.Last</a> := Option.none)
+  (seen? : Option <a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Steps.html#d-CertiLean.Tactic.Certify.Verdict.Last.Seen">CertiLean.Tactic.Certify.Verdict.Last.Seen</a> := Option.none) :
+  <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a> <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Certified">CertiLean.Tactic.Certify.Certified</a></code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

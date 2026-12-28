@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Call.Route · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Call.Route · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Call.Route</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Call.Route</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The call route of the certification decision</h3><p>C (calls): <code>callsCandidate?</code> picks the bodies the call route may take, <code>callsTotal</code> and
+<code>certifyCalls</code> state and prove <code>f.certified.computes</code> and <code>f.certified.total</code> for them, <code>certifyCalls</code>
+also <code>f.certified.returns</code> (<code>EndToEnd.Returns</code> of the Lean definition applied to the arguments,
+<code>Calls.returnsTheorem</code>), and
+<code>uncheckedHoleRejection?</code> gives the reason in G of a callee-route body that the witness search
+leaves a hole in, before the kernel evaluation. The phases and the verdict types are in
+<code>Tactic.Certify.Decision</code>; <code>Tactic.Certify.Verdict</code> runs the route and describes every phase.</p></div><div class="lean-doc"><h3>C: the call route</h3></div><div class="api-edges"><details><summary>Imports <code>13</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Contract/Counted.html"><code>CertiLean.Simulation.Contract.Counted</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Contract/CountedLine.html"><code>CertiLean.Simulation.Contract.CountedLine</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Calls/IntArith.html"><code>CertiLean.Tactic.Certify.Calls.IntArith</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html"><code>CertiLean.Tactic.Certify.Decision</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/DispatcherNodes.html"><code>CertiLean.Tactic.Certify.DispatcherNodes</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Module.html"><code>CertiLean.Tactic.Certify.Module</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Nat/AbsCalls.html"><code>CertiLean.Tactic.Certify.Nat.AbsCalls</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Nat/ArithCalls.html"><code>CertiLean.Tactic.Certify.Nat.ArithCalls</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Once.html"><code>CertiLean.Tactic.Certify.Once</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/ReadDrops.html"><code>CertiLean.Tactic.Certify.ReadDrops</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Recursion.html"><code>CertiLean.Tactic.Certify.Recursion</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Returns.html"><code>CertiLean.Tactic.Certify.Returns</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>12</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Arithmetic/ScaleRoute.html"><code>CertiLean.Tactic.Certify.Arithmetic.ScaleRoute</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Closure/Route.html"><code>CertiLean.Tactic.Certify.Closure.Route</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Counted/Total.html"><code>CertiLean.Tactic.Certify.Counted.Total</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Covered/JoinsRoute.html"><code>CertiLean.Tactic.Certify.Covered.JoinsRoute</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Once/Dispatch.html"><code>CertiLean.Tactic.Certify.Once.Dispatch</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Once/InitCalls.html"><code>CertiLean.Tactic.Certify.Once.InitCalls</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Publication/Inputs.html"><code>CertiLean.Tactic.Certify.Publication.Inputs</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/RetainedHelper.html"><code>CertiLean.Tactic.Certify.RetainedHelper</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Total/Values.html"><code>CertiLean.Tactic.Certify.Total.Values</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Verdict/Selection.html"><code>CertiLean.Tactic.Certify.Verdict.Selection</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Verdict/Totals.html"><code>CertiLean.Tactic.Certify.Verdict.Totals</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Verdict/Word.html"><code>CertiLean.Tactic.Certify.Verdict.Word</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.foldedConditional">Tactic.Certify.foldedConditional</a></li><li><a href="#d-CertiLean.Tactic.Certify.Calls.onlyNumberComparisons">Tactic.Certify.Calls.onlyNumberComparisons</a></li><li><a href="#d-CertiLean.Tactic.Certify.Calls.onlyIntComparisons">Tactic.Certify.Calls.onlyIntComparisons</a></li><li><a href="#d-CertiLean.Tactic.Certify.numberConstructor%3F">Tactic.Certify.numberConstructor?</a></li><li><a href="#d-CertiLean.Tactic.Certify.integerField%3F">Tactic.Certify.integerField?</a></li><li><a href="#d-CertiLean.Tactic.Certify.callsCandidate%3F">Tactic.Certify.callsCandidate?</a></li><li><a href="#d-CertiLean.Tactic.Certify.callsTotalCandidate%3F">Tactic.Certify.callsTotalCandidate?</a></li><li><a href="#d-CertiLean.Tactic.Certify.loweredTable">Tactic.Certify.loweredTable</a></li><li><a href="#d-CertiLean.Tactic.Certify.calledText">Tactic.Certify.calledText</a></li><li><a href="#d-CertiLean.Tactic.Certify.addCallsTheorem">Tactic.Certify.addCallsTheorem</a></li><li><a href="#d-CertiLean.Tactic.Certify.addFoldedComputes%3F">Tactic.Certify.addFoldedComputes?</a></li><li><a href="#d-CertiLean.Tactic.Certify.theoremAttempt">Tactic.Certify.theoremAttempt</a></li><li><a href="#d-CertiLean.Tactic.Certify.returnsAtCallsDoc">Tactic.Certify.returnsAtCallsDoc</a></li><li><a href="#d-CertiLean.Tactic.Certify.returnsAtCallsAttempt">Tactic.Certify.returnsAtCallsAttempt</a></li><li><a href="#d-CertiLean.Tactic.Certify.returnsValueDoc">Tactic.Certify.returnsValueDoc</a></li><li><a href="#d-CertiLean.Tactic.Certify.returnsValueAttempt">Tactic.Certify.returnsValueAttempt</a></li><li><a href="#d-CertiLean.Tactic.Certify.callsTotalOf">Tactic.Certify.callsTotalOf</a></li><li><a href="#d-CertiLean.Tactic.Certify.callsTotal">Tactic.Certify.callsTotal</a></li><li><a href="#d-CertiLean.Tactic.Certify.certifyCalls">Tactic.Certify.certifyCalls</a></li><li><a href="#d-CertiLean.Tactic.Certify.kernelRejects">Tactic.Certify.kernelRejects</a></li><li><a href="#d-CertiLean.Tactic.Certify.arrayRouteHole">Tactic.Certify.arrayRouteHole</a></li><li><a href="#d-CertiLean.Tactic.Certify.uncheckedHoleRejection%3F">Tactic.Certify.uncheckedHoleRejection?</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Certify.foldedConditional" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.foldedConditional"><code>CertiLean.Tactic.Certify.foldedConditional</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L67-L73">Source ↗</a></h2><div class="lean-doc"><p>A call-free literal returned by a conditional whose branches all encode that literal.
+Selection alone proves neither the impure refinement nor the framed Clight claim.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.foldedConditional (name : Lean.Name)
+  (evaluation : <a href="../../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) : Lean.Meta.MetaM Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.Calls.onlyNumberComparisons" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Calls.onlyNumberComparisons"><code>CertiLean.Tactic.Certify.Calls.onlyNumberComparisons</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L75-L84">Source ↗</a></h2><div class="lean-doc"><p>Select entry points whose only calls are supported numeric comparisons.
+Other bodies may need a different configuration for their runtime contracts.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Calls.onlyNumberComparisons
+  (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) (includeNat : Bool := Bool.true) :
+  Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.Calls.onlyIntComparisons" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Calls.onlyIntComparisons"><code>CertiLean.Tactic.Certify.Calls.onlyIntComparisons</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L86-L88">Source ↗</a></h2><div class="lean-doc"><p>The dispatcher also requires inline helpers for an integer-only body.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Calls.onlyIntComparisons
+  (body : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.numberConstructor?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.numberConstructor%3F"><code>CertiLean.Tactic.Certify.numberConstructor?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L90-L105">Source ↗</a></h2><div class="lean-doc"><p>A nonrecursive, single-field structure over a tagged integer has the runtime
+representation of the field. Recover its constructor so the generated statement
+still applies the source function to a value of its declared type.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.numberConstructor? (type : Lean.Expr) :
+  Lean.Meta.MetaM (Option (Lean.Expr × Lean.Expr))</code></pre></article><article id="d-CertiLean.Tactic.Certify.integerField?" class="decl" data-kind="opaque"><h2><span>opaque</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.integerField%3F"><code>CertiLean.Tactic.Certify.integerField?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L127-L139">Source ↗</a></h2><div class="lean-doc"><p>Follow the sole field of each nonrecursive structure to an integer.
+The result may depend on the argument, as for an indexed typeclass instance.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.integerField? (x : Lean.Expr) :
+  Lean.Meta.MetaM (Option Lean.Expr)</code></pre></article><article id="d-CertiLean.Tactic.Certify.callsCandidate?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.callsCandidate%3F"><code>CertiLean.Tactic.Certify.callsCandidate?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L242-L283">Source ↗</a></h2><div class="lean-doc"><p>C: the position of the C definition of <code>f</code> in <code>evaluation</code> when the call route may take
+its body: the route is not the object-tag route (<code>object</code> false), the lowered body has a call or
+a builtin (<code>Calls.statementCalls</code>), and <code>f</code> has a scalar or bounded Nat signature. For
+integer comparison bodies, the dispatcher also takes bounded <code>Int</code> and <code>Nat</code> inputs and single-field
+wrappers over them (<code>comparisonRoot?</code>). Imported arithmetic also admits bounded results
+(<code>arithmeticRoot?</code>). A single call-free definition returning a
+fixed-width literal is also a candidate when its encoded source result is not definitionally
+that literal. Candidate selection supplies no proof of the return equation.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.callsCandidate? (f : Lean.Name) (object : Bool)
+  (evaluation : <a href="../../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) : Lean.Meta.MetaM (Option Nat)</code></pre></article><article id="d-CertiLean.Tactic.Certify.callsTotalCandidate?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.callsTotalCandidate%3F"><code>CertiLean.Tactic.Certify.callsTotalCandidate?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L285-L304">Source ↗</a></h2><div class="lean-doc"><p>C: the position of the C definition of <code>f</code> in <code>evaluation</code> when the call route may give its
+total (<code>callsTotal</code>, after the route selection, which takes <code>callsCandidate?</code>): as
+<code>callsCandidate?</code>, or <code>f</code> has erased parameters (<code>withErasedParameters</code>), at least one, whose
+other parameters have a scalar signature without a small <code>Int</code> parameter, with or without calls
+in its body.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.callsTotalCandidate? (f : Lean.Name) (object : Bool)
+  (evaluation : <a href="../../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) : Lean.Meta.MetaM (Option Nat)</code></pre></article><article id="d-CertiLean.Tactic.Certify.loweredTable" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.loweredTable"><code>CertiLean.Tactic.Certify.loweredTable</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L306-L333">Source ↗</a></h2><div class="lean-doc"><p>The table from which the lowering of the C file of <code>evaluation</code> (<code>ToClight.headerDefinitions</code>
+over the items of <code>Evaluation.fileUnit</code> at <code>Config.lp64</code>, whose context <code>LP64ClightContext.context</code>
+<code>Config.lp64InlineClosure</code> shares) takes the body of the internal function <code>identifier</code>, as the
+text of <code>calledText</code>: <code>UIntHeaderClight.definitions</code> (<code>ToClight.headerBodies</code>), the comparisons
+of <code>ToClight.natCompareBodies</code>, the conversions of <code>ToClight.ofNatDefinitions</code>, the once reads of
+<code>ToClight.onceDefinitions</code> or the <code>ofBitVec</code> bodies of
+<code>ToClight.ofBitVecUnitDefinitions</code>; <code>ToClight.headerDefinitions</code> when none of them defines it.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.loweredTable (evaluation : <a href="../../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (identifier : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive">CertiLean.CompCert.V318.Clight.Positive</a>) : String</code></pre></article><article id="d-CertiLean.Tactic.Certify.calledText" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.calledText"><code>CertiLean.Tactic.Certify.calledText</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L335-L369">Source ↗</a></h2><div class="lean-doc"><p>What the called identifier <code>identifier</code> of a generated body is when it is not a function of
+the C file, in the rejections of the call route: a function the C file declares as external, whose
+calls step through the external calls of the runtime interface, a function of <code>lean.h</code> whose body
+the lowered C file takes from one of its tables (<code>loweredTable</code>: <code>UIntHeaderClight.definitions</code>,
+<code>ToClight.headerBodies</code>, or another table of <code>ToClight.headerDefinitions</code>), or a function of the
+header of <code>configName</code>, with the header row of its symbol in <code>rows</code> when there is one and, for a
+body of <code>lean.h</code>, the Lean functions that the bodies call through it and that are not the function
+of the row (<code>Calls.externCallers</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.calledText (rows : Array <a href="../../../../../api/CertiLean/Simulation/Rows/Row.html#d-CertiLean.Tactic.Header.Row">CertiLean.Tactic.Header.Row</a>)
+  (configName : Lean.Name) (evaluation : <a href="../../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (identifier : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive">CertiLean.CompCert.V318.Clight.Positive</a>) : String</code></pre></article><article id="d-CertiLean.Tactic.Certify.addCallsTheorem" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.addCallsTheorem"><code>CertiLean.Tactic.Certify.addCallsTheorem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L371-L378">Source ↗</a></h2><div class="lean-doc"><p><code>addTheorem</code> for a theorem of the call route (<code>certifyCalls</code>: a <code>Computes</code> theorem, the total
+theorem and the theorem at the calls; and <code>root.observed</code> of a root on the call route,
+<code>addObservation</code>), under the recursion limit <code>recordingRecDepth</code>: under the default limit the
+kernel stops with deep recursion on the <code>Computes</code> theorem, the total theorem and <code>root.observed</code>
+of the root of <code>twice flip true = true</code> (tests/CertiLeanTest/Decide/KernelLinked.lean), which
+calls the specialization <code>twice._at_.….flipFlip.spec_0</code> of another module.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.addCallsTheorem (name : Lean.Name) (type value : Lean.Expr)
+  (doc : String) : Lean.Core.CoreM <a href="../../../../../api/CertiLean/Tactic/Certify/CheckedDecl.html#d-CertiLean.Tactic.Certify.KernelCost">CertiLean.Tactic.Certify.KernelCost</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.addFoldedComputes?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.addFoldedComputes%3F"><code>CertiLean.Tactic.Certify.addFoldedComputes?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L380-L393">Source ↗</a></h2><div class="lean-doc"><p>Add the independent framed theorem for a singleton literal on the straight-line route.
+Only a symbolic-execution capability miss is optional; kernel and construction errors propagate.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.addFoldedComputes? (ns : Lean.Name)
+  (evaluation : <a href="../../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (index : Nat) (program input : Lean.Expr) :
+  Lean.Meta.MetaM (Option (Lean.Name × <a href="../../../../../api/CertiLean/Tactic/Certify/CheckedDecl.html#d-CertiLean.Tactic.Certify.KernelCost">CertiLean.Tactic.Certify.KernelCost</a>))</code></pre></article><article id="d-CertiLean.Tactic.Certify.theoremAttempt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.theoremAttempt"><code>CertiLean.Tactic.Certify.theoremAttempt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L395-L403">Source ↗</a></h2><div class="lean-doc"><p>The theorem <code>name</code> with the statement and proof that <code>state</code> gives and the docstring <code>doc</code>,
+and its kernel cost; <code>none</code> when <code>state</code> gives none; the error when the kernel rejects it (the
+environment restored by <code>addTheorem</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.theoremAttempt (name : Lean.Name)
+  (state : Lean.Meta.MetaM (Option (Lean.Expr × Lean.Expr))) (doc : String) :
+  Lean.Elab.Term.TermElabM
+    (Except String (Option (Lean.Name × <a href="../../../../../api/CertiLean/Tactic/Certify/CheckedDecl.html#d-CertiLean.Tactic.Certify.KernelCost">CertiLean.Tactic.Certify.KernelCost</a>)))</code></pre></article><article id="d-CertiLean.Tactic.Certify.returnsAtCallsDoc" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.returnsAtCallsDoc"><code>CertiLean.Tactic.Certify.returnsAtCallsDoc</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L405-L418">Source ↗</a></h2><div class="lean-doc"><p>The docstring of the theorem <code>f.certified.returnsAtCalls</code> from the theorem <code>totalName</code> (<code>f</code> the Lean
+definition).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.returnsAtCallsDoc (f totalName : Lean.Name) : String</code></pre></article><article id="d-CertiLean.Tactic.Certify.returnsAtCallsAttempt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.returnsAtCallsAttempt"><code>CertiLean.Tactic.Certify.returnsAtCallsAttempt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L420-L432">Source ↗</a></h2><div class="lean-doc"><p>R: the theorem <code>f.certified.returnsAtCalls</code> from <code>f.certified.total</code>, the theorem <code>totalName</code>,
+when its statement has the scalar form of <code>returnsAtCallsTheorem?</code>: <code>EndToEnd.ReturnsAtCalls</code> of
+the call on the scalars of the arguments, with the scalar of <code>f</code> applied to them as the result,
+from every memory and call continuation of the runtime interfaces of the total
+(<code>ReturnsAtCalls.of_totalCorrect</code> for a scalar result, <code>ReturnsAtCalls.of_totalValue</code> for a tagged
+one), or, for a total in <code>GeneratedRuntime base</code> for every <code>base</code>,
+of every runtime interface that meets the helper contracts (<code>ReturnsAtCalls.of_generatedRuntime</code>)
+(<code>theoremAttempt</code>). Certify states it when it states no <code>f.certified.returns</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.returnsAtCallsAttempt (f totalName : Lean.Name) :
+  Lean.Elab.Term.TermElabM
+    (Except String (Option (Lean.Name × <a href="../../../../../api/CertiLean/Tactic/Certify/CheckedDecl.html#d-CertiLean.Tactic.Certify.KernelCost">CertiLean.Tactic.Certify.KernelCost</a>)))</code></pre></article><article id="d-CertiLean.Tactic.Certify.returnsValueDoc" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.returnsValueDoc"><code>CertiLean.Tactic.Certify.returnsValueDoc</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L434-L443">Source ↗</a></h2><div class="lean-doc"><p>The docstring of the theorem <code>f.certified.returnsValue</code> from the theorem <code>totalName</code> (<code>f</code> the Lean
+definition).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.returnsValueDoc (f totalName : Lean.Name) : String</code></pre></article><article id="d-CertiLean.Tactic.Certify.returnsValueAttempt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.returnsValueAttempt"><code>CertiLean.Tactic.Certify.returnsValueAttempt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L445-L456">Source ↗</a></h2><div class="lean-doc"><p>V: the theorem <code>f.certified.returnsValue</code> from <code>f.certified.total</code>, the theorem <code>totalName</code>, when
+its statement has the scalar form at every runtime interface of <code>returnsValueTheorem?</code>: the call on
+the scalars of the Lean arguments <code>a</code> returns the scalar of <code>f</code> applied to <code>a</code> at every runtime
+interface (<code>EndToEnd.Returns</code>, by <code>Returns.of_forall_totalCorrect</code> for a scalar result or
+<code>Returns.of_forall_totalValue</code> for a tagged one) (<code>theoremAttempt</code>). Certify
+states it unless its <code>f.certified.returns</code> is already the Lean definition applied (the call
+route).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.returnsValueAttempt (f totalName : Lean.Name) :
+  Lean.Elab.Term.TermElabM
+    (Except String (Option (Lean.Name × <a href="../../../../../api/CertiLean/Tactic/Certify/CheckedDecl.html#d-CertiLean.Tactic.Certify.KernelCost">CertiLean.Tactic.Certify.KernelCost</a>)))</code></pre></article><article id="d-CertiLean.Tactic.Certify.callsTotalOf" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.callsTotalOf"><code>CertiLean.Tactic.Certify.callsTotalOf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L458-L754">Source ↗</a></h2><div class="lean-doc"><p>The theorems of the call route for the declaration <code>f</code>, whose C definition is the definition
+<code>index</code> of <code>evaluation</code> (<code>callsCandidate?</code>), the evaluation <code>evaluationE</code> of the recording
+<code>recordE</code> under <code>Config.lp64</code> with the facts <code>validE</code> and the checks <code>checksE</code>, over the input
+<code>f.certified.input</code>, the program <code>f.certified.program</code> and the function <code>f.certified.function</code>, which
+the environment holds; <code>fail</code> rejects with a reason of the route. The result is the names of the
+theorems and the kernel&#x27;s heartbeats per theorem.</p><p>For <code>f</code> and each function it reaches by calls, callees first (the nodes of <code>Calls.graphAt</code>), the
+route adds the theorem that its Clight function <code>Computes</code> the Clight value of the scalar of its
+Lean function on every argument (<code>Calls.computesTheoremAt</code>, from the derivation of <code>CallsReturn</code>
+on its lowered body, or, for a body that jumps back to its start label (the self tail calls of a
+well-founded recursion, <code>Node.loopLabel?</code>), <code>Calls.computesLoopTheoremAt</code>, by well-founded
+induction on the relation of the recursion; with the <code>Computes</code> theorems of its callees at its
+call nodes, and the
+theorems of the header rows at the calls of the functions of <code>lean.h</code> whose bodies the lowered
+file takes from <code>UIntHeaderClight.definitions</code>, <code>Calls.headerNodes</code>, and of the instruction rows
+at the calls of <code>lean_unsigned_to_nat</code>, <code>Calls.instructionNodes</code>): <code>f.certified.computes</code> for <code>f</code>,
+and <code>f.certified.callee.g.computes</code>, over the input <code>f.certified.callee.g.input</code>, for a callee <code>g</code>.
+The runtime scope of these theorems is one of two:
+* at every runtime interface, when the route takes no node at the dispatcher. When the
+  derivation of a callee fails, the route adds the residual <code>f.certified.residual</code>, the statement
+  of its <code>Computes</code> theorem, and proves the theorem by <code>closeResidual?</code>, or rejects in
+  G (residual) with the residual open. <code>f.certified.total</code> is Lean source → C correctness
+  (<code>Calls.silentTotal</code>): <code>totalCorrect_of_computes_silent</code> from <code>f.certified.computes</code> at the
+  runtime interface with no external call (<code>Concrete.Runtime.Interface.silent</code>), for every
+  runtime interface;
+* at the one runtime interface <code>EndToEnd.dispatcher f.certified.program</code>, when <code>configName</code> is
+  <code>Config.lp64InlineClosure</code> and <code>Calls.dispatcherNodes</code> gives nodes (<code>lean_nat_to_int</code>, the
+  <code>Int</code> comparisons, <code>lean_dec</code> on a tagged scalar), whose theorems hold at a runtime that
+  includes the adapted <code>lean_is_scalar</code>. A callee whose derivation fails rejects (a residual is a
+  theorem at every runtime interface, which the callers at the dispatcher do not take), and
+  <code>f.certified.total</code> is Lean source → C correctness at the dispatcher of the program
+  (<code>Calls.dispatcherTotal</code>, over the functions that the Clight function of <code>f</code> reaches and the
+  big-number externals they call);
+* with <code>contracts</code>, when a lowered body calls <code>lean_nat_to_int</code> (<code>Calls.natToIntContractNode?</code>,
+  in place of the nodes of <code>Calls.dispatcherNodes</code> under the inline-closure header): at every
+  runtime interface <code>runtime</code> with a ghost <code>ghost</code>, the contracts of the registry at it and the
+  adapted <code>lean_is_scalar</code> (<code>Calls.contractRuntimePremises</code>, hypotheses of every <code>Computes</code>
+  theorem of the route, which the theorem of <code>lean_nat_to_int</code> on a small natural takes,
+  <code>Tactic.Header.NatToInt.computes_natToInt_small_of</code> at the LP64 header&#x27;s external <code>lean_unbox</code>,
+  <code>computes_natToInt_small</code> at the internal <code>lean_unbox</code> of the inline-closure header). A callee whose derivation fails or that jumps back to its start rejects,
+  and the route rejects after the <code>Computes</code> theorems, with no total theorem; a caller such as the
+  initializer of a once cell takes <code>f.certified.computes</code>.
+In all three, the arguments and the result are scalars (the scope of the total, the third component
+of the result). A function of the order that has no node (no scalar signature) rejects when the
+route reaches it. The root has the signature <code>root?</code> when it is given (<code>callsTotal</code>: a root with
+erased parameters, which its theorems quantify). With <code>returnsName?</code>, the route also adds the
+theorem of that name, <code>Returns</code> of the call on the scalars of the arguments with the scalar of
+<code>f</code> applied to them as the result, from every memory and continuation of every runtime interface
+(<code>Calls.returnsTheorem</code>, <code>EndToEnd.Returns.of_computes</code> on <code>f.certified.computes</code>), after
+<code>f.certified.total</code>, when the kernel accepts it, and otherwise returns the kernel&#x27;s error as the
+last component, so that the report shows the failure (<code>Certified.returnsReason?</code>); at the
+dispatcher it adds no <code>Returns</code> theorem and the last component says why. <code>addTotal</code> adds
+<code>f.certified.total</code>: a route with a record of its own theorems, such as the counted route, takes its own way.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.callsTotalOf
+  (spent : IO.Ref (Nat × Array <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.StepCost">CertiLean.Tactic.Certify.StepCost</a>))
+  (f configName : Lean.Name) (evaluation : <a href="../../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (index : Nat)
+  (recordE evaluationE validE checksE : Lean.Expr)
+  (fail : {α : Type} → String → <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a> α)
+  (closeResidual? : Option (Lean.MVarId → Lean.Elab.Term.TermElabM Bool))
+  (root? : Option <a href="../../../../../api/CertiLean/Tactic/Certify/Calls.html#d-CertiLean.Tactic.Certify.Calls.RootSignature">CertiLean.Tactic.Certify.Calls.RootSignature</a>)
+  (returnsName? : Option Lean.Name := Option.none) (contracts : Bool := Bool.false)
+  (addTotal :
+    Lean.Name →
+      Lean.Expr →
+        Lean.Expr →
+          String → Lean.Elab.Term.TermElabM <a href="../../../../../api/CertiLean/Tactic/Certify/CheckedDecl.html#d-CertiLean.Tactic.Certify.KernelCost">CertiLean.Tactic.Certify.KernelCost</a> :=
+    fun x1 x2 x3 x4 =&gt; liftM (<a href="../../../../../api/CertiLean/Tactic/Certify/Call/Route.html#d-CertiLean.Tactic.Certify.addCallsTheorem">CertiLean.Tactic.Certify.addCallsTheorem</a> x1 x2 x3 x4)) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a>
+    (Array Lean.Name ×
+      Array (String × Nat) × <a href="../../../../../api/CertiLean/EndToEnd/Certify/Total.html#d-CertiLean.Tactic.Certify.TotalScope">CertiLean.Tactic.Certify.TotalScope</a> × Option String)</code></pre></article><article id="d-CertiLean.Tactic.Certify.callsTotal" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.callsTotal"><code>CertiLean.Tactic.Certify.callsTotal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L756-L793">Source ↗</a></h2><div class="lean-doc"><p>C: <code>callsTotalOf</code> for <code>f</code>, whose C definition is the definition <code>index</code> of <code>evaluation</code>: with
+the scalar or bounded Nat signature of <code>f</code>, or else with its erased parameters
+(<code>withErasedParameters</code>) as local variables, which <code>f.certified.computes</code> and <code>f.certified.total</code>
+(and the theorem <code>returnsName?</code>, when it is given) quantify, and the scalar signature of the
+function of its other parameters (<code>parameterSignatureOf?</code>). <code>addTotal</code> adds <code>f.certified.total</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.callsTotal
+  (spent : IO.Ref (Nat × Array <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.StepCost">CertiLean.Tactic.Certify.StepCost</a>))
+  (f configName : Lean.Name) (evaluation : <a href="../../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (index : Nat)
+  (recordE evaluationE validE checksE : Lean.Expr)
+  (fail : {α : Type} → String → <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a> α)
+  (closeResidual? : Option (Lean.MVarId → Lean.Elab.Term.TermElabM Bool))
+  (returnsName? : Option Lean.Name := Option.none)
+  (addTotal :
+    Lean.Name →
+      Lean.Expr →
+        Lean.Expr →
+          String → Lean.Elab.Term.TermElabM <a href="../../../../../api/CertiLean/Tactic/Certify/CheckedDecl.html#d-CertiLean.Tactic.Certify.KernelCost">CertiLean.Tactic.Certify.KernelCost</a> :=
+    fun x1 x2 x3 x4 =&gt; liftM (<a href="../../../../../api/CertiLean/Tactic/Certify/Call/Route.html#d-CertiLean.Tactic.Certify.addCallsTheorem">CertiLean.Tactic.Certify.addCallsTheorem</a> x1 x2 x3 x4)) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a>
+    (Array Lean.Name ×
+      Array (String × Nat) × <a href="../../../../../api/CertiLean/EndToEnd/Certify/Total.html#d-CertiLean.Tactic.Certify.TotalScope">CertiLean.Tactic.Certify.TotalScope</a> × Option String)</code></pre></article><article id="d-CertiLean.Tactic.Certify.certifyCalls" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.certifyCalls"><code>CertiLean.Tactic.Certify.certifyCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L795-L866">Source ↗</a></h2><div class="lean-doc"><p>C: the call route for the declaration <code>f</code>, whose C definition is the definition <code>index</code> of
+<code>evaluation</code> (<code>callsCandidate?</code>), the evaluation <code>evaluationE</code> of the recording <code>recordE</code> under
+<code>Config.lp64</code> with the facts <code>validE</code> and the checks <code>checksE</code>, when no other route selects its
+body. <code>rejection</code> is the rejection of the selection phase, whose reason the reasons of the route
+extend. The route adds the input <code>f.certified.input</code>, the program <code>f.certified.program</code> and the
+function <code>f.certified.function</code>, the theorems of <code>callsTotal</code> with <code>f.certified.returns</code>, and audits
+their axioms.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.certifyCalls
+  (spent : IO.Ref (Nat × Array <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.StepCost">CertiLean.Tactic.Certify.StepCost</a>))
+  (f configName : Lean.Name) (evaluation : <a href="../../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (index : Nat)
+  (recordE evaluationE validE checksE : Lean.Expr)
+  (kernelHeartbeats : Array (String × Nat))
+  (rejection : <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Rejection">CertiLean.Tactic.Certify.Rejection</a>)
+  (closeResidual? : Option (Lean.MVarId → Lean.Elab.Term.TermElabM Bool)) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a> <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Certified">CertiLean.Tactic.Certify.Certified</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.kernelRejects" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.kernelRejects"><code>CertiLean.Tactic.Certify.kernelRejects</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L868-L869">Source ↗</a></h2><div class="lean-doc"><p>The start of the reason for a <code>total</code> theorem the kernel rejects.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.kernelRejects : String</code></pre></article><article id="d-CertiLean.Tactic.Certify.arrayRouteHole" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.arrayRouteHole"><code>CertiLean.Tactic.Certify.arrayRouteHole</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L871-L878">Source ↗</a></h2><div class="lean-doc"><p><code>hole</code> is a <code>let</code> of an application of an operation of the table of the array route
+(<code>Source.Model.ArrayOp.ofName?</code>), whose callees are externals (<code>Tactic.Certify.ArrayCall.callee</code>):
+the holes that the array route takes.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.arrayRouteHole :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.uncheckedHoleRejection?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.uncheckedHoleRejection%3F"><code>CertiLean.Tactic.Certify.uncheckedHoleRejection?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Call/Route.lean#L880-L1018">Source ↗</a></h2><div class="lean-doc"><p>The reason of the rejection in G of the callee route body <code>selection</code> of <code>f</code>, before K, when the
+witness search of the validator without node checks (<code>Body.search</code> with the call targets
+<code>headerNames</code>, the names of the <code>Calls.lineHeaders</code> on the line and callee routes,
+<code>checkNodes := false</code>, <code>counted := true</code>) leaves a hole, unless <code>module</code> holds the call targets and
+the other member bodies of the module route (<code>Module.memberBodies?</code>) and the same search with these
+call targets and <code>headerNames</code> after them leaves no hole in the body or any member body, so that the
+module route may take the body. G runs the same search with node checks on the same body and the
+same call table, and that search leaves a hole at each of these holes or above it: both searches
+take the same case at every node they reach, except that the checked search returns a hole where a
+node check fails and, when <code>BodyProfile.checkSetters</code> fails on a constructor that the unchecked
+search reads as <code>setters</code>, a hole at the constructor or the witness <code>value</code> with a hole at the
+<code>sset</code> or <code>uset</code> after it; so every hole of the unchecked witness lies at or below a hole of the
+checked witness. Without a tactic that closes the residual, a checked witness with a hole ends in G,
+unless K or the readiness check of S rejects first, so the kernel evaluation of the program cannot
+certify these bodies. When a hole reads a constant (a <code>let</code> whose value applies a declaration to no
+arguments, such as a simple ground declaration, an extracted closed term or an <code>[init]</code> declaration,
+whose global the C file reads), the reason says so, with the reason of <code>outside</code> when it has one
+for the constant (<code>Statics.outsideReason?</code> at the function table: an ordinary constant at a
+scalar IR type); <code>Contract.holeReason?</code> covers contract calls.
+Holes that all call comparisons of the registry, <code>ofNat</code> or <code>ofInt</code> externs
+(<code>Contract.contractCallee?</code>), <code>Int.ofNat</code> (<code>Calls.natToIntCallee?</code>), the Nat arithmetic
+(<code>Calls.natArithCall?</code>) or the <code>Int</code> arithmetic, divisions included (<code>Calls.intArithCall?</code>),
+in a body that passes <code>ContractLine.check []</code> or <code>ContractLine.checkCounted []</code>, are left to the
+contract route; so are holes that call these or <code>Int.natAbs</code> (<code>Calls.natAbsCallee?</code>), without Nat
+arithmetic, in a body that passes <code>ContractLine.checkCounted []</code>; at
+<code>contract := false</code> they are reported too (the reason of a body whose once reads, read as statics,
+leave these holes and which no route takes). Holes that all call <code>Array.mkEmpty</code>,
+<code>Array.emptyWithCapacity</code>, <code>Array.push</code>, <code>Array.size</code>, <code>String.utf8ByteSize</code>, <code>String.decEq</code> or
+<code>String.Pos.Raw.get</code>, the operations of
+<code>Source.Model.ArrayOp</code> (<code>arrayRouteHole</code>), in a body that passes
+<code>ContractLine.check []</code> or <code>ContractLine.checkCounted []</code>, are left to the array route; so are
+the bodies of a module of several declarations (<code>module</code> with member bodies) that all pass
+<code>ContractLine.checkCounted []</code> when the search with the call targets of <code>module</code> and <code>headerNames</code>,
+without node checks, reading the ground statics of the body and those of the member bodies
+(<code>moduleStaticNames</code>), leaves only such holes in them (<code>ArrayModule.certify</code>).
+Calls of a single standalone table (<code>Body.ExternTable.ofHoles?</code>) in a body that passes
+<code>ContractLine.check []</code> are left to the profile of that table (<code>Verdict.arrayAttempt</code>).
+The search reads the <code>let</code>s of the ground statics <code>staticNames</code> of the body&#x27;s unit as <code>read</code> nodes
+(<code>Statics.staticReads</code>), which the ground route of the validator takes.
+With <code>applies</code> (the pass <code>Verdict.Last.applied</code>), a closure application is no hole.
+With <code>reasonOnly</code>, the result is only the reason why the holes are left (the part after the hole
+texts), for the rejection of a body whose residual stays open after K.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.uncheckedHoleRejection? (f : Lean.Name)
+  (selection : <a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.BodySelection">CertiLean.Tactic.Certify.BodySelection</a>)
+  (module :
+    Option
+      (Array (Option Lean.Name) ×
+        List (Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)) :=
+    Option.none)
+  (headerNames : Array (Option Lean.Name) := #[]) (staticNames : Array Lean.Name := #[])
+  (outside : Lean.Name → Option String := fun x =&gt; Option.none)
+  (contract : Bool := Bool.true) (reasonOnly : Bool := Bool.false)
+  (moduleStaticNames : Array Lean.Name := #[]) (applies : Bool := Bool.false) :
+  Lean.Meta.MetaM (Option String)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

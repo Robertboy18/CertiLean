@@ -1,0 +1,1350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCheck · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCheck · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../../assets/reference.css">
+<script defer src="../../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../../index.html">Overview</a><a href="../../../../../../start.html">Get started</a><a href="../../../../../../how.html">How it works</a><a href="../../../../../../progress.html">Coverage</a><a href="../../../../../../assembly.html">Assembly</a><a href="../../../../../../compare.html">Comparison</a><a href="../../../../../../roadmap.html">Roadmap</a><a href="../../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../../api.html">Lean API</a> / <a href="../../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCheck</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCheck</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The Boolean check of covered bodies with join points</h3><p>`CoveredCalleeJoinsReady.checkAt directContext call contract ownedAt roomAt finalHeadroom free
+joins room owned code<code> is the Boolean check of </code>CoveredCalleeJoinsReady<code> at </code>free` under the join
+declarations <code>joins</code> (innermost first, <code>JoinEnv.ofList</code>), the room <code>room</code> and the owned locals
+<code>owned</code>, which the kernel evaluates in one pass over the code. The room is a budget: an increment by
+<code>n</code> and a call of cost <code>n</code> need <code>n ≤ room</code> and check the rest within <code>room - n</code>, and a join point
+needs its room <code>roomAt j</code> to be at most <code>room</code>. The owned locals are compared by the UTF-8 bytes of
+their names (<code>OwnedLocals</code>, <code>Utf8.FVarId.bytesBEq</code>, <code>Utf8.Name.bytesDecEq</code>). Calls of counted
+declarations are the call <code>let</code>s that <code>call</code> accepts (<code>CoveredCallsChecked</code>), and contract calls the
+<code>let</code>s that <code>contract</code> accepts (<code>ContractLet</code>). The index <code>free</code> of a join body is
+<code>CalleeJoinsReady.spineFree</code> of the body.</p><p>* <code>CoveredCalleeJoinsReady.checkAt_sound</code>: a code that <code>checkAt</code> accepts is
+  <code>CoveredCalleeJoinsReady</code> at <code>free</code> under the join environment of <code>joins</code> and the owned locals
+  <code>owned</code>, with every room raised by every <code>offset</code> with <code>1 + (offset + room) &lt; 2 ^ 31</code>: at the room
+  <code>offset + room</code>, the rooms <code>offset + roomAt j</code> of the join points and the final headroom
+  <code>offset + finalHeadroom</code>, when <code>call</code> is <code>CoveredCallsChecked</code>, every <code>let</code> that <code>contract</code>
+  accepts is a <code>ContractLet</code> whose calls refine at every room and every owned locals (<code>calls</code>), and
+  the ownership header certificate is given for the increments.
+* <code>CoveredCalleeJoinsReady.of_check</code>: a code that <code>check</code> accepts is <code>CoveredCalleeJoinsReady</code> under
+  the empty join environment at <code>free = spineFree code</code>, raised in the same way.</p><p>So one evaluation of the check at the rooms the code takes gives the code at every headroom above
+them. They hold for every program, frame, map of owned locals, map of rooms, final headroom, offset,
+call check, contract check and code.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html"><code>CertiLean.Simulation.Concrete.Body.Covered.Check</code></a></li><li><a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/CalleeJoinsCheck.html"><code>CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck</code></a></li><li><a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoins.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoins</code></a></li><li><code>Init</code></li><li><code>Lean.Compiler.LCNF.Basic</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCall.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCall</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt">CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.check">CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.check</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt_sound">CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt_sound">CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.of_check">CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.of_check</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean#L70-L146">Source ↗</a></h2><div class="lean-doc"><p><code>checkAt directContext call contract ownedAt roomAt finalHeadroom free joins room owned code</code>:
+the Boolean check of <code>CoveredCalleeJoinsReady</code> at <code>free</code> under the join declarations <code>joins</code>, the
+innermost first, the room <code>room</code> and the owned locals <code>owned</code>. It accepts a <code>return</code> at
+<code>free = true</code> and <code>finalHeadroom ≤ room</code>, an <code>unreach</code> at <code>free = true</code>, a jump to a join of <code>joins</code>
+on locals whose owned parameters, followed by the rest of the owned locals of the join point, start
+<code>ownedAt</code> of it, whose owned arguments and that rest are owned, whose parameter names are distinct
+and not among that rest, at <code>roomAt</code> of it at most <code>room</code>, at <code>free = false</code> a join declaration
+whose variable no join of <code>joins</code> binds, at <code>roomAt</code> of it at most <code>room</code>, whose body is checked at
+its <code>spineFree</code>, <code>roomAt</code> and <code>ownedAt</code> and whose continuation is checked at <code>free = false</code> under
+the extended joins, a nonpersistent <code>dec x 1 c false none</code> of an owned local, a nonpersistent
+increment by <code>n ≤ 0x10000</code> and <code>n ≤ room</code> before checked code within <code>room - n</code>, a <code>let</code> of a scalar
+literal (<code>JoinBodyReady.scalarLiteralValue</code>) or one that <code>contract</code> accepts on a local not among the
+owned locals, a call <code>let</code> that <code>call</code> accepts with the borrow flags <code>flags</code> on owned locals <code>ids</code>
+at a cost <code>n ≤ room</code> (the owned positions of <code>ids</code> are consumed, the <code>let</code> local is not among the
+rest, and the rest of the code is checked within <code>room - n</code>), and a <code>cases</code> on a <code>UInt8</code> local
+(<code>JoinBodyReady.byteCheck</code>) that the emitter lowers to an <code>if</code> (<code>caseAlternativesUseSwitch</code>), whose
+arms are checked at <code>free = true</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt
+  (directContext : <a href="../../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat))
+  (contract :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool)
+  (ownedAt : Lean.FVarId → List Lean.FVarId) (roomAt : Lean.FVarId → Nat)
+  (finalHeadroom : Nat) (free : Bool)
+  (joins : List (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (room : Nat) (owned : List Lean.FVarId) :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean#L148-L167">Source ↗</a></h2><div class="lean-doc"><p>`checkAltsAt directContext call contract ownedAt roomAt finalHeadroom joins room owned
+alternatives<code>: every alternative is checked by </code>checkAt<code> at </code>free = true`.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt
+  (directContext : <a href="../../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat))
+  (contract :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool)
+  (ownedAt : Lean.FVarId → List Lean.FVarId) (roomAt : Lean.FVarId → Nat)
+  (finalHeadroom : Nat)
+  (joins : List (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (room : Nat) (owned : List Lean.FVarId) :
+  List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.check" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.check"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean#L171-L179">Source ↗</a></h2><div class="lean-doc"><p><code>check directContext call contract ownedAt roomAt finalHeadroom room owned code</code>: <code>checkAt</code> at
+<code>free = spineFree code</code> under no join declaration.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.check
+  (directContext : <a href="../../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat))
+  (contract :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool)
+  (ownedAt : Lean.FVarId → List Lean.FVarId) (roomAt : Lean.FVarId → Nat)
+  (finalHeadroom room : Nat) (owned : List Lean.FVarId)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean#L196-L324">Source ↗</a></h2><div class="lean-doc"><p>**Soundness of <code>checkAt</code>.** A code that `checkAt directContext call contract ownedAt roomAt
+finalHeadroom free joins room owned<code> accepts is </code>CoveredCalleeJoinsReady<code> at </code>free` under the join
+environment of <code>joins</code> and the owned locals <code>owned</code>, at every <code>offset</code> with
+<code>1 + (offset + room) &lt; 2 ^ 31</code> (<code>fits</code>): at the room <code>offset + room</code>, the room <code>offset + roomAt j</code>
+of each join point <code>j</code> and the final headroom <code>offset + finalHeadroom</code>. It holds for the ownership
+header certificate (<code>header</code>, for the increments), a call check <code>call</code> that is <code>CoveredCallsChecked</code>
+at the Clight function <code>function</code> and the signatures <code>signatures</code> (<code>callsChecked</code>), typed calls that
+refine at every room and the covered fact of every owned locals (<code>calls</code>) and a <code>contract</code> whose
+<code>let</code>s are <code>ContractLet</code>s at the map of Clight functions of <code>calls</code> (<code>contractLet</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt_sound
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {primitives : <a href="../../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Module/CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)}
+  {directContext : <a href="../../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {frame : List <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {ownedAt : Lean.FVarId → List Lean.FVarId}
+  {roomAt : Lean.FVarId → Nat} {finalHeadroom : Nat}
+  {call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)}
+  {contract :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functions : Lean.Name → Option <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} (offset : Nat)
+  (header :
+    Nonempty
+      (<a href="../../../../../../api/CertiLean/Runtime/Header/Extern.html#d-CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate</a>
+        <a href="../../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader))
+  (callsChecked :
+    <a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked</a> directContext function
+      signatures call)
+  (calls :
+    ∀ (room : Nat) (owned : List Lean.FVarId),
+      <a href="../../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+        (<a href="../../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> room fun x state x_1 =&gt;
+          <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/Fact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact">CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact</a> frame owned state)
+        program runtime projectionIds P functions primitives.call)
+  (contractLet :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+      contract declaration next = Bool.true →
+        Nonempty
+          (<a href="../../../../../../api/CertiLean/Simulation/Contract/CoveredContract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLet">CertiLean.CompCert.V318.Concrete.Runtime.ContractLet</a> program directContext
+            function functions P primitives declaration next))
+  (free : Bool)
+  (joins : List (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (room : Nat) (owned : List Lean.FVarId)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a> directContext
+        call contract ownedAt roomAt finalHeadroom free joins room owned code =
+      Bool.true →
+    1 + (offset + room) &lt; 2 ^ 31 →
+      <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady</a> certified program
+        projectionIds primitives P signatures directContext function frame ownedAt
+        (fun j =&gt; offset + roomAt j) (offset + finalHeadroom) free
+        (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Jump/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinEnv.ofList">CertiLean.CompCert.V318.Concrete.Runtime.JoinEnv.ofList</a> joins) (offset + room)
+        owned code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean#L326-L369">Source ↗</a></h2><div class="lean-doc"><p>Soundness of <code>checkAltsAt</code>: every alternative is <code>CoveredCalleeJoinsReady</code> at <code>free = true</code>,
+raised by <code>offset</code> as in <code>checkAt_sound</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt_sound
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {primitives : <a href="../../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Module/CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)}
+  {directContext : <a href="../../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {frame : List <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {ownedAt : Lean.FVarId → List Lean.FVarId}
+  {roomAt : Lean.FVarId → Nat} {finalHeadroom : Nat}
+  {call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)}
+  {contract :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functions : Lean.Name → Option <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} (offset : Nat)
+  (header :
+    Nonempty
+      (<a href="../../../../../../api/CertiLean/Runtime/Header/Extern.html#d-CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate</a>
+        <a href="../../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader))
+  (callsChecked :
+    <a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked</a> directContext function
+      signatures call)
+  (calls :
+    ∀ (room : Nat) (owned : List Lean.FVarId),
+      <a href="../../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+        (<a href="../../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> room fun x state x_1 =&gt;
+          <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/Fact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact">CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact</a> frame owned state)
+        program runtime projectionIds P functions primitives.call)
+  (contractLet :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+      contract declaration next = Bool.true →
+        Nonempty
+          (<a href="../../../../../../api/CertiLean/Simulation/Contract/CoveredContract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLet">CertiLean.CompCert.V318.Concrete.Runtime.ContractLet</a> program directContext
+            function functions P primitives declaration next))
+  (joins : List (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (room : Nat) (owned : List Lean.FVarId)
+  (alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt</a>
+        directContext call contract ownedAt roomAt finalHeadroom joins room owned
+        alternatives =
+      Bool.true →
+    1 + (offset + room) &lt; 2 ^ 31 →
+      ∀ (alt : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure),
+        alt ∈ alternatives →
+          <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady</a> certified
+            program projectionIds primitives P signatures directContext function frame
+            ownedAt (fun j =&gt; offset + roomAt j) (offset + finalHeadroom) Bool.true
+            (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Jump/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinEnv.ofList">CertiLean.CompCert.V318.Concrete.Runtime.JoinEnv.ofList</a> joins)
+            (offset + room) owned alt.getCode</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.of_check"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean#L373-L397">Source ↗</a></h2><div class="lean-doc"><p>**Soundness of <code>check</code>.** A code that `check directContext call contract ownedAt roomAt
+finalHeadroom room owned<code> accepts is </code>CoveredCalleeJoinsReady` under the empty join environment at
+<code>free = spineFree code</code> and the owned locals <code>owned</code>, at every <code>offset</code> with
+<code>1 + (offset + room) &lt; 2 ^ 31</code>: at the room <code>offset + room</code>, the room <code>offset + roomAt j</code> of each
+join point <code>j</code> and the final headroom <code>offset + finalHeadroom</code>, under the premises of
+<code>checkAt_sound</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.of_check
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {primitives : <a href="../../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Module/CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)}
+  {directContext : <a href="../../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {frame : List <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {ownedAt : Lean.FVarId → List Lean.FVarId}
+  {roomAt : Lean.FVarId → Nat} {finalHeadroom : Nat}
+  {call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)}
+  {contract :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functions : Lean.Name → Option <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} (offset : Nat)
+  (header :
+    Nonempty
+      (<a href="../../../../../../api/CertiLean/Runtime/Header/Extern.html#d-CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate</a>
+        <a href="../../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader))
+  (callsChecked :
+    <a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked</a> directContext function
+      signatures call)
+  (calls :
+    ∀ (room : Nat) (owned : List Lean.FVarId),
+      <a href="../../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+        (<a href="../../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> room fun x state x_1 =&gt;
+          <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/Fact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact">CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact</a> frame owned state)
+        program runtime projectionIds P functions primitives.call)
+  (contractLet :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+      contract declaration next = Bool.true →
+        Nonempty
+          (<a href="../../../../../../api/CertiLean/Simulation/Contract/CoveredContract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLet">CertiLean.CompCert.V318.Concrete.Runtime.ContractLet</a> program directContext
+            function functions P primitives declaration next))
+  {room : Nat} {owned : List Lean.FVarId}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (checked :
+    <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.check">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.check</a> directContext
+        call contract ownedAt roomAt finalHeadroom room owned code =
+      Bool.true)
+  (fits : 1 + (offset + room) &lt; 2 ^ 31) :
+  <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady</a> certified program
+    projectionIds primitives P signatures directContext function frame ownedAt
+    (fun j =&gt; offset + roomAt j) (offset + finalHeadroom)
+    (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.spineFree">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.spineFree</a> code)
+    <a href="../../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> (offset + room) owned code</code></pre></article><details class="api-generated"><summary>Generated declarations <code>21</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.eq_def
+  (directContext : <a href="../../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat))
+  (contract :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool)
+  (ownedAt : Lean.FVarId → List Lean.FVarId) (roomAt : Lean.FVarId → Nat)
+  (finalHeadroom : Nat)
+  (joins : List (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (room : Nat) (owned : List Lean.FVarId)
+  (x✝ : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt</a>
+      directContext call contract ownedAt roomAt finalHeadroom joins room owned x✝ =
+    match x✝ with
+    | [] =&gt; Bool.true
+    | Lean.Compiler.LCNF.Alt.alt ctorName params code h :: alternatives =&gt;
+      <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a>
+          directContext call contract ownedAt roomAt finalHeadroom Bool.true joins room
+          owned code &amp;&amp;
+        <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt</a>
+          directContext call contract ownedAt roomAt finalHeadroom joins room owned
+          alternatives
+    | Lean.Compiler.LCNF.Alt.ctorAlt info code h :: alternatives =&gt;
+      <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a>
+          directContext call contract ownedAt roomAt finalHeadroom Bool.true joins room
+          owned code &amp;&amp;
+        <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt</a>
+          directContext call contract ownedAt roomAt finalHeadroom joins room owned
+          alternatives
+    | Lean.Compiler.LCNF.Alt.default code :: alternatives =&gt;
+      <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a>
+          directContext call contract ownedAt roomAt finalHeadroom Bool.true joins room
+          owned code &amp;&amp;
+        <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt</a>
+          directContext call contract ownedAt roomAt finalHeadroom joins room owned
+          alternatives</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_1.{u_1}
+  (motive : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (h_1 : Unit → motive [])
+  (h_2 :
+    (ctorName : Lean.Name) →
+      (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+        (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+            (alternatives :
+                List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+              motive (Lean.Compiler.LCNF.Alt.alt ctorName params code h :: alternatives))
+  (h_3 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive (Lean.Compiler.LCNF.Alt.ctorAlt info code h :: alternatives))
+  (h_4 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      (alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Alt.default code :: alternatives))
+  (heq_1 : x✝ = []) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | Lean.Compiler.LCNF.Alt.alt ctorName params code h :: alternatives =&gt;
+      h_2 ctorName params code h alternatives
+    | Lean.Compiler.LCNF.Alt.ctorAlt info code h :: alternatives =&gt;
+      h_3 info code h alternatives
+    | Lean.Compiler.LCNF.Alt.default code :: alternatives =&gt; h_4 code alternatives) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_2.{u_1}
+  (motive : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (h_1 : Unit → motive [])
+  (h_2 :
+    (ctorName : Lean.Name) →
+      (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+        (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+            (alternatives :
+                List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+              motive (Lean.Compiler.LCNF.Alt.alt ctorName params code h :: alternatives))
+  (h_3 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive (Lean.Compiler.LCNF.Alt.ctorAlt info code h :: alternatives))
+  (h_4 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      (alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Alt.default code :: alternatives))
+  (ctorName✝ : Lean.Name)
+  (params✝ : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure)
+  (alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Alt.alt ctorName✝ params✝ code h✝ :: alternatives) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | Lean.Compiler.LCNF.Alt.alt ctorName params code h :: alternatives =&gt;
+      h_2 ctorName params code h alternatives
+    | Lean.Compiler.LCNF.Alt.ctorAlt info code h :: alternatives =&gt;
+      h_3 info code h alternatives
+    | Lean.Compiler.LCNF.Alt.default code :: alternatives =&gt; h_4 code alternatives) ≍
+    h_2 ctorName✝ params✝ code h✝ alternatives</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_3.{u_1}
+  (motive : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (h_1 : Unit → motive [])
+  (h_2 :
+    (ctorName : Lean.Name) →
+      (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+        (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+            (alternatives :
+                List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+              motive (Lean.Compiler.LCNF.Alt.alt ctorName params code h :: alternatives))
+  (h_3 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive (Lean.Compiler.LCNF.Alt.ctorAlt info code h :: alternatives))
+  (h_4 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      (alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Alt.default code :: alternatives))
+  (info✝ : Lean.Compiler.LCNF.CtorInfo)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h✝ : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure)
+  (alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Alt.ctorAlt info✝ code h✝ :: alternatives) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | Lean.Compiler.LCNF.Alt.alt ctorName params code h :: alternatives =&gt;
+      h_2 ctorName params code h alternatives
+    | Lean.Compiler.LCNF.Alt.ctorAlt info code h :: alternatives =&gt;
+      h_3 info code h alternatives
+    | Lean.Compiler.LCNF.Alt.default code :: alternatives =&gt; h_4 code alternatives) ≍
+    h_3 info✝ code h✝ alternatives</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_4"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt.match_1.congr_eq_4.{u_1}
+  (motive : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (h_1 : Unit → motive [])
+  (h_2 :
+    (ctorName : Lean.Name) →
+      (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+        (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.pure) →
+            (alternatives :
+                List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+              motive (Lean.Compiler.LCNF.Alt.alt ctorName params code h :: alternatives))
+  (h_3 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        (h : Lean.Compiler.LCNF.Purity.impure = Lean.Compiler.LCNF.Purity.impure) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive (Lean.Compiler.LCNF.Alt.ctorAlt info code h :: alternatives))
+  (h_4 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      (alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Alt.default code :: alternatives))
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Alt.default code :: alternatives) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | Lean.Compiler.LCNF.Alt.alt ctorName params code h :: alternatives =&gt;
+      h_2 ctorName params code h alternatives
+    | Lean.Compiler.LCNF.Alt.ctorAlt info code h :: alternatives =&gt;
+      h_3 info code h alternatives
+    | Lean.Compiler.LCNF.Alt.default code :: alternatives =&gt; h_4 code alternatives) ≍
+    h_4 code alternatives</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.eq_def
+  (directContext : <a href="../../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat))
+  (contract :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool)
+  (ownedAt : Lean.FVarId → List Lean.FVarId) (roomAt : Lean.FVarId → Nat)
+  (finalHeadroom : Nat) (free : Bool)
+  (joins : List (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (room : Nat) (owned : List Lean.FVarId)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a> directContext
+      call contract ownedAt roomAt finalHeadroom free joins room owned x✝ =
+    match x✝ with
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt;
+      free &amp;&amp; Decidable.decide (finalHeadroom ≤ room)
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; free
+    | Lean.Compiler.LCNF.Code.jmp fvarId arguments =&gt;
+      match <a href="../../../../../../api/CertiLean/Simulation/Concrete/Jump/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinEnv.ofList">CertiLean.CompCert.V318.Concrete.Runtime.JoinEnv.ofList</a> joins fvarId,
+        <a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/RunValidate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.ofArguments">CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.ofArguments</a>
+          arguments.toList with
+      | Option.some declaration, Option.some ids =&gt;
+        have flags := List.map (fun x =&gt; x.borrow) declaration.params.toList;
+        have parameters :=
+          <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a> flags
+            (List.map (fun x =&gt; x.fvarId) declaration.params.toList);
+        have outer := List.drop parameters.length (ownedAt declaration.fvarId);
+        (List.take parameters.length (ownedAt declaration.fvarId) == parameters &amp;&amp;
+                (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/RunValidate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.takeAll">CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.takeAll</a>
+                    (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a> flags ids ++ outer) owned).isSome &amp;&amp;
+              Decidable.decide
+                (List.map (fun x =&gt; x.fvarId.name) declaration.params.toList).Nodup &amp;&amp;
+            declaration.params.toList.all fun param =&gt;
+              <a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/RunValidate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.fresh">CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.fresh</a> param.fvarId
+                outer) &amp;&amp;
+          Decidable.decide (roomAt declaration.fvarId ≤ room)
+      | x, x_1 =&gt; Bool.false
+    |
+    Lean.Compiler.LCNF.Code.jp
+        (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value) next =&gt;
+      !free &amp;&amp;
+              (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Jump/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinEnv.ofList">CertiLean.CompCert.V318.Concrete.Runtime.JoinEnv.ofList</a> joins
+                  fvarId).isNone &amp;&amp;
+            Decidable.decide (roomAt fvarId ≤ room) &amp;&amp;
+          <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a>
+            directContext call contract ownedAt roomAt finalHeadroom
+            (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.spineFree">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.spineFree</a> value)
+            joins (roomAt fvarId) (ownedAt fvarId) value &amp;&amp;
+        <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a>
+          directContext call contract ownedAt roomAt finalHeadroom Bool.false
+          (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value :: joins)
+          room owned next
+    | Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      count == 1 &amp;&amp; !persistent &amp;&amp; objects.isNone &amp;&amp;
+        match
+          <a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/RunValidate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.take">CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.take</a> objectId owned with
+        | Option.some kept =&gt;
+          <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a>
+            directContext call contract ownedAt roomAt finalHeadroom free joins room kept
+            next
+        | Option.none =&gt; Bool.false
+    | Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      !persistent &amp;&amp; Decidable.decide (count ≤ 65536) &amp;&amp;
+          Decidable.decide (count ≤ room) &amp;&amp;
+        <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a>
+          directContext call contract ownedAt roomAt finalHeadroom free joins
+          (room - count) (List.replicate count objectId ++ owned) next
+    | Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Jump/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.scalarLiteralValue">CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.scalarLiteralValue</a>
+                declaration.value ||
+              contract declaration next) &amp;&amp;
+            <a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/RunValidate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.fresh">CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.fresh</a> declaration.fvarId
+              owned &amp;&amp;
+          <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a>
+            directContext call contract ownedAt roomAt finalHeadroom free joins room
+            (declaration.fvarId :: owned) next ||
+        match call declaration next with
+        | Option.some (flags, ids, cost) =&gt;
+          (Decidable.decide (cost ≤ room) &amp;&amp;
+              ids.all fun id =&gt;
+                <a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/RunValidate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.has">CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.has</a> id owned) &amp;&amp;
+            match
+              <a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/RunValidate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.takeAll">CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.takeAll</a>
+                (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a> flags ids) owned with
+            | Option.some kept =&gt;
+              <a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/RunValidate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.fresh">CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocals.fresh</a>
+                  declaration.fvarId kept &amp;&amp;
+                <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt</a>
+                  directContext call contract ownedAt roomAt finalHeadroom free joins
+                  (room - cost) (declaration.fvarId :: kept) next
+            | Option.none =&gt; Bool.false
+        | Option.none =&gt; Bool.false
+    |
+    Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      <a href="../../../../../../api/CertiLean/Simulation/Concrete/Jump/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.byteCheck">CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.byteCheck</a> directContext
+            discriminant &amp;&amp;
+          !<a href="../../../../../../api/CertiLean/Simulation/Block/Switch.html#d-CertiLean.EmitC.SemanticBridge.caseAlternativesUseSwitch">CertiLean.EmitC.SemanticBridge.caseAlternativesUseSwitch</a> alternatives &amp;&amp;
+        <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAltsAt</a>
+          directContext call contract ownedAt roomAt finalHeadroom joins room owned
+          alternatives
+    | x =&gt; Bool.false</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_1.congr_eq_1.{u_1}
+  (motive :
+    Option (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      Option (List Lean.FVarId) → Sort u_1)
+  (x✝ : Option (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (x✝¹ : Option (List Lean.FVarId))
+  (h_1 :
+    (declaration : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (ids : List Lean.FVarId) → motive (Option.some declaration) (Option.some ids))
+  (h_2 :
+    (x : Option (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure)) →
+      (x_1 : Option (List Lean.FVarId)) → motive x x_1)
+  (declaration : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure)
+  (ids : List Lean.FVarId) (heq_1 : x✝ = Option.some declaration)
+  (heq_2 : x✝¹ = Option.some ids) :
+  (match x✝, x✝¹ with
+    | Option.some declaration, Option.some ids =&gt; h_1 declaration ids
+    | x, x_1 =&gt; h_2 x x_1) ≍
+    h_1 declaration ids</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_1.congr_eq_2.{u_1}
+  (motive :
+    Option (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      Option (List Lean.FVarId) → Sort u_1)
+  (x✝ : Option (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (x✝¹ : Option (List Lean.FVarId))
+  (h_1 :
+    (declaration : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure) →
+      (ids : List Lean.FVarId) → motive (Option.some declaration) (Option.some ids))
+  (h_2 :
+    (x : Option (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure)) →
+      (x_1 : Option (List Lean.FVarId)) → motive x x_1)
+  (x✝² : Option (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (x✝³ : Option (List Lean.FVarId)) (heq_1 : x✝ = x✝²) (heq_2 : x✝¹ = x✝³) :
+  (∀ (declaration : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure)
+      (ids : List Lean.FVarId),
+      x✝² = Option.some declaration → x✝³ = Option.some ids → False) →
+    (match x✝, x✝¹ with
+      | Option.some declaration, Option.some ids =&gt; h_1 declaration ids
+      | x, x_1 =&gt; h_2 x x_1) ≍
+      h_2 x✝² x✝³</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_5.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_5.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_5.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_5.congr_eq_1.{u_1}
+  (motive : Option (List Lean.FVarId) → Sort u_1) (x✝ : Option (List Lean.FVarId))
+  (h_1 : (kept : List Lean.FVarId) → motive (Option.some kept))
+  (h_2 : Unit → motive Option.none) (kept : List Lean.FVarId)
+  (heq_1 : x✝ = Option.some kept) :
+  (match x✝ with
+    | Option.some kept =&gt; h_1 kept
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 kept</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_5.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_5.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_5.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_5.congr_eq_2.{u_1}
+  (motive : Option (List Lean.FVarId) → Sort u_1) (x✝ : Option (List Lean.FVarId))
+  (h_1 : (kept : List Lean.FVarId) → motive (Option.some kept))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some kept =&gt; h_1 kept
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_7.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_7.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_7.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_7.congr_eq_1.{u_1}
+  (motive : Option (List Bool × List Lean.FVarId × Nat) → Sort u_1)
+  (x✝ : Option (List Bool × List Lean.FVarId × Nat))
+  (h_1 :
+    (flags : List Bool) →
+      (ids : List Lean.FVarId) → (cost : Nat) → motive (Option.some (flags, ids, cost)))
+  (h_2 : Unit → motive Option.none) (flags : List Bool) (ids : List Lean.FVarId)
+  (cost : Nat) (heq_1 : x✝ = Option.some (flags, ids, cost)) :
+  (match x✝ with
+    | Option.some (flags, ids, cost) =&gt; h_1 flags ids cost
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 flags ids cost</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_7.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_7.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_7.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_7.congr_eq_2.{u_1}
+  (motive : Option (List Bool × List Lean.FVarId × Nat) → Sort u_1)
+  (x✝ : Option (List Bool × List Lean.FVarId × Nat))
+  (h_1 :
+    (flags : List Bool) →
+      (ids : List Lean.FVarId) → (cost : Nat) → motive (Option.some (flags, ids, cost)))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some (flags, ids, cost) =&gt; h_1 flags ids cost
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId arguments))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (binderName : Lean.Name) →
+        (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+          (type : Lean.Expr) →
+            (value next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.jp
+                  (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value)
+                  next))
+  (h_5 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (objects : Option Nat) →
+            (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                  ⋯))
+  (h_6 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_7 :
+    (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_8 :
+    (typeName : Lean.Name) →
+      (resultType : Lean.Expr) →
+        (discriminant : Lean.FVarId) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.Code.cases
+                (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                  { toList := alternatives })))
+  (h_9 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (fvarId✝ : Lean.FVarId) (heq_1 : x✝ = Lean.Compiler.LCNF.Code.return fvarId✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_1 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_2 type
+    | Lean.Compiler.LCNF.Code.jmp fvarId arguments =&gt; h_3 fvarId arguments
+    |
+    Lean.Compiler.LCNF.Code.jp
+        (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value) next =&gt;
+      h_4 fvarId binderName params type value next
+    | Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 objectId count check persistent objects next
+    | Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_6 objectId count check persistent next
+    | Lean.Compiler.LCNF.Code.let declaration next =&gt; h_7 declaration next
+    |
+    Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 typeName resultType discriminant alternatives
+    | x =&gt; h_9 x) ≍
+    h_1 fvarId✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId arguments))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (binderName : Lean.Name) →
+        (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+          (type : Lean.Expr) →
+            (value next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.jp
+                  (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value)
+                  next))
+  (h_5 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (objects : Option Nat) →
+            (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                  ⋯))
+  (h_6 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_7 :
+    (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_8 :
+    (typeName : Lean.Name) →
+      (resultType : Lean.Expr) →
+        (discriminant : Lean.FVarId) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.Code.cases
+                (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                  { toList := alternatives })))
+  (h_9 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (type✝ : Lean.Expr) (heq_1 : x✝ = Lean.Compiler.LCNF.Code.unreach type✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_1 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_2 type
+    | Lean.Compiler.LCNF.Code.jmp fvarId arguments =&gt; h_3 fvarId arguments
+    |
+    Lean.Compiler.LCNF.Code.jp
+        (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value) next =&gt;
+      h_4 fvarId binderName params type value next
+    | Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 objectId count check persistent objects next
+    | Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_6 objectId count check persistent next
+    | Lean.Compiler.LCNF.Code.let declaration next =&gt; h_7 declaration next
+    |
+    Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 typeName resultType discriminant alternatives
+    | x =&gt; h_9 x) ≍
+    h_2 type✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_3.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId arguments))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (binderName : Lean.Name) →
+        (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+          (type : Lean.Expr) →
+            (value next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.jp
+                  (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value)
+                  next))
+  (h_5 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (objects : Option Nat) →
+            (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                  ⋯))
+  (h_6 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_7 :
+    (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_8 :
+    (typeName : Lean.Name) →
+      (resultType : Lean.Expr) →
+        (discriminant : Lean.FVarId) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.Code.cases
+                (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                  { toList := alternatives })))
+  (h_9 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (fvarId : Lean.FVarId)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.jmp fvarId arguments) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_1 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_2 type
+    | Lean.Compiler.LCNF.Code.jmp fvarId arguments =&gt; h_3 fvarId arguments
+    |
+    Lean.Compiler.LCNF.Code.jp
+        (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value) next =&gt;
+      h_4 fvarId binderName params type value next
+    | Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 objectId count check persistent objects next
+    | Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_6 objectId count check persistent next
+    | Lean.Compiler.LCNF.Code.let declaration next =&gt; h_7 declaration next
+    |
+    Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 typeName resultType discriminant alternatives
+    | x =&gt; h_9 x) ≍
+    h_3 fvarId arguments</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_4"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_4.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId arguments))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (binderName : Lean.Name) →
+        (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+          (type : Lean.Expr) →
+            (value next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.jp
+                  (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value)
+                  next))
+  (h_5 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (objects : Option Nat) →
+            (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                  ⋯))
+  (h_6 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_7 :
+    (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_8 :
+    (typeName : Lean.Name) →
+      (resultType : Lean.Expr) →
+        (discriminant : Lean.FVarId) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.Code.cases
+                (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                  { toList := alternatives })))
+  (h_9 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (fvarId : Lean.FVarId) (binderName : Lean.Name)
+  (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (type : Lean.Expr)
+  (value next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 :
+    x✝ =
+      Lean.Compiler.LCNF.Code.jp
+        (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value) next) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_1 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_2 type
+    | Lean.Compiler.LCNF.Code.jmp fvarId arguments =&gt; h_3 fvarId arguments
+    |
+    Lean.Compiler.LCNF.Code.jp
+        (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value) next =&gt;
+      h_4 fvarId binderName params type value next
+    | Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 objectId count check persistent objects next
+    | Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_6 objectId count check persistent next
+    | Lean.Compiler.LCNF.Code.let declaration next =&gt; h_7 declaration next
+    |
+    Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 typeName resultType discriminant alternatives
+    | x =&gt; h_9 x) ≍
+    h_4 fvarId binderName params type value next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_5"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_5.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId arguments))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (binderName : Lean.Name) →
+        (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+          (type : Lean.Expr) →
+            (value next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.jp
+                  (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value)
+                  next))
+  (h_5 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (objects : Option Nat) →
+            (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                  ⋯))
+  (h_6 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_7 :
+    (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_8 :
+    (typeName : Lean.Name) →
+      (resultType : Lean.Expr) →
+        (discriminant : Lean.FVarId) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.Code.cases
+                (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                  { toList := alternatives })))
+  (h_9 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (objectId : Lean.FVarId) (count : Nat) (check✝ persistent : Bool) (objects : Option Nat)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 :
+    x✝ = Lean.Compiler.LCNF.Code.dec objectId count check✝ persistent objects next ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_1 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_2 type
+    | Lean.Compiler.LCNF.Code.jmp fvarId arguments =&gt; h_3 fvarId arguments
+    |
+    Lean.Compiler.LCNF.Code.jp
+        (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value) next =&gt;
+      h_4 fvarId binderName params type value next
+    | Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 objectId count check persistent objects next
+    | Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_6 objectId count check persistent next
+    | Lean.Compiler.LCNF.Code.let declaration next =&gt; h_7 declaration next
+    |
+    Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 typeName resultType discriminant alternatives
+    | x =&gt; h_9 x) ≍
+    h_5 objectId count check✝ persistent objects next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_6" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_6"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_6</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_6.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId arguments))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (binderName : Lean.Name) →
+        (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+          (type : Lean.Expr) →
+            (value next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.jp
+                  (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value)
+                  next))
+  (h_5 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (objects : Option Nat) →
+            (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                  ⋯))
+  (h_6 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_7 :
+    (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_8 :
+    (typeName : Lean.Name) →
+      (resultType : Lean.Expr) →
+        (discriminant : Lean.FVarId) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.Code.cases
+                (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                  { toList := alternatives })))
+  (h_9 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (objectId : Lean.FVarId) (count : Nat) (check✝ persistent : Bool)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.inc objectId count check✝ persistent next ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_1 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_2 type
+    | Lean.Compiler.LCNF.Code.jmp fvarId arguments =&gt; h_3 fvarId arguments
+    |
+    Lean.Compiler.LCNF.Code.jp
+        (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value) next =&gt;
+      h_4 fvarId binderName params type value next
+    | Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 objectId count check persistent objects next
+    | Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_6 objectId count check persistent next
+    | Lean.Compiler.LCNF.Code.let declaration next =&gt; h_7 declaration next
+    |
+    Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 typeName resultType discriminant alternatives
+    | x =&gt; h_9 x) ≍
+    h_6 objectId count check✝ persistent next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_7" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_7"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_7</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_7.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId arguments))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (binderName : Lean.Name) →
+        (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+          (type : Lean.Expr) →
+            (value next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.jp
+                  (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value)
+                  next))
+  (h_5 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (objects : Option Nat) →
+            (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                  ⋯))
+  (h_6 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_7 :
+    (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_8 :
+    (typeName : Lean.Name) →
+      (resultType : Lean.Expr) →
+        (discriminant : Lean.FVarId) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.Code.cases
+                (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                  { toList := alternatives })))
+  (h_9 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.let declaration next) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_1 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_2 type
+    | Lean.Compiler.LCNF.Code.jmp fvarId arguments =&gt; h_3 fvarId arguments
+    |
+    Lean.Compiler.LCNF.Code.jp
+        (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value) next =&gt;
+      h_4 fvarId binderName params type value next
+    | Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 objectId count check persistent objects next
+    | Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_6 objectId count check persistent next
+    | Lean.Compiler.LCNF.Code.let declaration next =&gt; h_7 declaration next
+    |
+    Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 typeName resultType discriminant alternatives
+    | x =&gt; h_9 x) ≍
+    h_7 declaration next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_8" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_8"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_8</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_8.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId arguments))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (binderName : Lean.Name) →
+        (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+          (type : Lean.Expr) →
+            (value next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.jp
+                  (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value)
+                  next))
+  (h_5 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (objects : Option Nat) →
+            (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                  ⋯))
+  (h_6 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_7 :
+    (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_8 :
+    (typeName : Lean.Name) →
+      (resultType : Lean.Expr) →
+        (discriminant : Lean.FVarId) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.Code.cases
+                (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                  { toList := alternatives })))
+  (h_9 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (typeName✝ : Lean.Name) (resultType✝ : Lean.Expr) (discriminant : Lean.FVarId)
+  (alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 :
+    x✝ =
+      Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName✝ resultType✝ discriminant
+          { toList := alternatives })) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_1 fvarId
+    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_2 type
+    | Lean.Compiler.LCNF.Code.jmp fvarId arguments =&gt; h_3 fvarId arguments
+    |
+    Lean.Compiler.LCNF.Code.jp
+        (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value) next =&gt;
+      h_4 fvarId binderName params type value next
+    | Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_5 objectId count check persistent objects next
+    | Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_6 objectId count check persistent next
+    | Lean.Compiler.LCNF.Code.let declaration next =&gt; h_7 declaration next
+    |
+    Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 typeName resultType discriminant alternatives
+    | x =&gt; h_9 x) ≍
+    h_8 typeName✝ resultType✝ discriminant alternatives</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_9" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_9"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_9</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Covered/CalleeJoinsCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCalleeJoinsReady.checkAt.match_9.congr_eq_9.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 : (type : Lean.Expr) → motive (Lean.Compiler.LCNF.Code.unreach type))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Code.jmp fvarId arguments))
+  (h_4 :
+    (fvarId : Lean.FVarId) →
+      (binderName : Lean.Name) →
+        (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+          (type : Lean.Expr) →
+            (value next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.jp
+                  (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value)
+                  next))
+  (h_5 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (objects : Option Nat) →
+            (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+              motive
+                (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                  ⋯))
+  (h_6 :
+    (objectId : Lean.FVarId) →
+      (count : Nat) →
+        (check persistent : Bool) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_7 :
+    (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_8 :
+    (typeName : Lean.Name) →
+      (resultType : Lean.Expr) →
+        (discriminant : Lean.FVarId) →
+          (alternatives :
+              List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.Code.cases
+                (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                  { toList := alternatives })))
+  (h_9 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = x✝¹) :
+  (∀ (fvarId : Lean.FVarId), x✝¹ = Lean.Compiler.LCNF.Code.return fvarId → False) →
+    (∀ (type : Lean.Expr), x✝¹ = Lean.Compiler.LCNF.Code.unreach type → False) →
+      (∀ (fvarId : Lean.FVarId)
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+          x✝¹ = Lean.Compiler.LCNF.Code.jmp fvarId arguments → False) →
+        (∀ (fvarId : Lean.FVarId) (binderName : Lean.Name)
+            (params : Array (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+            (type : Lean.Expr)
+            (value next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+            x✝¹ =
+                Lean.Compiler.LCNF.Code.jp
+                  (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type value)
+                  next →
+              False) →
+          (∀ (objectId : Lean.FVarId) (count : Nat) (check persistent : Bool)
+              (objects : Option Nat)
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+              x✝¹ =
+                  Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                    ⋯ →
+                False) →
+            (∀ (objectId : Lean.FVarId) (count : Nat) (check persistent : Bool)
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+                x✝¹ = Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ →
+                  False) →
+              (∀
+                  (declaration :
+                    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+                  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+                  x✝¹ = Lean.Compiler.LCNF.Code.let declaration next → False) →
+                (∀ (typeName : Lean.Name) (resultType : Lean.Expr)
+                    (discriminant : Lean.FVarId)
+                    (alternatives :
+                      List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)),
+                    x✝¹ =
+                        Lean.Compiler.LCNF.Code.cases
+                          (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                            { toList := alternatives }) →
+                      False) →
+                  (match x✝ with
+                    | Lean.Compiler.LCNF.Code.return fvarId =&gt; h_1 fvarId
+                    | Lean.Compiler.LCNF.Code.unreach type =&gt; h_2 type
+                    | Lean.Compiler.LCNF.Code.jmp fvarId arguments =&gt; h_3 fvarId arguments
+                    |
+                    Lean.Compiler.LCNF.Code.jp
+                        (Lean.Compiler.LCNF.FunDecl.mk fvarId binderName params type
+                          value)
+                        next =&gt;
+                      h_4 fvarId binderName params type value next
+                    |
+                    Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                        next ⋯ =&gt;
+                      h_5 objectId count check persistent objects next
+                    |
+                    Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+                      h_6 objectId count check persistent next
+                    | Lean.Compiler.LCNF.Code.let declaration next =&gt; h_7 declaration next
+                    |
+                    Lean.Compiler.LCNF.Code.cases
+                        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                          { toList := alternatives }) =&gt;
+                      h_8 typeName resultType discriminant alternatives
+                    | x =&gt; h_9 x) ≍
+                    h_9 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

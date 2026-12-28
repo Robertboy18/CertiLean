@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Validation · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Validation · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Validation</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Validation</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Phase V: the certificates a module states</h3><p>When a module already has constants named like the certificates that the
+certification of a declaration <code>f</code> adds, the executable <code>certify</code> validates
+them instead of trusting their names: <code>checkCertificate</code> accepts each only when
+it is the constant <code>certifyRecorded</code> generates afresh under its name
+(<code>sameConstant</code>, up to the sharing of the sections, <code>sharedAgrees</code>), every
+constant it depends on agrees with the generated environment
+(<code>constantDisagreement</code>), and its axioms are within <code>propext</code>,
+<code>Classical.choice</code> and <code>Quot.sound</code>. <code>originDisagreement</code> is the one comparison of a constant of
+the module, and the constants it depends on, with the constant of the same name in the generated
+environment, which the executable also applies to the definition of a function and its
+dependencies before it copies them there; <code>importedFrom?</code>, <code>copyParts</code> and <code>sameUpToRenaming</code>
+are its parts.</p></div><div class="lean-doc"><h3>Certificates the module states</h3></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Declaration.html"><code>CertiLean.Tactic.Certify.Declaration</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Certify.html"><code>CertiLean.Tactic.Certify.Certify</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.importedFrom%3F">Tactic.Certify.importedFrom?</a></li><li><a href="#d-CertiLean.Tactic.Certify.sameConstant">Tactic.Certify.sameConstant</a></li><li><a href="#d-CertiLean.Tactic.Certify.copyParts">Tactic.Certify.copyParts</a></li><li><a href="#d-CertiLean.Tactic.Certify.sameCopy">Tactic.Certify.sameCopy</a></li><li><a href="#d-CertiLean.Tactic.Certify.isTheorem">Tactic.Certify.isTheorem</a></li><li><a href="#d-CertiLean.Tactic.Certify.declaredWith">Tactic.Certify.declaredWith</a></li><li><a href="#d-CertiLean.Tactic.Certify.sameUpToRenaming">Tactic.Certify.sameUpToRenaming</a></li><li><a href="#d-CertiLean.Tactic.Certify.partsUpToRenaming">Tactic.Certify.partsUpToRenaming</a></li><li><a href="#d-CertiLean.Tactic.Certify.originDisagreement">Tactic.Certify.originDisagreement</a></li><li><a href="#d-CertiLean.Tactic.Certify.constantDisagreement">Tactic.Certify.constantDisagreement</a></li><li><a href="#d-CertiLean.Tactic.Certify.certificateText">Tactic.Certify.certificateText</a></li><li><a href="#d-CertiLean.Tactic.Certify.secondParts">Tactic.Certify.secondParts</a></li><li><a href="#d-CertiLean.Tactic.Certify.certificateScope">Tactic.Certify.certificateScope</a></li><li><a href="#d-CertiLean.Tactic.Certify.ofSections">Tactic.Certify.ofSections</a></li><li><a href="#d-CertiLean.Tactic.Certify.unfoldSections">Tactic.Certify.unfoldSections</a></li><li><a href="#d-CertiLean.Tactic.Certify.sharedAgrees">Tactic.Certify.sharedAgrees</a></li><li><a href="#d-CertiLean.Tactic.Certify.ownPrivate">Tactic.Certify.ownPrivate</a></li><li><a href="#d-CertiLean.Tactic.Certify.checkCertificate">Tactic.Certify.checkCertificate</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Certify.importedFrom?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.importedFrom%3F"><code>CertiLean.Tactic.Certify.importedFrom?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L42-L44">Source ↗</a></h2><div class="lean-doc"><p>The module a constant of <code>env</code> is imported from, or <code>none</code> for a constant of its own module.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.importedFrom? (env : Lean.Environment) (name : Lean.Name) :
+  Option Lean.Name</code></pre></article><article id="d-CertiLean.Tactic.Certify.sameConstant" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.sameConstant"><code>CertiLean.Tactic.Certify.sameConstant</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L46-L56">Source ↗</a></h2><div class="lean-doc"><p>Whether the constants <code>left</code> and <code>right</code> have the same kind, universe
+parameters and type and, for definitions, the same value and safety. Theorems
+are compared by their statements.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.sameConstant (left right : Lean.ConstantInfo) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.copyParts" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.copyParts"><code>CertiLean.Tactic.Certify.copyParts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L58-L92">Source ↗</a></h2><div class="lean-doc"><p>The pairs of types and values of <code>left</code> and <code>right</code> that remain to be compared, or <code>none</code> when the
+parts compared here differ. Compared here: the kind, the universe parameters, the safety of a
+definition, an opaque constant or an axiom, the numbers of parameters and indices of an inductive
+type and the names of its constructors and of the types of its mutual block (<code>all</code>), the inductive
+type, index and numbers of parameters and fields of a constructor, the names of the inductive types
+of a recursor, and which of <code>Quot</code>, <code>Quot.mk</code>, <code>Quot.lift</code> and <code>Quot.ind</code> a constant of the
+quotient is. The pairs are the types and, for a definition or an opaque constant, the values. So a
+theorem and an axiom are compared by their statements, a recursor, which the kernel generates with
+its inductive types, and a constant of the quotient, which the kernel adds with <code>Quot</code>, by their
+types, and the constants that a declaration names (<code>declaredWith</code>), such as the constructors of an
+inductive type, by their names only: <code>originDisagreement</code> compares them in turn.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.copyParts (left right : Lean.ConstantInfo) :
+  Option (List (Lean.Expr × Lean.Expr))</code></pre></article><article id="d-CertiLean.Tactic.Certify.sameCopy" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.sameCopy"><code>CertiLean.Tactic.Certify.sameCopy</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L94-L102">Source ↗</a></h2><div class="lean-doc"><p>Whether <code>left</code>, a constant of the module, and <code>right</code>, a constant of the same name in the
+certifying environment, agree in the parts that <code>copyParts</code> compares and each pair of their types
+and values (<code>copyParts</code>) is the same by <code>same</code>, equality unless given. For two definitions with
+<code>same</code> the equality, this is the same declaration; the constants that an inductive type, a
+constructor or a recursor names (<code>declaredWith</code>) are compared by their names only.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.sameCopy (left right : Lean.ConstantInfo)
+  (same : Lean.Expr → Lean.Expr → Bool := fun x1 x2 =&gt; x1 == x2) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.isTheorem" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.isTheorem"><code>CertiLean.Tactic.Certify.isTheorem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L104-L108">Source ↗</a></h2><div class="lean-doc"><p>Whether <code>name</code> is a theorem of <code>env</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.isTheorem (env : Lean.Environment) (name : Lean.Name) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.declaredWith" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.declaredWith"><code>CertiLean.Tactic.Certify.declaredWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L110-L122">Source ↗</a></h2><div class="lean-doc"><p>The constants that the declaration <code>info</code> names apart from its type and value, which the kernel
+checked or generated with it: the constructors of an inductive type and the types of its mutual
+block (<code>all</code>), the inductive type of a constructor, and the inductive types of a recursor, from
+whose declarations the kernel generates its rules. Of these, <code>ConstantInfo.getUsedConstantsAsSet</code>
+lists the constructors of an inductive type and the inductive types of a recursor besides the
+constants of the type and the value; the inductive type of a constructor is a constant of its type.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.declaredWith : Lean.ConstantInfo → List Lean.Name</code></pre></article><article id="d-CertiLean.Tactic.Certify.sameUpToRenaming" class="decl" data-kind="opaque"><h2><span>opaque</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.sameUpToRenaming"><code>CertiLean.Tactic.Certify.sameUpToRenaming</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L126-L177">Source ↗</a></h2><div class="lean-doc"><p>The constants that <code>left</code>, an expression of <code>leftEnv</code>, and <code>right</code>, an expression of <code>rightEnv</code>,
+have at the same places under the same names, and the structures of the projections they have at
+the same places, added to <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a>, when the two are the same up to the names of the other
+constants they mention, or <code>none</code> when they are not: where one has a constant of <code>leftEnv</code>, the
+other may have a constant of <code>rightEnv</code> with the same universe levels and another name when both
+are theorems, whatever their statements, or both are definitions that agree in the parts
+<code>copyParts</code> compares and whose types and values are the same up to the same renaming
+(<code>partsUpToRenaming</code>), <code>fuel</code> levels deep. Anything else, such as a literal, at any depth, is
+compared by <code>==</code>. The names collected include those the compared definitions of other names have
+at the same places. Nothing is said here about the declarations of the names collected: <code>left</code>
+and <code>right</code> are the same up to the renaming once each of them is the same declaration in both
+environments, which <code>originDisagreement</code> checks in turn. A projection names its structure, whose
+constructor gives the type of the field (<code>ConstantInfo.getUsedConstantsAsSet</code> lists it too).</p><p>The premise is that <code>left</code> and <code>right</code> are at the same place of two terms that the kernel checked,
+each in its own environment: a declaration of the module, which <code>replayClosure</code> checks again before
+a function is certified, and the constant of the certifying environment, imported from a module
+that Lean built. At a place where both have a theorem, everything around it is the same up to this
+renaming, so the type that the place requires is definitionally the same proposition on both
+sides (a theorem, applied or projected, is a proof of a proposition), and the kernel identifies any
+two proofs of a proposition (proof irrelevance): the statements of the two theorems need not be
+compared. Two definitions of different names that are the same declaration up to the renaming have
+definitionally the same value. Two elaborations of a declaration <code>d</code> name such auxiliary constants
+differently: its proofs <code>d._proof_1</code> and <code>d._proof_3</code>, its matchers <code>d.match_2</code> and <code>d.match_3</code>,
+and the definitions of its fields <code>d._aux_3</code> and <code>d._aux_4</code>, while the name <code>d._aux_3</code> of the one
+elaboration is that of another field in the other. A definition that differs from Lean&#x27;s in a
+literal under an application is not the same.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.sameUpToRenaming (leftEnv rightEnv : Lean.Environment)
+  (fuel : Nat) (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : Lean.NameSet) : Lean.Expr → Lean.Expr → Option Lean.NameSet</code></pre></article><article id="d-CertiLean.Tactic.Certify.partsUpToRenaming" class="decl" data-kind="opaque"><h2><span>opaque</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.partsUpToRenaming"><code>CertiLean.Tactic.Certify.partsUpToRenaming</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L179-L183">Source ↗</a></h2><div class="lean-doc"><p><code>sameUpToRenaming</code> on each pair of <code>parts</code> in turn, from <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.partsUpToRenaming (leftEnv rightEnv : Lean.Environment)
+  (fuel : Nat) (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : Lean.NameSet) (parts : List (Lean.Expr × Lean.Expr)) :
+  Option Lean.NameSet</code></pre></article><article id="d-CertiLean.Tactic.Certify.originDisagreement" class="decl" data-kind="opaque"><h2><span>opaque</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.originDisagreement"><code>CertiLean.Tactic.Certify.originDisagreement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L187-L277">Source ↗</a></h2><div class="lean-doc"><p>Whether the constants <code>pending</code> of the module of <code>moduleEnv</code>, and the constants of the module
+they depend on, are the constants of those names of <code>generated</code>, the environment where certify
+proves the certificates: the first that is not, with why, or the constants checked so far, those
+of <code>visited</code> among them. A constant <code>name</code> with <code>inCertificates name</code>, one that <code>generated</code>
+produces as a certificate, must be the same constant in both (<code>sameConstant</code>), and the constants of
+its statement and, for a definition, of its value are then checked in turn. Any other constant
+agrees when
+* both environments import it from the same module, or
+* neither imports it (a constant of the module that <code>generated</code> holds a copy of,
+  <code>missingDependencies</code> in the executable), or <code>generated</code> imports it from the module of
+  <code>moduleEnv</code> itself (a module of Init or Std, which <code>Tactic.Certify.Certify</code> imports), the two
+  agree in the parts that <code>copyParts</code> compares, and their types and values are the same up to the
+  names of the theorems and definitions they mention (<code>partsUpToRenaming</code>, four levels deep);
+  then the constants other than theorems, which stand for proofs only, that the two have at the
+  same places under the same names, the structures of the projections at the same places, and the
+  constants that the declaration names (<code>declaredWith</code>: the constructors and the mutual block of
+  an inductive type, the inductive type of a constructor, the inductive types of a recursor) are
+  checked in turn. A constant of the module that stands for a definition of <code>generated</code> of another
+  name is compared with that definition, not with the constant of its own name, which can be
+  another declaration when the two elaborations of the module number its auxiliary definitions
+  otherwise; it is checked by its name when it is among <code>pending</code> or when the two have it at the
+  same place; or
+* neither imports it and <code>generated</code> lacks it: no constant of <code>generated</code> names it (one of
+  another name stands for it, as <code>d.match_3</code> for <code>d.match_2</code>), and its constants
+  (<code>ConstantInfo.getUsedConstantsAsSet</code>) and those its declaration names (<code>declaredWith</code>) other
+  than theorems are checked in turn.</p><p>A constant of the module that <code>generated</code> imports from another module (a homonym), one that the
+module imports and <code>generated</code> lacks and one that the two import from different modules
+disagree.</p><p>So every constant that <code>ConstantInfo.getUsedConstantsAsSet</code> lists for a constant checked, the
+constructors of an inductive type and the inductive types of a recursor included, is checked in
+turn, except theorems that are not certificates and the constants of a theorem&#x27;s proof, which
+proof irrelevance makes immaterial, and the constants that stand for constants of other names,
+which are compared with those by their declarations instead. The rules of a recursor are not
+compared: the kernel generates them from the declarations of its inductive types, which are.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.originDisagreement (moduleEnv generated : Lean.Environment)
+  (inCertificates : Lean.Name → Bool) :
+  List Lean.Name → Lean.NameSet → Except (Lean.Name × String) Lean.NameSet</code></pre></article><article id="d-CertiLean.Tactic.Certify.constantDisagreement" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.constantDisagreement"><code>CertiLean.Tactic.Certify.constantDisagreement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L279-L289">Source ↗</a></h2><div class="lean-doc"><p>V: the first constant among <code>pending</code>, and the constants under <code>ns</code> they mention, on which the
+current environment, that of the module, and <code>generated</code> disagree, with why
+(<code>originDisagreement</code>, where the constants under <code>ns</code> are the certificates). <code>visited</code> holds the
+constants checked so far.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.constantDisagreement (generated : Lean.Environment)
+  (ns : Lean.Name) (pending : List Lean.Name) (visited : Lean.NameSet) :
+  Lean.Core.CoreM (Option String)</code></pre></article><article id="d-CertiLean.Tactic.Certify.certificateText" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.certificateText"><code>CertiLean.Tactic.Certify.certificateText</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L291-L300">Source ↗</a></h2><div class="lean-doc"><p>What a constant generated under the suffix <code>suffix</code> of <code>f.certified</code> states, as the validation
+messages print it.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.certificateText : Lean.Name → String</code></pre></article><article id="d-CertiLean.Tactic.Certify.secondParts" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.secondParts"><code>CertiLean.Tactic.Certify.secondParts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L302-L304">Source ↗</a></h2><div class="lean-doc"><p>The parts below <code>f.certified</code> that hold a second certificate of <code>f</code>: that of a second decision
+(<code>again</code>) and the one for the claims over all worlds (<code>worlds</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.secondParts : List String</code></pre></article><article id="d-CertiLean.Tactic.Certify.certificateScope" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.certificateScope"><code>CertiLean.Tactic.Certify.certificateScope</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L306-L312">Source ↗</a></h2><div class="lean-doc"><p>The names <code>f.certified.p</code> of the certificate of <code>f</code> that has the constant <code>ns.suffix</code>, for <code>ns</code> =
+<code>f.certified</code>, and the name of the constant there: a second certificate is below <code>ns</code> in one of the
+<code>secondParts</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.certificateScope (ns : Lean.Name) :
+  Lean.Name → Lean.Name × Lean.Name</code></pre></article><article id="d-CertiLean.Tactic.Certify.ofSections" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ofSections"><code>CertiLean.Tactic.Certify.ofSections</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L314-L319">Source ↗</a></h2><div class="lean-doc"><p>Whether <code>name</code> is the sections constant of a certificate: <code>g.certified.sections</code>
+(<code>isSectionsName</code>), or that of a second one, such as <code>g.certified.again.sections</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ofSections : Lean.Name → Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.unfoldSections" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.unfoldSections"><code>CertiLean.Tactic.Certify.unfoldSections</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L321-L330">Source ↗</a></h2><div class="lean-doc"><p><code>e</code> with every sections constant of <code>env</code> (<code>ofSections</code>) replaced by its value.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.unfoldSections (env : Lean.Environment) (e : Lean.Expr) :
+  Lean.Expr</code></pre></article><article id="d-CertiLean.Tactic.Certify.sharedAgrees" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.sharedAgrees"><code>CertiLean.Tactic.Certify.sharedAgrees</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L332-L367">Source ↗</a></h2><div class="lean-doc"><p>V: whether <code>info</code>, the constant <code>f.certified.suffix</code> of the current module for <code>suffix</code> among
+<code>sections</code>, <code>sections_eq</code> and <code>sections_render</code>, agrees with <code>generated</code>, where <code>sectionsEq</code>
+is <code>f.certified.sections_eq</code> of <code>generated</code> and <code>ns</code> is <code>f.certified</code>. Certification shares one
+constant <code>g.certified.sections</code>, and its rendering theorem <code>g.certified.sections_render</code>, among
+the functions of a module whose evaluations have the same sections, named after the first
+function certified, so which function owns them depends on the order of certification. These
+constants are therefore compared with every sections constant replaced by its value
+(<code>unfoldSections</code>): <code>f.certified.sections</code> must be a definition holding the sections of <code>f</code>&#x27;s
+evaluation, <code>f.certified.sections_eq</code> must state the generated equation, and
+<code>f.certified.sections_render</code> must state that those sections render to the initialization text
+of <code>f.certified.record</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.sharedAgrees (env generated : Lean.Environment)
+  (ns suffix : Lean.Name) (info sectionsEq : Lean.ConstantInfo) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.ownPrivate" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ownPrivate"><code>CertiLean.Tactic.Certify.ownPrivate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L369-L381">Source ↗</a></h2><div class="lean-doc"><p>Whether the private constant <code>name</code>, named like a certificate of <code>f</code> (<code>certificateOwner?</code>), is
+named as the certification of <code>f</code> itself names its constants: <code>f</code> is private and <code>name</code> has <code>f</code>&#x27;s
+private prefix (<code>_private.&lt;module&gt;.0</code>), so <code>name</code> is <code>f.certified.s</code> (the certificates of a private
+function are named after its private constant). A private name of a public <code>f</code>, or one under
+another private prefix, is not (the retired Rocq route
+tests both). Macro scopes are erased first
+(<code>Name.append</code> puts the suffix before them).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ownPrivate (f name : Lean.Name) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.checkCertificate" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.checkCertificate"><code>CertiLean.Tactic.Certify.checkCertificate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Tactic/Certify/Validation.lean#L383-L447">Source ↗</a></h2><div class="lean-doc"><p>V: whether the constants <code>existing</code> of the current module, named like constants that the
+certification of <code>f</code> adds (<code>certificateOwner?</code>, possibly private; any suffix), certify <code>f</code>.
+<code>verdict</code> is the decision of <code>certifyRecorded</code> in <code>generated</code> on the recording
+of <code>f</code> that <code>recordDeclaration f</code> computes and <code>bridgeRecorded</code> checks in the
+current environment. When it is a rejection, so is the result. Otherwise each
+of <code>existing</code> must be public or a private name of <code>f</code>&#x27;s own (<code>ownPrivate</code>: <code>f</code> is private and the
+constant has <code>f</code>&#x27;s private prefix; every other private name rejects), <code>generated</code>
+must have a constant of the same name (a
+theorem named like a certificate that the certification of <code>f</code> does not produce, such as
+<code>f.certified.total</code> for a function without one, rejects), and the two must be the same
+constant (<code>sameConstant</code>: a theorem states the generated statement, a definition has the
+generated value), except that the constants of the sections that certification shares among
+the functions of a module are compared up to the sharing (<code>sharedAgrees</code>), also those of a
+second certificate of <code>f</code> (<code>certificateScope</code>); every constant its statement and, for a definition,
+its value depend on, other than sections constants, must agree with <code>generated</code>
+(<code>constantDisagreement</code>), and its axioms must lie within
+<code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The result is <code>verdict</code> with the axioms of
+<code>existing</code> added.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.checkCertificate (f : Lean.Name) (existing : Array Lean.Name)
+  (generated : Lean.Environment) (verdict : <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Verdict">CertiLean.Tactic.Certify.Verdict</a>) :
+  <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a> <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Certified">CertiLean.Tactic.Certify.Certified</a></code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

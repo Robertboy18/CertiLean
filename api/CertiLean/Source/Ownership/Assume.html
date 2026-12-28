@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Source.Ownership.Assume · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Source.Ownership.Assume · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Source">CertiLean.Source</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Source.Ownership.Assume</code></h1>
+<div class="api-import"><code>import CertiLean.Source.Ownership.Assume</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Assumed constructors of parameters</h3><p>The checker may assume the constructors of a declaration&#x27;s parameters (the argument <code>ctors</code> of
+<code>Ownership.check</code>): its walk then starts from <code>assumedState params ctors</code>, the records of
+<code>paramState params</code> where the parameter at the position of <code>some info</code> has the constructor
+<code>info</code> (<code>State.assume</code>). This module proves, for every checker state, frame, set of reuse cells
+and pair of logical and counted states, that recording these constructors keeps <code>Tracks</code> when
+the values of these variables point to cells of these constructors (<code>CtorAt</code>):</p><p>* <code>Tracks.assume</code>: for any variables and constructors (<code>State.assume</code>);
+* <code>Tracks.assumedState</code>: for the parameters of a declaration (<code>assumedState</code>), under
+  <code>AssumedCtors</code>, which <code>AssumedCtors.allocateConstructor</code> meets for a parameter whose value is
+  a newly allocated cell of its constructor (<code>AssumedCtors.allocateConstructor_self</code>: of the
+  bound state with itself);
+* <code>CtorAt.of_rel</code>, <code>AssumedCtors.of_rel</code>: these cells pass from a logical state to every related
+  counted state (<code>CtorAt.of_rel_present</code>: back while the counted cell is present), and
+  <code>Backed.assume</code> keeps <code>Backed</code>;
+* <code>AssumedCtors.nil</code>, <code>AssumedCtors.lookup_nil</code>, <code>assumedState_nil</code>, <code>check_body_assumed</code>:
+  without assumed constructors <code>AssumedCtors</code> holds and the walk starts from <code>paramState</code>; the
+  checker&#x27;s acceptance with assumed constructors gives the walk over every body from
+  <code>assumedState</code>;
+* <code>StartsFrom</code>, <code>startsFrom_paramState</code>: the start states of a walk over a body, <code>assumedState</code>
+  under <code>AssumedCtors</code>, among them <code>paramState</code>.</p><p><code>OwningStep.ofLiftAssumed</code> (in <a href="../../../../api/CertiLean/Source/Ownership/EnterAssumed.html"><code>CertiLean.Source.Ownership.EnterAssumed</code></a>) joins these facts to
+the callee contract <code>OwningStep.ofLift</code>, and <code>OwningStep.ofTree</code> and the closed-call theorems (in
+<a href="../../../../api/CertiLean/Source/Ownership/Enter.html"><code>CertiLean.Source.Ownership.Enter</code></a>) take a walk from a <code>StartsFrom</code> state. The callers&#x27; side,
+that the arguments of the calls of a program meet <code>AssumedCtors</code>, is a premise of
+<code>OwningCall.closedChecked</code> for <code>Ownership.check P W ctors</code>, which <code>AssumedCtors.ofBind</code> (in
+<a href="../../../../api/CertiLean/Source/Ownership/AssumeCalls.html"><code>CertiLean.Source.Ownership.AssumeCalls</code></a>) gives from a condition on the arguments and the
+caller state of the calls (<code>CtorsFit</code>); not proved: <code>CtorsFit</code> of the calls of a program.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/Source/Ownership/Backed.html"><code>CertiLean.Source.Ownership.Backed</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/Source/Ownership/AssumeCalls.html"><code>CertiLean.Source.Ownership.AssumeCalls</code></a></li><li><a href="../../../../api/CertiLean/Source/Ownership/Enter.html"><code>CertiLean.Source.Ownership.Enter</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Ownership.Invariant.keys_assume">Source.Ownership.Invariant.keys_assume</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.tokensOf_assume">Source.Ownership.Invariant.tokensOf_assume</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Tracks.assume">Source.Ownership.Invariant.Tracks.assume</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors">Source.Ownership.Invariant.AssumedCtors</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Tracks.assumedState">Source.Ownership.Invariant.Tracks.assumedState</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors.allocateConstructor">Source.Ownership.Invariant.AssumedCtors.allocateConstructor</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors.allocateConstructor_self">Source.Ownership.Invariant.AssumedCtors.allocateConstructor_self</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.CtorAt.of_rel">Source.Ownership.Invariant.CtorAt.of_rel</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.CtorAt.of_rel_present">Source.Ownership.Invariant.CtorAt.of_rel_present</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors.of_rel">Source.Ownership.Invariant.AssumedCtors.of_rel</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Backed.assume">Source.Ownership.Invariant.Backed.assume</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.get%3F_assume">Source.Ownership.Invariant.get?_assume</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.takesTokenAt_assume">Source.Ownership.Invariant.takesTokenAt_assume</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.get%3F_assume_definite">Source.Ownership.Invariant.get?_assume_definite</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.noFlags_assume">Source.Ownership.Invariant.noFlags_assume</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors.nil">Source.Ownership.Invariant.AssumedCtors.nil</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors.lookup_nil">Source.Ownership.Invariant.AssumedCtors.lookup_nil</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.assumedState_nil">Source.Ownership.Invariant.assumedState_nil</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.StartsFrom">Source.Ownership.Invariant.StartsFrom</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.startsFrom_paramState">Source.Ownership.Invariant.startsFrom_paramState</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.check_body_assumed">Source.Ownership.Invariant.check_body_assumed</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Ownership.Invariant.keys_assume" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.keys_assume"><code>CertiLean.Source.Ownership.Invariant.keys_assume</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L54-L59">Source ↗</a></h2><div class="lean-doc"><p><code>State.assume</code> keeps the variables of a state, in order.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.keys_assume
+  (state : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>)
+  (ctors : List (Lean.FVarId × Lean.Compiler.LCNF.CtorInfo)) :
+  List.map (fun x =&gt; x.fst) (state.assume ctors) = List.map (fun x =&gt; x.fst) state</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.tokensOf_assume" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.tokensOf_assume"><code>CertiLean.Source.Ownership.Invariant.tokensOf_assume</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L61-L67">Source ↗</a></h2><div class="lean-doc"><p><code>State.assume</code> keeps the tokens of a state: they depend on the kinds of its variables only.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.tokensOf_assume (logical : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (ctors : List (Lean.FVarId × Lean.Compiler.LCNF.CtorInfo))
+  (state : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical (state.assume ctors) =
+    <a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical state</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Tracks.assume" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Tracks.assume"><code>CertiLean.Source.Ownership.Invariant.Tracks.assume</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L69-L99">Source ↗</a></h2><div class="lean-doc"><p>Recording the constructors <code>ctors</code> of variables of <code>state</code> keeps <code>Tracks</code> when the value of
+each variable <code>x</code> with <code>ctors.lookup x = some info</code> at a reference layout points to a cell of
+<code>info</code> in the counted state.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Tracks.assume
+  {byteOrder : <a href="../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>} {state : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {frame : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {cells : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {logical counted : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h :
+    <a href="../../../../api/CertiLean/Source/Ownership/Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder state frame cells logical
+      counted)
+  (ctors : List (Lean.FVarId × Lean.Compiler.LCNF.CtorInfo))
+  (hctors :
+    ∀ (x : Lean.FVarId) (info : Lean.Compiler.LCNF.CtorInfo),
+      List.lookup x ctors = Option.some info →
+        info.isRef = Bool.true →
+          ∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+            logical.read x = Option.some value →
+              <a href="../../../../api/CertiLean/Source/Ownership/Values.html#d-CertiLean.Source.Ownership.Invariant.CtorAt">CertiLean.Source.Ownership.Invariant.CtorAt</a> counted info value) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder (state.assume ctors) frame cells
+    logical counted</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.AssumedCtors" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L101-L107">Source ↗</a></h2><div class="lean-doc"><p>The values of the parameters <code>params</code> in <code>logical</code> point to cells of <code>counted</code> of the
+constructors that <code>ctors</code> assumes of them, by position, at a reference layout: the premise under
+which the walk may start from <code>assumedState params ctors</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors
+  (params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (ctors : List (Option Lean.Compiler.LCNF.CtorInfo))
+  (logical counted : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Tracks.assumedState" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Tracks.assumedState"><code>CertiLean.Source.Ownership.Invariant.Tracks.assumedState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L109-L127">Source ↗</a></h2><div class="lean-doc"><p>The walk over a declaration may start from the records of its parameters with the
+constructors that <code>ctors</code> assumes (<code>assumedState</code>) wherever it may start from <code>paramState</code>, when
+the parameters&#x27; values point to cells of these constructors (<code>AssumedCtors</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Tracks.assumedState
+  {byteOrder : <a href="../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>}
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {ctors : List (Option Lean.Compiler.LCNF.CtorInfo)}
+  {frame : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {cells : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {logical counted : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h :
+    <a href="../../../../api/CertiLean/Source/Ownership/Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder
+      (<a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.paramState">CertiLean.Source.Ownership.paramState</a> params) frame cells logical counted)
+  (hctors :
+    <a href="../../../../api/CertiLean/Source/Ownership/Assume.html#d-CertiLean.Source.Ownership.Invariant.AssumedCtors">CertiLean.Source.Ownership.Invariant.AssumedCtors</a> params ctors logical counted) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder
+    (<a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.assumedState">CertiLean.Source.Ownership.assumedState</a> params ctors) frame cells logical counted</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.AssumedCtors.allocateConstructor" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors.allocateConstructor"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors.allocateConstructor</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L129-L146">Source ↗</a></h2><div class="lean-doc"><p><code>AssumedCtors</code> holds for one parameter at the constructor <code>info</code> when its value is the cell
+that <code>allocateConstructor</code> allocates for <code>info</code> with <code>info.size</code> object fields.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors.allocateConstructor
+  {param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {info : Lean.Compiler.LCNF.CtorInfo} {logical counted : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {fields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} (hsize : fields.length = info.size)
+  (hread :
+    logical.read param.fvarId = Option.some (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> counted.next)) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Assume.html#d-CertiLean.Source.Ownership.Invariant.AssumedCtors">CertiLean.Source.Ownership.Invariant.AssumedCtors</a> [param] [Option.some info] logical
+    (counted.allocateConstructor info fields).fst</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.AssumedCtors.allocateConstructor_self" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors.allocateConstructor_self"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors.allocateConstructor_self</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L148-L158">Source ↗</a></h2><div class="lean-doc"><p><code>AssumedCtors</code> of a state with itself (the premise of <code>OwningStep.ofLiftAssumed</code>) holds for
+one parameter bound, in a state <code>state</code>, to the cell that <code>allocateConstructor</code> then allocates
+for <code>info</code> with <code>info.size</code> object fields.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors.allocateConstructor_self
+  {param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {info : Lean.Compiler.LCNF.CtorInfo} {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {fields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} (hsize : fields.length = info.size) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Assume.html#d-CertiLean.Source.Ownership.Invariant.AssumedCtors">CertiLean.Source.Ownership.Invariant.AssumedCtors</a> [param] [Option.some info]
+    ((state.write param.fvarId
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> state.next)).allocateConstructor
+        info fields).fst
+    ((state.write param.fvarId
+            (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> state.next)).allocateConstructor
+        info fields).fst</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.CtorAt.of_rel" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.CtorAt.of_rel"><code>CertiLean.Source.Ownership.Invariant.CtorAt.of_rel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L160-L170">Source ↗</a></h2><div class="lean-doc"><p><code>CtorAt</code> passes from a logical state to every related counted state (<code>Rel</code>): a counted object
+is the logical object at its address up to its count, and both states allocate at <code>next</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.CtorAt.of_rel
+  {logical counted : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {info : Lean.Compiler.LCNF.CtorInfo}
+  {value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hrel : <a href="../../../../api/CertiLean/Source/Ownership/Invariant.html#d-CertiLean.Source.Ownership.Invariant.Rel">CertiLean.Source.Ownership.Invariant.Rel</a> logical counted)
+  (h : <a href="../../../../api/CertiLean/Source/Ownership/Values.html#d-CertiLean.Source.Ownership.Invariant.CtorAt">CertiLean.Source.Ownership.Invariant.CtorAt</a> logical info value) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Values.html#d-CertiLean.Source.Ownership.Invariant.CtorAt">CertiLean.Source.Ownership.Invariant.CtorAt</a> counted info value</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.CtorAt.of_rel_present" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.CtorAt.of_rel_present"><code>CertiLean.Source.Ownership.Invariant.CtorAt.of_rel_present</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L172-L186">Source ↗</a></h2><div class="lean-doc"><p><code>CtorAt</code> passes back from a counted state to every logical state it is related to (<code>Rel</code>)
+while the counted cell is present: the logical object at its address is the counted one up to
+its count, and both states allocate at <code>next</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.CtorAt.of_rel_present
+  {logical counted : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {info : Lean.Compiler.LCNF.CtorInfo}
+  {value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hrel : <a href="../../../../api/CertiLean/Source/Ownership/Invariant.html#d-CertiLean.Source.Ownership.Invariant.Rel">CertiLean.Source.Ownership.Invariant.Rel</a> logical counted)
+  (h : <a href="../../../../api/CertiLean/Source/Ownership/Values.html#d-CertiLean.Source.Ownership.Invariant.CtorAt">CertiLean.Source.Ownership.Invariant.CtorAt</a> counted info value)
+  (hpresent :
+    ∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      value = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address →
+        (counted.heap address).isSome = Bool.true) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Values.html#d-CertiLean.Source.Ownership.Invariant.CtorAt">CertiLean.Source.Ownership.Invariant.CtorAt</a> logical info value</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.AssumedCtors.of_rel" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors.of_rel"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors.of_rel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L188-L193">Source ↗</a></h2><div class="lean-doc"><p><code>AssumedCtors</code> of a logical state with itself gives <code>AssumedCtors</code> against every related
+counted state (<code>Rel</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors.of_rel
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {ctors : List (Option Lean.Compiler.LCNF.CtorInfo)}
+  {logical counted : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h : <a href="../../../../api/CertiLean/Source/Ownership/Assume.html#d-CertiLean.Source.Ownership.Invariant.AssumedCtors">CertiLean.Source.Ownership.Invariant.AssumedCtors</a> params ctors logical logical)
+  (hrel : <a href="../../../../api/CertiLean/Source/Ownership/Invariant.html#d-CertiLean.Source.Ownership.Invariant.Rel">CertiLean.Source.Ownership.Invariant.Rel</a> logical counted) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Assume.html#d-CertiLean.Source.Ownership.Invariant.AssumedCtors">CertiLean.Source.Ownership.Invariant.AssumedCtors</a> params ctors logical counted</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Backed.assume" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Backed.assume"><code>CertiLean.Source.Ownership.Invariant.Backed.assume</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L195-L203">Source ↗</a></h2><div class="lean-doc"><p><code>State.assume</code> keeps <code>Backed</code>, which depends on the variables and kinds of a state only.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Backed.assume
+  {state : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>} {frame : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {logical counted : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h : <a href="../../../../api/CertiLean/Source/Ownership/Backed.html#d-CertiLean.Source.Ownership.Invariant.Backed">CertiLean.Source.Ownership.Invariant.Backed</a> state frame logical counted)
+  (ctors : List (Lean.FVarId × Lean.Compiler.LCNF.CtorInfo)) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Backed.html#d-CertiLean.Source.Ownership.Invariant.Backed">CertiLean.Source.Ownership.Invariant.Backed</a> (state.assume ctors) frame logical counted</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.get?_assume" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.get%3F_assume"><code>CertiLean.Source.Ownership.Invariant.get?_assume</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L205-L214">Source ↗</a></h2><div class="lean-doc"><p><code>State.assume</code> keeps the kind and the definiteness of the record of every variable.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.get?_assume
+  (state : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>)
+  (ctors : List (Lean.FVarId × Lean.Compiler.LCNF.CtorInfo)) (x : Lean.FVarId) :
+  Option.map (fun var =&gt; (var.kind, var.definite)) ((state.assume ctors).get? x) =
+    Option.map (fun var =&gt; (var.kind, var.definite)) (state.get? x)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.takesTokenAt_assume" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.takesTokenAt_assume"><code>CertiLean.Source.Ownership.Invariant.takesTokenAt_assume</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L216-L223">Source ↗</a></h2><div class="lean-doc"><p><code>State.assume</code> keeps which variables take a token (<code>takesTokenAt</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.takesTokenAt_assume
+  (state : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>)
+  (ctors : List (Lean.FVarId × Lean.Compiler.LCNF.CtorInfo)) (x : Lean.FVarId) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.takesTokenAt">CertiLean.Source.Ownership.Invariant.takesTokenAt</a> (state.assume ctors) x =
+    <a href="../../../../api/CertiLean/Source/Ownership/Holds.html#d-CertiLean.Source.Ownership.Invariant.takesTokenAt">CertiLean.Source.Ownership.Invariant.takesTokenAt</a> state x</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.get?_assume_definite" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.get%3F_assume_definite"><code>CertiLean.Source.Ownership.Invariant.get?_assume_definite</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L225-L232">Source ↗</a></h2><div class="lean-doc"><p><code>State.assume</code> keeps which variables have a record that is not definite.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.get?_assume_definite
+  (state : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>)
+  (ctors : List (Lean.FVarId × Lean.Compiler.LCNF.CtorInfo)) (x : Lean.FVarId) :
+  Option.any (fun x =&gt; !x.definite) ((state.assume ctors).get? x) =
+    Option.any (fun x =&gt; !x.definite) (state.get? x)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.noFlags_assume" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.noFlags_assume"><code>CertiLean.Source.Ownership.Invariant.noFlags_assume</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L234-L240">Source ↗</a></h2><div class="lean-doc"><p><code>State.assume</code> keeps a state without flags (the premise of <code>NoSwitch.of_noFlags</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.noFlags_assume
+  {state : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  (h :
+    ∀ (entry : Lean.FVarId × <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>),
+      entry ∈ state →
+        (entry.snd.kind == <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Kind.flag">CertiLean.Source.Ownership.Kind.flag</a>) = Bool.false)
+  (ctors : List (Lean.FVarId × Lean.Compiler.LCNF.CtorInfo))
+  (entry : Lean.FVarId × <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>) :
+  entry ∈ state.assume ctors →
+    (entry.snd.kind == <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Kind.flag">CertiLean.Source.Ownership.Kind.flag</a>) = Bool.false</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.AssumedCtors.nil" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors.nil"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors.nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L242-L246">Source ↗</a></h2><div class="lean-doc"><p><code>AssumedCtors</code> holds when no constructor is assumed.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors.nil
+  (params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (logical counted : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Assume.html#d-CertiLean.Source.Ownership.Invariant.AssumedCtors">CertiLean.Source.Ownership.Invariant.AssumedCtors</a> params [] logical counted</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.AssumedCtors.lookup_nil" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.AssumedCtors.lookup_nil"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors.lookup_nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L248-L255">Source ↗</a></h2><div class="lean-doc"><p><code>AssumedCtors</code> holds for the constructors that the empty list assumes of a declaration
+<code>name</code> (<code>List.lookup</code> in <code>[]</code>), the default of the theorems that take <code>Ownership.check P W ctors</code>
+with this premise; its type fixes <code>ctors</code> to <code>[]</code> where a caller leaves <code>ctors</code> open.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.AssumedCtors.lookup_nil
+  (params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (name : Lean.Name) (logical counted : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Assume.html#d-CertiLean.Source.Ownership.Invariant.AssumedCtors">CertiLean.Source.Ownership.Invariant.AssumedCtors</a> params ((List.lookup name []).getD [])
+    logical counted</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.assumedState_nil" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.assumedState_nil"><code>CertiLean.Source.Ownership.Invariant.assumedState_nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L257-L263">Source ↗</a></h2><div class="lean-doc"><p>Without assumed constructors, the entry state of the walk over a declaration
+(<code>assumedState</code>) is the state of its parameters (<code>paramState</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.assumedState_nil
+  (params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.assumedState">CertiLean.Source.Ownership.assumedState</a> params [] =
+    <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.paramState">CertiLean.Source.Ownership.paramState</a> params</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.StartsFrom" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.StartsFrom"><code>CertiLean.Source.Ownership.Invariant.StartsFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L265-L271">Source ↗</a></h2><div class="lean-doc"><p>The walk over a body whose parameters <code>params</code> are bound in <code>bound</code> may start from <code>start</code>:
+<code>start</code> is the records of the parameters with the constructors that some <code>ctors</code> assumes of them
+(<code>assumedState</code>), and the values of the parameters point to cells of these constructors in
+<code>bound</code> (<code>AssumedCtors</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.StartsFrom
+  (params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (bound : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (start : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>) : Prop</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.startsFrom_paramState" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.startsFrom_paramState"><code>CertiLean.Source.Ownership.Invariant.startsFrom_paramState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L273-L277">Source ↗</a></h2><div class="lean-doc"><p>The records of the parameters with no assumed constructor (<code>paramState</code>) are a start of the
+walk at every bound state.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.startsFrom_paramState
+  (params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (bound : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) :
+  <a href="../../../../api/CertiLean/Source/Ownership/Assume.html#d-CertiLean.Source.Ownership.Invariant.StartsFrom">CertiLean.Source.Ownership.Invariant.StartsFrom</a> params bound
+    (<a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.paramState">CertiLean.Source.Ownership.paramState</a> params)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.check_body_assumed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.check_body_assumed"><code>CertiLean.Source.Ownership.Invariant.check_body_assumed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean#L279-L307">Source ↗</a></h2><div class="lean-doc"><p>The checker&#x27;s acceptance of a program with the parameter constructors that <code>ctors</code> assumes,
+checking at its calls the constructors that <code>calls</code> assumes of the callees&#x27; parameters
+(<code>Ownership.check P W ctors calls</code>; none by default), gives, for every declaration of the program
+with a body, the walk over the body from the records of its parameters with these constructors
+(<code>walkDecl</code>: <code>assumedState</code>, the fuel <code>codeFuel body + 1</code>, the join point entries of the witness,
+and <code>calls</code>) that accepts it.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.check_body_assumed {P : <a href="../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.Program">CertiLean.Source.Program</a>}
+  {W : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Witness">CertiLean.Source.Ownership.Witness</a>}
+  {ctors calls : List (Lean.Name × List (Option Lean.Compiler.LCNF.CtorInfo))}
+  (hcheck : <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.check">CertiLean.Source.Ownership.check</a> P W ctors calls = Bool.true)
+  {d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure} (hd : d ∈ P.decls)
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (hval : d.value = Lean.Compiler.LCNF.DeclValue.code body) :
+  ∃ out,
+    <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> (<a href="../../../../api/CertiLean/Impure/Fuel.html#d-CertiLean.codeFuel">CertiLean.codeFuel</a> body + 1)
+        { program := P, witness := W, entries := (List.lookup d.name W.joins).getD [],
+          calls := calls }
+        (<a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.assumedState">CertiLean.Source.Ownership.assumedState</a> d.params.toList
+          ((List.lookup d.name ctors).getD []))
+        body =
+      Except.ok out</code></pre></article><details class="api-generated"><summary>Generated declarations <code>3</code></summary><article id="d-CertiLean.Source.Ownership.check.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.check.match_1.congr_eq_2"><code>CertiLean.Source.Ownership.check.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.check.match_1.congr_eq_2.{u_1}
+  (motive : Except <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Rule">CertiLean.Source.Ownership.Rule</a> Unit → Sort u_1)
+  (x✝ : Except <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Rule">CertiLean.Source.Ownership.Rule</a> Unit)
+  (h_1 : Unit → motive (Except.ok PUnit.unit))
+  (h_2 : (x : Except <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Rule">CertiLean.Source.Ownership.Rule</a> Unit) → motive x)
+  (x✝¹ : Except <a href="../../../../api/CertiLean/Source/Ownership/Check.html#d-CertiLean.Source.Ownership.Rule">CertiLean.Source.Ownership.Rule</a> Unit) (heq_1 : x✝ = x✝¹) :
+  (x✝¹ = Except.ok PUnit.unit → False) →
+    (match x✝ with
+      | Except.ok PUnit.unit =&gt; h_1 ()
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.Source.Ownership.walkDecl.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.walkDecl.match_1.congr_eq_1"><code>CertiLean.Source.Ownership.walkDecl.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.walkDecl.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (externAttrData : Lean.ExternAttrData) →
+      motive (Lean.Compiler.LCNF.DeclValue.extern externAttrData))
+  (h_2 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.DeclValue.code code))
+  (externAttrData✝ : Lean.ExternAttrData)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.DeclValue.extern externAttrData✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.DeclValue.extern externAttrData =&gt; h_1 externAttrData
+    | Lean.Compiler.LCNF.DeclValue.code code =&gt; h_2 code) ≍
+    h_1 externAttrData✝</code></pre></article><article id="d-CertiLean.Source.Ownership.walkDecl.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.walkDecl.match_1.congr_eq_2"><code>CertiLean.Source.Ownership.walkDecl.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Source/Ownership/Assume.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.walkDecl.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (externAttrData : Lean.ExternAttrData) →
+      motive (Lean.Compiler.LCNF.DeclValue.extern externAttrData))
+  (h_2 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.DeclValue.code code))
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.DeclValue.code code) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.DeclValue.extern externAttrData =&gt; h_1 externAttrData
+    | Lean.Compiler.LCNF.DeclValue.code code =&gt; h_2 code) ≍
+    h_2 code</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Certify.ReadTie · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Certify.ReadTie · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Certify.ReadTie</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Certify.ReadTie</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The read tie of the array route</h3><p>The reads of the <code>Array</code> table (<code>keptOp</code>) read the fields and slots of an array object and the
+bytes of a string object, never its <code>m_rc</code> word. The tie of the array route at the uncounted count
+(<code>ReadTie</code>) holds exactly what they read, so it survives every count step of a body with checked
+drops: increments, non-final decrements and releases.</p><p>* <code>RouteTieAt.eraseObject</code>: the tie of the array route at every count survives the erasure of a
+  heap object in a memory that agrees at every other block; <code>RouteTieAt.keepsRelease</code>,
+  <code>RouteTieAt.keepsReplaceStore</code> and <code>RouteTieAt.keepsPreserveTarget</code>: its laws at every count.
+* <code>ReadTie strings</code>: <code>RouteTieAt</code> at the uncounted count. <code>ReadTie.withReferences</code>: it survives a
+  change of the count of a heap object with a store of the <code>int32</code> at byte 0 of its block, or with
+  no write; <code>ReadTie.keepsIncrementZero</code> and <code>ReadTie.keepsDecrement</code>: so it survives increments
+  and non-final decrements with their count writes; <code>ReadTie.dropsKeeps</code>: it has the laws of the
+  drops (<code>DropsKeeps</code>).
+* <code>RouteTie.read</code>: the tie of the array route gives the read tie; <code>ReadTie.route</code>: the read tie
+  and the counts (<code>CountsReady 0</code>) give the tie of the array route, since the count word of an
+  object with the single-threaded count 1 is 1.
+* <code>ReadTie.arrayCallsRefineAt</code>: in a program that defines only the reads of the table, its calls
+  refine under the counts and every tie beside the read tie (<code>TableCallsRefineAt.of_kept</code>); with
+  <code>ReadTie.dropsKeeps</code> and <code>DropsKeeps.and</code> these are the premises of <code>DropsKeeps.dropsCallRun</code> at
+  a tie beside the read tie.
+* <code>ReadTie.keepsIncrementZero_and</code>: a tie <code>other</code> kept by increments and the read tie together are
+  kept by increments; <code>readOp</code>: the reads and the owned reads <code>Array.uget</code>, <code>Array.getInternal</code>,
+  <code>Array.get!Internal</code> and <code>Thunk.get</code>;
+  <code>definesOps_readOp_of_keptOp</code>: a program that defines only the reads defines only <code>readOp</code>;
+  <code>ReadTie.readCallee_callRunAt</code> and <code>ReadTie.tableCallsRefineAt_of_reads</code>: the calls of the table
+  refine there in a program that defines no operation outside <code>readOp</code>.
+* <code>ReadTie.moduleCallRunOn</code>: the members of a module with checked drops and <code>Array</code> calls refine
+  under the counts, the tie of the headed ghost of a framed ghost and the read tie, when the calls
+  of the modeled externs refine under that tie: the bodies of <code>DropsKeeps.dropsBodiesRefineOn</code>
+  closed by the knot <code>arrayModuleKnotRunOn</code>.</p><p>All results hold for every program.</p></div><div class="api-edges"><details><summary>Imports <code>6</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Counted/Drops.html"><code>CertiLean.Contract.Counted.Drops</code></a></li><li><a href="../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html"><code>CertiLean.Contract.Rows.Nat.ArithCounted</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Certify/ArrayCallLet.html"><code>CertiLean.EndToEnd.Certify.ArrayCallLet</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Certify/ArrayClosing.html"><code>CertiLean.EndToEnd.Certify.ArrayClosing</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Certify/ContractArray.html"><code>CertiLean.EndToEnd.Certify.ContractArray</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Certify/ContractArrayModule.html"><code>CertiLean.EndToEnd.Certify.ContractArrayModule</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/ReadDrops.html"><code>CertiLean.Tactic.Certify.ReadDrops</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.eraseObject">Tactic.Certify.ArrayCall.RouteTieAt.eraseObject</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsRelease">Tactic.Certify.ArrayCall.RouteTieAt.keepsRelease</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsReplaceStore">Tactic.Certify.ArrayCall.RouteTieAt.keepsReplaceStore</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsPreserveTarget">Tactic.Certify.ArrayCall.RouteTieAt.keepsPreserveTarget</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">Tactic.Certify.ArrayCall.ReadTie</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.withReferences">Tactic.Certify.ArrayCall.ReadTie.withReferences</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero">Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsDecrement">Tactic.Certify.ArrayCall.ReadTie.keepsDecrement</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.dropsKeeps">Tactic.Certify.ArrayCall.ReadTie.dropsKeeps</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.RouteTie.read">Tactic.Certify.ArrayCall.RouteTie.read</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.route">Tactic.Certify.ArrayCall.ReadTie.route</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsRetained">Tactic.Certify.ArrayCall.ReadTie.keepsRetained</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.natArithKeeps">Tactic.Certify.ArrayCall.ReadTie.natArithKeeps</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero_and">Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero_and</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.readOp">Tactic.Certify.ArrayCall.readOp</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.definesOps_readOp_of_keptOp">Tactic.Certify.ArrayCall.definesOps_readOp_of_keptOp</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.readCallee_callRunAt">Tactic.Certify.ArrayCall.ReadTie.readCallee_callRunAt</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.tableCallsRefineAt_of_reads">Tactic.Certify.ArrayCall.ReadTie.tableCallsRefineAt_of_reads</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.arrayCallsRefineAt">Tactic.Certify.ArrayCall.ReadTie.arrayCallsRefineAt</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn">Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.eraseObject" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.eraseObject"><code>CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.eraseObject</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L61-L104">Source ↗</a></h2><div class="lean-doc"><p>**The tie of the array route at every count survives the erasure of a heap object.** At a
+source heap related to <code>memory</code>, the erasure of the object <code>o</code> at <code>a</code> keeps the tie at the counts
+<code>count</code> in every memory <code>later</code> that agrees with <code>memory</code> at every block other than that of <code>a</code>
+(<code>agree</code>): every other object keeps its block, apart from that of <code>a</code> by the injectivity of the
+world below <code>next</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.eraseObject
+  {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>}
+  {count : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>} {strings : Prop}
+  {ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory later : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {o : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (tied :
+    <a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt">CertiLean.Tactic.Certify.ArrayCall.RouteTieAt</a> count strings allocation state memory)
+  (relation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (found : state.heap a = Option.some o)
+  (agree :
+    ∀ (block : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      block ≠ allocation.embedding.toBlock a → memory.AgreesAt later block) :
+  <a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt">CertiLean.Tactic.Certify.ArrayCall.RouteTieAt</a> count strings allocation
+    (state.eraseObject a) later</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsRelease" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsRelease"><code>CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsRelease</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L106-L114">Source ↗</a></h2><div class="lean-doc"><p>The tie of the array route at every count is an entry premise kept by the erasure of a heap
+object with a free of its block (<code>KeepsRelease</code>, <code>RouteTieAt.eraseObject</code>): the free keeps every
+other block.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsRelease
+  {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>}
+  {count : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>} (strings : Prop) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease">CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease</a>
+    (<a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt">CertiLean.Tactic.Certify.ArrayCall.RouteTieAt</a> count strings)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsReplaceStore" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsReplaceStore"><code>CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsReplaceStore</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L116-L130">Source ↗</a></h2><div class="lean-doc"><p>The tie of the array route at every count is an entry premise kept by the replacement of a
+heap object by a constructor object paired with a store into that object&#x27;s block
+(<code>KeepsReplaceStore</code>, <code>GatedRouteTieAt.replaceObject</code>): the replacement is neither an array nor a
+string nor a forced thunk, and the store keeps every other block.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsReplaceStore
+  {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>}
+  {count : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>} (strings : Prop) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsReplaceStore">CertiLean.CompCert.V318.Concrete.Runtime.KeepsReplaceStore</a>
+    (<a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt">CertiLean.Tactic.Certify.ArrayCall.RouteTieAt</a> count strings)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsPreserveTarget" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsPreserveTarget"><code>CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsPreserveTarget</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L132-L139">Source ↗</a></h2><div class="lean-doc"><p>The tie of the array route at every count is an entry premise kept by target-only activity
+that keeps every existing block, for a world that extends the earlier one
+(<code>KeepsPreserveTarget</code>, <code>TieKeeps.preserve</code> of <code>RouteTieAt.keeps</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keepsPreserveTarget
+  {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>}
+  {count : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>} (strings : Prop) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a>
+    (<a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt">CertiLean.Tactic.Certify.ArrayCall.RouteTieAt</a> count strings)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L141-L151">Source ↗</a></h2><div class="lean-doc"><p>**The read tie of the array route.** The tie of the array route at the uncounted count
+(<code>RouteTieAt</code>): every array object of the source heap of <code>state</code> is an array object of <code>memory</code>
+(<code>ArrayBlock</code>) at the block of its address in the world <code>allocation</code>, with its size and capacity
+and slots related to its elements, and no claim on its <code>m_rc</code> word; and, when <code>strings</code> holds,
+every string object is a string object of <code>memory</code> there (<code>StringCall.StringTie</code>) and every forced
+thunk object holds a word related to its value at offset 8 there (<code>ThunkCall.ThunkTie</code>). At the
+reading <code>ObjectReading.constant</code> it says nothing about writes, so it holds of the arrays and strings
+of closed terms, which lie in read-only memory.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>] (strings : Prop)
+  (allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.withReferences" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.withReferences"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.withReferences</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L153-L206">Source ↗</a></h2><div class="lean-doc"><p>**The read tie survives a change of the count of a heap object.** At a source heap related to
+<code>memory</code>, the replacement of the object <code>o</code> at <code>a</code> by <code>o</code> with the count <code>references</code> keeps the
+read tie in the memory <code>later</code> that is a store of an <code>int32</code> at byte 0 of the block of <code>a</code> or
+<code>memory</code> itself (<code>effect</code>): the store keeps every word from byte 4 on, every write and every other
+block (<code>ArrayBlock.count</code>), and a string object of the memory after it
+(<code>stringRep_holds_store_count</code>) and the word at offset 8 of a forced thunk.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.withReferences
+  {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>} {strings : Prop}
+  {ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory later : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {o : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {references : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>}
+  (tied : <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings allocation state memory)
+  (relation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (found : state.heap a = Option.some o)
+  (effect :
+    (∃ value,
+        memory.store <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a>
+            (allocation.embedding.toBlock a) 0 value =
+          Option.some later) ∨
+      later = memory) :
+  <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings allocation
+    (state.replaceObject a (o.withReferences references)) later</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L208-L223">Source ↗</a></h2><div class="lean-doc"><p>The read tie is an entry premise kept by the pair of a source increment by
+<code>n ≤ LEAN_RC_INC_MAX</code> and its target count write (<code>KeepsIncrementZero</code>): a checked increment of a
+tagged value changes nothing, and the increment of a heap object writes its count word or nothing
+(<code>ReadTie.withReferences</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero
+  {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>} (strings : Prop) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Tracked.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero">CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero</a>
+    (<a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsDecrement" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsDecrement"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsDecrement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L225-L233">Source ↗</a></h2><div class="lean-doc"><p>The read tie is an entry premise kept by the pair of a non-final source decrement of a heap
+object and its target count write (<code>KeepsDecrement</code>, <code>ReadTie.withReferences</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsDecrement
+  {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>} (strings : Prop) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement">CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement</a>
+    (<a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.dropsKeeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.dropsKeeps"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.dropsKeeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L235-L243">Source ↗</a></h2><div class="lean-doc"><p>**The read tie has the laws of the drops** (<code>DropsKeeps</code>) at every premise <code>strings</code>:
+<code>RouteTieAt.keeps</code>, <code>ReadTie.keepsIncrementZero</code>, <code>RouteTieAt.keepsReplaceStore</code>,
+<code>ReadTie.keepsDecrement</code>, <code>RouteTieAt.keepsRelease</code> and <code>RouteTieAt.keepsPreserveTarget</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.dropsKeeps {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>}
+  (strings : Prop) (projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>) :
+  <a href="../../../../api/CertiLean/Contract/Counted/Drops.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DropsKeeps">CertiLean.CompCert.V318.Concrete.Runtime.DropsKeeps</a> projectionIds
+    (<a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.RouteTie.read" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.RouteTie.read"><code>CertiLean.Tactic.Certify.ArrayCall.RouteTie.read</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L245-L255">Source ↗</a></h2><div class="lean-doc"><p>**The tie of the array route gives the read tie**: an array object at the count of its header
+is one at the uncounted count (<code>ArrayBlock.count</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.RouteTie.read {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>}
+  {strings : Prop} {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (tied : <a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.RouteTie">CertiLean.Tactic.Certify.ArrayCall.RouteTie</a> strings allocation state memory) :
+  <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings allocation state memory</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.route" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.route"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.route</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L257-L276">Source ↗</a></h2><div class="lean-doc"><p>**The read tie and the counts give the tie of the array route**: at the counts of every heap
+object (<code>CountsReady 0</code>), the count word of an object with the single-threaded count 1 encodes 1,
+so it is the word 1 (<code>RefCount.Encodes</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.route {strings : Prop}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (tied : <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings allocation state memory)
+  (counts :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> 0 allocation state memory) :
+  <a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.RouteTie">CertiLean.Tactic.Certify.ArrayCall.RouteTie</a> strings allocation state memory</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsRetained" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsRetained"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsRetained</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L278-L397">Source ↗</a></h2><div class="lean-doc"><p>**The read tie survives an increment written in a later memory.** At a source heap related to
+<code>memory</code>, the source increment of the object at <code>address</code> (<code>step</code>) keeps the read tie from
+<code>memory</code> to every memory <code>laterMemory</code> reached by a memory <code>bodyMemory</code> that keeps the existing
+blocks of <code>memory</code> (<code>preserved</code>), the count write of the increment at the block of <code>address</code> there
+(<code>effect</code>, <code>RefCountRuntimeLayer.IncrementMemory</code>), and a memory that agrees with the result at
+every block valid in <code>memory</code> (<code>agrees</code>), in every world that extends <code>allocation</code>: every heap
+object keeps its block below the source frontier, the block of <code>address</code> keeps its words from byte
+4 on and its writes (<code>ArrayBlock.count</code>, <code>stringRep_holds_store_count</code>), and every other block is
+kept by the injectivity of the world below <code>next</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsRetained
+  {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>} {strings : Prop}
+  {ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation laterAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {count : Nat} {check : Bool} {n : USize}
+  {memory bodyMemory callMemory laterMemory :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (step :
+    <a href="../../../../api/CertiLean/Runtime/RefCount.html#d-CertiLean.Runtime.Increment">CertiLean.Runtime.Increment</a> (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) count check
+      Bool.false state finalState)
+  (relation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (tied : <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings allocation state memory)
+  (extension : allocation.Extends laterAllocation)
+  (preserved : memory.PreservesExistingBlocks bodyMemory)
+  (effect :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory</a>
+      bodyMemory (allocation.embedding.toBlock address) n callMemory)
+  (agrees :
+    ∀ (block : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      memory.validBlock block → callMemory.AgreesAt laterMemory block) :
+  <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings laterAllocation finalState
+    laterMemory</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.natArithKeeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.natArithKeeps"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.natArithKeeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L399-L408">Source ↗</a></h2><div class="lean-doc"><p>**The read tie has the laws of the counted Nat arithmetic** (<code>NatArithRun.NatArithKeeps</code>) at
+every premise <code>strings</code>: <code>RouteTieAt.keepsPreserveTarget</code>, <code>RouteTieAt.allocateMPZ</code> and
+<code>ReadTie.keepsRetained</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.natArithKeeps [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  (strings : Prop) :
+  <a href="../../../../api/CertiLean/Contract/Rows/Nat/ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeeps">CertiLean.Tactic.Header.NatArithRun.NatArithKeeps</a>
+    (<a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero_and" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero_and"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero_and</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L424-L432">Source ↗</a></h2><div class="lean-doc"><p>A tie kept by increments and the read tie together are kept by increments.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsIncrementZero_and
+  {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>}
+  {other :
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (otherKeeps : <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Tracked.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero">CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero</a> other)
+  (strings : Prop) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Tracked.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero">CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero</a>
+    fun allocation state memory =&gt;
+    other allocation state memory ∧
+      <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings allocation state memory</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.readOp" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.readOp"><code>CertiLean.Tactic.Certify.ArrayCall.readOp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L434-L437">Source ↗</a></h2><div class="lean-doc"><p>The reads of the table under the counts: the reads that keep the state (<code>keptOp</code>) and the
+owned reads <code>getInternal</code>, <code>uget</code>, <code>getBang</code> and <code>thunkGet</code>, which give the caller a reference.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.readOp (op : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.definesOps_readOp_of_keptOp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.definesOps_readOp_of_keptOp"><code>CertiLean.Tactic.Certify.ArrayCall.definesOps_readOp_of_keptOp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L439-L453">Source ↗</a></h2><div class="lean-doc"><p>**A program that defines only the reads of the table defines only the reads under the
+counts.** <code>definesOps</code> finds no operation outside <code>keptOp</code> only if it finds none outside
+<code>readOp</code>, since <code>readOp</code> holds wherever <code>keptOp</code> holds.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.definesOps_readOp_of_keptOp
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (changes :
+    <a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.definesOps">CertiLean.Tactic.Certify.ArrayCall.definesOps</a>
+        (fun op =&gt; !<a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.keptOp">CertiLean.Tactic.Certify.ArrayCall.keptOp</a> op) program =
+      Bool.false) :
+  <a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.definesOps">CertiLean.Tactic.Certify.ArrayCall.definesOps</a>
+      (fun op =&gt; !<a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.readOp">CertiLean.Tactic.Certify.ArrayCall.readOp</a> op) program =
+    Bool.false</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.readCallee_callRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.readCallee_callRunAt"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.readCallee_callRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L455-L506">Source ↗</a></h2><div class="lean-doc"><p>**The call step of every read of the table under the counts and the read tie.** The reads that
+keep the state (<code>keptOp</code>, <code>keptCallee_callRunAt</code>) and the owned reads
+<code>getInternal</code>, <code>uget</code>, <code>getBang</code> and <code>thunkGet</code> (<code>getOwnedExternal_callRunAt</code>,
+<code>ugetOwnedExternal_callRunAt</code>, <code>getBangOwnedExternal_callRunAt</code>,
+<code>ThunkCall.thunkGetExternal_callRunAt</code>, at <code>ReadTie.keepsIncrementZero_and</code>) have a
+<code>FundefCallRunAt</code> of their callee under the counts, every tie <code>other</code> kept by increments and the
+read tie.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.readCallee_callRunAt
+  {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>}
+  {other :
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (otherKeeps : <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Tracked.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero">CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero</a> other)
+  {strings : Prop} {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (includes :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      <a href="../../../../api/CertiLean/Contract/Certify/ArrayCall.html#d-CertiLean.Tactic.Certify.ArrayCall.arrayEntries">CertiLean.Tactic.Certify.ArrayCall.arrayEntries</a> runtime ghost)
+  (op : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>)
+  (read : <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.readOp">CertiLean.Tactic.Certify.ArrayCall.readOp</a> op = Bool.true)
+  (used : <a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.stringOp">CertiLean.Tactic.Certify.ArrayCall.stringOp</a> op = Bool.true → strings)
+  {resultTyped : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (step : op.Step values state finalState result) (typed : resultTyped result) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FundefCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.FundefCallRunAt</a>
+    (<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 fun allocation state memory =&gt;
+      other allocation state memory ∧
+        <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a> strings allocation state memory)
+    program runtime projectionIds (<a href="../../../../api/CertiLean/Contract/Certify/ArrayCall.html#d-CertiLean.Tactic.Certify.ArrayCall.callee">CertiLean.Tactic.Certify.ArrayCall.callee</a> op)
+    (<a href="../../../../api/CertiLean/Contract/Certify/ArrayCall.html#d-CertiLean.Tactic.Certify.ArrayCall.calleeParameters">CertiLean.Tactic.Certify.ArrayCall.calleeParameters</a> op) resultTyped
+    (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.presentBy">CertiLean.CompCert.V318.Concrete.Runtime.presentBy</a> op.dropped values) state
+    finalState result</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.tableCallsRefineAt_of_reads" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.tableCallsRefineAt_of_reads"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.tableCallsRefineAt_of_reads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L508-L545">Source ↗</a></h2><div class="lean-doc"><p>**The reads of the <code>Array</code> table refine under the counts and the read tie, owned reads
+included.** In every program that defines no operation of the table other than the reads and the
+owned reads <code>getInternal</code>, <code>uget</code>, <code>getBang</code> and <code>thunkGet</code> (<code>changes</code>), the calls of the table
+refine under the counts, every tie <code>other</code> kept by increments and the read tie (<code>TableCallsRefineAt.of_runs</code> at
+<code>ReadTie.readCallee_callRunAt</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.tableCallsRefineAt_of_reads
+  [reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {other :
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (otherKeeps : <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Tracked.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero">CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero</a> other)
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {caller : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (includes :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      <a href="../../../../api/CertiLean/Contract/Certify/ArrayCall.html#d-CertiLean.Tactic.Certify.ArrayCall.arrayEntries">CertiLean.Tactic.Certify.ArrayCall.arrayEntries</a> runtime ghost)
+  (defines :
+    ∀ (op : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>)
+      (identifier : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (fundef : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+          Option.some identifier →
+        (identifier, <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> fundef) ∈
+            program.input.definitions →
+          fundef = <a href="../../../../api/CertiLean/Contract/Certify/ArrayCall.html#d-CertiLean.Tactic.Certify.ArrayCall.callee">CertiLean.Tactic.Certify.ArrayCall.callee</a> op)
+  (closed :
+    ∀ (name : Lean.Name) (arguments : List (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state finalState : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name arguments state finalState result →
+        <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P primitives.withArrayCalls.call
+          <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state
+          finalState result)
+  (changes :
+    <a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.definesOps">CertiLean.Tactic.Certify.ArrayCall.definesOps</a>
+        (fun op =&gt; !<a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.readOp">CertiLean.Tactic.Certify.ArrayCall.readOp</a> op) program =
+      Bool.false) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/TableCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.TableCallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.TableCallsRefineAt</a>
+    <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.table">CertiLean.Source.Model.ArrayOp.table</a>
+    (<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 fun allocation state memory =&gt;
+      other allocation state memory ∧
+        <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a>
+          (<a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.StringsDefined">CertiLean.Tactic.Certify.ArrayCall.StringsDefined</a> program) allocation state
+          memory)
+    program runtime projectionIds P primitives directContext caller R</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.arrayCallsRefineAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.arrayCallsRefineAt"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.arrayCallsRefineAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L560-L593">Source ↗</a></h2><div class="lean-doc"><p>**The reads of the <code>Array</code> table refine under the counts and the read tie beside every tie.**
+In every program whose definitions at the identifier of the C name of an operation <code>op</code> of the
+table are <code>callee op</code> (<code>defines</code>) and that defines no operation of the table other than the reads
+(<code>changes</code>), at every runtime that includes the contracts of <code>arrayEntries</code> (<code>includes</code>), the calls
+of the table refine (<code>TableCallsRefineAt</code>) under the counts (<code>WithCounts 0</code>) and every tie <code>other</code>
+beside the read tie at <code>StringsDefined program</code>, at every call relation within the closed calls of
+<code>P</code> over <code>primitives</code> with the <code>Array</code> calls (<code>closed</code>): <code>TableCallsRefineAt.of_kept</code>, whose ties
+are those of the read tie. With
+<code>ReadTie.dropsKeeps</code> and <code>DropsKeeps.and</code> it is the premise <code>arrays</code> of
+<code>DropsKeeps.dropsCallRun</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.arrayCallsRefineAt
+  {reading : <a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>}
+  {other :
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {caller : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (includes :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      <a href="../../../../api/CertiLean/Contract/Certify/ArrayCall.html#d-CertiLean.Tactic.Certify.ArrayCall.arrayEntries">CertiLean.Tactic.Certify.ArrayCall.arrayEntries</a> runtime ghost)
+  (defines :
+    ∀ (op : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>)
+      (identifier : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (fundef : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+          Option.some identifier →
+        (identifier, <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> fundef) ∈
+            program.input.definitions →
+          fundef = <a href="../../../../api/CertiLean/Contract/Certify/ArrayCall.html#d-CertiLean.Tactic.Certify.ArrayCall.callee">CertiLean.Tactic.Certify.ArrayCall.callee</a> op)
+  (closed :
+    ∀ (name : Lean.Name) (arguments : List (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state finalState : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name arguments state finalState result →
+        <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P primitives.withArrayCalls.call
+          <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state
+          finalState result)
+  (changes :
+    <a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.definesOps">CertiLean.Tactic.Certify.ArrayCall.definesOps</a>
+        (fun op =&gt; !<a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.keptOp">CertiLean.Tactic.Certify.ArrayCall.keptOp</a> op) program =
+      Bool.false) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/TableCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.TableCallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.TableCallsRefineAt</a>
+    <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.table">CertiLean.Source.Model.ArrayOp.table</a>
+    (<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 fun allocation state memory =&gt;
+      other allocation state memory ∧
+        <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a>
+          (<a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.StringsDefined">CertiLean.Tactic.Certify.ArrayCall.StringsDefined</a> program) allocation state
+          memory)
+    program runtime projectionIds P primitives directContext caller R</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean#L595-L706">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module with checked drops and <code>Array</code> calls refine under the read tie.**</p><p>For a framed ghost <code>ghost</code> (<code>framed</code>) and an entry world <code>entry</code>, a checked program assembled from
+<code>certified</code> (<code>checkedProgramInput</code>) whose definitions at the identifiers of the C names of the
+operations of the table are their callees (<code>defines</code>) and that defines no operation of the table
+other than the reads and the owned reads (<code>changes</code>, <code>readOp</code>), a runtime
+that includes the contracts of <code>arrayEntries</code> at a ghost <code>tables</code> (<code>includes</code>), a module <code>P</code> each of
+whose declarations has a generated callee emitted in the context of <code>resolved</code>, whose lowered
+function <code>functions</code> maps its name to, with a body certified at <code>counted = true</code> and at <code>drops</code> over
+the source primitives with the partial applications at the arities of <code>P</code> (<code>callees</code>), that passes
+<code>ContractLine.checkCountedWith drops excluded checked</code> (<code>lines</code>) and whose <code>let</code>s evaluate to big
+numbers at the destinations that they drop or that <code>ids code</code> names there (<code>bigLets</code>, <code>BigLet</code>;
+<code>BigLet.of_bigLetValueArray</code>), a precondition <code>pre</code> with <code>DropsPre P ids pre</code> (<code>dropsPre</code>), a module
+without <code>del</code> (<code>free</code>) that declares no name of a modeled extern (<code>notExtern</code>), calls of the modeled
+externs that refine under the joint tie (<code>primitiveRuns</code>) and a function map that maps no name of an
+operation of the table (<code>notArray</code>): every declaration of <code>P</code> with the body <code>code</code> whose name
+<code>functions</code> maps to <code>function</code> refines its body at the source model with the <code>Array</code> calls from the
+calls of <code>pre</code>, under the counts, the tie of the headed ghost of <code>ghost</code> and the read tie at
+<code>StringsDefined program</code>. The laws of the drops are <code>DropsKeeps.and</code> of <code>MpzGhost.Framed.dropsKeeps</code>
+and <code>ReadTie.dropsKeeps</code>, the bodies are <code>DropsKeeps.dropsBodiesRefineOn</code> with the calls of the
+table of <code>ReadTie.tableCallsRefineAt_of_reads</code> (the headed ghost is kept by increments,
+<code>MpzGhost.Framed.keepsIncrementZero</code>), and the knot is <code>arrayModuleKnotRunOn</code>. It holds for every
+program.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>} (framed : ghost.Framed)
+  {entry : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (checkedProgramInput : program.input = certified.program) {drops : Bool}
+  (callees :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∃ callee,
+          callee.declaration = d ∧
+            callee.baseContext = resolved.context runtimeBoundary ∧
+              functions d.name = Option.some callee.lowered.function ∧
+                <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified
+                  program runtime projectionIds P
+                  (CertiLean.Source.Model.prims.withPartialApply
+                    (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))
+                  functions callee.toJoinedCallee Bool.true [] [] Bool.false drops
+                  callee.code)
+  {checked : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {excluded : List Lean.Name}
+  (lines :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code code →
+            <a href="../../../../api/CertiLean/Simulation/Contract/CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCountedWith">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCountedWith</a> drops
+                excluded checked code =
+              Bool.true)
+  {tables : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (includes :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      <a href="../../../../api/CertiLean/Contract/Certify/ArrayCall.html#d-CertiLean.Tactic.Certify.ArrayCall.arrayEntries">CertiLean.Tactic.Certify.ArrayCall.arrayEntries</a> runtime tables)
+  (defines :
+    ∀ (op : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>)
+      (identifier : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (fundef : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+          Option.some identifier →
+        (identifier, <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> fundef) ∈
+            program.input.definitions →
+          fundef = <a href="../../../../api/CertiLean/Contract/Certify/ArrayCall.html#d-CertiLean.Tactic.Certify.ArrayCall.callee">CertiLean.Tactic.Certify.ArrayCall.callee</a> op)
+  (changes :
+    <a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.definesOps">CertiLean.Tactic.Certify.ArrayCall.definesOps</a>
+        (fun op =&gt; !<a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.readOp">CertiLean.Tactic.Certify.ArrayCall.readOp</a> op) program =
+      Bool.false)
+  {ids : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → List Lean.FVarId}
+  {pre : Lean.Name → List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  (bigLets :
+    ∀
+      (R :
+        <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+          (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)))),
+      (∀ (name : Lean.Name)
+          (arguments :
+            List
+              (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                  (CertiLean.Source.Model.prims.withPartialApply
+                    (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value)
+          (state finalState :
+            (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                (CertiLean.Source.Model.prims.withPartialApply
+                  (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).State)
+          (result :
+            (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                (CertiLean.Source.Model.prims.withPartialApply
+                  (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value),
+          R name arguments state finalState result →
+            <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P
+              (CertiLean.Source.Model.prims.withPartialApply
+                    (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)).withArrayCalls.call
+              <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments
+              state finalState result) →
+        ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d ∈ P →
+            ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+              d.value = Lean.Compiler.LCNF.DeclValue.code code →
+                ∀
+                  (declaration :
+                    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+                  declaration ∈
+                      <a href="../../../../api/CertiLean/Simulation/Contract/CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets</a>
+                        code →
+                    <a href="../../../../api/CertiLean/Simulation/Contract/Drops.html#d-CertiLean.Runtime.BigLet">CertiLean.Runtime.BigLet</a>
+                      (have __src :=
+                        CertiLean.Source.Model.prims.withPartialApply
+                          (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P);
+                      { byteOrder := __src.byteOrder, literal := __src.literal, call := R,
+                        partialApply := __src.partialApply,
+                        applyClosure := __src.applyClosure, reset := __src.reset,
+                        reuse := __src.reuse, box := __src.box, unbox := __src.unbox,
+                        decrement := __src.decrement, delete := __src.delete,
+                        smallTags := __src.smallTags })
+                      (<a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.countedDecIds">CertiLean.CompCert.V318.Concrete.Runtime.countedDecIds</a> code ++
+                        ids code)
+                      declaration)
+  (dropsPre : <a href="../../../../api/CertiLean/Contract/Counted/Drops.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DropsPre">CertiLean.CompCert.V318.Concrete.Runtime.DropsPre</a> P ids pre)
+  (free :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code body → <a href="../../../../api/CertiLean/Runtime/RefCount/RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> body)
+  (primitiveRuns :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+      (<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+        fun allocation state memory =&gt;
+        <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost.headed entry allocation
+            state memory ∧
+          <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a>
+            (<a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.StringsDefined">CertiLean.Tactic.Certify.ArrayCall.StringsDefined</a> program) allocation state
+            memory)
+      program runtime projectionIds P functions CertiLean.Source.Model.prims.call)
+  (notExtern :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P → ¬d.name ∈ <a href="../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (notArray : ∀ (op : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>), functions op.name = Option.none)
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (member : declaration ∈ P)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (value : declaration.value = Lean.Compiler.LCNF.DeclValue.code code)
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (mapped : functions declaration.name = Option.some function)
+  (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (entryState :
+    (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+          CertiLean.Source.Model.prims.withArrayCalls)).State)
+  (result :
+    (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+          CertiLean.Source.Model.prims.withArrayCalls)).Value)
+  (bodyState :
+    (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+          CertiLean.Source.Model.prims.withArrayCalls)).State) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a> declaration.params.toList
+      arguments →
+    pre declaration.name arguments state →
+      <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+            (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+              (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+                CertiLean.Source.Model.prims.withArrayCalls))
+            declaration.params.toList arguments (<a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+          Option.some entryState →
+        <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+            (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+              (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+                CertiLean.Source.Model.prims.withArrayCalls))
+            <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState code
+            (<a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState) →
+          <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+            (<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+              fun allocation state memory =&gt;
+              <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost.headed entry
+                  allocation state memory ∧
+                <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ReadTie">CertiLean.Tactic.Certify.ArrayCall.ReadTie</a>
+                  (<a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.StringsDefined">CertiLean.Tactic.Certify.ArrayCall.StringsDefined</a> program) allocation
+                  state memory)
+            program runtime projectionIds function
+            (fun x =&gt;
+              <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x
+                declaration.type)
+            (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a>
+              declaration.params.toList arguments)
+            state (<a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) result</code></pre></article><details class="api-generated"><summary>Generated declarations <code>6</code></summary><article id="d-CertiLean.Tactic.Certify.ArrayCall.readOp.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.readOp.eq_def"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.eq_def (op : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>) :
+  <a href="../../../../api/CertiLean/EndToEnd/Certify/ReadTie.html#d-CertiLean.Tactic.Certify.ArrayCall.readOp">CertiLean.Tactic.Certify.ArrayCall.readOp</a> op =
+    (<a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.keptOp">CertiLean.Tactic.Certify.ArrayCall.keptOp</a> op ||
+      match op with
+      | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a> =&gt; Bool.true
+      | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a> =&gt; Bool.true
+      | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a> =&gt; Bool.true
+      | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a> =&gt; Bool.true
+      | x =&gt; Bool.false)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_1"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Sort u_1)
+  (op✝ : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a>)
+  (h_2 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a>)
+  (h_3 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a>)
+  (h_4 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a>)
+  (h_5 : (x : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>) → motive x)
+  (heq_1 : op✝ = <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a>) :
+  (match op✝ with
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a> =&gt; h_2 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a> =&gt; h_3 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a> =&gt; h_4 ()
+    | x =&gt; h_5 x) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_2"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Sort u_1)
+  (op✝ : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a>)
+  (h_2 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a>)
+  (h_3 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a>)
+  (h_4 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a>)
+  (h_5 : (x : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>) → motive x)
+  (heq_1 : op✝ = <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a>) :
+  (match op✝ with
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a> =&gt; h_2 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a> =&gt; h_3 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a> =&gt; h_4 ()
+    | x =&gt; h_5 x) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_3"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_3.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Sort u_1)
+  (op✝ : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a>)
+  (h_2 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a>)
+  (h_3 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a>)
+  (h_4 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a>)
+  (h_5 : (x : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>) → motive x)
+  (heq_1 : op✝ = <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a>) :
+  (match op✝ with
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a> =&gt; h_2 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a> =&gt; h_3 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a> =&gt; h_4 ()
+    | x =&gt; h_5 x) ≍
+    h_3 ()</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_4"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_4.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Sort u_1)
+  (op✝ : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a>)
+  (h_2 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a>)
+  (h_3 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a>)
+  (h_4 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a>)
+  (h_5 : (x : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>) → motive x)
+  (heq_1 : op✝ = <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a>) :
+  (match op✝ with
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a> =&gt; h_2 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a> =&gt; h_3 ()
+    | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a> =&gt; h_4 ()
+    | x =&gt; h_5 x) ≍
+    h_4 ()</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_5"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Certify/ReadTie.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.readOp.match_1.congr_eq_5.{u_1}
+  (motive : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Sort u_1)
+  (op✝ : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a>)
+  (h_2 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a>)
+  (h_3 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a>)
+  (h_4 : Unit → motive <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a>)
+  (h_5 : (x : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>) → motive x)
+  (x✝ : <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>) (heq_1 : op✝ = x✝) :
+  (x✝ = <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a> → False) →
+    (x✝ = <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a> → False) →
+      (x✝ = <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a> → False) →
+        (x✝ = <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a> → False) →
+          (match op✝ with
+            | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getInternal">CertiLean.Source.Model.ArrayOp.getInternal</a> =&gt; h_1 ()
+            | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.uget">CertiLean.Source.Model.ArrayOp.uget</a> =&gt; h_2 ()
+            | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.getBang">CertiLean.Source.Model.ArrayOp.getBang</a> =&gt; h_3 ()
+            | <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.thunkGet">CertiLean.Source.Model.ArrayOp.thunkGet</a> =&gt; h_4 ()
+            | x =&gt; h_5 x) ≍
+            h_5 x✝</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

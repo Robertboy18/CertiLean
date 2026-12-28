@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Ground · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Ground · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Ground</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Ground</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The claim of a body that reads statics</h3><p>A body that reads an ordinary or static <code>_closed_N</code> constant (<code>CalleeBodyReadyAt … pointers</code>, the
+<code>groundRead</code> case) loads the global of the constant, so its call refines only in the caller worlds
+that place the static table. The global of a constant at IR type <code>object</code> or of a <code>_closed_N</code>
+static holds a pointer to a heap object; the global of a constant at IR type <code>tobject</code> holds
+either such a pointer or a boxed scalar <code>lean_box n</code>. This module states that claim and proves it
+for bodies certified at the function map of a list of header links (<code>Header.ExternLink</code>), whose
+<code>call</code> nodes call the linked functions of <code>lean.h</code>, and with no names when the list is empty:</p><p>* <code>StaticCallRefines</code>: <code>CallRefines</code> over the primitives whose reads of the table return the
+  source value of each name, a tagged scalar or a heap address
+  (<code>Primitives.withWarmCells StaticValues.stored</code>), for every caller world that places the table
+  (<code>StaticValues.Placed</code>: the global of each name holds the word related to its value);
+* <code>Closing.Input.CalleeEntryReady.staticLinkedCallRefines</code>: the claim from a certificate at the
+  table and the function map of the links (<code>CalleeBodyReadyAt.framedLocatedRecursive</code>, with the
+  calls of the linked functions refined by <code>Closing.Input.CalleeEntryReady.callsRefine_links</code>),
+  through the call at one caller world (<code>GeneratedCallee.callRun_at</code>), for every value of each
+  name; <code>Closing.Input.CalleeEntryReady.staticCallRefines</code> is its instance with no link;
+* <code>GroundCallRefines</code>: <code>StaticCallRefines</code> at heap values: <code>CallRefines</code> over the primitives that
+  read the table&#x27;s addresses (<code>Primitives.withGroundStatics</code>), for every caller world that places
+  the table (<code>GroundStatics.Placed</code>); <code>groundCallRefines_iff</code> states the equivalence, and
+  <code>Closing.Input.CalleeEntryReady.groundLinkedCallRefines</code> and
+  <code>Closing.Input.CalleeEntryReady.groundCallRefines</code> are the instances.</p><p><code>GroundStatics.placed_avoids_initialMemory</code> places the table of an LP64 program in its initial
+memory, in a world that avoids the pointer globals. The last section states the claim at the
+initial memory of the program:</p><p>* <code>GroundInitialRefines</code>: the initial memory of the program exists, and it places the table at
+  valid pointer blocks in a world that avoids them, which relates a source state whose object of
+  every static is uncounted to that memory (<code>AllocationStateRelation</code>), and from which the call
+  refines (<code>GroundCallRefinesFrom</code>, the claim at one caller world without the placement
+  premises);
+* <code>Closing.Input.CalleeEntryReady.groundInitialRefines</code>: that claim from a certificate at the
+  table whose pointer globals the kernel checks (<code>Closing.Input.groundReadCheck</code>);
+* <code>Closing.Input.findSymbol_pointerTarget</code>: in a world that places such a table in the initial
+  memory, the block of the address of each name is the block of the global its pointer global
+  points to (<code>ToClight.pointerTarget?</code>).</p></div><div class="lean-doc"><h3>The claim at the initial memory of the program</h3><p><code>GroundCallRefines</code> holds from every caller world that places the ground statics. The program
+places them itself: in its initial memory, the pointer global of each static holds the pointer to
+its static object (<code>GroundStatics.placed_avoids_initialMemory</code>). <code>GroundInitialRefines</code> states the
+claim at that one caller world, with the placement, the validity of the reserved blocks, the
+avoidance of the reserved blocks and the frontier of the world proved, and with a source state in
+<code>AllocationStateRelation</code> with the world whose object of every static is uncounted
+(<code>GroundStatics.initialSource</code>, <code>AllocationStateRelation.ofInitialSource</code>), so the claim holds
+from at least one source state at which the body reads its statics.
+<code>Closing.Input.CalleeEntryReady.groundInitialRefines</code> proves it for every input whose statics pass
+the kernel&#x27;s check of their pointer globals (<code>Closing.Input.groundReadCheck</code>).</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Callee.html"><code>CertiLean.EndToEnd.Closing.Callee</code></a></li><li><a href="../../../../api/CertiLean/Program/InitMem/Clight1.html"><code>CertiLean.Program.InitMem.Clight1</code></a></li><li><a href="../../../../api/CertiLean/Source/ClosureApplication/Shared.html"><code>CertiLean.Source.ClosureApplication.Shared</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>13</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Closing/ArrayGround.html"><code>CertiLean.EndToEnd.Closing.ArrayGround</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Ground/Caller.html"><code>CertiLean.EndToEnd.Closing.Ground.Caller</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Ground/Constructor.html"><code>CertiLean.EndToEnd.Closing.Ground.Constructor</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Ground/Run.html"><code>CertiLean.EndToEnd.Closing.Ground.Run</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Joined/Statics.html"><code>CertiLean.EndToEnd.Closing.Joined.Statics</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Once.html"><code>CertiLean.EndToEnd.Closing.Once</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Once/Initial.html"><code>CertiLean.EndToEnd.Closing.Once.Initial</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Route/Table.html"><code>CertiLean.EndToEnd.Closing.Route.Table</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Static/ClosureWorld.html"><code>CertiLean.EndToEnd.Closing.Static.ClosureWorld</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Warm/Module.html"><code>CertiLean.EndToEnd.Closing.Warm.Module</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Warm/Reach.html"><code>CertiLean.EndToEnd.Closing.Warm.Reach</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Contract/HeaderWarmShaped.html"><code>CertiLean.EndToEnd.Contract.HeaderWarmShaped</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/TargetWord/Presented.html"><code>CertiLean.Tactic.Certify.TargetWord.Presented</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.GroundCallRefines">EndToEnd.GroundCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.StaticCallRefines">EndToEnd.StaticCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.StaticCallRefinesAt">EndToEnd.StaticCallRefinesAt</a></li><li><a href="#d-CertiLean.EndToEnd.StaticCallRefinesAt.staticCallRefines">EndToEnd.StaticCallRefinesAt.staticCallRefines</a></li><li><a href="#d-CertiLean.Runtime.Primitives.withGroundStatics_eq_withWarmCells">Runtime.Primitives.withGroundStatics_eq_withWarmCells</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.values_stored">CompCert.V318.Concrete.Runtime.GroundStatics.values_stored</a></li><li><a href="#d-CertiLean.EndToEnd.groundCallRefines_iff">EndToEnd.groundCallRefines_iff</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withPresented">CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withPresented</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCallApply">CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCallApply</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCall">CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCall</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withApplyClosure">CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withApplyClosure</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withWarmCells">CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withWarmCells</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.staticTableCheck">EndToEnd.Closing.Input.staticTableCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.groundTableCheck">EndToEnd.Closing.Input.groundTableCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.of_staticTableCheck">EndToEnd.Closing.Input.of_staticTableCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.objects_of_groundTableCheck">EndToEnd.Closing.Input.objects_of_groundTableCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.nonvoid_of_groundTableCheck">EndToEnd.Closing.Input.nonvoid_of_groundTableCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefinesAt">EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefinesAt</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefines">EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefines">EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefinesAt">EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefinesAt</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundLinkedCallRefines">EndToEnd.Closing.Input.CalleeEntryReady.groundLinkedCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundCallRefines">EndToEnd.Closing.Input.CalleeEntryReady.groundCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.GroundCallRefinesFrom">EndToEnd.GroundCallRefinesFrom</a></li><li><a href="#d-CertiLean.EndToEnd.GroundCallRefines.from_placed">EndToEnd.GroundCallRefines.from_placed</a></li><li><a href="#d-CertiLean.EndToEnd.GroundInitialRefines">EndToEnd.GroundInitialRefines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.groundReadCheck">EndToEnd.Closing.Input.groundReadCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.of_groundReadCheck">EndToEnd.Closing.Input.of_groundReadCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.findSymbol_pointerTarget">EndToEnd.Closing.Input.findSymbol_pointerTarget</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundInitialRefines">EndToEnd.Closing.Input.CalleeEntryReady.groundInitialRefines</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.GroundCallRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.GroundCallRefines"><code>CertiLean.EndToEnd.GroundCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L70-L109">Source ↗</a></h2><div class="lean-doc"><p>The Clight function <code>function</code> of the checked program <code>program</code> refines the impure LCNF body
+<code>code</code> of the declaration <code>declaration</code> with its calls closed, over the ground statics <code>statics</code>:
+in the model of the top-half primitives whose calls of the names of <code>statics</code> read their static
+objects (<code>Primitives.withGroundStatics statics.staticAddress</code>) and whose calls of <code>declaration</code>
+run its body (<code>Primitives.closeCalls [declaration]</code>), every terminating run of <code>code</code> entered with
+arguments of the parameter types of <code>declaration</code>, bound in the frame <code>Source.Model.enter state</code>,
+to <code>result</code> in <code>bodyState</code> gives the conclusion of a <code>ClightCallRun</code> of <code>function</code> in
+<code>clightModel program (dispatcher program)</code> at the projection identifiers <code>dispatcherIds</code>, from
+<code>state</code> to <code>Source.Model.leave state bodyState</code> with <code>result</code> of the generated type of the result
+type of <code>declaration</code>, for every caller world in which the table is placed at the <code>reserved</code>
+blocks (<code>GroundStatics.Placed</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.GroundCallRefines
+  (program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (statics : <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics</a>)
+  (function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.StaticCallRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.StaticCallRefines"><code>CertiLean.EndToEnd.StaticCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L111-L147">Source ↗</a></h2><div class="lean-doc"><p>The Clight function <code>function</code> of the checked program <code>program</code> refines the impure LCNF body
+<code>code</code> of the declaration <code>declaration</code> with its calls closed, over the statics <code>statics</code> with
+source values: as <code>GroundCallRefines</code>, in the model of the top-half primitives whose calls of the
+names of <code>statics</code> return their values (<code>Primitives.withWarmCells statics.stored</code>: no arguments,
+the state unchanged, a persistent value) and whose calls of <code>declaration</code> run its body, for every
+caller world in which the global of each entry holds a word related to the value of its name, a
+tagged scalar or a heap address (<code>StaticValues.Placed</code>). <code>GroundCallRefines</code> is its instance at
+the heap values of the addresses of a <code>GroundStatics</code> (<code>groundCallRefines_iff</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.StaticCallRefines
+  (program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (statics : <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StaticValues">CertiLean.CompCert.V318.Concrete.Runtime.StaticValues</a>)
+  (function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.StaticCallRefinesAt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.StaticCallRefinesAt"><code>CertiLean.EndToEnd.StaticCallRefinesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L149-L186">Source ↗</a></h2><div class="lean-doc"><p><code>StaticCallRefines</code> at the placement of the statics at the signatures of the direct context
+<code>context</code>: the Clight function <code>function</code> refines the body <code>code</code> of <code>declaration</code> with its calls
+closed over the statics <code>statics</code> with source values, as <code>StaticCallRefines</code>, for every caller
+world in which the global of each entry holds, at the chunk of the value of its name, a value
+related to it, and that value has the IR type of the signature of every function that <code>context</code>
+gives the name (<code>StaticValues.PlacedAt</code>): a word of a <code>lean_object *</code> global or a C scalar.
+<code>StaticCallRefines</code> is its corollary when <code>context</code> gives the names only object signatures
+(<code>StaticCallRefinesAt.staticCallRefines</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.StaticCallRefinesAt
+  (program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (context : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (statics : <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StaticValues">CertiLean.CompCert.V318.Concrete.Runtime.StaticValues</a>)
+  (function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.StaticCallRefinesAt.staticCallRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.StaticCallRefinesAt.staticCallRefines"><code>CertiLean.EndToEnd.StaticCallRefinesAt.staticCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L188-L204">Source ↗</a></h2><div class="lean-doc"><p><code>StaticCallRefinesAt</code> gives <code>StaticCallRefines</code> when the context <code>context</code> gives each name of
+the table only functions at an object type (<code>objects</code>): a table placed with object values is then
+placed at the signatures of <code>context</code> (<code>StaticValues.Placed.placedAt</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.StaticCallRefinesAt.staticCallRefines
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {context : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {statics : <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StaticValues">CertiLean.CompCert.V318.Concrete.Runtime.StaticValues</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (refines :
+    <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.StaticCallRefinesAt">CertiLean.EndToEnd.StaticCallRefinesAt</a> program context statics function declaration
+      code)
+  (objects :
+    ∀ (entry : Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ statics.pointers →
+        ∀ (info : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>),
+          <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> context entry.fst = Except.ok info →
+            <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> info.signature.type = Bool.true) :
+  <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.StaticCallRefines">CertiLean.EndToEnd.StaticCallRefines</a> program statics function declaration code</code></pre></article><article id="d-CertiLean.Runtime.Primitives.withGroundStatics_eq_withWarmCells" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.withGroundStatics_eq_withWarmCells"><code>CertiLean.Runtime.Primitives.withGroundStatics_eq_withWarmCells</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L206-L238">Source ↗</a></h2><div class="lean-doc"><p>The read of a ground static at the address <code>address</code> is the warm read of the stored value
+<code>.heap address</code>: both take no arguments, leave the state unchanged and return the address, at
+which the heap holds an uncounted object (<code>State.Persistent</code> of a heap value).</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.withGroundStatics_eq_withWarmCells
+  (primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (statics : Lean.Name → Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) :
+  primitives.withGroundStatics statics =
+    primitives.withWarmCells fun name =&gt;
+      Option.map <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> (statics name)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.values_stored" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.values_stored"><code>CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.values_stored</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L240-L247">Source ↗</a></h2><div class="lean-doc"><p>The stored values of the table of a <code>GroundStatics</code> with the heap values of its addresses are
+the heap values of its static addresses.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.values_stored
+  (statics : <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics</a>) :
+  statics.values.stored = fun name =&gt;
+    Option.map <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> (statics.staticAddress name)</code></pre></article><article id="d-CertiLean.EndToEnd.groundCallRefines_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.groundCallRefines_iff"><code>CertiLean.EndToEnd.groundCallRefines_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L249-L260">Source ↗</a></h2><div class="lean-doc"><p><code>GroundCallRefines</code> is <code>StaticCallRefines</code> at the heap values of the addresses of the table
+(<code>GroundStatics.values</code>): the primitives are the same
+(<code>Primitives.withGroundStatics_eq_withWarmCells</code>), and so is the placement
+(<code>GroundStatics.placed_iff</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.groundCallRefines_iff
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {statics : <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.GroundCallRefines">CertiLean.EndToEnd.GroundCallRefines</a> program statics function declaration code ↔
+    <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.StaticCallRefines">CertiLean.EndToEnd.StaticCallRefines</a> program statics.values function declaration code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withPresented" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withPresented"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withPresented</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L294-L425">Source ↗</a></h2><div class="lean-doc"><p>Transport a body across a change to its primitive calls. At a changed
+name the actual external declaration must have a full presented-call proof.
+Ordinary functions at those names must have no entry in the module map.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withPresented
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {callee : <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime}
+  {counted : Bool} {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {tails drops : Bool} {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {call :
+    Lean.Name →
+      List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  {applyClosure :
+    <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+      List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  (replaced : Lean.Name → Bool)
+  (other :
+    ∀ (name : Lean.Name),
+      replaced name = Bool.false →
+        ∀ (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+          (state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+          call name arguments state state&#x27; result →
+            primitives.call name arguments state state&#x27; result)
+  (externs :
+    ∀ {decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+      (site :
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Call/ErasedExtern.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ErasedExternCallLet">CertiLean.CompCert.V318.Concrete.Runtime.ErasedExternCallLet</a> program
+          callee.directContext callee.lowered.function decl),
+      replaced site.name = Bool.true →
+        drops = Bool.true ∧
+          counted = Bool.true ∧
+            (∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+                d ∈ P → d.name ≠ site.name) ∧
+              <a href="../../../../api/CertiLean/Simulation/Concrete/Call/PresentedPrimitive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.PresentedPrimitiveCall">CertiLean.CompCert.V318.Concrete.Runtime.PresentedPrimitiveCall</a>
+                projectionIds P
+                { byteOrder := primitives.byteOrder, literal := primitives.literal,
+                  call := call, partialApply := primitives.partialApply,
+                  applyClosure := applyClosure, reset := primitives.reset,
+                  reuse := primitives.reuse, box := primitives.box,
+                  unbox := primitives.unbox, decrement := primitives.decrement,
+                  delete := primitives.delete, smallTags := primitives.smallTags }
+                site)
+  (unmapped :
+    ∀ (name : Lean.Name) (info : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>),
+      replaced name = Bool.true →
+        <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> callee.directContext name =
+            Except.ok info →
+          info.callMode = <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode.ordinary">CertiLean.EmitC.Direct.CallMode.ordinary</a> →
+            functions name = Option.none)
+  (ready :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified program runtime
+      projectionIds P primitives functions callee counted pointers cells tails drops
+      code) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified program runtime
+    projectionIds P
+    { byteOrder := primitives.byteOrder, literal := primitives.literal, call := call,
+      partialApply := primitives.partialApply, applyClosure := applyClosure,
+      reset := primitives.reset, reuse := primitives.reuse, box := primitives.box,
+      unbox := primitives.unbox, decrement := primitives.decrement,
+      delete := primitives.delete, smallTags := primitives.smallTags }
+    functions callee counted pointers cells tails drops code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCallApply" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCallApply"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCallApply</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L427-L457">Source ↗</a></h2><div class="lean-doc"><p>A body certified over the primitives <code>primitives</code> is certified over the primitives
+<code>{ primitives with call := call, applyClosure := applyClosure }</code>, whose calls are those of
+<code>primitives</code> at every name outside <code>replaced</code> (<code>other</code>), when the context of the callee calls no
+name of <code>replaced</code> as a standard extern (<code>externs</code>) and <code>functions</code> maps no name of <code>replaced</code>
+(<code>unmapped</code>): the two sets differ only in their calls and in their applications of closures, which
+no premise of <code>CalleeBodyReadyWith</code> reads, and the premises on the calls are those of
+<code>externCall</code>, <code>arrayCall</code> and <code>natCall</code>, at names that the context calls as standard externs, and of
+<code>rowCall</code>, at names that <code>functions</code> maps. <code>CalleeBodyReadyWith.withCall</code> and
+<code>CalleeBodyReadyWith.withApplyClosure</code> are its instances.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCallApply
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {callee : <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime}
+  {counted : Bool} {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {tails drops : Bool} {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {call :
+    Lean.Name →
+      List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  {applyClosure :
+    <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+      List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  (replaced : Lean.Name → Bool)
+  (other :
+    ∀ (name : Lean.Name),
+      replaced name = Bool.false →
+        ∀ (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+          (state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+          call name arguments state state&#x27; result →
+            primitives.call name arguments state state&#x27; result)
+  (externs :
+    ∀ (name : Lean.Name) (info : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>) (cName : String),
+      replaced name = Bool.true →
+        <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> callee.directContext name =
+            Except.ok info →
+          info.callMode ≠ <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName)
+  (unmapped :
+    ∀ (name : Lean.Name), replaced name = Bool.true → functions name = Option.none)
+  (ready :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified program runtime
+      projectionIds P primitives functions callee counted pointers cells tails drops
+      code) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified program runtime
+    projectionIds P
+    { byteOrder := primitives.byteOrder, literal := primitives.literal, call := call,
+      partialApply := primitives.partialApply, applyClosure := applyClosure,
+      reset := primitives.reset, reuse := primitives.reuse, box := primitives.box,
+      unbox := primitives.unbox, decrement := primitives.decrement,
+      delete := primitives.delete, smallTags := primitives.smallTags }
+    functions callee counted pointers cells tails drops code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCall"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L461-L509">Source ↗</a></h2><div class="lean-doc"><p>A body certified over the primitives <code>primitives</code> is certified over the primitives
+<code>{ primitives with call := call }</code>, whose calls are those of <code>primitives</code> at every name outside
+<code>replaced</code> (<code>other</code>), when the context of the callee calls no name of <code>replaced</code> as a standard
+extern (<code>externs</code>) and <code>functions</code> maps no name of <code>replaced</code> (<code>unmapped</code>): an instance of
+<code>CalleeBodyReadyWith.withCallApply</code>. <code>CalleeBodyReadyWith.withWarmCells</code> is an instance of it.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCall
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {callee : <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime}
+  {counted : Bool} {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {tails drops : Bool} {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {call :
+    Lean.Name →
+      List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  (replaced : Lean.Name → Bool)
+  (other :
+    ∀ (name : Lean.Name),
+      replaced name = Bool.false →
+        ∀ (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+          (state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+          call name arguments state state&#x27; result →
+            primitives.call name arguments state state&#x27; result)
+  (externs :
+    ∀ (name : Lean.Name) (info : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>) (cName : String),
+      replaced name = Bool.true →
+        <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> callee.directContext name =
+            Except.ok info →
+          info.callMode ≠ <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName)
+  (unmapped :
+    ∀ (name : Lean.Name), replaced name = Bool.true → functions name = Option.none)
+  (ready :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified program runtime
+      projectionIds P primitives functions callee counted pointers cells tails drops
+      code) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified program runtime
+    projectionIds P
+    { byteOrder := primitives.byteOrder, literal := primitives.literal, call := call,
+      partialApply := primitives.partialApply, applyClosure := primitives.applyClosure,
+      reset := primitives.reset, reuse := primitives.reuse, box := primitives.box,
+      unbox := primitives.unbox, decrement := primitives.decrement,
+      delete := primitives.delete, smallTags := primitives.smallTags }
+    functions callee counted pointers cells tails drops code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withApplyClosure" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withApplyClosure"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withApplyClosure</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L511-L549">Source ↗</a></h2><div class="lean-doc"><p>A body certified over the primitives <code>primitives</code> is certified over the primitives with other
+applications of closures: an instance of <code>CalleeBodyReadyWith.withCallApply</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withApplyClosure
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {callee : <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime}
+  {counted : Bool} {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {tails drops : Bool} {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (applyClosure :
+    <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+      List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop)
+  (ready :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified program runtime
+      projectionIds P primitives functions callee counted pointers cells tails drops
+      code) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified program runtime
+    projectionIds P (primitives.withApplyClosure applyClosure) functions callee counted
+    pointers cells tails drops code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withWarmCells" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withWarmCells"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withWarmCells</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L551-L596">Source ↗</a></h2><div class="lean-doc"><p>A body certified over the primitives <code>primitives</code> is certified over the primitives that read the
+warm cells with the stored values <code>stored</code> (<code>Primitives.withWarmCells</code>), when the context of the
+callee calls no name with a stored value as a standard extern (<code>externs</code>) and <code>functions</code> maps no
+name with a stored value (<code>unmapped</code>): an instance of <code>CalleeBodyReadyWith.withCall</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withWarmCells {tails : Bool}
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {callee : <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime}
+  {counted : Bool} {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {drops : Bool} {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {stored : Lean.Name → Option <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (externs :
+    ∀ (name : Lean.Name) (info : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>) (cName : String),
+      (stored name).isSome = Bool.true →
+        <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> callee.directContext name =
+            Except.ok info →
+          info.callMode ≠ <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName)
+  (unmapped :
+    ∀ (name : Lean.Name), (stored name).isSome = Bool.true → functions name = Option.none)
+  (ready :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified program runtime
+      projectionIds P primitives functions callee counted pointers cells tails drops
+      code) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> certified program runtime
+    projectionIds P (primitives.withWarmCells stored) functions callee counted pointers
+    cells tails drops code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.staticTableCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.staticTableCheck"><code>CertiLean.EndToEnd.Closing.Input.staticTableCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L602-L612">Source ↗</a></h2><div class="lean-doc"><p>The check of a table of statics <code>pointers</code> for the declaration of <code>input</code>: no name of the
+table is the declaration&#x27;s, and the context of the declaration calls none as a standard extern.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.staticTableCheck
+  (input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.groundTableCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.groundTableCheck"><code>CertiLean.EndToEnd.Closing.Input.groundTableCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L614-L624">Source ↗</a></h2><div class="lean-doc"><p>The check of a table of ground statics <code>pointers</code> for the declaration of <code>input</code>: the table
+passes <code>staticTableCheck</code>, the context of the declaration gives each of its names only
+functions at an object type, and no parameter of the declaration has the void type
+(<code>nonvoidCheck</code>), so that its C definition takes every argument.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.groundTableCheck
+  (input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.of_staticTableCheck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.of_staticTableCheck"><code>CertiLean.EndToEnd.Closing.Input.of_staticTableCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L626-L640">Source ↗</a></h2><div class="lean-doc"><p><code>staticTableCheck</code> is sound: no name of the table is the declaration&#x27;s, and the context of the
+declaration calls none as a standard extern.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.of_staticTableCheck
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.staticTableCheck pointers = Bool.true) :
+  (∀ (entry : Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ pointers → entry.fst ≠ input.declaration.name) ∧
+    ∀ (entry : Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ pointers →
+        ∀ (info : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>) (cName : String),
+          <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> input.directContext entry.fst =
+              Except.ok info →
+            info.callMode ≠ <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.objects_of_groundTableCheck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.objects_of_groundTableCheck"><code>CertiLean.EndToEnd.Closing.Input.objects_of_groundTableCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L642-L655">Source ↗</a></h2><div class="lean-doc"><p>A table that passes <code>groundTableCheck</code> passes <code>staticTableCheck</code>, and the context of the
+declaration gives each of its names only functions at an object type.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.objects_of_groundTableCheck
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.groundTableCheck pointers = Bool.true) :
+  input.staticTableCheck pointers = Bool.true ∧
+    ∀ (entry : Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ pointers →
+        ∀ (info : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>),
+          <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> input.directContext entry.fst =
+              Except.ok info →
+            <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> info.signature.type = Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.nonvoid_of_groundTableCheck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.nonvoid_of_groundTableCheck"><code>CertiLean.EndToEnd.Closing.Input.nonvoid_of_groundTableCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L657-L663">Source ↗</a></h2><div class="lean-doc"><p>A table that passes <code>groundTableCheck</code> is a table of a declaration with no parameter of the
+void type (<code>nonvoidCheck</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.nonvoid_of_groundTableCheck
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.groundTableCheck pointers = Bool.true)
+  (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) :
+  parameter ∈ input.parameters → parameter.type.isVoid = Bool.false</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefinesAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefinesAt"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefinesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L665-L761">Source ↗</a></h2><div class="lean-doc"><p>**The body of a declaration that reads statics and calls header-table functions refines under its
+closed calls (compiler IR → C refinement under the premise <code>StaticValues.PlacedAt</code> of the caller world).**</p><p>For an input whose <code>CalleeEntryReady</code> holds, the facts <code>body</code> of its body (<code>CalleeBody</code>), a list
+<code>links</code> of extern names with Clight functions, each the function of the table body of its name
+over an injective naming, the table body of a narrow conversion <code>UInt8.toNat</code>, <code>UInt16.toNat</code> or
+<code>UInt32.toNat</code>, or the header&#x27;s <code>lean_usize_to_nat</code> for <code>USize.toNat</code> and its alias <code>USize.toBitVec</code>,
+or the body of <code>lean_uint64_to_nat</code> for <code>UInt64.toNat</code> and its alias <code>UInt64.toBitVec</code>
+(<code>Header.ExternLink</code>), and a table <code>pointers</code> of statics that passes <code>staticTableCheck</code> and
+none of whose names is a name of <code>links</code> (<code>apart</code>), at the runtime
+<code>EndToEnd.dispatcher input.program</code>, if the body <code>input.code</code> is certified at the table over the
+generated callee <code>ready.callee body</code> of the declaration for the top-half primitives with the
+partial applications at the arities of the declaration and the function map of the lookup of
+<code>links</code> (<code>CalleeBodyReadyAt</code>, which <code>BodyModule.validate_sound</code> gives for a call table with the
+header targets of <code>links</code> and the statics <code>pointers</code>), then for every source value of each name of
+the table, the Clight function <code>input.function</code> refines the body over the table with those values
+from every caller world that places them at the signatures of the context of the declaration
+(<code>StaticCallRefinesAt</code>). The certificate holds over the primitives
+that read the table (<code>CalleeBodyReadyWith.withWarmCells</code>); the body simulation is rooted at the
+caller&#x27;s world, where the table is placed, and the closed calls refine over the lookup of <code>links</code>
+(<code>CalleeEntryReady.callsRefine_links</code>): a linked name has no stored value, so its call is a call of
+the source model.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefinesAt
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (body : input.CalleeBody)
+  (links : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Call/ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.staticTableCheck pointers = Bool.true)
+  (apart : (pointers.all fun entry =&gt; (List.lookup entry.fst links).isNone) = Bool.true)
+  (bodyReady :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt</a> input.programCertificate
+      input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program)
+      <a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> [input.declaration]
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+      (fun name =&gt; List.lookup name links)
+      (ready.callee body input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program))
+      Bool.false pointers input.code)
+  (value : Lean.Name → <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) :
+  <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.StaticCallRefinesAt">CertiLean.EndToEnd.StaticCallRefinesAt</a> input.program input.directContext
+    { pointers := pointers, value := value } input.function input.declaration input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefines"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L763-L790">Source ↗</a></h2><div class="lean-doc"><p>**The body of a declaration that reads statics and calls header-table functions refines under its
+closed calls (compiler IR → C refinement under the premise <code>StaticValues.Placed</code> of the caller world).**</p><p><code>CalleeEntryReady.staticLinkedCallRefinesAt</code> at a table that passes <code>groundTableCheck</code>, whose
+names the context of the declaration gives only object signatures
+(<code>objects_of_groundTableCheck</code>): under the premises of that theorem, for every source value of
+each name of the table, a tagged scalar or a heap address, the Clight function <code>input.function</code>
+refines the body over the table with those values (<code>StaticCallRefines</code>,
+<code>StaticCallRefinesAt.staticCallRefines</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefines
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (body : input.CalleeBody)
+  (links : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Call/ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.groundTableCheck pointers = Bool.true)
+  (apart : (pointers.all fun entry =&gt; (List.lookup entry.fst links).isNone) = Bool.true)
+  (bodyReady :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt</a> input.programCertificate
+      input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program)
+      <a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> [input.declaration]
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+      (fun name =&gt; List.lookup name links)
+      (ready.callee body input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program))
+      Bool.false pointers input.code)
+  (value : Lean.Name → <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) :
+  <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.StaticCallRefines">CertiLean.EndToEnd.StaticCallRefines</a> input.program
+    { pointers := pointers, value := value } input.function input.declaration input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefines"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L792-L819">Source ↗</a></h2><div class="lean-doc"><p>**The body of a declaration that reads statics refines under its closed calls (compiler IR → C refinement under
+the premise <code>StaticValues.Placed</code> of the caller world).**</p><p><code>CalleeEntryReady.staticLinkedCallRefines</code> with no link: for an input whose <code>CalleeEntryReady</code>
+holds, the facts <code>body</code> of its body (<code>CalleeBody</code>) and a table <code>pointers</code> of statics that passes
+<code>groundTableCheck</code>, at the runtime <code>EndToEnd.dispatcher input.program</code>, if the body <code>input.code</code> is
+certified at the table over the generated callee <code>ready.callee body</code> of the declaration for the
+top-half primitives with the partial applications at the arities of the declaration and the
+function map with no names (<code>CalleeBodyReadyAt</code>, which <code>BodyModule.validate_sound</code> gives for a
+call table with no target and the statics <code>pointers</code>), then for every source value of each name of
+the table, a tagged scalar or a heap address, the Clight function <code>input.function</code> refines the body
+over the table with those values (<code>StaticCallRefines</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefines
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (body : input.CalleeBody)
+  {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.groundTableCheck pointers = Bool.true)
+  (bodyReady :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt</a> input.programCertificate
+      input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program)
+      <a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> [input.declaration]
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+      (fun x =&gt; Option.none)
+      (ready.callee body input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program))
+      Bool.false pointers input.code)
+  (value : Lean.Name → <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) :
+  <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.StaticCallRefines">CertiLean.EndToEnd.StaticCallRefines</a> input.program
+    { pointers := pointers, value := value } input.function input.declaration input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefinesAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefinesAt"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefinesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L821-L843">Source ↗</a></h2><div class="lean-doc"><p>**The body of a declaration that reads statics refines under its closed calls (compiler IR → C refinement under
+the premise <code>StaticValues.PlacedAt</code> of the caller world).**</p><p><code>CalleeEntryReady.staticLinkedCallRefinesAt</code> with no link: for an input whose <code>CalleeEntryReady</code>
+holds, the facts <code>body</code> of its body (<code>CalleeBody</code>) and a table <code>pointers</code> of statics that passes
+<code>staticTableCheck</code>, if the body <code>input.code</code> is certified at the table as in
+<code>CalleeEntryReady.staticCallRefines</code>, then for every source value of each name of the table, the
+Clight function <code>input.function</code> refines the body over the table with those values from every
+caller world that places them at the signatures of the context of the declaration
+(<code>StaticCallRefinesAt</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefinesAt
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (body : input.CalleeBody)
+  {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.staticTableCheck pointers = Bool.true)
+  (bodyReady :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt</a> input.programCertificate
+      input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program)
+      <a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> [input.declaration]
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+      (fun x =&gt; Option.none)
+      (ready.callee body input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program))
+      Bool.false pointers input.code)
+  (value : Lean.Name → <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) :
+  <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.StaticCallRefinesAt">CertiLean.EndToEnd.StaticCallRefinesAt</a> input.program input.directContext
+    { pointers := pointers, value := value } input.function input.declaration input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundLinkedCallRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundLinkedCallRefines"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundLinkedCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L845-L871">Source ↗</a></h2><div class="lean-doc"><p>**The body of a declaration that reads ground statics and calls header-table functions refines
+under its closed calls (compiler IR → C refinement under the premise <code>GroundStatics.Placed</code> of the caller
+world).**</p><p><code>CalleeEntryReady.staticLinkedCallRefines</code> at the heap values of the addresses
+(<code>groundCallRefines_iff</code>): under the premises of that theorem, for every source address of the
+names of the table, the Clight function <code>input.function</code> refines the body over the table with those
+addresses (<code>GroundCallRefines</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundLinkedCallRefines
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (body : input.CalleeBody)
+  (links : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Call/ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.groundTableCheck pointers = Bool.true)
+  (apart : (pointers.all fun entry =&gt; (List.lookup entry.fst links).isNone) = Bool.true)
+  (bodyReady :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt</a> input.programCertificate
+      input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program)
+      <a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> [input.declaration]
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+      (fun name =&gt; List.lookup name links)
+      (ready.callee body input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program))
+      Bool.false pointers input.code)
+  (address : Lean.Name → <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>) :
+  <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.GroundCallRefines">CertiLean.EndToEnd.GroundCallRefines</a> input.program
+    { pointers := pointers, address := address } input.function input.declaration
+    input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundCallRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundCallRefines"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L873-L894">Source ↗</a></h2><div class="lean-doc"><p>**The body of a declaration that reads ground statics refines under its closed calls (claim level
+1 under the premise <code>GroundStatics.Placed</code> of the caller world).**</p><p><code>CalleeEntryReady.staticCallRefines</code> at the heap values of the addresses
+(<code>groundCallRefines_iff</code>): under the premises of that theorem, for every source address of the
+names of the table, the Clight function <code>input.function</code> refines the body over the table with those
+addresses (<code>GroundCallRefines</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundCallRefines
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (body : input.CalleeBody)
+  {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.groundTableCheck pointers = Bool.true)
+  (bodyReady :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt</a> input.programCertificate
+      input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program)
+      <a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> [input.declaration]
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+      (fun x =&gt; Option.none)
+      (ready.callee body input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program))
+      Bool.false pointers input.code)
+  (address : Lean.Name → <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>) :
+  <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.GroundCallRefines">CertiLean.EndToEnd.GroundCallRefines</a> input.program
+    { pointers := pointers, address := address } input.function input.declaration
+    input.code</code></pre></article><article id="d-CertiLean.EndToEnd.GroundCallRefinesFrom" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.GroundCallRefinesFrom"><code>CertiLean.EndToEnd.GroundCallRefinesFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L913-L947">Source ↗</a></h2><div class="lean-doc"><p><code>GroundCallRefines</code> at one caller world: the Clight function <code>function</code> of <code>program</code> refines the
+impure LCNF body <code>code</code> of <code>declaration</code> with its calls closed over the ground statics <code>statics</code>,
+as in <code>GroundCallRefines</code>, from the world <code>allocation</code> with the reserved blocks <code>reserved</code> in the
+memory <code>memory</code>: every terminating run of <code>code</code> entered with arguments of the parameter types of
+<code>declaration</code>, bound in the frame <code>Source.Model.enter state</code>, to <code>result</code> in <code>bodyState</code>, for
+every source state <code>state</code> in <code>AllocationStateRelation</code> with that world and every argument values
+that the world relates to the arguments and that are cast to the parameter types of <code>function</code>,
+gives the conclusion of <code>GroundCallRefines</code> from <code>memory</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.GroundCallRefinesFrom
+  (program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (statics : <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics</a>)
+  (reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.GroundCallRefines.from_placed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.GroundCallRefines.from_placed"><code>CertiLean.EndToEnd.GroundCallRefines.from_placed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L949-L962">Source ↗</a></h2><div class="lean-doc"><p><code>GroundCallRefines</code> gives <code>GroundCallRefinesFrom</code> at every caller world whose reserved blocks
+are valid and that places the statics.</p></div><pre class="type"><code>CertiLean.EndToEnd.GroundCallRefines.from_placed
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {statics : <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (refines :
+    <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.GroundCallRefines">CertiLean.EndToEnd.GroundCallRefines</a> program statics function declaration code)
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (valid :
+    ∀ (block : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block)
+  (placed :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.Placed">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.Placed</a> program.input statics
+      reserved allocation memory) :
+  <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.GroundCallRefinesFrom">CertiLean.EndToEnd.GroundCallRefinesFrom</a> program statics reserved allocation memory
+    function declaration code</code></pre></article><article id="d-CertiLean.EndToEnd.GroundInitialRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.GroundInitialRefines"><code>CertiLean.EndToEnd.GroundInitialRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L964-L993">Source ↗</a></h2><div class="lean-doc"><p>The claim of a body that reads the ground statics <code>pointers</code>, at the initial memory of the
+program: <code>program</code> has an initial memory <code>memory</code>, and for some source address of each name of
+<code>pointers</code> and some world <code>allocation</code>, with the pointer blocks of the table as the reserved set,
+the table is placed in <code>memory</code> (<code>GroundStatics.Placed</code>), the pointer blocks are valid blocks of
+<code>memory</code>, the world avoids them and its frontier is that of <code>memory</code>, some source state is in
+<code>AllocationStateRelation</code> with the world and <code>memory</code> and holds an uncounted object at the source
+address of every name of <code>pointers</code>, and the Clight function <code>function</code> refines the body <code>code</code>
+of <code>declaration</code> over the table from that world (<code>GroundCallRefinesFrom</code>): for every source state
+in <code>AllocationStateRelation</code> with the world and every argument values related to the arguments.</p></div><pre class="type"><code>CertiLean.EndToEnd.GroundInitialRefines
+  (program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.groundReadCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.groundReadCheck"><code>CertiLean.EndToEnd.Closing.Input.groundReadCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L999-L1008">Source ↗</a></h2><div class="lean-doc"><p>The check of the pointer globals of the ground statics <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> (each name with the C name of
+its pointer global) of <code>input</code>: no two have the same name, and the pointer global of each holds
+the address of a global (<code>ToClight.pointerTarget?</code>, among the items of the translation unit of
+<code>input.programCertificate</code>) that is the pointer global of none of them.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.groundReadCheck
+  (input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List (Lean.Name × String)) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.of_groundReadCheck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.of_groundReadCheck"><code>CertiLean.EndToEnd.Closing.Input.of_groundReadCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L1010-L1039">Source ↗</a></h2><div class="lean-doc"><p><code>groundReadCheck</code> is sound: the table of the names with the LP64 identifiers of their C names
+has no two entries with the same name, and the identifier of each entry is the source identifier
+of a C name whose pointer global holds the address of a global whose source identifier is the
+identifier of no entry.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.of_groundReadCheck
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List (Lean.Name × String)}
+  (checked : input.groundReadCheck <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> = Bool.true) :
+  (List.map Prod.fst
+        (List.map
+          (fun entry =&gt;
+            (entry.fst, <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+          <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a>)).Nodup ∧
+    ∀ (entry : Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive">CertiLean.CompCert.V318.Clight.Positive</a>),
+      entry ∈
+          List.map
+            (fun entry =&gt;
+              (entry.fst, <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+            <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> →
+        ∃ cName target,
+          entry.snd = <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> cName ∧
+            <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.EmitC.ToClight.pointerTarget%3F">CertiLean.EmitC.ToClight.pointerTarget?</a>
+                  input.programCertificate.surfaceUnit.items cName =
+                Option.some target ∧
+              ∀ (other : Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive">CertiLean.CompCert.V318.Clight.Positive</a>),
+                other ∈
+                    List.map
+                      (fun entry =&gt;
+                        (entry.fst,
+                          <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+                      <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> →
+                  other.snd ≠ <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> target</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.findSymbol_pointerTarget" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.findSymbol_pointerTarget"><code>CertiLean.EndToEnd.Closing.Input.findSymbol_pointerTarget</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L1041-L1075">Source ↗</a></h2><div class="lean-doc"><p>The pointer global of every name of a table that <code>groundReadCheck</code> accepts and that is placed
+in the initial memory points to the block of the address of the name, which is the block of the
+C name it points to (<code>ToClight.pointerTarget?</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.findSymbol_pointerTarget
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List (Lean.Name × String)}
+  {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (initialized :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a>
+        input.programCertificate.program =
+      Option.some memory)
+  {address : Lean.Name → <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  (placed :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.Placed">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.Placed</a>
+      input.programCertificate.program
+      {
+        pointers :=
+          List.map
+            (fun entry =&gt;
+              (entry.fst, <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+            <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a>,
+        address := address }
+      reserved allocation memory)
+  (reads :
+    ∀ (entry : Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive">CertiLean.CompCert.V318.Clight.Positive</a>),
+      entry ∈
+          List.map
+            (fun entry =&gt;
+              (entry.fst, <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+            <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> →
+        ∃ cName target,
+          entry.snd = <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> cName ∧
+            <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.EmitC.ToClight.pointerTarget%3F">CertiLean.EmitC.ToClight.pointerTarget?</a>
+                  input.programCertificate.surfaceUnit.items cName =
+                Option.some target ∧
+              ∀ (other : Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive">CertiLean.CompCert.V318.Clight.Positive</a>),
+                other ∈
+                    List.map
+                      (fun entry =&gt;
+                        (entry.fst,
+                          <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+                      <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> →
+                  other.snd ≠ <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> target)
+  (entry : Lean.Name × String) :
+  entry ∈ <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> →
+    ∃ cTarget,
+      <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.EmitC.ToClight.pointerTarget%3F">CertiLean.EmitC.ToClight.pointerTarget?</a> input.programCertificate.surfaceUnit.items
+            entry.snd =
+          Option.some cTarget ∧
+        (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.ofProgram">CertiLean.CompCert.V318.Concrete.Global.ofProgram</a>
+                input.programCertificate.program).findSymbol
+            (<a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> cTarget) =
+          Option.some (allocation.embedding.toBlock (address entry.fst))</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundInitialRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundInitialRefines"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundInitialRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean#L1077-L1117">Source ↗</a></h2><div class="lean-doc"><p>**The body of a declaration that reads ground statics refines under its closed calls at the
+initial memory of its program (compiler IR → C refinement).**</p><p>For an input whose <code>CalleeEntryReady</code> holds, the facts <code>body</code> of its body, a table <code>pointers</code> of
+ground statics that passes <code>groundTableCheck</code> and is the table of the names <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> with the LP64
+identifiers of their C names, whose pointer globals pass <code>groundReadCheck</code>, and the certificate
+<code>bodyReady</code> of <code>groundCallRefines</code>, the program <code>input.program</code> has an initial memory in which,
+for some source address of each name and some world at the frontier of that memory that avoids
+the valid pointer blocks of the table, the table is placed, the source state
+<code>GroundStatics.initialSource</code> at the source frontier of the world, with the empty text at every
+address, is related to that memory and holds an uncounted object at the address of every name
+(<code>AllocationStateRelation.ofInitialSource</code>), and the Clight function <code>input.function</code> refines the
+body from that world (<code>GroundInitialRefines</code>): <code>groundCallRefines</code> at that world, which
+<code>GroundStatics.placed_avoids_initialMemory</code> gives.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundInitialRefines
+  {input : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (body : input.CalleeBody)
+  {pointers : List (Lean.Name × <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.groundTableCheck pointers = Bool.true)
+  (bodyReady :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt</a> input.programCertificate
+      input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program)
+      <a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> [input.declaration]
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+      (fun x =&gt; Option.none)
+      (ready.callee body input.program (<a href="../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program))
+      Bool.false pointers input.code)
+  {<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List (Lean.Name × String)}
+  (table :
+    pointers =
+      List.map
+        (fun entry =&gt;
+          (entry.fst, <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+        <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a>)
+  (read : input.groundReadCheck <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> = Bool.true) :
+  <a href="../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.GroundInitialRefines">CertiLean.EndToEnd.GroundInitialRefines</a> input.program pointers input.function
+    input.declaration input.code</code></pre></article><details class="api-generated"><summary>Generated declarations <code>5</code></summary><article id="d-CertiLean.EndToEnd.Closing.Input.groundReadCheck.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.groundReadCheck.match_1.congr_eq_1"><code>CertiLean.EndToEnd.Closing.Input.groundReadCheck.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.groundReadCheck.match_1.congr_eq_1.{u_1}
+  (motive : Option String → Sort u_1) (x✝ : Option String)
+  (h_1 : (target : String) → motive (Option.some target))
+  (h_2 : Unit → motive Option.none) (target : String) (heq_1 : x✝ = Option.some target) :
+  (match x✝ with
+    | Option.some target =&gt; h_1 target
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 target</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.groundReadCheck.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.groundReadCheck.match_1.congr_eq_2"><code>CertiLean.EndToEnd.Closing.Input.groundReadCheck.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.groundReadCheck.match_1.congr_eq_2.{u_1}
+  (motive : Option String → Sort u_1) (x✝ : Option String)
+  (h_1 : (target : String) → motive (Option.some target))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some target =&gt; h_1 target
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_1.congr_eq_2"><code>CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a>)
+  (h_1 : (cName : String) → motive (<a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName))
+  (h_2 : (x : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a>) → motive x)
+  (x✝¹ : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a>) (heq_1 : x✝ = x✝¹) :
+  (∀ (cName : String),
+      x✝¹ = <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName → False) →
+    (match x✝ with
+      | <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName =&gt; h_1 cName
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_4.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_4.congr_eq_1"><code>CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_4.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_4.congr_eq_1.{u_1}
+  (motive :
+    Except <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a> → Sort u_1)
+  (x✝ : Except <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>)
+  (h_1 : (info : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>) → motive (Except.ok info))
+  (h_2 : (a : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a>) → motive (Except.error a))
+  (info : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>) (heq_1 : x✝ = Except.ok info) :
+  (match x✝ with
+    | Except.ok info =&gt; h_1 info
+    | Except.error a =&gt; h_2 a) ≍
+    h_1 info</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_4.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_4.congr_eq_2"><code>CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_4.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.staticTableCheck.match_4.congr_eq_2.{u_1}
+  (motive :
+    Except <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a> → Sort u_1)
+  (x✝ : Except <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>)
+  (h_1 : (info : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>) → motive (Except.ok info))
+  (h_2 : (a : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a>) → motive (Except.error a))
+  (a✝ : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a>) (heq_1 : x✝ = Except.error a✝) :
+  (match x✝ with
+    | Except.ok info =&gt; h_1 info
+    | Except.error a =&gt; h_2 a) ≍
+    h_2 a✝</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

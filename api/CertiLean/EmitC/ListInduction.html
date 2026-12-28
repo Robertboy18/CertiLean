@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EmitC.ListInduction · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EmitC.ListInduction · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/reference.css">
+<script defer src="../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../index.html">Overview</a><a href="../../../start.html">Get started</a><a href="../../../how.html">How it works</a><a href="../../../progress.html">Coverage</a><a href="../../../assembly.html">Assembly</a><a href="../../../compare.html">Comparison</a><a href="../../../roadmap.html">Roadmap</a><a href="../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLean.EmitC">CertiLean.EmitC</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EmitC.ListInduction</code></h1>
+<div class="api-import"><code>import CertiLean.EmitC.ListInduction</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Induction over successful monadic list maps</h3><p><code>mapM_ok_induction</code> proves a relation between the inputs and the outputs of every successful <code>List.mapM</code> into
+<code>Except</code> from its empty case and its one-element extension; <code>filterMapM_ok_induction</code> does the same for
+<code>List.filterMapM</code>, with a case for the inputs the function drops. Both hold for every function, error type and
+relation. <code>mapM_some_induction</code> is the form for <code>List.mapM</code> into <code>Option</code>. <code>mapM_run_ok_induction</code> is the form for
+<code>List.mapM</code> into <code>StateT σ (Except ε)</code>, whose relation also follows the state from the first input to the last.
+<code>mapM_cons_ok</code> inverts one successful step of <code>List.mapM</code> and <code>mapM_cons_of_ok</code> joins one; <code>mapM_ok_exists_input</code>
+and <code>mapM_ok_exists_output</code> match the members of the outputs and of the inputs of a successful <code>List.mapM</code> with each
+other.
+<code>mapM_run_cons_ok</code>, <code>mapM_run_append_ok</code> and their inversions <code>mapM_run_cons_ok_inv</code>,
+<code>mapM_run_singleton_ok_inv</code> and <code>mapM_run_append_ok_inv</code> split and join successful <code>StateT σ (Except ε)</code> runs of
+<code>List.mapM</code> at a cons cell and at any append. <code>mapM_closed</code> shows that every property of computations closed under
+<code>pure</code> and <code>&gt;&gt;=</code> holds for a <code>List.mapM</code> whose function has it at every input.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../api/CertiLean/Base/LoweringCases.html"><code>CertiLean.Base.LoweringCases</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>5</code></summary><ul><li><a href="../../../api/CertiLean/EmitC/ModuleInitializer.html"><code>CertiLean.EmitC.ModuleInitializer</code></a></li><li><a href="../../../api/CertiLean/EmitC/Ready/Basic.html"><code>CertiLean.EmitC.Ready.Basic</code></a></li><li><a href="../../../api/CertiLean/EmitC/Text/Basic.html"><code>CertiLean.EmitC.Text.Basic</code></a></li><li><a href="../../../api/CertiLean/Runtime/Header/Inline/UIntDefinitions.html"><code>CertiLean.Runtime.Header.Inline.UIntDefinitions</code></a></li><li><a href="../../../api/CertiLean/ToClight/Stmt.html"><code>CertiLean.ToClight.Stmt</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.Readiness.mapM_cons_ok">EmitC.Readiness.mapM_cons_ok</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_cons_of_ok">EmitC.Readiness.mapM_cons_of_ok</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_ok_induction">EmitC.Readiness.mapM_ok_induction</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_ok_exists_input">EmitC.Readiness.mapM_ok_exists_input</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_ok_exists_output">EmitC.Readiness.mapM_ok_exists_output</a></li><li><a href="#d-CertiLean.EmitC.Readiness.filterMapM_ok_induction">EmitC.Readiness.filterMapM_ok_induction</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_some_induction">EmitC.Readiness.mapM_some_induction</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_run_ok_induction">EmitC.Readiness.mapM_run_ok_induction</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_run_cons_ok">EmitC.Readiness.mapM_run_cons_ok</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_run_cons_ok_inv">EmitC.Readiness.mapM_run_cons_ok_inv</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_run_singleton_ok_inv">EmitC.Readiness.mapM_run_singleton_ok_inv</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_run_append_ok">EmitC.Readiness.mapM_run_append_ok</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_run_append_ok_inv">EmitC.Readiness.mapM_run_append_ok_inv</a></li><li><a href="#d-CertiLean.EmitC.Readiness.mapM_closed">EmitC.Readiness.mapM_closed</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.Readiness.mapM_cons_ok" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_cons_ok"><code>CertiLean.EmitC.Readiness.mapM_cons_ok</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L34-L48">Source ↗</a></h2><div class="lean-doc"><p>A successful <code>mapM</code> over <code>input :: inputs</code> returns the output of <code>function input</code> followed by the outputs of a
+successful <code>mapM</code> over <code>inputs</code>.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_cons_ok.{u_1, u_2, u_3} {ε : Type u_1} {α : Type u_2}
+  {β : Type u_3} {function : α → Except ε β} {input : α} {inputs : List α}
+  {outputs : List β}
+  (emission : List.mapM function (input :: inputs) = Except.ok outputs) :
+  ∃ output tail,
+    outputs = output :: tail ∧
+      function input = Except.ok output ∧ List.mapM function inputs = Except.ok tail</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_cons_of_ok" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_cons_of_ok"><code>CertiLean.EmitC.Readiness.mapM_cons_of_ok</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L50-L63">Source ↗</a></h2><div class="lean-doc"><p>Successful runs of <code>function input</code> and of <code>inputs.mapM function</code> join into a successful <code>mapM</code> over
+<code>input :: inputs</code>.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_cons_of_ok.{u_1, u_2, u_3} {ε : Type u_1} {α : Type u_2}
+  {β : Type u_3} {function : α → Except ε β} {input : α} {inputs : List α} {output : β}
+  {outputs : List β} (head : function input = Except.ok output)
+  (tail : List.mapM function inputs = Except.ok outputs) :
+  List.mapM function (input :: inputs) = Except.ok (output :: outputs)</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_ok_induction" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_ok_induction"><code>CertiLean.EmitC.Readiness.mapM_ok_induction</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L65-L85">Source ↗</a></h2><div class="lean-doc"><p>Induction over a successful monadic map: a relation between the inputs and the outputs that holds for the empty lists
+and extends by one input and the output emitted for it holds for every successful <code>mapM</code>.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_ok_induction.{u_1, u_2, u_3} {ε : Type u_1} {α : Type u_2}
+  {β : Type u_3} {function : α → Except ε β} {motive : List α → List β → Prop}
+  (nil : motive [] [])
+  (cons :
+    ∀ (input : α) (output : β) (inputs : List α) (outputs : List β),
+      function input = Except.ok output →
+        motive inputs outputs → motive (input :: inputs) (output :: outputs))
+  {inputs : List α} {outputs : List β} :
+  List.mapM function inputs = Except.ok outputs → motive inputs outputs</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_ok_exists_input" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_ok_exists_input"><code>CertiLean.EmitC.Readiness.mapM_ok_exists_input</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L87-L106">Source ↗</a></h2><div class="lean-doc"><p>Every output of a successful <code>mapM</code> is the output of <code>function</code> at one of the inputs.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_ok_exists_input.{u_1, u_2, u_3} {ε : Type u_1}
+  {α : Type u_2} {β : Type u_3} {function : α → Except ε β} {inputs : List α}
+  {outputs : List β} (emission : List.mapM function inputs = Except.ok outputs)
+  {output : β} (member : output ∈ outputs) :
+  ∃ input, input ∈ inputs ∧ function input = Except.ok output</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_ok_exists_output" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_ok_exists_output"><code>CertiLean.EmitC.Readiness.mapM_ok_exists_output</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L108-L127">Source ↗</a></h2><div class="lean-doc"><p>Every input of a successful <code>mapM</code> has its output of <code>function</code> among the outputs.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_ok_exists_output.{u_1, u_2, u_3} {ε : Type u_1}
+  {α : Type u_2} {β : Type u_3} {function : α → Except ε β} {inputs : List α}
+  {outputs : List β} (emission : List.mapM function inputs = Except.ok outputs)
+  {input : α} (member : input ∈ inputs) :
+  ∃ output, output ∈ outputs ∧ function input = Except.ok output</code></pre></article><article id="d-CertiLean.EmitC.Readiness.filterMapM_ok_induction" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.filterMapM_ok_induction"><code>CertiLean.EmitC.Readiness.filterMapM_ok_induction</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L129-L155">Source ↗</a></h2><div class="lean-doc"><p>Induction over a successful monadic filter-map: a relation between the inputs and the retained outputs that holds for
+the empty lists, survives an input the function drops and extends by one input and the output retained for it holds
+for every successful <code>filterMapM</code>.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.filterMapM_ok_induction.{u_1, u_2, u_3} {ε : Type u_1}
+  {α : Type u_2} {β : Type u_3} {function : α → Except ε (Option β)}
+  {motive : List α → List β → Prop} (nil : motive [] [])
+  (none :
+    ∀ (input : α) (inputs : List α) (outputs : List β),
+      function input = Except.ok Option.none →
+        motive inputs outputs → motive (input :: inputs) outputs)
+  (some :
+    ∀ (input : α) (output : β) (inputs : List α) (outputs : List β),
+      function input = Except.ok (Option.some output) →
+        motive inputs outputs → motive (input :: inputs) (output :: outputs))
+  {inputs : List α} {outputs : List β} :
+  List.filterMapM function inputs = Except.ok outputs → motive inputs outputs</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_some_induction" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_some_induction"><code>CertiLean.EmitC.Readiness.mapM_some_induction</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L157-L184">Source ↗</a></h2><div class="lean-doc"><p>Induction over a successful map in <code>Option</code>: a relation between the inputs and the outputs that holds for the empty
+lists and extends by one input and the output the function returns for it holds for every <code>mapM</code> that returns <code>some</code>.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_some_induction.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+  {function : α → Option β} {motive : List α → List β → Prop} (nil : motive [] [])
+  (cons :
+    ∀ (input : α) (output : β) (inputs : List α) (outputs : List β),
+      function input = Option.some output →
+        motive inputs outputs → motive (input :: inputs) (output :: outputs))
+  {inputs : List α} {outputs : List β} :
+  List.mapM function inputs = Option.some outputs → motive inputs outputs</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_run_ok_induction" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_run_ok_induction"><code>CertiLean.EmitC.Readiness.mapM_run_ok_induction</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L186-L214">Source ↗</a></h2><div class="lean-doc"><p>Induction over a successful stateful monadic map: a relation between the inputs, the initial state, the outputs and
+the final state that holds for the empty lists at every state, and extends by one input whose output and middle state
+the function produces when the rest of the map runs from that middle state to the final state, holds for every
+successful run of <code>mapM</code>.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_run_ok_induction.{u, v} {α : Type v} {σ ε β : Type u}
+  {function : α → StateT σ (Except ε) β} {motive : List α → σ → List β → σ → Prop}
+  (nil : ∀ (state : σ), motive [] state [] state)
+  (cons :
+    ∀ (input : α) (output : β) (inputs : List α) (outputs : List β)
+      (state middle final : σ),
+      (function input).run state = Except.ok (output, middle) →
+        (List.mapM function inputs).run middle = Except.ok (outputs, final) →
+          motive inputs middle outputs final →
+            motive (input :: inputs) state (output :: outputs) final)
+  {inputs : List α} {state : σ} {outputs : List β} {final : σ} :
+  (List.mapM function inputs).run state = Except.ok (outputs, final) →
+    motive inputs state outputs final</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_run_cons_ok" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_run_cons_ok"><code>CertiLean.EmitC.Readiness.mapM_run_cons_ok</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L220-L233">Source ↗</a></h2><div class="lean-doc"><p>Successful runs of <code>function input</code> and of <code>inputs.mapM function</code> from the state the first ends in join into a
+successful run of <code>(input :: inputs).mapM function</code>.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_run_cons_ok.{u, v} {α : Type v} {σ ε β : Type u}
+  {function : α → StateT σ (Except ε) β} {input : α} {inputs : List α}
+  {state middle final : σ} {output : β} {outputs : List β}
+  (head : (function input).run state = Except.ok (output, middle))
+  (tail : (List.mapM function inputs).run middle = Except.ok (outputs, final)) :
+  (List.mapM function (input :: inputs)).run state = Except.ok (output :: outputs, final)</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_run_cons_ok_inv" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_run_cons_ok_inv"><code>CertiLean.EmitC.Readiness.mapM_run_cons_ok_inv</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L235-L255">Source ↗</a></h2><div class="lean-doc"><p>A successful run of <code>(input :: inputs).mapM function</code> splits into a successful run of <code>function input</code> and one
+of <code>inputs.mapM function</code> from the state the first ends in.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_run_cons_ok_inv.{u, v} {α : Type v} {σ ε β : Type u}
+  {function : α → StateT σ (Except ε) β} {input : α} {inputs : List α} {state final : σ}
+  {outputs : List β}
+  (run : (List.mapM function (input :: inputs)).run state = Except.ok (outputs, final)) :
+  ∃ output middle tail,
+    (function input).run state = Except.ok (output, middle) ∧
+      (List.mapM function inputs).run middle = Except.ok (tail, final) ∧
+        outputs = output :: tail</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_run_singleton_ok_inv" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_run_singleton_ok_inv"><code>CertiLean.EmitC.Readiness.mapM_run_singleton_ok_inv</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L257-L266">Source ↗</a></h2><div class="lean-doc"><p>A successful run of <code>[input].mapM function</code> is one successful run of <code>function input</code>.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_run_singleton_ok_inv.{u, v} {α : Type v} {σ ε β : Type u}
+  {function : α → StateT σ (Except ε) β} {input : α} {state final : σ} {outputs : List β}
+  (run : (List.mapM function [input]).run state = Except.ok (outputs, final)) :
+  ∃ output, (function input).run state = Except.ok (output, final) ∧ outputs = [output]</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_run_append_ok" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_run_append_ok"><code>CertiLean.EmitC.Readiness.mapM_run_append_ok</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L268-L283">Source ↗</a></h2><div class="lean-doc"><p>Successful runs of <code>first.mapM function</code> and of <code>second.mapM function</code> from the state the first ends in join
+into a successful run of <code>(first ++ second).mapM function</code>.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_run_append_ok.{u, v} {α : Type v} {σ ε β : Type u}
+  {function : α → StateT σ (Except ε) β} {first second : List α} {state middle final : σ}
+  {firstOutputs secondOutputs : List β}
+  (firstRun : (List.mapM function first).run state = Except.ok (firstOutputs, middle))
+  (secondRun :
+    (List.mapM function second).run middle = Except.ok (secondOutputs, final)) :
+  (List.mapM function (first ++ second)).run state =
+    Except.ok (firstOutputs ++ secondOutputs, final)</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_run_append_ok_inv" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_run_append_ok_inv"><code>CertiLean.EmitC.Readiness.mapM_run_append_ok_inv</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L285-L301">Source ↗</a></h2><div class="lean-doc"><p>A successful run of <code>(first ++ second).mapM function</code> splits into a successful run of <code>first.mapM function</code> and
+one of <code>second.mapM function</code> from the state the first ends in.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_run_append_ok_inv.{u, v} {α : Type v} {σ ε β : Type u}
+  {function : α → StateT σ (Except ε) β} {first second : List α} {state final : σ}
+  {outputs : List β} :
+  (List.mapM function (first ++ second)).run state = Except.ok (outputs, final) →
+    ∃ firstOutputs middle secondOutputs,
+      (List.mapM function first).run state = Except.ok (firstOutputs, middle) ∧
+        (List.mapM function second).run middle = Except.ok (secondOutputs, final) ∧
+          outputs = firstOutputs ++ secondOutputs</code></pre></article><article id="d-CertiLean.EmitC.Readiness.mapM_closed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Readiness.mapM_closed"><code>CertiLean.EmitC.Readiness.mapM_closed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EmitC/ListInduction.lean#L305-L325">Source ↗</a></h2><div class="lean-doc"><p>A property of computations that holds for every <code>pure value</code> and passes from <code>computation</code> and every
+continuation <code>next value</code> to <code>computation &gt;&gt;= next</code> holds for <code>inputs.mapM function</code> whenever it holds for every
+<code>function input</code>.</p></div><pre class="type"><code>CertiLean.EmitC.Readiness.mapM_closed.{u, v, w} {m : Type u → Type v} [Monad m]
+  [LawfulMonad m] {property : {β : Type u} → m β → Prop}
+  (closedPure : ∀ {β : Type u} (value : β), property (Pure.pure value))
+  (closedBind :
+    ∀ {β γ : Type u} {computation : m β} {next : β → m γ},
+      property computation →
+        (∀ (value : β), property (next value)) → property (computation &gt;&gt;= next))
+  {α : Type w} {β : Type u} {function : α → m β}
+  (each : ∀ (input : α), property (function input)) (inputs : List α) :
+  property (List.mapM function inputs)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

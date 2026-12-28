@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Callee.Caller · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Callee.Caller · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Callee/Caller.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Callee.Caller</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Callee.Caller</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The callers of a table of contract callees</h3><p>A caller certified over primitives that answer the calls of a table of contract callees
+(<code>CalleeRow</code>) runs on Clight under the contracts, for every program and every table. The result
+type of a call of a row is the result type of the row&#x27;s declaration (<code>CalleeRow.ResultTyped</code>);
+the source model of the caller only asks the calls of the table whose results have that type.</p><p>* <code>CalleeRow.callsTyped Q table</code>: the calls of the table (<code>CalleeRow.calls Q table</code>) whose results
+  have the result type of their row (<code>CalleeRow.ResultTyped</code>);
+* <code>CalleeRow.resultTyped_of_relation</code>: this loses no call that the simulation reaches: a call of
+  the table that starts in a caller state related to a Clight memory under the invariant of the
+  contract route (<code>MpzTied</code>), with related and casted arguments, has a result of its row&#x27;s type
+  (<code>CalleeRow.callRunAt</code> and <code>ClightCallRunAt.resultTyped_of_relation</code>);
+* <code>CalleeRow.callsTypedRefineAt</code>: the calls of <code>callsTyped Q table</code> refine at the function map of
+  the table (<code>CalleeRow.callsRefineAt</code> restricted to them);
+* <code>CalleeRow.withCalls Q table primitives</code>: the primitives <code>primitives</code> whose calls also answer
+  <code>callsTyped Q table</code>;
+* <code>CalleeRow.rowCall_resultTyped</code>: every call of a row&#x27;s name over <code>withCalls Q table primitives</code>
+  with the <code>Array</code> calls has a result of the row&#x27;s type, when <code>primitives</code> has no call of the name
+  and no operation of the <code>Array</code> table has it: the premise <code>resultTyped</code> of the body constructor
+  <code>BodyReadyWith.rowCall</code>;
+* <code>CalleeRow.moduleResultTyped</code>: every call over <code>withCalls Q table primitives</code> with the <code>Array</code>
+  calls has the result type of a row with its name, when no call of <code>primitives</code> and no operation
+  of the <code>Array</code> table names a row: the profile field <code>BodyProfile.rowResults</code> of the validator,
+  whose node <code>rowCall</code> certifies the calls of the rows;
+* <code>CalleeRow.callerCallRunAt</code>: the members of a caller module certified over
+  <code>withCalls Q table primitives</code> and the join of the function maps run on Clight under the
+  contracts (<code>ReadyCallee.closedCallRunAt_mpzTied</code> with the calls of <code>CallsRefineAt.orCalls</code>).</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Callee/Table.html"><code>CertiLean.Contract.Callee.Table</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Contract/Route.html"><code>CertiLean.Simulation.Contract.Route</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Callee/Profile.html"><code>CertiLean.Contract.Callee.Profile</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.CalleeRow.callsTyped">EndToEnd.CalleeRow.callsTyped</a></li><li><a href="#d-CertiLean.EndToEnd.CalleeRow.resultTyped_of_relation">EndToEnd.CalleeRow.resultTyped_of_relation</a></li><li><a href="#d-CertiLean.EndToEnd.CalleeRow.callsTypedRefineAt">EndToEnd.CalleeRow.callsTypedRefineAt</a></li><li><a href="#d-CertiLean.EndToEnd.CalleeRow.withCalls">EndToEnd.CalleeRow.withCalls</a></li><li><a href="#d-CertiLean.EndToEnd.CalleeRow.rowCall_resultTyped">EndToEnd.CalleeRow.rowCall_resultTyped</a></li><li><a href="#d-CertiLean.EndToEnd.CalleeRow.moduleResultTyped">EndToEnd.CalleeRow.moduleResultTyped</a></li><li><a href="#d-CertiLean.EndToEnd.CalleeRow.callerCallRunAt">EndToEnd.CalleeRow.callerCallRunAt</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.CalleeRow.callsTyped" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CalleeRow.callsTyped"><code>CertiLean.EndToEnd.CalleeRow.callsTyped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Callee/Caller.lean#L58-L63">Source ↗</a></h2><div class="lean-doc"><p>The calls of the table <code>table</code> at the module <code>Q</code> whose results have the result type of their
+row.</p></div><pre class="type"><code>CertiLean.EndToEnd.CalleeRow.callsTyped
+  (Q : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (table : List <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>) (name : Lean.Name)
+  (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.CalleeRow.resultTyped_of_relation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CalleeRow.resultTyped_of_relation"><code>CertiLean.EndToEnd.CalleeRow.resultTyped_of_relation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Callee/Caller.lean#L65-L102">Source ↗</a></h2><div class="lean-doc"><p>**A call of the table that the simulation reaches has a result of its row&#x27;s type.** If every
+row of <code>table</code> refines under the contracts at the module <code>Q</code> over <code>base</code>, a call of the table at a
+name that the function map of the table sends to <code>function</code>, from a caller state related to a
+memory (<code>GeneratedFunctionStateRelation</code>) at which the invariant <code>MpzTied</code> of the contract route
+holds, with arguments related to argument values that the parameter casts of <code>function</code> fix, has a
+result of the result type of its row.</p></div><pre class="type"><code>CertiLean.EndToEnd.CalleeRow.resultTyped_of_relation
+  {base :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {Q : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {table : List <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>}
+  (rows :
+    ∀ (row : <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>),
+      row ∈ table →
+        <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.ContractModuleCallRefinesOver">CertiLean.EndToEnd.ContractModuleCallRefinesOver</a> base program projectionIds Q
+          row.function row.decl row.code)
+  (entry : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (entryHeap : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>) {name : Lean.Name}
+  {arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (call :
+    <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow.calls">CertiLean.EndToEnd.CalleeRow.calls</a> Q table name arguments state finalState result)
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (mapped : <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow.functions">CertiLean.EndToEnd.CalleeRow.functions</a> table name = Option.some function)
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironmentData">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironmentData</a>
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {argumentValues : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (relation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation</a> projectionIds
+      program.composites targetLocals allocation state memory)
+  (goodNow :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+      (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap) entry
+      allocation state memory)
+  (argumentsRelated : allocation.ArgumentsRelation arguments argumentValues)
+  (argumentsCasted :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted">CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted</a> program
+      (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend</a>
+        (base
+          (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+        (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+      memory (List.map Prod.snd function.parameters) argumentValues)
+  (caller : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (callerTemps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend</a>
+          (base
+            (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+          (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))))
+  (temporary : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) :
+  <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow.ResultTyped">CertiLean.EndToEnd.CalleeRow.ResultTyped</a> table name result</code></pre></article><article id="d-CertiLean.EndToEnd.CalleeRow.callsTypedRefineAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CalleeRow.callsTypedRefineAt"><code>CertiLean.EndToEnd.CalleeRow.callsTypedRefineAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Callee/Caller.lean#L104-L120">Source ↗</a></h2><div class="lean-doc"><p>**The typed calls of a table refine at its function map.** <code>CalleeRow.callsRefineAt</code> at the
+calls of <code>callsTyped Q table</code>, which are calls of the table.</p></div><pre class="type"><code>CertiLean.EndToEnd.CalleeRow.callsTypedRefineAt
+  {base :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {Q P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {table : List <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>}
+  (rows :
+    ∀ (row : <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>),
+      row ∈ table →
+        <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.ContractModuleCallRefinesOver">CertiLean.EndToEnd.ContractModuleCallRefinesOver</a> base program projectionIds Q
+          row.function row.decl row.code)
+  (outside :
+    ∀ (row : <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>),
+      row ∈ table →
+        ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d ∈ P → d.name ≠ row.decl.name)
+  (entry : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (entryHeap : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+    (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+      (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap) entry)
+    program
+    (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend</a>
+      (base (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+      (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+    projectionIds P (<a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow.functions">CertiLean.EndToEnd.CalleeRow.functions</a> table)
+    (<a href="../../../../api/CertiLean/Contract/Callee/Caller.html#d-CertiLean.EndToEnd.CalleeRow.callsTyped">CertiLean.EndToEnd.CalleeRow.callsTyped</a> Q table)</code></pre></article><article id="d-CertiLean.EndToEnd.CalleeRow.withCalls" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CalleeRow.withCalls"><code>CertiLean.EndToEnd.CalleeRow.withCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Callee/Caller.lean#L122-L129">Source ↗</a></h2><div class="lean-doc"><p>The primitives <code>primitives</code> whose calls also answer the typed calls of the table <code>table</code> at
+the module <code>Q</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.CalleeRow.withCalls
+  (Q : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (table : List <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>)
+  (primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>) : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a></code></pre></article><article id="d-CertiLean.EndToEnd.CalleeRow.rowCall_resultTyped" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CalleeRow.rowCall_resultTyped"><code>CertiLean.EndToEnd.CalleeRow.rowCall_resultTyped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Callee/Caller.lean#L131-L147">Source ↗</a></h2><div class="lean-doc"><p>**A call of a row&#x27;s name over the table has the row&#x27;s result type.** If the first row of
+<code>table</code> named <code>name</code> has the result type <code>type</code>, <code>primitives</code> has no call of <code>name</code> and no
+operation of the <code>Array</code> table is named <code>name</code>, every call of <code>name</code> over
+<code>withCalls Q table primitives</code> with the <code>Array</code> calls returns a value of type <code>type</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.CalleeRow.rowCall_resultTyped
+  {Q : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {table : List <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>} {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {name : Lean.Name} {row : <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>} {type : Lean.Expr}
+  (found : <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow.find">CertiLean.EndToEnd.CalleeRow.find</a> table name = Option.some row)
+  (typed : row.decl.type = type)
+  (stuck :
+    ∀ (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      ¬primitives.call name arguments state finalState result)
+  (array :
+    ¬name ∈
+        List.map <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.name">CertiLean.Source.Model.ArrayOp.name</a> <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.all">CertiLean.Source.Model.ArrayOp.all</a>)
+  (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  (<a href="../../../../api/CertiLean/Contract/Callee/Caller.html#d-CertiLean.EndToEnd.CalleeRow.withCalls">CertiLean.EndToEnd.CalleeRow.withCalls</a> Q table primitives).withArrayCalls.call name
+      arguments state finalState result →
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> result type</code></pre></article><article id="d-CertiLean.EndToEnd.CalleeRow.moduleResultTyped" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CalleeRow.moduleResultTyped"><code>CertiLean.EndToEnd.CalleeRow.moduleResultTyped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Callee/Caller.lean#L149-L178">Source ↗</a></h2><div class="lean-doc"><p>**The calls over the table have the result types of the rows.** If no call of <code>primitives</code>
+names a row (<code>named</code>) and no operation of the <code>Array</code> table has the name of a row (<code>array</code>), every
+call over <code>withCalls Q table primitives</code> with the <code>Array</code> calls has the result type of a
+declaration of the table with its name (<code>ModuleResultTyped</code> at <code>table.map CalleeRow.decl</code>): the
+profile field <code>BodyProfile.rowResults</code> of the callers.</p></div><pre class="type"><code>CertiLean.EndToEnd.CalleeRow.moduleResultTyped
+  {Q : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {table : List <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>} {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (named :
+    ∀ (name : Lean.Name) (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      primitives.call name arguments state finalState result →
+        <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow.find">CertiLean.EndToEnd.CalleeRow.find</a> table name = Option.none)
+  (array :
+    ∀ (row : <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>),
+      row ∈ table →
+        ¬row.decl.name ∈
+            List.map <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.name">CertiLean.Source.Model.ArrayOp.name</a>
+              <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.all">CertiLean.Source.Model.ArrayOp.all</a>)
+  (name : Lean.Name) (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  (<a href="../../../../api/CertiLean/Contract/Callee/Caller.html#d-CertiLean.EndToEnd.CalleeRow.withCalls">CertiLean.EndToEnd.CalleeRow.withCalls</a> Q table primitives).withArrayCalls.call name
+      arguments state finalState result →
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ModuleResultTyped">CertiLean.CompCert.V318.Concrete.Runtime.ModuleResultTyped</a>
+      (List.map <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow.decl">CertiLean.EndToEnd.CalleeRow.decl</a> table) name result</code></pre></article><article id="d-CertiLean.EndToEnd.CalleeRow.callerCallRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CalleeRow.callerCallRunAt"><code>CertiLean.EndToEnd.CalleeRow.callerCallRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Callee/Caller.lean#L180-L251">Source ↗</a></h2><div class="lean-doc"><p>**The callers of a table of contract callees run on Clight.** The members of a caller module
+<code>P</code> whose bodies are certified over <code>withCalls Q table primitives</code> and the join of <code>functions</code>
+with the map of the table run on Clight under the contracts: every terminating run of the body of
+a member is a <code>ClightCallRunAt</code> of its function, when the calls of <code>primitives</code> refine over
+<code>functions</code> (<code>primitive</code>), no call of <code>primitives</code> names a declaration of <code>P</code> (<code>undeclared</code>), every
+row refines under the contracts at the module <code>Q</code> (<code>rows</code>), no
+declaration of <code>P</code> is named as a row (<code>outside</code>), no call of <code>primitives</code> names a row (<code>named</code>)
+and <code>functions</code> maps no row&#x27;s name (<code>unmapped</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.CalleeRow.callerCallRunAt {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {base :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {Q P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {table : List <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>} {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (checkedProgramInput : program.input = certified.program)
+  {entry : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {entryHeap : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>}
+  (callees :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        Nonempty
+          (<a href="../../../../api/CertiLean/Simulation/Concrete/Body/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee">CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee</a> certified program
+            (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend</a>
+              (base
+                (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry
+                  entryHeap))
+              (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry
+                entryHeap))
+            projectionIds P
+            ((<a href="../../../../api/CertiLean/Contract/Callee/Caller.html#d-CertiLean.EndToEnd.CalleeRow.withCalls">CertiLean.EndToEnd.CalleeRow.withCalls</a> Q table primitives).withPartialApply
+              (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))
+            (fun name =&gt;
+              (functions name).or (<a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow.functions">CertiLean.EndToEnd.CalleeRow.functions</a> table name))
+            d))
+  {checked : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {excluded : List Lean.Name}
+  (lines :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code code →
+            <a href="../../../../api/CertiLean/Simulation/Contract/RouteLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.check">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.check</a> excluded checked
+                code =
+              Bool.true)
+  (primitive :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+      (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+        (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap)
+        entry)
+      program
+      (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend</a>
+        (base
+          (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+        (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+      projectionIds P functions primitives.call)
+  (undeclared :
+    ∀ (name : Lean.Name) (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      primitives.call name arguments state finalState result →
+        ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d ∈ P → d.name ≠ name)
+  (rows :
+    ∀ (row : <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>),
+      row ∈ table →
+        <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.ContractModuleCallRefinesOver">CertiLean.EndToEnd.ContractModuleCallRefinesOver</a> base program projectionIds Q
+          row.function row.decl row.code)
+  (outside :
+    ∀ (row : <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>),
+      row ∈ table →
+        ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d ∈ P → d.name ≠ row.decl.name)
+  (named :
+    ∀ (name : Lean.Name) (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      primitives.call name arguments state finalState result →
+        <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow.find">CertiLean.EndToEnd.CalleeRow.find</a> table name = Option.none)
+  (unmapped :
+    ∀ (row : <a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow">CertiLean.EndToEnd.CalleeRow</a>),
+      row ∈ table → functions row.decl.name = Option.none)
+  {d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure} (member : d ∈ P)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (value : d.value = Lean.Compiler.LCNF.DeclValue.code code)
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (mapped :
+    (functions d.name).or (<a href="../../../../api/CertiLean/Contract/Callee/Table.html#d-CertiLean.EndToEnd.CalleeRow.functions">CertiLean.EndToEnd.CalleeRow.functions</a> table d.name) =
+      Option.some function)
+  (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (entryState :
+    (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+          (<a href="../../../../api/CertiLean/Contract/Callee/Caller.html#d-CertiLean.EndToEnd.CalleeRow.withCalls">CertiLean.EndToEnd.CalleeRow.withCalls</a> Q table primitives))).State)
+  (result :
+    (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+          (<a href="../../../../api/CertiLean/Contract/Callee/Caller.html#d-CertiLean.EndToEnd.CalleeRow.withCalls">CertiLean.EndToEnd.CalleeRow.withCalls</a> Q table primitives))).Value)
+  (bodyState :
+    (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+          (<a href="../../../../api/CertiLean/Contract/Callee/Caller.html#d-CertiLean.EndToEnd.CalleeRow.withCalls">CertiLean.EndToEnd.CalleeRow.withCalls</a> Q table primitives))).State) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a> d.params.toList arguments →
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+          (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+              (<a href="../../../../api/CertiLean/Contract/Callee/Caller.html#d-CertiLean.EndToEnd.CalleeRow.withCalls">CertiLean.EndToEnd.CalleeRow.withCalls</a> Q table primitives)))
+          d.params.toList arguments (<a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+        Option.some entryState →
+      <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+          (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+              (<a href="../../../../api/CertiLean/Contract/Callee/Caller.html#d-CertiLean.EndToEnd.CalleeRow.withCalls">CertiLean.EndToEnd.CalleeRow.withCalls</a> Q table primitives)))
+          <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState code
+          (<a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState) →
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+          (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+            (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap)
+            entry)
+          program
+          (<a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend</a>
+            (base
+              (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry
+                entryHeap))
+            (<a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+          projectionIds function
+          (fun x =&gt; <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x d.type)
+          arguments state (<a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) result</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

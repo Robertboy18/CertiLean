@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLeanExamples.ExitSeven.Callback · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLeanExamples.ExitSeven.Callback · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/reference.css">
+<script defer src="../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../index.html">Overview</a><a href="../../../start.html">Get started</a><a href="../../../how.html">How it works</a><a href="../../../progress.html">Coverage</a><a href="../../../assembly.html">Assembly</a><a href="../../../compare.html">Comparison</a><a href="../../../roadmap.html">Roadmap</a><a href="../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLeanExamples">CertiLeanExamples</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLeanExamples.ExitSeven.Callback</code></h1>
+<div class="api-import"><code>import CertiLeanExamples.ExitSeven.Callback</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>ExitSeven&#x27;s <code>run_main</code> callback</h3><p>The generated C of <code>ExitSeven</code> defines</p><pre><code>c
+LEAN_EXPORT lean_object* _lean_main(){
+_start:
+{
+lean_object* v___x_4_; lean_object* v___x_5_;
+v___x_4_ = lp_certiLean_main___boxed__const__1;
+v___x_5_ = lean_alloc_ctor(0, 1, 0);
+lean_ctor_set(v___x_5_, 0, v___x_4_);
+return v___x_5_;
+}
+}
+lean_object* run_main(int argc, char ** argv) {
+    return _lean_main();
+}</code></pre><p>and <a href="../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main"><code>main</code></a> calls <code>lean_run_main(&amp;run_main, argc, argv)</code>. This file gives the Clight functions
+of <code>_lean_main</code> and <code>run_main</code> in the assembled program, their runs in the concrete Clight model
+of <code>adaptedProgram</code> over the dispatcher from every memory in which the global
+<code>lp_certiLean_main___boxed__const__1</code> holds the boxed <code>7</code>, and the callback execution and
+<code>lean_run_main</code> call of the selected <code>run_main</code> occurrence over <code>runtimeInterface</code>
+(<code>runMain_callback</code>); with the prefix of <a href="../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main"><code>main</code></a> before <code>lean_run_main</code>, the first seven fields of
+<code>InitializedRun bodySetting runtimeInterface</code> (<code>runMainPrefix_nonempty</code>), and then the whole
+<code>InitializedRun</code> (<code>initializedRun_exists</code>): the store of the callback result into <code>res</code>, the
+source state <code>resultState</code> with <code>IO.Result.ok 7</code> at address 0, its block map <code>resultBlocks</code>, the
+exit-code shape and the release of the result cell by <code>lean_dec_ref</code>.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html"><code>CertiLeanExamples.ExitSeven.Certificate</code></a></li><li><a href="../../../api/CertiLeanExamples/ExitSeven/Prefix.html"><code>CertiLeanExamples.ExitSeven.Prefix</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../api/CertiLeanExamples.html"><code>CertiLeanExamples</code></a></li><li><a href="../../../api/CertiLeanExamples/ExitSeven/Exit.html"><code>CertiLeanExamples.ExitSeven.Exit</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.ExitSeven.leanMainFunction">EndToEnd.ExitSeven.leanMainFunction</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.leanMain_lookup">EndToEnd.ExitSeven.leanMain_lookup</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.runMainFunction">EndToEnd.ExitSeven.runMainFunction</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.runMain_lookup">EndToEnd.ExitSeven.runMain_lookup</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.leanMain_run">EndToEnd.ExitSeven.leanMain_run</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.runMain_run">EndToEnd.ExitSeven.runMain_run</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.lookup_eq_of_mem">EndToEnd.ExitSeven.lookup_eq_of_mem</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.runMainOccurrence_identifier">EndToEnd.ExitSeven.runMainOccurrence_identifier</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.runMainOccurrence_function">EndToEnd.ExitSeven.runMainOccurrence_function</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.runMain_callback">EndToEnd.ExitSeven.runMain_callback</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.runMainPrefix_nonempty">EndToEnd.ExitSeven.runMainPrefix_nonempty</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.resultObject">EndToEnd.ExitSeven.resultObject</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.resultState">EndToEnd.ExitSeven.resultState</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.resultState_wellFormed">EndToEnd.ExitSeven.resultState_wellFormed</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.resultBlocks">EndToEnd.ExitSeven.resultBlocks</a></li><li><a href="#d-CertiLean.EndToEnd.ExitSeven.initializedRun_exists">EndToEnd.ExitSeven.initializedRun_exists</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.ExitSeven.leanMainFunction" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.leanMainFunction"><code>CertiLean.EndToEnd.ExitSeven.leanMainFunction</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L51-L89">Source ↗</a></h2><div class="lean-doc"><p>The Clight function <code>_lean_main</code> of the assembled program, as <code>leanMain_lookup</code> finds it.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.leanMainFunction : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.leanMain_lookup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.leanMain_lookup"><code>CertiLean.EndToEnd.ExitSeven.leanMain_lookup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L91-L96">Source ↗</a></h2><div class="lean-doc"><p>The assembled program defines <code>_lean_main</code> as <code>leanMainFunction</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.leanMain_lookup :
+  List.lookup (<a href="../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;_lean_main&quot;)
+      CertiLean.EndToEnd.ExitSeven.executable.assembled.program.definitions =
+    Option.some
+      (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+          <a href="../../../api/CertiLeanExamples/ExitSeven/Callback.html#d-CertiLean.EndToEnd.ExitSeven.leanMainFunction">CertiLean.EndToEnd.ExitSeven.leanMainFunction</a>))</code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.runMainFunction" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.runMainFunction"><code>CertiLean.EndToEnd.ExitSeven.runMainFunction</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L98-L114">Source ↗</a></h2><div class="lean-doc"><p>The Clight function <code>run_main</code> of the assembled program, as <code>runMain_lookup</code> finds it.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.runMainFunction : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.runMain_lookup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.runMain_lookup"><code>CertiLean.EndToEnd.ExitSeven.runMain_lookup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L116-L121">Source ↗</a></h2><div class="lean-doc"><p>The assembled program defines <code>run_main</code> as <code>runMainFunction</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.runMain_lookup :
+  List.lookup (<a href="../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;run_main&quot;)
+      CertiLean.EndToEnd.ExitSeven.executable.assembled.program.definitions =
+    Option.some
+      (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+          <a href="../../../api/CertiLeanExamples/ExitSeven/Callback.html#d-CertiLean.EndToEnd.ExitSeven.runMainFunction">CertiLean.EndToEnd.ExitSeven.runMainFunction</a>))</code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.leanMain_run" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.leanMain_run"><code>CertiLean.EndToEnd.ExitSeven.leanMain_run</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L126-L478">Source ↗</a></h2><div class="lean-doc"><p>A call of <code>_lean_main</code> over the dispatcher, from a memory in which the global
+<code>lp_certiLean_main___boxed__const__1</code> holds the boxed <code>7</code>, returns a pointer to a fresh block:
+a constructor object with tag <code>0</code>, one object field and reference count <code>1</code>, whose field holds
+the boxed <code>7</code>. The call keeps every existing block and records 28 empty traces.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.leanMain_run
+  {memory : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {globalBlock : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (symbol :
+    (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.ofProgram">CertiLean.CompCert.V318.Concrete.Global.ofProgram</a>
+            CertiLean.EndToEnd.ExitSeven.adaptedProgram.input).findSymbol
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Constant.html#d-CertiLean.EndToEnd.ExitSeven.boxedConstantIdentifier">CertiLean.EndToEnd.ExitSeven.boxedConstantIdentifier</a> =
+      Option.some globalBlock)
+  (valid : memory.validBlock globalBlock)
+  (stored :
+    memory.load <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> globalBlock 0 =
+      Option.some
+        (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> (UInt32.toNat 7)))) :
+  ∃ block finalMemory,
+    (∀ (caller : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+        (result : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+        (callerLocals :
+          <a href="../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+            (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+              <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+              (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a>
+                <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>)))
+        (callerTemps :
+          <a href="../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+            (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+              <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+              (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a>
+                <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>)))
+        (continuation :
+          <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+            (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+              <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+              (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a>
+                <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>))),
+        <a href="../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+          (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+            <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+            (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>))
+          (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a>
+            <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+            (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>))
+          (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+            (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+              <a href="../../../api/CertiLeanExamples/ExitSeven/Callback.html#d-CertiLean.EndToEnd.ExitSeven.leanMainFunction">CertiLean.EndToEnd.ExitSeven.leanMainFunction</a>)
+            []
+            (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.call">CertiLean.CompCert.V318.ClightSemantics.Continuation.call</a>
+              (Option.some result) caller callerLocals callerTemps continuation)
+            memory)
+          (List.replicate 28
+            (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a>
+                <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>).emptyTrace)
+          (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+            <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> continuation callerLocals
+            (callerTemps.set result
+              (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+                <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>))
+            finalMemory)) ∧
+      ¬memory.validBlock block ∧
+        memory.PreservesExistingBlocks finalMemory ∧
+          <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.validBlock">CertiLean.CompCert.V318.Concrete.Memory.State.validBlock</a> finalMemory block ∧
+            <a href="../../../api/CertiLean/Runtime/Concrete/Ctor.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorHeaderRelation">CertiLean.CompCert.V318.Concrete.Runtime.ConstructorHeaderRelation</a>
+                { references := <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.singleThreaded">CertiLean.Runtime.RefCount.singleThreaded</a> 1, tag := 0,
+                  other := 1 }
+                1 0 0 finalMemory block ∧
+              <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.load">CertiLean.CompCert.V318.Concrete.Memory.State.load</a> finalMemory
+                  <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 8 =
+                Option.some
+                  (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                    (<a href="../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+                      (UInt32.toNat 7)))</code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.runMain_run" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.runMain_run"><code>CertiLean.EndToEnd.ExitSeven.runMain_run</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L480-L609">Source ↗</a></h2><div class="lean-doc"><p>The callback <code>run_main(argc, argv)</code> over the dispatcher, from a memory in which the global
+<code>lp_certiLean_main___boxed__const__1</code> holds the boxed <code>7</code>, returns the object of
+<code>leanMain_run</code> and records 35 empty traces.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.runMain_run
+  (argc argv : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  {memory : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {globalBlock : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (symbol :
+    (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.ofProgram">CertiLean.CompCert.V318.Concrete.Global.ofProgram</a>
+            CertiLean.EndToEnd.ExitSeven.adaptedProgram.input).findSymbol
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Constant.html#d-CertiLean.EndToEnd.ExitSeven.boxedConstantIdentifier">CertiLean.EndToEnd.ExitSeven.boxedConstantIdentifier</a> =
+      Option.some globalBlock)
+  (valid : memory.validBlock globalBlock)
+  (stored :
+    memory.load <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> globalBlock 0 =
+      Option.some
+        (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> (UInt32.toNat 7)))) :
+  ∃ block finalMemory,
+    <a href="../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+        (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+          <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+          (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>))
+        (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a>
+          <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+          (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>))
+        (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+          (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            <a href="../../../api/CertiLeanExamples/ExitSeven/Callback.html#d-CertiLean.EndToEnd.ExitSeven.runMainFunction">CertiLean.EndToEnd.ExitSeven.runMainFunction</a>)
+          [argc, argv] <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory)
+        (List.replicate 35
+          (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a>
+              <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>).emptyTrace)
+        (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a>
+          (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+            <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+          <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> finalMemory) ∧
+      ¬memory.validBlock block ∧
+        memory.PreservesExistingBlocks finalMemory ∧
+          <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.validBlock">CertiLean.CompCert.V318.Concrete.Memory.State.validBlock</a> finalMemory block ∧
+            <a href="../../../api/CertiLean/Runtime/Concrete/Ctor.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorHeaderRelation">CertiLean.CompCert.V318.Concrete.Runtime.ConstructorHeaderRelation</a>
+                { references := <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.singleThreaded">CertiLean.Runtime.RefCount.singleThreaded</a> 1, tag := 0,
+                  other := 1 }
+                1 0 0 finalMemory block ∧
+              <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.load">CertiLean.CompCert.V318.Concrete.Memory.State.load</a> finalMemory
+                  <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 8 =
+                Option.some
+                  (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                    (<a href="../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+                      (UInt32.toNat 7)))</code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.lookup_eq_of_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.lookup_eq_of_mem"><code>CertiLean.EndToEnd.ExitSeven.lookup_eq_of_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L611-L628">Source ↗</a></h2><div class="lean-doc"><p>A member of a list with distinct keys is what <code>List.lookup</code> finds under its key.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.lookup_eq_of_mem
+  {definitions :
+    List (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)}
+  {name : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {definition : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>}
+  (nodup : (List.map Prod.fst definitions).Nodup)
+  (member : (name, definition) ∈ definitions) :
+  List.lookup name definitions = Option.some definition</code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.runMainOccurrence_identifier" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.runMainOccurrence_identifier"><code>CertiLean.EndToEnd.ExitSeven.runMainOccurrence_identifier</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L630-L633">Source ↗</a></h2><div class="lean-doc"><p>The selected <code>run_main</code> occurrence of <code>adapter</code> is named <code>run_main</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.runMainOccurrence_identifier :
+  CertiLean.EndToEnd.ExitSeven.adapter.runMainOccurrence.identifier =
+    <a href="../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;run_main&quot;</code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.runMainOccurrence_function" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.runMainOccurrence_function"><code>CertiLean.EndToEnd.ExitSeven.runMainOccurrence_function</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L635-L645">Source ↗</a></h2><div class="lean-doc"><p>The selected <code>run_main</code> occurrence of <code>adapter</code> is <code>runMainFunction</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.runMainOccurrence_function :
+  CertiLean.EndToEnd.ExitSeven.adapter.runMainOccurrence.loweredFunction.function =
+    <a href="../../../api/CertiLeanExamples/ExitSeven/Callback.html#d-CertiLean.EndToEnd.ExitSeven.runMainFunction">CertiLean.EndToEnd.ExitSeven.runMainFunction</a></code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.runMain_callback" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.runMain_callback"><code>CertiLean.EndToEnd.ExitSeven.runMain_callback</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L648-L682">Source ↗</a></h2><div class="lean-doc"><p>The callback execution of the selected <code>run_main</code> over <code>runtimeInterface</code> and its
+<code>lean_run_main</code> call, under the post-callback relation <code>postCallbackEq</code> (equal memories), from
+every memory in which the global <code>lp_certiLean_main___boxed__const__1</code> holds the boxed <code>7</code>:
+the result points to a fresh constructor object whose field holds the boxed <code>7</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.runMain_callback
+  (argc argv : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  {memory : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {globalBlock : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (symbol :
+    (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.ofProgram">CertiLean.CompCert.V318.Concrete.Global.ofProgram</a>
+            CertiLean.EndToEnd.ExitSeven.adaptedProgram.input).findSymbol
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Constant.html#d-CertiLean.EndToEnd.ExitSeven.boxedConstantIdentifier">CertiLean.EndToEnd.ExitSeven.boxedConstantIdentifier</a> =
+      Option.some globalBlock)
+  (valid : memory.validBlock globalBlock)
+  (stored :
+    memory.load <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> globalBlock 0 =
+      Option.some
+        (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> (UInt32.toNat 7)))) :
+  ∃ callback x block,
+    callback.resultValue =
+        <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+          <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> ∧
+      ¬memory.validBlock block ∧
+        memory.PreservesExistingBlocks callback.callbackMemory ∧
+          <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.validBlock">CertiLean.CompCert.V318.Concrete.Memory.State.validBlock</a> callback.callbackMemory
+              block ∧
+            <a href="../../../api/CertiLean/Runtime/Concrete/Ctor.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorHeaderRelation">CertiLean.CompCert.V318.Concrete.Runtime.ConstructorHeaderRelation</a>
+                { references := <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.singleThreaded">CertiLean.Runtime.RefCount.singleThreaded</a> 1, tag := 0,
+                  other := 1 }
+                1 0 0 callback.callbackMemory block ∧
+              <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.load">CertiLean.CompCert.V318.Concrete.Memory.State.load</a> callback.callbackMemory
+                  <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 8 =
+                Option.some
+                  (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                    (<a href="../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+                      (UInt32.toNat 7)))</code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.runMainPrefix_nonempty" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.runMainPrefix_nonempty"><code>CertiLean.EndToEnd.ExitSeven.runMainPrefix_nonempty</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L685-L760">Source ↗</a></h2><div class="lean-doc"><p>ExitSeven&#x27;s generated <a href="../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main"><code>main</code></a> from <code>initialMemory</code> up to the return of <code>lean_run_main</code>, over
+<code>runtimeInterface</code>: the initialization prefix and the success-branch statements before
+<code>lean_run_main</code> with their cell frames (<code>beforeRunMain_nonempty</code>), then the callback execution of
+the selected <code>run_main</code> on <code>argc = 0</code> and the <code>argv</code> returned by <code>lean_setup_args</code>, from the
+memory before <code>lean_run_main</code>, and the <code>lean_run_main</code> call under <code>postCallbackEq</code>
+(<code>runMain_callback</code>). The callback returns a pointer to a fresh constructor object whose field
+holds the boxed <code>7</code>. These are the fields <code>initialization</code>, <code>initializationFrames</code>, <code>before</code>,
+<code>successFrames</code>, <code>callback</code>, <code>postCallback</code> and <code>externalExecution</code> of
+<code>InitializedRun bodySetting runtimeInterface</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.runMainPrefix_nonempty
+  (functionEntryResources :
+    <a href="../../../api/CertiLean/Simulation/Main/Entry.html#d-CertiLean.EmitC.GeneratedMainSimulation.GeneratedMainFunctionEntryResources">CertiLean.EmitC.GeneratedMainSimulation.GeneratedMainFunctionEntryResources</a>
+      <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.loweringData">CertiLean.EndToEnd.ExitSeven.loweringData</a>
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Run.html#d-CertiLean.EndToEnd.ExitSeven.runtimeInterface">CertiLean.EndToEnd.ExitSeven.runtimeInterface</a>)
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.allocator">CertiLean.CompCert.V318.Concrete.allocator</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Run.html#d-CertiLean.EndToEnd.ExitSeven.runtimeInterface">CertiLean.EndToEnd.ExitSeven.runtimeInterface</a>)
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> 0)
+      <a href="../../../api/CertiLeanExamples/ExitSeven/Run.html#d-CertiLean.EndToEnd.ExitSeven.initialMemory">CertiLean.EndToEnd.ExitSeven.initialMemory</a>)
+  (continuation :
+    <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Run.html#d-CertiLean.EndToEnd.ExitSeven.runtimeInterface">CertiLean.EndToEnd.ExitSeven.runtimeInterface</a>)) :
+  ∃ initialization before callback x block,
+    <a href="../../../api/CertiLean/Simulation/Main/Frame.html#d-CertiLean.EmitC.GeneratedMainArgumentPreservation.InitializationCallFrames">CertiLean.EmitC.GeneratedMainArgumentPreservation.InitializationCallFrames</a>
+        functionEntryResources initialization ∧
+      <a href="../../../api/CertiLean/Simulation/Main/Frame.html#d-CertiLean.EmitC.GeneratedMainArgumentPreservation.SuccessCallFrames">CertiLean.EmitC.GeneratedMainArgumentPreservation.SuccessCallFrames</a>
+          functionEntryResources initialization.finalMemory before.conditionMemory
+          before.decrementMemory before.taskMemory ∧
+        <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Locals.html#d-CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant">CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant</a>
+            CertiLean.EndToEnd.ExitSeven.adaptedProgram.composites
+            functionEntryResources.allocationResources.locals before.taskMemory ∧
+          callback.resultValue =
+              <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+                <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> ∧
+            ¬<a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.validBlock">CertiLean.CompCert.V318.Concrete.Memory.State.validBlock</a> before.taskMemory
+                  block ∧
+              <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Lemmas.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesExistingBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesExistingBlocks</a>
+                  before.taskMemory callback.callbackMemory ∧
+                <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.validBlock">CertiLean.CompCert.V318.Concrete.Memory.State.validBlock</a>
+                    callback.callbackMemory block ∧
+                  <a href="../../../api/CertiLean/Runtime/Concrete/Ctor.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorHeaderRelation">CertiLean.CompCert.V318.Concrete.Runtime.ConstructorHeaderRelation</a>
+                      { references := <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.singleThreaded">CertiLean.Runtime.RefCount.singleThreaded</a> 1,
+                        tag := 0, other := 1 }
+                      1 0 0 callback.callbackMemory block ∧
+                    <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.load">CertiLean.CompCert.V318.Concrete.Memory.State.load</a>
+                        callback.callbackMemory
+                        <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 8 =
+                      Option.some
+                        (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                          (<a href="../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+                            (UInt32.toNat 7)))</code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.resultObject" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.resultObject"><code>CertiLean.EndToEnd.ExitSeven.resultObject</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L762-L766">Source ↗</a></h2><div class="lean-doc"><p>The source object <code>IO.Result.ok 7</code>: a single-threaded constructor with tag 0 and one
+object field, the boxed <code>7</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.resultObject : <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a></code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.resultState" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.resultState"><code>CertiLean.EndToEnd.ExitSeven.resultState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L768-L770">Source ↗</a></h2><div class="lean-doc"><p>The source state after <code>run_main</code>: the empty state with <code>resultObject</code> at address 0.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.resultState : <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a></code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.resultState_wellFormed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.resultState_wellFormed"><code>CertiLean.EndToEnd.ExitSeven.resultState_wellFormed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L772-L783">Source ↗</a></h2><div class="lean-doc"><p><code>resultState</code> is well formed under <code>RuntimeLimits.lean64</code>: its one object <code>resultObject</code>, at
+address 0, lies below <code>next</code> and is valid under those limits.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.resultState_wellFormed :
+  <a href="../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+    <a href="../../../api/CertiLeanExamples/ExitSeven/Callback.html#d-CertiLean.EndToEnd.ExitSeven.resultState">CertiLean.EndToEnd.ExitSeven.resultState</a></code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.resultBlocks" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.resultBlocks"><code>CertiLean.EndToEnd.ExitSeven.resultBlocks</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L785-L799">Source ↗</a></h2><div class="lean-doc"><p>Address 0 to <code>block</code>, address <code>n + 1</code> to the block <code>n + 1</code> past <code>frontier</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.resultBlocks
+  (block frontier : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>)
+  (below :
+    <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> block &lt;
+      <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> frontier) :
+  <a href="../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockMap">CertiLean.CompCert.V318.Concrete.Runtime.BlockMap</a></code></pre></article><article id="d-CertiLean.EndToEnd.ExitSeven.initializedRun_exists" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ExitSeven.initializedRun_exists"><code>CertiLean.EndToEnd.ExitSeven.initializedRun_exists</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/ExitSeven/Callback.lean#L805-L954">Source ↗</a></h2><div class="lean-doc"><p>The run of ExitSeven&#x27;s generated <a href="../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main"><code>main</code></a> from <code>initialMemory</code> over <code>runtimeInterface</code>, from the
+entry <code>functionEntryResources</code>, with the undefined temporaries of <a href="../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main"><code>main</code></a>: an
+<code>InitializedRun bodySetting runtimeInterface</code>. Its first seven fields come from
+<code>runMainPrefix_nonempty</code>. The callback result, a pointer to offset 0 of a fresh block, is stored
+into <code>res</code>. The source state is <code>resultState</code>, with <code>IO.Result.ok 7</code> (<code>resultObject</code>) at
+address 0, which <code>resultBlocks</code> maps to the callback&#x27;s block. Its shape is the exit code <code>7</code>
+(<code>entryPoint_hasExitCode</code>), so every value it allows <a href="../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main"><code>main</code></a> to return is the <code>int</code> 7. The final
+<code>lean_dec_ref(res)</code> releases the cell (<code>resultDecrement</code>). The runtime contract and
+<code>lean_io_result_show_error</code> come from <code>runtimeConfiguration</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ExitSeven.initializedRun_exists
+  (functionEntryResources :
+    <a href="../../../api/CertiLean/Simulation/Main/Entry.html#d-CertiLean.EmitC.GeneratedMainSimulation.GeneratedMainFunctionEntryResources">CertiLean.EmitC.GeneratedMainSimulation.GeneratedMainFunctionEntryResources</a>
+      <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.loweringData">CertiLean.EndToEnd.ExitSeven.loweringData</a>
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Run.html#d-CertiLean.EndToEnd.ExitSeven.runtimeInterface">CertiLean.EndToEnd.ExitSeven.runtimeInterface</a>)
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.allocator">CertiLean.CompCert.V318.Concrete.allocator</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Run.html#d-CertiLean.EndToEnd.ExitSeven.runtimeInterface">CertiLean.EndToEnd.ExitSeven.runtimeInterface</a>)
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> 0)
+      <a href="../../../api/CertiLeanExamples/ExitSeven/Run.html#d-CertiLean.EndToEnd.ExitSeven.initialMemory">CertiLean.EndToEnd.ExitSeven.initialMemory</a>)
+  (continuation :
+    <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Certificate.html#d-CertiLean.EndToEnd.ExitSeven.adaptedProgram">CertiLean.EndToEnd.ExitSeven.adaptedProgram</a>
+        <a href="../../../api/CertiLeanExamples/ExitSeven/Run.html#d-CertiLean.EndToEnd.ExitSeven.runtimeInterface">CertiLean.EndToEnd.ExitSeven.runtimeInterface</a>)) :
+  ∃ run,
+    ∀ (returned : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      run.shape.Returns returned → returned = <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> 7</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

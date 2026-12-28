@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Header.ConstantsAgree · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Header.ConstantsAgree · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Header.ConstantsAgree</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Header.ConstantsAgree</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The runtime constants of the repository agree with <code>lean.h</code></h3><p><a href="../../../../api/CertiLean/EmitC/Header/Constants.html"><code>CertiLean.EmitC.Header.Constants</code></a> is generated from the pinned <code>lean.h</code>. Each theorem below proves that a definition of the
+repository that restates a <code>lean.h</code> constant (a tag, a limit, a reference-count threshold, a
+header bit-field position, a structure size or member offset) equals the generated value, so a
+toolchain whose <code>lean.h</code> changes one of them makes the generator report drift
+first and this module fail after regeneration.</p><p>The proofs are <code>rfl</code>, except that the reference-count thresholds go through the existing
+<code>RcModel</code> evaluations and the structure layouts through the <code>decide +kernel</code> theorems of
+<a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html"><code>CertiLean.Runtime.Lowering.LP64</code></a>.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../../../api/CertiLean/Runtime/Concrete/Closure.html"><code>CertiLean.Runtime.Concrete.Closure</code></a></li><li><a href="../../../../api/CertiLean/Runtime/Header/CtorLimits.html"><code>CertiLean.Runtime.Header.CtorLimits</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Inline.html"><code>CertiLean.Simulation.Concrete.Inline</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Laws.html"><code>CertiLean.Simulation.Concrete.Laws</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean.html"><code>CertiLean</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.LeanHeader.specialTag_encode">LeanHeader.specialTag_encode</a></li><li><a href="#d-CertiLean.LeanHeader.runtime_linearMarkMask">LeanHeader.runtime_linearMarkMask</a></li><li><a href="#d-CertiLean.LeanHeader.concrete_closureTag">LeanHeader.concrete_closureTag</a></li><li><a href="#d-CertiLean.LeanHeader.closureMaxArgs_eq">LeanHeader.closureMaxArgs_eq</a></li><li><a href="#d-CertiLean.LeanHeader.rcModel_thresholds">LeanHeader.rcModel_thresholds</a></li><li><a href="#d-CertiLean.LeanHeader.smallNatLimitWord_toNat">LeanHeader.smallNatLimitWord_toNat</a></li><li><a href="#d-CertiLean.LeanHeader.layout_offsets">LeanHeader.layout_offsets</a></li><li><a href="#d-CertiLean.LeanHeader.sizeFieldCarrier_eq">LeanHeader.sizeFieldCarrier_eq</a></li><li><a href="#d-CertiLean.LeanHeader.setHeaderTagOther_eq">LeanHeader.setHeaderTagOther_eq</a></li><li><a href="#d-CertiLean.LeanHeader.objects_typeNames">LeanHeader.objects_typeNames</a></li><li><a href="#d-CertiLean.LeanHeader.objectCompositeSizes_eq">LeanHeader.objectCompositeSizes_eq</a></li><li><a href="#d-CertiLean.LeanHeader.objectMemberOffsets_eq">LeanHeader.objectMemberOffsets_eq</a></li></ul></details></div>
+<article id="d-CertiLean.LeanHeader.specialTag_encode" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.specialTag_encode"><code>CertiLean.LeanHeader.specialTag_encode</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L34-L48">Source ↗</a></h2><div class="lean-doc"><p><code>Runtime.SpecialTag.encode</code> gives each special tag its value in <code>lean.h</code>.</p></div><pre class="type"><code>CertiLean.LeanHeader.specialTag_encode :
+  CertiLean.Runtime.SpecialTag.promise.encode =
+      CertiLean.LeanHeader.constants.promiseTag ∧
+    CertiLean.Runtime.SpecialTag.closure.encode =
+        CertiLean.LeanHeader.constants.closureTag ∧
+      CertiLean.Runtime.SpecialTag.array.encode =
+          CertiLean.LeanHeader.constants.arrayTag ∧
+        CertiLean.Runtime.SpecialTag.structArray.encode =
+            CertiLean.LeanHeader.constants.structArrayTag ∧
+          CertiLean.Runtime.SpecialTag.scalarArray.encode =
+              CertiLean.LeanHeader.constants.scalarArrayTag ∧
+            CertiLean.Runtime.SpecialTag.string.encode =
+                CertiLean.LeanHeader.constants.stringTag ∧
+              CertiLean.Runtime.SpecialTag.mpz.encode =
+                  CertiLean.LeanHeader.constants.mpzTag ∧
+                CertiLean.Runtime.SpecialTag.thunk.encode =
+                    CertiLean.LeanHeader.constants.thunkTag ∧
+                  CertiLean.Runtime.SpecialTag.task.encode =
+                      CertiLean.LeanHeader.constants.taskTag ∧
+                    CertiLean.Runtime.SpecialTag.ref.encode =
+                        CertiLean.LeanHeader.constants.refTag ∧
+                      CertiLean.Runtime.SpecialTag.external.encode =
+                          CertiLean.LeanHeader.constants.externalTag ∧
+                        CertiLean.Runtime.SpecialTag.reserved.encode =
+                          CertiLean.LeanHeader.constants.reservedTag</code></pre></article><article id="d-CertiLean.LeanHeader.runtime_linearMarkMask" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.runtime_linearMarkMask"><code>CertiLean.LeanHeader.runtime_linearMarkMask</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L50-L52">Source ↗</a></h2><div class="lean-doc"><p><code>Runtime.linearMarkMask</code> is <code>LEAN_LINEAR_MARK_MASK</code>.</p></div><pre class="type"><code>CertiLean.LeanHeader.runtime_linearMarkMask :
+  <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.linearMarkMask">CertiLean.Runtime.linearMarkMask</a> = CertiLean.LeanHeader.constants.linearMarkMask</code></pre></article><article id="d-CertiLean.LeanHeader.concrete_closureTag" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.concrete_closureTag"><code>CertiLean.LeanHeader.concrete_closureTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L54-L56">Source ↗</a></h2><div class="lean-doc"><p>The closure tag of the concrete runtime model is <code>LeanClosure</code>.</p></div><pre class="type"><code>CertiLean.LeanHeader.concrete_closureTag :
+  <a href="../../../../api/CertiLean/Runtime/Concrete/Closure.html#d-CertiLean.CompCert.V318.Concrete.Runtime.closureTag">CertiLean.CompCert.V318.Concrete.Runtime.closureTag</a> =
+    CertiLean.LeanHeader.constants.closureTag</code></pre></article><article id="d-CertiLean.LeanHeader.closureMaxArgs_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.closureMaxArgs_eq"><code>CertiLean.LeanHeader.closureMaxArgs_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L58-L65">Source ↗</a></h2><div class="lean-doc"><p>The closure arity bound of the header table, and the one of the emission context of
+<code>Laws.SeventeenArguments</code>, are <code>LEAN_CLOSURE_MAX_ARGS</code>.</p></div><pre class="type"><code>CertiLean.LeanHeader.closureMaxArgs_eq :
+  <a href="../../../../api/CertiLean/Runtime/Header/Basic.html#d-CertiLean.EmitC.RuntimeHeaderClight.closureMaxArgs">CertiLean.EmitC.RuntimeHeaderClight.closureMaxArgs</a> =
+      CertiLean.LeanHeader.constants.closureMaxArgs ∧
+    CertiLean.CompCert.V318.Concrete.Laws.SeventeenArguments.context.closureMaxArgs =
+      CertiLean.LeanHeader.constants.closureMaxArgs</code></pre></article><article id="d-CertiLean.LeanHeader.rcModel_thresholds" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.rcModel_thresholds"><code>CertiLean.LeanHeader.rcModel_thresholds</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L67-L77">Source ↗</a></h2><div class="lean-doc"><p>The reference-count thresholds of <code>RcModel</code> are those of <code>lean.h</code>: <code>LEAN_RC_STICKY</code>,
+<code>LEAN_RC_STICKY_DROP</code> and <code>LEAN_RC_STUCK_ST</code> as signed counts, <code>LEAN_RC_INC_MAX</code> as a size.</p></div><pre class="type"><code>CertiLean.LeanHeader.rcModel_thresholds :
+  CertiLean.Runtime.RcModel.LEAN_RC_STICKY.toInt =
+      CertiLean.LeanHeader.constants.rcSticky ∧
+    CertiLean.Runtime.RcModel.LEAN_RC_STICKY_DROP.toInt =
+        CertiLean.LeanHeader.constants.rcStickyDrop ∧
+      CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX.toNat =
+          CertiLean.LeanHeader.constants.rcIncMax ∧
+        CertiLean.Runtime.RcModel.LEAN_RC_STUCK_ST.toInt =
+          CertiLean.LeanHeader.constants.rcStuckSt</code></pre></article><article id="d-CertiLean.LeanHeader.smallNatLimitWord_toNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.smallNatLimitWord_toNat"><code>CertiLean.LeanHeader.smallNatLimitWord_toNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L79-L82">Source ↗</a></h2><div class="lean-doc"><p>The small-natural bound of the Clight literals is <code>LEAN_MAX_SMALL_NAT</code>.</p></div><pre class="type"><code>CertiLean.LeanHeader.smallNatLimitWord_toNat :
+  CertiLean.CompCert.V318.Concrete.Runtime.Clight1Literal.smallNatLimitWord.toNat =
+    CertiLean.LeanHeader.constants.maxSmallNat</code></pre></article><article id="d-CertiLean.LeanHeader.layout_offsets" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.layout_offsets"><code>CertiLean.LeanHeader.layout_offsets</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L84-L92">Source ↗</a></h2><div class="lean-doc"><p>The offsets of the concrete layout: the header word, the first constructor field, and the
+payload of a boxed scalar (right after <code>lean_object</code>).</p></div><pre class="type"><code>CertiLean.LeanHeader.layout_offsets :
+  <a href="../../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset</a> =
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.ofInt">CertiLean.CompCert.V318.Concrete.Offset.ofInt</a>
+        ↑CertiLean.LeanHeader.constants.headerWordOffset ∧
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectsOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectsOffset</a> =
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.ofInt">CertiLean.CompCert.V318.Concrete.Offset.ofInt</a>
+          ↑CertiLean.LeanHeader.constants.ctorObjectsOffset ∧
+      <a href="../../../../api/CertiLean/Runtime/Concrete/Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocatingBoxedScalar.payloadOffset">CertiLean.CompCert.V318.Concrete.Runtime.AllocatingBoxedScalar.payloadOffset</a> =
+        ↑CertiLean.LeanHeader.constants.objectSize</code></pre></article><article id="d-CertiLean.LeanHeader.sizeFieldCarrier_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.sizeFieldCarrier_eq"><code>CertiLean.LeanHeader.sizeFieldCarrier_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L94-L99">Source ↗</a></h2><div class="lean-doc"><p><code>sizeFieldCarrier</code> writes <code>blockBytes</code> into the bits of <code>m_cs_sz</code>.</p></div><pre class="type"><code>CertiLean.LeanHeader.sizeFieldCarrier_eq (blockBytes : Int) :
+  <a href="../../../../api/CertiLean/Runtime/Concrete/Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.sizeFieldCarrier">CertiLean.CompCert.V318.Concrete.Runtime.sizeFieldCarrier</a> blockBytes =
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.insertBitfield">CertiLean.CompCert.V318.Concrete.Memory.insertBitfield</a>
+      (↑CertiLean.LeanHeader.constants.csSzBit)
+      (↑CertiLean.LeanHeader.constants.csSzWidth) (UInt32.ofNat 0)
+      (UInt32.ofNat blockBytes.toNat)</code></pre></article><article id="d-CertiLean.LeanHeader.setHeaderTagOther_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.setHeaderTagOther_eq"><code>CertiLean.LeanHeader.setHeaderTagOther_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L101-L110">Source ↗</a></h2><div class="lean-doc"><p><code>setHeaderTagOther</code> writes <code>other</code> into the bits of <code>m_other</code> and <code>tag</code> into those of
+<code>m_tag</code>.</p></div><pre class="type"><code>CertiLean.LeanHeader.setHeaderTagOther_eq (carrier : UInt32) (tag other : Nat) :
+  <a href="../../../../api/CertiLean/Runtime/Concrete/Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.setHeaderTagOther">CertiLean.CompCert.V318.Concrete.Runtime.setHeaderTagOther</a> carrier tag other =
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.insertBitfield">CertiLean.CompCert.V318.Concrete.Memory.insertBitfield</a>
+      (↑CertiLean.LeanHeader.constants.tagBit) (↑CertiLean.LeanHeader.constants.tagWidth)
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.insertBitfield">CertiLean.CompCert.V318.Concrete.Memory.insertBitfield</a>
+        (↑CertiLean.LeanHeader.constants.otherBit)
+        (↑CertiLean.LeanHeader.constants.otherWidth) carrier (UInt32.ofNat other))
+      (UInt32.ofNat tag)</code></pre></article><article id="d-CertiLean.LeanHeader.objects_typeNames" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.objects_typeNames"><code>CertiLean.LeanHeader.objects_typeNames</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L112-L117">Source ↗</a></h2><div class="lean-doc"><p>The object composites of <code>Runtime.Lowering.Objects</code> are the structures of <code>constants.objectSizes</code>, in
+order.</p></div><pre class="type"><code>CertiLean.LeanHeader.objects_typeNames :
+  <a href="../../../../api/CertiLean/Runtime/Lowering/Objects.html#d-CertiLean.EmitC.ToClight.Objects.typeNames">CertiLean.EmitC.ToClight.Objects.typeNames</a> =
+    List.map (fun x =&gt; x.fst) CertiLean.LeanHeader.constants.objectSizes</code></pre></article><article id="d-CertiLean.LeanHeader.objectCompositeSizes_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.objectCompositeSizes_eq"><code>CertiLean.LeanHeader.objectCompositeSizes_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L119-L128">Source ↗</a></h2><div class="lean-doc"><p>With the LP64 identifiers, CompCert&#x27;s layout of each object composite has the <code>sizeof</code> of
+<code>lean.h</code>.</p></div><pre class="type"><code>CertiLean.LeanHeader.objectCompositeSizes_eq :
+  List.map
+      (fun name =&gt;
+        <a href="../../../../api/CertiLean/Runtime/Lowering/Objects.html#d-CertiLean.EmitC.ToClight.Objects.compositeSize%3F">CertiLean.EmitC.ToClight.Objects.compositeSize?</a>
+          <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a>
+          (<a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> name))
+      <a href="../../../../api/CertiLean/Runtime/Lowering/Objects.html#d-CertiLean.EmitC.ToClight.Objects.typeNames">CertiLean.EmitC.ToClight.Objects.typeNames</a> =
+    List.map (fun entry =&gt; Option.some ↑entry.snd)
+      CertiLean.LeanHeader.constants.objectSizes</code></pre></article><article id="d-CertiLean.LeanHeader.objectMemberOffsets_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.LeanHeader.objectMemberOffsets_eq"><code>CertiLean.LeanHeader.objectMemberOffsets_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Header/ConstantsAgree.lean#L130-L139">Source ↗</a></h2><div class="lean-doc"><p>With the LP64 identifiers, CompCert&#x27;s <code>field_offset</code> of each member in
+<code>constants.objectMemberOffsets</code> is its <code>offsetof</code> in <code>lean.h</code>.</p></div><pre class="type"><code>CertiLean.LeanHeader.objectMemberOffsets_eq :
+  List.map
+      (fun entry =&gt;
+        <a href="../../../../api/CertiLean/Runtime/Lowering/Objects.html#d-CertiLean.EmitC.ToClight.Objects.memberOffset%3F">CertiLean.EmitC.ToClight.Objects.memberOffset?</a>
+          <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.fst entry.snd.fst)
+      CertiLean.LeanHeader.constants.objectMemberOffsets =
+    List.map (fun entry =&gt; Option.some ↑entry.snd.snd)
+      CertiLean.LeanHeader.constants.objectMemberOffsets</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

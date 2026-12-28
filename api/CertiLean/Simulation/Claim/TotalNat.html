@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Claim.TotalNat · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Claim.TotalNat · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Claim/TotalNat.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Claim.TotalNat</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Claim.TotalNat</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Total correctness at every runtime from the runs of the silent runtime, and tagged <code>Nat</code> results</h3><p><code>totalCorrect_of_callFree_values</code> needs a call-free Clight body. This module drops that
+hypothesis: a run of a call in <code>clightModel program runtime.silent</code>, the runtime with no external
+call (<code>Concrete.Runtime.Interface.silent</code>), is an internal run (<code>InternalSteps</code>) of the same call
+in every runtime interface <code>runtime</code> (<code>Concrete.InternalSteps.ofSilent</code>), and the steps from the
+states that call no external function are deterministic (<code>Step.unique</code>). So every execution of
+<code>clightSystem program runtime function</code> from a call follows that run and ends with its value.
+A refinement (<code>EndToEnd.Refines</code>) holds at every runtime interface, the silent one included, so
+compiler IR → C refinement and a readback equation give the run.</p><p>* <code>clightSystem_ends_of_internalSteps</code>, <code>clightSystem_deterministic_of_internalSteps</code>: an internal
+  run of the call with the continuation <code>stop</code> that returns, rebased onto a call continuation, is
+  the one execution of <code>clightSystem</code> from that call, and it ends.
+* <code>totalCorrect_of_silentStopRuns</code>, <code>totalCorrect_of_silentRuns</code>: total correctness at every runtime
+  interface from the runs of the silent runtime (with the continuation <code>stop</code>, or with every
+  continuation), for values related by any <code>Rep</code> with <code>distinguishes</code>.
+* <code>EndToEnd.Refines.returns_tagged</code>: <code>Refines.returns</code> for a body that returns a tagged natural
+  number <code>.tagged payload</code>: the call returns <code>.long (taggedWord payload)</code>, <code>lean_box(payload)</code>.
+* <code>returnsCorrectly_of_refines_denote_nat</code>, <code>totalCorrect_of_refines_denote_nat</code>: the
+  existential form and total correctness at every runtime interface for a body whose readback returns
+  <code>.tagged (f a)</code>, with the representation of <code>MemRep.nat</code> (<code>n &lt; smallNatBound lean64</code> and the
+  value <code>.long (taggedWord n)</code>). The Clight body may call the header&#x27;s <code>lean_unsigned_to_nat</code>:
+  its run at the silent runtime takes the small branch (<code>lean_box</code>), and the large branch, which
+  calls the external <code>lean_big_usize_to_nat</code>, is not on it.
+* <code>MemRep.nat_value</code>: the Clight value that <code>MemRep.nat</code> relates to <code>n</code> is the value of the
+  scalar <code>.uint64 (taggedWord n)</code>, the <code>value</code> premise of <code>ReturnsAtCalls.of_totalValue</code> and
+  <code>Returns.of_forall_totalValue</code> at a tagged result.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Simulation/Concrete/InternalRun.html"><code>CertiLean.Simulation.Concrete.InternalRun</code></a></li><li><a href="../../../../api/CertiLean/Source/Claim/Represent.html"><code>CertiLean.Source.Claim.Represent</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>5</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Certify/Arithmetic/Range.html"><code>CertiLean.Contract.Certify.Arithmetic.Range</code></a></li><li><a href="../../../../api/CertiLean/Contract/Rows/ClaimCalls.html"><code>CertiLean.Contract.Rows.ClaimCalls</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Certify/Total.html"><code>CertiLean.EndToEnd.Certify.Total</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Claim/ImmediateCall.html"><code>CertiLean.EndToEnd.Claim.ImmediateCall</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Byte/IndexRoute.html"><code>CertiLean.Tactic.Certify.Byte.IndexRoute</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Refines.returns_tagged">EndToEnd.Refines.returns_tagged</a></li><li><a href="#d-CertiLean.Source.Claim.clightSystem_ends_of_internalSteps">Source.Claim.clightSystem_ends_of_internalSteps</a></li><li><a href="#d-CertiLean.Source.Claim.clightSystem_deterministic_of_internalSteps">Source.Claim.clightSystem_deterministic_of_internalSteps</a></li><li><a href="#d-CertiLean.Source.Claim.totalCorrect_of_silentStopRuns">Source.Claim.totalCorrect_of_silentStopRuns</a></li><li><a href="#d-CertiLean.Source.Claim.totalCorrect_of_representedReturns">Source.Claim.totalCorrect_of_representedReturns</a></li><li><a href="#d-CertiLean.Source.Claim.totalCorrect_of_byteIndexReturns">Source.Claim.totalCorrect_of_byteIndexReturns</a></li><li><a href="#d-CertiLean.Source.Claim.totalCorrect_of_silentRuns">Source.Claim.totalCorrect_of_silentRuns</a></li><li><a href="#d-CertiLean.Source.Claim.returnsCorrectly_of_refines_denote_nat">Source.Claim.returnsCorrectly_of_refines_denote_nat</a></li><li><a href="#d-CertiLean.Source.Claim.MemRep.nat_value">Source.Claim.MemRep.nat_value</a></li><li><a href="#d-CertiLean.Source.Claim.totalCorrect_of_refines_denote_nat">Source.Claim.totalCorrect_of_refines_denote_nat</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Refines.returns_tagged" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Refines.returns_tagged"><code>CertiLean.EndToEnd.Refines.returns_tagged</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Claim/TotalNat.lean#L52-L91">Source ↗</a></h2><div class="lean-doc"><p><code>Refines.returns</code> for a body that returns the tagged natural number <code>payload</code>: under a refinement
+whose contract holds for <code>literalPrimitives</code>, from every memory and continuation of every runtime
+interface, <code>payload</code> is below <code>smallNatBound lean64</code> and the call of <code>function</code> on the Clight
+values of <code>arguments</code> returns <code>.long (taggedWord payload)</code>, the word of <code>lean_box(payload)</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Refines.returns_tagged
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {contract : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a> → Prop}
+  (refines : <a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.Refines">CertiLean.EndToEnd.Refines</a> program function parameters code contract)
+  (holds : contract <a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.literalPrimitives">CertiLean.EndToEnd.literalPrimitives</a>)
+  {arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  (typed :
+    List.map <a href="../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.Scalar.impureType">CertiLean.Runtime.Scalar.impureType</a> arguments =
+      List.map (fun x =&gt; x.type) parameters)
+  {payload : Nat} {finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (execution :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> <a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.literalPrimitives">CertiLean.EndToEnd.literalPrimitives</a>)
+      <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> (<a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.entryState">CertiLean.EndToEnd.entryState</a> parameters arguments) code
+      (<a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> payload) finalState))
+  (runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (initialMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (continuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) :
+  payload &lt; <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.smallNatBound">CertiLean.Runtime.smallNatBound</a> <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> ∧
+    ∃ traces finalMemory,
+      <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+        (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+        (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+        (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+          (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function)
+          (List.map <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> arguments) continuation initialMemory)
+        traces
+        (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a>
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> payload))
+          continuation.callContinuation finalMemory)</code></pre></article><article id="d-CertiLean.Source.Claim.clightSystem_ends_of_internalSteps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.clightSystem_ends_of_internalSteps"><code>CertiLean.Source.Claim.clightSystem_ends_of_internalSteps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Claim/TotalNat.lean#L104-L139">Source ↗</a></h2><div class="lean-doc"><p>An internal execution (<code>InternalSteps</code>) of <code>clightModel program runtime</code> from <code>q</code> to a state
+that returns <code>v</code> to <code>stop</code>, rebased onto the call continuation of the call <code>x</code>, is an execution of
+<code>clightSystem</code> from <code>x</code> that ends with <code>v</code>: the states before the last have a step, so they are
+not <code>returning _ .stop _</code> (<code>Step.not_returning_stop</code>), and their rebased states do not return to
+the call continuation (<code>Continuation.eq_stop_of_rebase_eq</code>).</p></div><pre class="type"><code>CertiLean.Source.Claim.clightSystem_ends_of_internalSteps
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {x : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> program runtime} (hk : x.continuation.IsCall)
+  {q :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {traces : List (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Trace}
+  {v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (steps :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/InternalRun.html#d-CertiLean.CompCert.V318.ClightSemantics.InternalSteps">CertiLean.CompCert.V318.ClightSemantics.InternalSteps</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime) q
+      traces
+      (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> v
+        <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory)) :
+  (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> program runtime function).Ends x
+    (q.rebase x.continuation) v</code></pre></article><article id="d-CertiLean.Source.Claim.clightSystem_deterministic_of_internalSteps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.clightSystem_deterministic_of_internalSteps"><code>CertiLean.Source.Claim.clightSystem_deterministic_of_internalSteps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Claim/TotalNat.lean#L141-L188">Source ↗</a></h2><div class="lean-doc"><p>The executions of <code>clightSystem</code> from a call <code>x</code> with a call continuation are deterministic up
+to their end when the call with the continuation <code>stop</code> has an internal execution that returns:
+every state they reach lies on that execution rebased onto <code>x.continuation</code>
+(<code>InternalSteps.rebase</code>), so it calls no external function and has one successor (<code>Step.unique</code>
+with <code>Concrete.Laws.stepFunctional</code>), or it returns to the call continuation (final, with one
+outcome).</p></div><pre class="type"><code>CertiLean.Source.Claim.clightSystem_deterministic_of_internalSteps
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {x : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> program runtime} (hk : x.continuation.IsCall)
+  {traces : List (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Trace}
+  {v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (steps :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/InternalRun.html#d-CertiLean.CompCert.V318.ClightSemantics.InternalSteps">CertiLean.CompCert.V318.ClightSemantics.InternalSteps</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+      (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+        (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function) x.arguments
+        <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> x.memory)
+      traces
+      (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> v
+        <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory)) :
+  (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> program runtime function).Deterministic x</code></pre></article><article id="d-CertiLean.Source.Claim.totalCorrect_of_silentStopRuns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.totalCorrect_of_silentStopRuns"><code>CertiLean.Source.Claim.totalCorrect_of_silentStopRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Claim/TotalNat.lean#L190-L226">Source ↗</a></h2><div class="lean-doc"><p>**Lean source → C correctness at every runtime, from the runs of the silent runtime with the
+continuation <code>stop</code>.** If for every input <code>a</code> and memory the call of <code>function</code> on <code>args a</code> with
+the continuation <code>stop</code> has a run in <code>clightModel program runtime.silent</code> (the runtime interface
+with no external call) that returns a value that <code>Rep</code> relates to <code>f a</code>, then at the runtime
+interface <code>runtime</code> every execution of <code>clightSystem</code> from a call on <code>args a</code> with a call
+continuation ends, and every outcome at which it ends represents <code>f a</code>. The run of the silent
+runtime is an internal run of <code>runtime</code> (<code>Concrete.InternalSteps.ofSilent</code>); the executions follow
+it (<code>clightSystem_deterministic_of_internalSteps</code>), and rebased onto the call continuation it ends
+(<code>clightSystem_ends_of_internalSteps</code>). There is no hypothesis on the Clight body: the calls it
+makes are those on the run.</p></div><pre class="type"><code>CertiLean.Source.Claim.totalCorrect_of_silentStopRuns {A B : Type}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {args : A → List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {Rep : B → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Prop}
+  {distinguishes :
+    ∀ (b b&#x27; : B) (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      Rep b v → Rep b&#x27; v → b = b&#x27;}
+  {f : A → B}
+  (runs :
+    ∀ (a : A)
+      (memory :
+        (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime.silent).Memory),
+      ∃ v traces finalMemory,
+        <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+            (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime.silent)
+            (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+              runtime.silent)
+            (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+              (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function) (args a)
+              <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory)
+            traces
+            (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> v
+              <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> finalMemory) ∧
+          Rep (f a) v) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> program runtime function)
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightCallInputs">CertiLean.Source.Claim.clightCallInputs</a> program runtime args)
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightValueOutputs">CertiLean.Source.Claim.clightValueOutputs</a> program runtime Rep distinguishes) f</code></pre></article><article id="d-CertiLean.Source.Claim.totalCorrect_of_representedReturns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.totalCorrect_of_representedReturns"><code>CertiLean.Source.Claim.totalCorrect_of_representedReturns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Claim/TotalNat.lean#L228-L242">Source ↗</a></h2><div class="lean-doc"><p>A scalar return at every runtime gives total correctness when its value represents the
+source result: use the return at the silent runtime, where every step on the run is internal.</p></div><pre class="type"><code>CertiLean.Source.Claim.totalCorrect_of_representedReturns {A B : Type}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {args : A → List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>} {out : A → <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {f : A → B} {Rep : B → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Prop}
+  {distinguishes :
+    ∀ (left right : B) (value : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      Rep left value → Rep right value → left = right}
+  (returned :
+    ∀ (input : A), <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.Returns">CertiLean.EndToEnd.Returns</a> program function (args input) (out input))
+  (represented :
+    ∀ (input : A), Rep (f input) (<a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (out input)))
+  (runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> program runtime function)
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightCallInputs">CertiLean.Source.Claim.clightCallInputs</a> program runtime fun input =&gt;
+      List.map <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (args input))
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightValueOutputs">CertiLean.Source.Claim.clightValueOutputs</a> program runtime Rep distinguishes) f</code></pre></article><article id="d-CertiLean.Source.Claim.totalCorrect_of_byteIndexReturns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.totalCorrect_of_byteIndexReturns"><code>CertiLean.Source.Claim.totalCorrect_of_byteIndexReturns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Claim/TotalNat.lean#L244-L259">Source ↗</a></h2><div class="lean-doc"><p>A byte-encoded index with a tagged-word return satisfies the original tagged-Nat total
+at every runtime. The encoding bounds the result on every input, not just on some calls.</p></div><pre class="type"><code>CertiLean.Source.Claim.totalCorrect_of_byteIndexReturns {A : Type}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {encode : A → UInt8}
+  {index : A → Nat} (encoded : ∀ (input : A), (encode input).toNat = index input)
+  (returned :
+    ∀ (input : A),
+      <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.Returns">CertiLean.EndToEnd.Returns</a> program function
+        [<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar.uint8">CertiLean.Runtime.Scalar.uint8</a> (encode input)]
+        (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar.uint64">CertiLean.Runtime.Scalar.uint64</a>
+          (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> (index input))))
+  (runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> program runtime function)
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightCallInputs">CertiLean.Source.Claim.clightCallInputs</a> program runtime fun input =&gt;
+      [<a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar.uint8">CertiLean.Runtime.Scalar.uint8</a> (encode input))])
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightValueOutputs">CertiLean.Source.Claim.clightValueOutputs</a> program runtime
+      (CertiLean.Source.Claim.MemRep.nat.holds
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.empty">CertiLean.CompCert.V318.Concrete.Memory.empty</a>)
+      ⋯)
+    index</code></pre></article><article id="d-CertiLean.Source.Claim.totalCorrect_of_silentRuns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.totalCorrect_of_silentRuns"><code>CertiLean.Source.Claim.totalCorrect_of_silentRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Claim/TotalNat.lean#L261-L279">Source ↗</a></h2><div class="lean-doc"><p>**Lean source → C correctness at every runtime, from the runs of the silent runtime.** If every
+represented call of <code>function</code> has a run in <code>clightModel program runtime.silent</code> that returns a
+value that <code>Rep</code> relates to <code>f a</code>, then at the runtime interface <code>runtime</code> every execution of
+<code>clightSystem</code> from a represented call with a call continuation ends, and every outcome at which
+it ends represents <code>f a</code>: <code>totalCorrect_of_silentStopRuns</code> at the calls with the continuation
+<code>stop</code>.</p></div><pre class="type"><code>CertiLean.Source.Claim.totalCorrect_of_silentRuns {A B : Type}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {args : A → List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {Rep : B → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Prop}
+  {distinguishes :
+    ∀ (b b&#x27; : B) (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      Rep b v → Rep b&#x27; v → b = b&#x27;}
+  {f : A → B}
+  (h :
+    <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ReturnsCorrectly">CertiLean.Source.Claim.ReturnsCorrectly</a>
+      (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightRun">CertiLean.Source.Claim.clightRun</a> program runtime.silent function)
+      (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightInputs">CertiLean.Source.Claim.clightInputs</a> program runtime.silent args)
+      (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightValueOutputs">CertiLean.Source.Claim.clightValueOutputs</a> program runtime.silent Rep distinguishes)
+      f) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> program runtime function)
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightCallInputs">CertiLean.Source.Claim.clightCallInputs</a> program runtime args)
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightValueOutputs">CertiLean.Source.Claim.clightValueOutputs</a> program runtime Rep distinguishes) f</code></pre></article><article id="d-CertiLean.Source.Claim.returnsCorrectly_of_refines_denote_nat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.returnsCorrectly_of_refines_denote_nat"><code>CertiLean.Source.Claim.returnsCorrectly_of_refines_denote_nat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Claim/TotalNat.lean#L281-L311">Source ↗</a></h2><div class="lean-doc"><p>**The existential form at Clight for a tagged <code>Nat</code> result, from compiler IR → C refinement and a readback
+equation.** <code>returnsCorrectly_of_refines_denote</code> for a body whose denotation with
+<code>literalSummaries</code> from the entry state of every input returns the tagged natural number
+<code>.tagged (f a)</code>: in every runtime interface every represented call of <code>function</code> has a run that
+returns a value that <code>MemRep.nat</code> relates to <code>f a</code> (<code>f a &lt; smallNatBound lean64</code> and the value
+<code>.long (taggedWord (f a))</code>; the memory argument of <code>MemRep.nat.holds</code> is not used).</p></div><pre class="type"><code>CertiLean.Source.Claim.returnsCorrectly_of_refines_denote_nat {A : Type}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {contract : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a> → Prop}
+  (refines : <a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.Refines">CertiLean.EndToEnd.Refines</a> program function parameters code contract)
+  (holds : contract <a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.literalPrimitives">CertiLean.EndToEnd.literalPrimitives</a>)
+  {enc : A → List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>} {f : A → Nat}
+  (typed :
+    ∀ (a : A),
+      List.map <a href="../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.Scalar.impureType">CertiLean.Runtime.Scalar.impureType</a> (enc a) =
+        List.map (fun x =&gt; x.type) parameters)
+  (hscoped : <a href="../../../../api/CertiLean/Source/Guard.html#d-CertiLean.Source.Guard.scopedOk">CertiLean.Source.Guard.scopedOk</a> [] code = Bool.true)
+  (readback :
+    ∀ (a : A),
+      Option.map Prod.fst
+          (<a href="../../../../api/CertiLean/Source/Readback.html#d-CertiLean.Source.Readback.denote">CertiLean.Source.Readback.denote</a> <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.literalSummaries">CertiLean.Source.Claim.literalSummaries</a> code
+            <a href="../../../../api/CertiLean/Source/Readback.html#d-CertiLean.Source.Readback.JoinDen.empty">CertiLean.Source.Readback.JoinDen.empty</a>
+            (<a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.entryState">CertiLean.EndToEnd.entryState</a> parameters (enc a))) =
+        Option.some (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> (f a)))
+  (runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ReturnsCorrectly">CertiLean.Source.Claim.ReturnsCorrectly</a>
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightRun">CertiLean.Source.Claim.clightRun</a> program runtime function)
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightInputs">CertiLean.Source.Claim.clightInputs</a> program runtime fun a =&gt;
+      List.map <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (enc a))
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightValueOutputs">CertiLean.Source.Claim.clightValueOutputs</a> program runtime
+      (CertiLean.Source.Claim.MemRep.nat.holds
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.empty">CertiLean.CompCert.V318.Concrete.Memory.empty</a>)
+      ⋯)
+    f</code></pre></article><article id="d-CertiLean.Source.Claim.MemRep.nat_value" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.MemRep.nat_value"><code>CertiLean.Source.Claim.MemRep.nat_value</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Claim/TotalNat.lean#L313-L319">Source ↗</a></h2><div class="lean-doc"><p>The Clight value that <code>MemRep.nat</code> relates to <code>n</code> is the value of the scalar
+<code>.uint64 (taggedWord n)</code> (every memory): the <code>value</code> premise of <code>ReturnsAtCalls.of_totalValue</code>
+at the tagged <code>Nat</code> results.</p></div><pre class="type"><code>CertiLean.Source.Claim.MemRep.nat_value
+  (memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) (n : Nat)
+  (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (holds : CertiLean.Source.Claim.MemRep.nat.holds memory n v) :
+  v =
+    <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a>
+      (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar.uint64">CertiLean.Runtime.Scalar.uint64</a>
+        (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n))</code></pre></article><article id="d-CertiLean.Source.Claim.totalCorrect_of_refines_denote_nat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.totalCorrect_of_refines_denote_nat"><code>CertiLean.Source.Claim.totalCorrect_of_refines_denote_nat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Claim/TotalNat.lean#L321-L344">Source ↗</a></h2><div class="lean-doc"><p>**Lean source → C correctness at every runtime for a tagged <code>Nat</code> result.** A refinement whose contract
+holds for <code>literalPrimitives</code>, a body whose join points are lexically scoped, and the readback
+equation that the body returns <code>.tagged (f a)</code> from the entry state of every input give, in every
+runtime interface, that every execution of <code>clightSystem</code> from a call on
+<code>(enc a).map scalarValue</code> with a call continuation ends, and that every outcome at which it ends
+is <code>.long (taggedWord (f a))</code> with <code>f a &lt; smallNatBound lean64</code>: <code>totalCorrect_of_silentRuns</code> with
+the runs of <code>returnsCorrectly_of_refines_denote_nat</code> at <code>runtime.silent</code>. The Clight body is not
+required to be call-free.</p></div><pre class="type"><code>CertiLean.Source.Claim.totalCorrect_of_refines_denote_nat {A : Type}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {function : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {contract : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a> → Prop}
+  (refines : <a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.Refines">CertiLean.EndToEnd.Refines</a> program function parameters code contract)
+  (holds : contract <a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.literalPrimitives">CertiLean.EndToEnd.literalPrimitives</a>)
+  {enc : A → List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>} {f : A → Nat}
+  (typed :
+    ∀ (a : A),
+      List.map <a href="../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.Scalar.impureType">CertiLean.Runtime.Scalar.impureType</a> (enc a) =
+        List.map (fun x =&gt; x.type) parameters)
+  (hscoped : <a href="../../../../api/CertiLean/Source/Guard.html#d-CertiLean.Source.Guard.scopedOk">CertiLean.Source.Guard.scopedOk</a> [] code = Bool.true)
+  (readback :
+    ∀ (a : A),
+      Option.map Prod.fst
+          (<a href="../../../../api/CertiLean/Source/Readback.html#d-CertiLean.Source.Readback.denote">CertiLean.Source.Readback.denote</a> <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.literalSummaries">CertiLean.Source.Claim.literalSummaries</a> code
+            <a href="../../../../api/CertiLean/Source/Readback.html#d-CertiLean.Source.Readback.JoinDen.empty">CertiLean.Source.Readback.JoinDen.empty</a>
+            (<a href="../../../../api/CertiLean/EndToEnd/Refinement.html#d-CertiLean.EndToEnd.entryState">CertiLean.EndToEnd.entryState</a> parameters (enc a))) =
+        Option.some (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> (f a)))
+  (runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> program runtime function)
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightCallInputs">CertiLean.Source.Claim.clightCallInputs</a> program runtime fun a =&gt;
+      List.map <a href="../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (enc a))
+    (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightValueOutputs">CertiLean.Source.Claim.clightValueOutputs</a> program runtime
+      (CertiLean.Source.Claim.MemRep.nat.holds
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.empty">CertiLean.CompCert.V318.Concrete.Memory.empty</a>)
+      ⋯)
+    f</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

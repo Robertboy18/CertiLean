@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Rows.Nat.ArithRoute · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Rows.Nat.ArithRoute · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Rows.Nat.ArithRoute</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Rows.Nat.ArithRoute</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The calls of a selection of the Nat arithmetic of <code>lean.h</code> on the contract route</h3><p>The lowering defines the Clight1 bodies of the kinds of <code>NatArithClight.Kind</code> that a unit declares
+and does not define (<code>ToClight.natArithBodies</code>). This module states what the contract route needs
+of such a selection, for every list of kinds:</p><p>* <code>extend</code>: a runtime with the contracts of <code>Contract.NatArith.family</code> (the slow paths
+  <code>lean_nat_big_*</code> and <code>lean_big_usize_to_nat</code>) at a ghost added as external calls, and
+  <code>includesOf_extend</code>: the extended runtime includes those contracts.
+* <code>selectedFunctions</code>: the map of the source names of the operations of a list of kinds to their
+  Clight1 bodies at the LP64 identifiers (<code>lp64Function</code>); <code>selectedFunctions_eq_none</code>: it maps no
+  other name.
+* <code>callsRefineAt_selected_and</code>: for every list of kinds without <code>.mod</code>, whose retained remainder
+  needs the counts of the heap, in every program with the slice of each selected kind (<code>Slice</code>), at
+  every runtime with the adapted <code>lean_is_scalar</code>, the contracts of the layer and the contracts of
+  <code>Contract.NatArith.family</code> at the route ghost <code>MpzGhost.withWord entry entryHeap</code>, the typed
+  calls of the modeled externs refine over <code>selectedFunctions selected</code> under the route invariant
+  <code>MpzTied (MpzGhost.withWord entry entryHeap) entry</code> joined with every predicate <code>other</code> that
+  survives a step that keeps every existing block and the allocation of an MPZ object
+  (<code>CallsRefineAt</code>), for every module that declares no source name of a selected operation:
+  <code>clightCallRunAt</code> at <code>Slice.returnsApply</code> for each kind, joined by <code>callsRefineAt_selectedMap</code>.
+* <code>callsRefineAt_selected</code>: the same under the route invariant alone (<code>other</code> is <code>True</code>).</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html"><code>CertiLean.Contract.Rows.Nat.ArithRun</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithClosing.html"><code>CertiLean.Contract.Rows.Nat.ArithClosing</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.extend">Tactic.Header.NatArithRun.extend</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.includesOf_extend">Tactic.Header.NatArithRun.includesOf_extend</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.kindOp_stepped">Tactic.Header.NatArithRun.kindOp_stepped</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions">Tactic.Header.NatArithRun.selectedFunctions</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions_eq_none">Tactic.Header.NatArithRun.selectedFunctions_eq_none</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.selectedWithInvariant">Tactic.Header.NatArithRun.selectedWithInvariant</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_and">Tactic.Header.NatArithRun.callsRefineAt_selected_and</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.selectedAtRoute">Tactic.Header.NatArithRun.selectedAtRoute</a></li><li><a href="#d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected">Tactic.Header.NatArithRun.callsRefineAt_selected</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Header.NatArithRun.extend" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.extend"><code>CertiLean.Tactic.Header.NatArithRun.extend</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean#L47-L51">Source ↗</a></h2><div class="lean-doc"><p>The runtime <code>base</code> with the contracts of <code>Contract.NatArith.family</code> at <code>ghost</code> added as
+external calls (<code>ContractLayer.Call</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.extend
+  (base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a></code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.includesOf_extend" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.includesOf_extend"><code>CertiLean.Tactic.Header.NatArithRun.includesOf_extend</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean#L53-L56">Source ↗</a></h2><div class="lean-doc"><p>The extended runtime includes the contracts of <code>Contract.NatArith.family</code> at the ghost.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.includesOf_extend
+  (base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+    CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries
+    (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRoute.html#d-CertiLean.Tactic.Header.NatArithRun.extend">CertiLean.Tactic.Header.NatArithRun.extend</a> base ghost) ghost</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.kindOp_stepped" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.kindOp_stepped"><code>CertiLean.Tactic.Header.NatArithRun.kindOp_stepped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean#L58-L61">Source ↗</a></h2><div class="lean-doc"><p>The operation of every kind other than <code>.mod</code> has a source step that builds its result.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.kindOp_stepped
+  {kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>}
+  (ne : kind ≠ <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a>) :
+  (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.kindOp">CertiLean.Tactic.Header.NatArithRun.kindOp</a> kind).Stepped</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions"><code>CertiLean.Tactic.Header.NatArithRun.selectedFunctions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean#L63-L68">Source ↗</a></h2><div class="lean-doc"><p>The Clight1 functions of the kinds <code>selected</code> at the LP64 identifiers (<code>selectedMap</code>): a name
+whose canonical name is the source name of the operation of a kind of <code>selected</code> maps to the
+Clight1 body of the first such kind (<code>functions (kindOp kind) (lp64Function kind)</code>), and no other
+name maps to a function.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.selectedFunctions :
+  List <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a> →
+    Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions_eq_none" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions_eq_none"><code>CertiLean.Tactic.Header.NatArithRun.selectedFunctions_eq_none</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean#L70-L81">Source ↗</a></h2><div class="lean-doc"><p><code>selectedFunctions selected</code> maps no name whose canonical name is the source name of the
+operation of no kind, for every list <code>selected</code> of kinds.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.selectedFunctions_eq_none {name : Lean.Name}
+  (notKind :
+    ∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+      <a href="../../../../../api/CertiLean/Source/Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> name ≠
+        (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.kindOp">CertiLean.Tactic.Header.NatArithRun.kindOp</a> kind).source)
+  (selected : List <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>) :
+  <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRoute.html#d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions">CertiLean.Tactic.Header.NatArithRun.selectedFunctions</a> selected name = Option.none</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.selectedWithInvariant" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.selectedWithInvariant"><code>CertiLean.Tactic.Header.NatArithRun.selectedWithInvariant</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean#L83-L132">Source ↗</a></h2><div class="lean-doc"><p>Selected natural arithmetic preserves both the MPZ tie of any route and a
+second invariant stable under frames and allocations.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.selectedWithInvariant
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>} [route : ghost.Route entry]
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {other :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (preserve :
+    ∀ ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      other allocation state memory →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+            reserved allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              other laterAllocation state laterMemory)
+  (grows :
+    ∀ ⦃n : Nat⦄ ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          reserved allocation state memory →
+        other allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              other laterAllocation
+                (state.allocate (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.HeapObject.initialMPZ">CertiLean.Runtime.HeapObject.initialMPZ</a> n)).fst
+                laterMemory)
+  (isScalar :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (layer : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  (contracts :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries runtime
+      ghost)
+  {selected : List <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>} :
+  ¬<a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> ∈ selected →
+    (∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+        kind ∈ selected → <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.Slice">CertiLean.Tactic.Header.NatArithRun.Slice</a> program kind) →
+      (∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d ∈ P →
+            ∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+              kind ∈ selected →
+                <a href="../../../../../api/CertiLean/Source/Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> d.name ≠
+                  (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.kindOp">CertiLean.Tactic.Header.NatArithRun.kindOp</a> kind).source) →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+          (fun allocation state memory =&gt;
+            <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry allocation state
+                memory ∧
+              other allocation state memory)
+          program runtime projectionIds P
+          (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRoute.html#d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions">CertiLean.Tactic.Header.NatArithRun.selectedFunctions</a> selected)
+          <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prim">CertiLean.Source.Model.prim</a></code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_and" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_and"><code>CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_and</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean#L134-L179">Source ↗</a></h2><div class="lean-doc"><p>**The calls of a selection refine on the contract route, under a joint invariant.** For every
+list <code>selected</code> of kinds without <code>.mod</code> (<code>noMod</code>), in every program with the slice of each kind of
+<code>selected</code> (<code>sliced</code>), at every runtime that includes the adapted <code>lean_is_scalar</code> (<code>isScalar</code>),
+the contracts of the layer (<code>layer</code>, the header&#x27;s <code>lean_unbox</code>) and the contracts of
+<code>Contract.NatArith.family</code> (<code>contracts</code>) at the route ghost <code>MpzGhost.withWord entry entryHeap</code>,
+for every predicate <code>other</code> of the world, the source state and the memory that survives a step
+that keeps the source state and every existing block (<code>preserve</code>) and the allocation of an MPZ
+object at every later world and memory that keeps every existing block (<code>grows</code>), and for every
+module <code>P</code> that declares no name whose canonical name is the source name of the operation of a
+kind of <code>selected</code> (<code>undeclared</code>), the typed calls of the modeled externs (<code>Source.Model.prim</code>)
+refine over <code>selectedFunctions selected</code> under
+<code>MpzTied (MpzGhost.withWord entry entryHeap) entry ∧ other</code> (<code>CallsRefineAt</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected_and
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {entryHeap : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {other :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (preserve :
+    ∀ ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      other allocation state memory →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+            reserved allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              other laterAllocation state laterMemory)
+  (grows :
+    ∀ ⦃n : Nat⦄ ⦃reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          reserved allocation state memory →
+        other allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              other laterAllocation
+                (state.allocate (<a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.HeapObject.initialMPZ">CertiLean.Runtime.HeapObject.initialMPZ</a> n)).fst
+                laterMemory)
+  (isScalar :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (layer :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime
+      (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+  (contracts :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries runtime
+      (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+  {selected : List <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>} :
+  ¬<a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> ∈ selected →
+    (∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+        kind ∈ selected → <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.Slice">CertiLean.Tactic.Header.NatArithRun.Slice</a> program kind) →
+      (∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d ∈ P →
+            ∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+              kind ∈ selected →
+                <a href="../../../../../api/CertiLean/Source/Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> d.name ≠
+                  (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.kindOp">CertiLean.Tactic.Header.NatArithRun.kindOp</a> kind).source) →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+          (fun allocation state memory =&gt;
+            <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+                (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry
+                  entryHeap)
+                entry allocation state memory ∧
+              other allocation state memory)
+          program runtime projectionIds P
+          (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRoute.html#d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions">CertiLean.Tactic.Header.NatArithRun.selectedFunctions</a> selected)
+          <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prim">CertiLean.Source.Model.prim</a></code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.selectedAtRoute" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.selectedAtRoute"><code>CertiLean.Tactic.Header.NatArithRun.selectedAtRoute</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean#L181-L198">Source ↗</a></h2><div class="lean-doc"><p>Selected natural arithmetic preserves the tie of any route ghost.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.selectedAtRoute
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>} [route : ghost.Route entry]
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (isScalar :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (layer : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  (contracts :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries runtime
+      ghost)
+  {selected : List <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>} :
+  ¬<a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> ∈ selected →
+    (∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+        kind ∈ selected → <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.Slice">CertiLean.Tactic.Header.NatArithRun.Slice</a> program kind) →
+      (∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d ∈ P →
+            ∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+              kind ∈ selected →
+                <a href="../../../../../api/CertiLean/Source/Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> d.name ≠
+                  (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.kindOp">CertiLean.Tactic.Header.NatArithRun.kindOp</a> kind).source) →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+          (<a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry) program runtime
+          projectionIds P (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRoute.html#d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions">CertiLean.Tactic.Header.NatArithRun.selectedFunctions</a> selected)
+          <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prim">CertiLean.Source.Model.prim</a></code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected"><code>CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean#L200-L224">Source ↗</a></h2><div class="lean-doc"><p>**The calls of a selection refine on the contract route.** <code>callsRefineAt_selected_and</code> at the
+predicate <code>True</code>: for every list <code>selected</code> of kinds without <code>.mod</code> (<code>noMod</code>), in every program
+with the slice of each kind of <code>selected</code> (<code>sliced</code>), at every runtime that includes the adapted
+<code>lean_is_scalar</code> (<code>isScalar</code>), the contracts of the layer (<code>layer</code>) and the contracts of
+<code>Contract.NatArith.family</code> (<code>contracts</code>) at the route ghost <code>MpzGhost.withWord entry entryHeap</code>,
+and for every module <code>P</code> that declares no name whose canonical name is the source name of the
+operation of a kind of <code>selected</code> (<code>undeclared</code>), the typed calls of the modeled externs
+(<code>Source.Model.prim</code>) refine over <code>selectedFunctions selected</code> under
+<code>MpzTied (MpzGhost.withWord entry entryHeap) entry</code> (<code>CallsRefineAt</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.callsRefineAt_selected
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {entryHeap : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (isScalar :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (layer :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime
+      (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+  (contracts :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries runtime
+      (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap))
+  {selected : List <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>} :
+  ¬<a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> ∈ selected →
+    (∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+        kind ∈ selected → <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.Slice">CertiLean.Tactic.Header.NatArithRun.Slice</a> program kind) →
+      (∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          d ∈ P →
+            ∀ (kind : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+              kind ∈ selected →
+                <a href="../../../../../api/CertiLean/Source/Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> d.name ≠
+                  (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.kindOp">CertiLean.Tactic.Header.NatArithRun.kindOp</a> kind).source) →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+          (<a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+            (<a href="../../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry entryHeap)
+            entry)
+          program runtime projectionIds P
+          (<a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRoute.html#d-CertiLean.Tactic.Header.NatArithRun.selectedFunctions">CertiLean.Tactic.Header.NatArithRun.selectedFunctions</a> selected)
+          <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prim">CertiLean.Source.Model.prim</a></code></pre></article><details class="api-generated"><summary>Generated declarations <code>9</code></summary><article id="d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_1"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>)
+  (h_1 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a>)
+  (h_2 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a>)
+  (h_3 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a>)
+  (h_4 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a>)
+  (h_5 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a>)
+  (h_6 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a>)
+  (h_7 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a>)
+  (h_8 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a>)
+  (h_9 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a>)
+  (heq_1 : x✝ = <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a>) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a> =&gt; h_1 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a> =&gt; h_2 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a> =&gt; h_3 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> =&gt; h_4 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a> =&gt; h_5 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a> =&gt; h_6 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a> =&gt; h_7 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a> =&gt; h_8 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a> =&gt; h_9 ()) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_2"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>)
+  (h_1 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a>)
+  (h_2 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a>)
+  (h_3 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a>)
+  (h_4 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a>)
+  (h_5 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a>)
+  (h_6 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a>)
+  (h_7 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a>)
+  (h_8 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a>)
+  (h_9 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a>)
+  (heq_1 : x✝ = <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a>) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a> =&gt; h_1 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a> =&gt; h_2 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a> =&gt; h_3 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> =&gt; h_4 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a> =&gt; h_5 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a> =&gt; h_6 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a> =&gt; h_7 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a> =&gt; h_8 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a> =&gt; h_9 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_3"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_3.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>)
+  (h_1 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a>)
+  (h_2 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a>)
+  (h_3 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a>)
+  (h_4 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a>)
+  (h_5 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a>)
+  (h_6 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a>)
+  (h_7 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a>)
+  (h_8 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a>)
+  (h_9 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a>)
+  (heq_1 : x✝ = <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a>) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a> =&gt; h_1 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a> =&gt; h_2 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a> =&gt; h_3 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> =&gt; h_4 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a> =&gt; h_5 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a> =&gt; h_6 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a> =&gt; h_7 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a> =&gt; h_8 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a> =&gt; h_9 ()) ≍
+    h_3 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_4"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_4.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>)
+  (h_1 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a>)
+  (h_2 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a>)
+  (h_3 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a>)
+  (h_4 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a>)
+  (h_5 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a>)
+  (h_6 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a>)
+  (h_7 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a>)
+  (h_8 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a>)
+  (h_9 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a>)
+  (heq_1 : x✝ = <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a>) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a> =&gt; h_1 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a> =&gt; h_2 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a> =&gt; h_3 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> =&gt; h_4 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a> =&gt; h_5 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a> =&gt; h_6 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a> =&gt; h_7 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a> =&gt; h_8 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a> =&gt; h_9 ()) ≍
+    h_4 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_5"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_5.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>)
+  (h_1 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a>)
+  (h_2 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a>)
+  (h_3 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a>)
+  (h_4 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a>)
+  (h_5 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a>)
+  (h_6 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a>)
+  (h_7 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a>)
+  (h_8 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a>)
+  (h_9 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a>)
+  (heq_1 : x✝ = <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a>) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a> =&gt; h_1 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a> =&gt; h_2 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a> =&gt; h_3 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> =&gt; h_4 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a> =&gt; h_5 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a> =&gt; h_6 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a> =&gt; h_7 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a> =&gt; h_8 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a> =&gt; h_9 ()) ≍
+    h_5 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_6" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_6"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_6</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_6.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>)
+  (h_1 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a>)
+  (h_2 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a>)
+  (h_3 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a>)
+  (h_4 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a>)
+  (h_5 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a>)
+  (h_6 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a>)
+  (h_7 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a>)
+  (h_8 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a>)
+  (h_9 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a>)
+  (heq_1 : x✝ = <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a>) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a> =&gt; h_1 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a> =&gt; h_2 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a> =&gt; h_3 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> =&gt; h_4 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a> =&gt; h_5 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a> =&gt; h_6 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a> =&gt; h_7 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a> =&gt; h_8 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a> =&gt; h_9 ()) ≍
+    h_6 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_7" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_7"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_7</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_7.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>)
+  (h_1 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a>)
+  (h_2 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a>)
+  (h_3 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a>)
+  (h_4 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a>)
+  (h_5 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a>)
+  (h_6 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a>)
+  (h_7 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a>)
+  (h_8 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a>)
+  (h_9 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a>)
+  (heq_1 : x✝ = <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a>) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a> =&gt; h_1 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a> =&gt; h_2 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a> =&gt; h_3 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> =&gt; h_4 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a> =&gt; h_5 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a> =&gt; h_6 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a> =&gt; h_7 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a> =&gt; h_8 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a> =&gt; h_9 ()) ≍
+    h_7 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_8" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_8"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_8</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_8.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>)
+  (h_1 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a>)
+  (h_2 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a>)
+  (h_3 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a>)
+  (h_4 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a>)
+  (h_5 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a>)
+  (h_6 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a>)
+  (h_7 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a>)
+  (h_8 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a>)
+  (h_9 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a>)
+  (heq_1 : x✝ = <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a>) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a> =&gt; h_1 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a> =&gt; h_2 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a> =&gt; h_3 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> =&gt; h_4 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a> =&gt; h_5 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a> =&gt; h_6 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a> =&gt; h_7 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a> =&gt; h_8 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a> =&gt; h_9 ()) ≍
+    h_8 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_9" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_9"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_9</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Nat/ArithRoute.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatArithRun.kindOp.match_1.congr_eq_9.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>)
+  (h_1 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a>)
+  (h_2 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a>)
+  (h_3 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a>)
+  (h_4 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a>)
+  (h_5 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a>)
+  (h_6 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a>)
+  (h_7 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a>)
+  (h_8 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a>)
+  (h_9 : Unit → motive <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a>)
+  (heq_1 : x✝ = <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a>) :
+  (match x✝ with
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.add">CertiLean.EmitC.NatArithClight.Kind.add</a> =&gt; h_1 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.sub">CertiLean.EmitC.NatArithClight.Kind.sub</a> =&gt; h_2 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.div">CertiLean.EmitC.NatArithClight.Kind.div</a> =&gt; h_3 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mod">CertiLean.EmitC.NatArithClight.Kind.mod</a> =&gt; h_4 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.mul">CertiLean.EmitC.NatArithClight.Kind.mul</a> =&gt; h_5 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.land">CertiLean.EmitC.NatArithClight.Kind.land</a> =&gt; h_6 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.lor">CertiLean.EmitC.NatArithClight.Kind.lor</a> =&gt; h_7 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.xor">CertiLean.EmitC.NatArithClight.Kind.xor</a> =&gt; h_8 ()
+    | <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind.shiftRight">CertiLean.EmitC.NatArithClight.Kind.shiftRight</a> =&gt; h_9 ()) ≍
+    h_9 ()</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

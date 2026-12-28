@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Scalar.Prefix · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Scalar.Prefix · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Scalar.Prefix</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Scalar.Prefix</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The bodies that <code>ScalarPrefix.check</code> accepts, as bodies of the join route</h3><p>The facts of a callee&#x27;s body that the join route takes from <code>JoinBodyReady</code> (no self call, the
+partial applications, the compiler readiness, <code>selfCallsReady_of_joinBodyReady</code> and its
+companions) hold for the bodies whose <code>let</code> steps have the shapes of the route. A body that
+<code>ScalarPrefix.check</code> accepts is such a body when the field reads of its prefix count as <code>let</code>
+steps:</p><p>* <code>ScalarPrefix.readCheck_value</code>: a <code>let</code> that <code>ScalarPrefix.readCheck</code> accepts binds a <code>sproj</code> or
+  a <code>uproj</code>;
+* <code>ScalarPrefix.joinBodyCheck_of_check</code>: a body that <code>ScalarPrefix.check</code> accepts with the <code>let</code>
+  check <code>letCheck</code> is accepted by <code>JoinBodyReady.check</code> under the same join declarations with every
+  <code>let</code> check that accepts the <code>let</code>s of <code>letCheck</code> and the field reads of <code>ScalarPrefix.readCheck</code>.</p><p>They hold for every body. On the closing side:</p><p>* <code>Closing.scalarPrefixBodyCheck</code>: the selection test of such bodies, on the body alone;
+* <code>Closing.Input.ScalarPrefixBody extraCheck functionArity</code>: the body facts of the join route
+  (<code>Closing.Input.JoinStepsBody</code>) with <code>ScalarPrefix.check</code> in place of <code>JoinBodyReady.check</code>;
+* <code>Closing.Input.ScalarPrefixBody.joinStepsBody</code>: such a body has the facts <code>JoinStepsBody</code> with
+  the <code>let</code>s of <code>extraCheck</code> and the field reads of <code>ScalarPrefix.readCheck</code>;
+* <code>Closing.Input.scalarPrefixBodyWith</code>: the Boolean check of <code>ScalarPrefixBody</code>, which the kernel
+  evaluates, sound by <code>Closing.Input.ScalarPrefixBody.of_check</code>;
+* <code>Closing.Input.CalleeEntryReady.scalarPrefixCallee</code>: the callee of such a body, in every checked
+  program with the input of the declaration&#x27;s program and every runtime.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Joined/Callee.html"><code>CertiLean.EndToEnd.Closing.Joined.Callee</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html"><code>CertiLean.Simulation.Concrete.Jump.ScalarPrefix</code></a></li><li><code>Init</code></li><li><code>Lean.Compiler.LCNF.Basic</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Join/ShapedReads.html"><code>CertiLean.EndToEnd.Closing.Join.ShapedReads</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Scalar/PrefixHeader.html"><code>CertiLean.EndToEnd.Closing.Scalar.PrefixHeader</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html"><code>CertiLean.Tactic.Certify.Decision</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value">CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.joinBodyCheck_of_check">CompCert.V318.Concrete.Runtime.ScalarPrefix.joinBodyCheck_of_check</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.scalarPrefixBodyCheck">EndToEnd.Closing.scalarPrefixBodyCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody">EndToEnd.Closing.Input.ScalarPrefixBody</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.mk">EndToEnd.Closing.Input.ScalarPrefixBody.mk</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.prefixBody">EndToEnd.Closing.Input.ScalarPrefixBody.prefixBody</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.lexical">EndToEnd.Closing.Input.ScalarPrefixBody.lexical</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.unboxed">EndToEnd.Closing.Input.ScalarPrefixBody.unboxed</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.nonvoid">EndToEnd.Closing.Input.ScalarPrefixBody.nonvoid</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.joinStepsBody">EndToEnd.Closing.Input.ScalarPrefixBody.joinStepsBody</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.scalarPrefixBodyWith">EndToEnd.Closing.Input.scalarPrefixBodyWith</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.of_check">EndToEnd.Closing.Input.ScalarPrefixBody.of_check</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallee">EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallee</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L50-L62">Source ↗</a></h2><div class="lean-doc"><p>A <code>let</code> that <code>ScalarPrefix.readCheck</code> accepts reads a scalar field (<code>sproj</code>) or a <code>usize</code>
+field (<code>uproj</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  (checked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck</a> declaration =
+      Bool.true) :
+  (∃ wordIndex offset objectId,
+      declaration.value =
+        Lean.Compiler.LCNF.LetValue.sproj wordIndex offset objectId
+          CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value._proof_1) ∨
+    ∃ index objectId,
+      declaration.value =
+        Lean.Compiler.LCNF.LetValue.uproj index objectId
+          CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value._proof_1</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.joinBodyCheck_of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.joinBodyCheck_of_check"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.joinBodyCheck_of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L64-L118">Source ↗</a></h2><div class="lean-doc"><p>**The prefix check is a join-body check with the field reads as <code>let</code> steps.** A body that
+<code>ScalarPrefix.check</code> accepts under the join declarations <code>joins</code> with the <code>let</code> check <code>letCheck</code> is
+accepted by <code>JoinBodyReady.check</code> under <code>joins</code> with every <code>let</code> check <code>widerCheck</code> that accepts
+the <code>let</code>s that <code>letCheck</code> accepts (<code>widen</code>) and the field reads that <code>ScalarPrefix.readCheck</code>
+accepts (<code>reads</code>): each join declaration of the prefix is a <code>jp</code> that <code>JoinBodyReady.check</code>
+accepts, each field read a <code>let</code> step, and the rest is accepted with the wider <code>let</code> check
+(<code>JoinBodyReady.check_of_letCheck</code>). For every body.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.joinBodyCheck_of_check
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>} {returnType : Lean.Expr}
+  {leafCheck : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool}
+  {letCheck widerCheck :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (widen :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      letCheck declaration = Bool.true → widerCheck declaration = Bool.true)
+  (reads :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck</a> declaration =
+          Bool.true →
+        widerCheck declaration = Bool.true)
+  (joins : List (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check</a> directContext returnType
+        leafCheck letCheck joins code =
+      Bool.true →
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.check</a> directContext returnType
+        leafCheck widerCheck joins code =
+      Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.scalarPrefixBodyCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.scalarPrefixBodyCheck"><code>CertiLean.EndToEnd.Closing.scalarPrefixBodyCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L133-L146">Source ↗</a></h2><div class="lean-doc"><p>The selection test of the join route with a spine prefix of join declarations and field
+reads, on the body <code>code</code> with the result type <code>returnType</code> and the parameters <code>parameters</code> under
+the emitter context <code>directContext</code>: <code>joinCallsBodyCheck</code> with projection and unbox <code>let</code>s, with
+<code>ScalarPrefix.check</code> in place of <code>JoinBodyReady.check</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.scalarPrefixBodyCheck
+  (directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) (returnType : Lean.Expr)
+  (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L153-L171">Source ↗</a></h2><div class="lean-doc"><p>The body facts of the join route with a spine prefix of join declarations and field reads, with
+the <code>let</code>s of <code>extraCheck</code> and the function arities <code>functionArity</code>: a body that
+<code>ScalarPrefix.check</code> accepts with no leaf and the <code>let</code> check that accepts the steps of
+<code>JoinLetStep.check</code> and the <code>let</code>s of <code>extraCheck</code> and which passes <code>joinLexicalCheck</code> over
+<code>functionArity</code> from the parameters, and at most <code>closureMaxArgs</code> parameters, none of them of the
+void type. <code>JoinStepsBody</code> with <code>ScalarPrefix.check</code> in place of <code>JoinBodyReady.check</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody
+  (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool)
+  (functionArity : Lean.Name → Option Nat) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.mk"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L161">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.mk
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functionArity : Lean.Name → Option Nat}
+  (prefixBody :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check</a> input.directContext
+        input.declaration.type (fun x =&gt; Bool.false)
+        (fun declaration =&gt;
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Steps.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinLetStep.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinLetStep.check</a> declaration ||
+            extraCheck declaration)
+        [] input.code =
+      Bool.true)
+  (lexical :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Joins.html#d-CertiLean.EndToEnd.Closing.joinLexicalCheck">CertiLean.EndToEnd.Closing.joinLexicalCheck</a>
+        (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Joins.html#d-CertiLean.EndToEnd.Closing.joinTagRoot">CertiLean.EndToEnd.Closing.joinTagRoot</a> input.code) functionArity
+        (List.map (fun x =&gt; x.fvarId) input.parameters)
+        (List.map (fun x =&gt; x.fvarId) input.parameters) [] input.code =
+      Bool.true)
+  (unboxed :
+    input.declaration.params.size ≤ (input.resolved.context input.runtime).closureMaxArgs)
+  (nonvoid :
+    ∀ (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+      parameter ∈ input.parameters → parameter.type.isVoid = Bool.false) :
+  input.ScalarPrefixBody extraCheck functionArity</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.prefixBody" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.prefixBody"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.prefixBody</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L163">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.prefixBody
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functionArity : Lean.Name → Option Nat}
+  (self : input.ScalarPrefixBody extraCheck functionArity) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check</a> input.directContext
+      input.declaration.type (fun x =&gt; Bool.false)
+      (fun declaration =&gt;
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Steps.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinLetStep.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinLetStep.check</a> declaration ||
+          extraCheck declaration)
+      [] input.code =
+    Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.lexical" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.lexical"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.lexical</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L167">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.lexical
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functionArity : Lean.Name → Option Nat}
+  (self : input.ScalarPrefixBody extraCheck functionArity) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Joins.html#d-CertiLean.EndToEnd.Closing.joinLexicalCheck">CertiLean.EndToEnd.Closing.joinLexicalCheck</a>
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Joins.html#d-CertiLean.EndToEnd.Closing.joinTagRoot">CertiLean.EndToEnd.Closing.joinTagRoot</a> input.code) functionArity
+      (List.map (fun x =&gt; x.fvarId) input.parameters)
+      (List.map (fun x =&gt; x.fvarId) input.parameters) [] input.code =
+    Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.unboxed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.unboxed"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.unboxed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L170">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.unboxed
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functionArity : Lean.Name → Option Nat}
+  (self : input.ScalarPrefixBody extraCheck functionArity) :
+  input.declaration.params.size ≤ (input.resolved.context input.runtime).closureMaxArgs</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.nonvoid" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.nonvoid"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.nonvoid</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L171">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.nonvoid
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functionArity : Lean.Name → Option Nat}
+  (self : input.ScalarPrefixBody extraCheck functionArity)
+  (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) :
+  parameter ∈ input.parameters → parameter.type.isVoid = Bool.false</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.joinStepsBody" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.joinStepsBody"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.joinStepsBody</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L173-L190">Source ↗</a></h2><div class="lean-doc"><p>A body with the facts <code>ScalarPrefixBody extraCheck functionArity</code> has the body facts
+<code>JoinStepsBody</code> of the join route with the <code>let</code>s of <code>extraCheck</code> and the field reads of
+<code>ScalarPrefix.readCheck</code>: <code>ScalarPrefix.joinBodyCheck_of_check</code> on its prefix check. For every
+input.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.joinStepsBody
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functionArity : Lean.Name → Option Nat}
+  (body : input.ScalarPrefixBody extraCheck functionArity) :
+  input.JoinStepsBody
+    (fun declaration =&gt;
+      extraCheck declaration ||
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck</a> declaration)
+    functionArity</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.scalarPrefixBodyWith" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.scalarPrefixBodyWith"><code>CertiLean.EndToEnd.Closing.Input.scalarPrefixBodyWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L193-L204">Source ↗</a></h2><div class="lean-doc"><p>The Boolean check of <code>ScalarPrefixBody extraCheck functionArity</code>, which the kernel evaluates:
+<code>ScalarPrefix.check</code> with no leaf and the <code>let</code> check <code>JoinLetStep.check d || extraCheck d</code>,
+<code>joinLexicalCheck</code> over <code>functionArity</code> from the parameters,
+<code>unboxedCheck</code> and <code>nonvoidCheck</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.scalarPrefixBodyWith
+  (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool)
+  (functionArity : Lean.Name → Option Nat) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.of_check"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L206-L213">Source ↗</a></h2><div class="lean-doc"><p><code>scalarPrefixBodyWith</code> is sound: a body that it accepts has the facts <code>ScalarPrefixBody</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.ScalarPrefixBody.of_check
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functionArity : Lean.Name → Option Nat}
+  (checked : input.scalarPrefixBodyWith extraCheck functionArity = Bool.true) :
+  input.ScalarPrefixBody extraCheck functionArity</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallee" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallee"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/Prefix.lean#L215-L245">Source ↗</a></h2><div class="lean-doc"><p>The callee of a declaration with the entry facts <code>CalleeEntryReady</code> and the body facts
+<code>ScalarPrefixBody extraCheck functionArity</code>, whose <code>let</code>s of <code>extraCheck</code> satisfy <code>extraStep</code>
+(<code>extraSound</code>) and have the step shapes of <code>CalleeEntryReady.joinStepsCallee</code> (<code>extraShape</code>), with
+the globals of the constructor tags of <code>joinTagRoot input.code</code> and the arities <code>functionArity</code>,
+which the emitter context covers (<code>covered</code>): <code>CalleeEntryReady.joinStepsCallee</code> at
+<code>ScalarPrefixBody.joinStepsBody</code>, whose field reads are <code>sproj</code> and <code>uproj</code> steps
+(<code>ScalarPrefix.readCheck_value</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallee
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functionArity : Lean.Name → Option Nat}
+  (body : input.ScalarPrefixBody extraCheck functionArity)
+  {extraStep : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Prop}
+  (extraSound :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      extraCheck declaration = Bool.true → extraStep declaration)
+  (extraShape :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      extraStep declaration →
+        (∃ name arguments,
+            declaration.value =
+                Lean.Compiler.LCNF.LetValue.fap name arguments
+                  CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value._proof_1 ∧
+              name ≠ input.directContext.currentFunction) ∨
+          (∃ index objectId,
+              declaration.value =
+                Lean.Compiler.LCNF.LetValue.oproj index objectId
+                  CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value._proof_1) ∨
+            (∃ valueId,
+                declaration.value =
+                  Lean.Compiler.LCNF.LetValue.unbox valueId
+                    CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value._proof_1) ∨
+              (∃ wordIndex offset objectId,
+                  declaration.value =
+                    Lean.Compiler.LCNF.LetValue.sproj wordIndex offset objectId
+                      CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value._proof_1) ∨
+                ∃ index objectId,
+                  declaration.value =
+                    Lean.Compiler.LCNF.LetValue.uproj index objectId
+                      CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.readCheck_value._proof_1)
+  (covered :
+    <a href="../../../../../api/CertiLean/EmitC/Ready/Basic.html#d-CertiLean.EmitC.Readiness.ContextCoversGlobals">CertiLean.EmitC.Readiness.ContextCoversGlobals</a> input.directContext
+      (<a href="../../../../../api/CertiLean/EndToEnd/Fragment.html#d-CertiLean.EndToEnd.bodyGlobals">CertiLean.EndToEnd.bodyGlobals</a> (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Joins.html#d-CertiLean.EndToEnd.Closing.joinTagRoot">CertiLean.EndToEnd.Closing.joinTagRoot</a> input.code)
+        functionArity))
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  [<a href="../../../../../api/CertiLean/EndToEnd/Closing/Callee.html#d-CertiLean.EndToEnd.Closing.Input.SameInput">CertiLean.EndToEnd.Closing.Input.SameInput</a> program input.program] :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

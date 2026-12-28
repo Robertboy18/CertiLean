@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Scalar.PrefixKeep · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Scalar.PrefixKeep · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/PrefixKeep.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Scalar.PrefixKeep</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Scalar.PrefixKeep</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Callees with a prefix of join points and field reads that keep the scalar areas of the heap</h3><p>A body that <code>ScalarPrefix.check</code> accepts with no leaf and <code>let</code> steps that are calls
+(<code>JoinCallStep</code>) and field reads only reads the heap, so its call keeps the relation of the scalar
+and <code>usize</code> areas of the constructor objects of the source heap (<code>ScalarHeapReady</code>) for the caller:</p><p>* <code>Closing.Input.CalleeEntryReady.scalarPrefixCallRunAt</code>: for an input whose <code>CalleeEntryReady</code>
+  holds, evaluated with the inline-closure header, whose body has the facts <code>ScalarPrefixBody</code> and
+  passes <code>ScalarPrefix.check</code> with the call <code>let</code>s of <code>extraCheck</code> alone, the Clight function
+  <code>input.function</code> has <code>ClightCallRunAt ScalarHeapReady</code> for every primitives and call relation
+  <code>R</code> of closed calls whose typed calls refine under <code>ScalarHeapReady</code> (among them the closed calls
+  of the module) (<code>JoinedCallee.scalarHeapCallRunAt_of_steps</code> at the callee
+  <code>CalleeEntryReady.scalarPrefixCallee</code>);
+* <code>Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt</code>: the call of such a callee in the model
+  of the closed calls of any module <code>P</code>, at a call table over which the typed closed calls of <code>P</code>
+  refine under <code>ScalarHeapReady</code>, is a <code>FundefCallRunAt ScalarHeapReady</code> of its internal
+  definition, the run a member call of a caller needs to keep <code>ScalarHeapReady</code>; and
+  <code>scalarPrefixModuleRunAt_header</code>, its form at the call <code>let</code>s of <code>JoinCallStep.check</code> at the
+  profile of the inline-closure header, which the kernel decides;
+* <code>Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines</code>: such a callee, at such a call
+  table and over the header program of a caller of the same evaluation, refines its body from and
+  to <code>ScalarHeapReady</code>
+  (<code>MemberCallRefines ScalarHeapReady</code>): the claim of a member that the member calls of a caller
+  ask (<code>BodyModule.checkMemberLet_sound</code>).</p><p>It holds for every input, caller, module, call table, primitives and call relation.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/JoinedCall.html"><code>CertiLean.Contract.JoinedCall</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Scalar/PrefixHeader.html"><code>CertiLean.EndToEnd.Closing.Scalar.PrefixHeader</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Scalar/LetCheck.html"><code>CertiLean.Simulation.Concrete.Body.Scalar.LetCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Scalar/Member.html"><code>CertiLean.Simulation.Concrete.Body.Scalar.Member</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Scalar/PrefixMembers.html"><code>CertiLean.EndToEnd.Closing.Scalar.PrefixMembers</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallRunAt">EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallRunAt</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt">EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt_header">EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt_header</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines">EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallRunAt"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/PrefixKeep.lean#L135-L212">Source ↗</a></h2><div class="lean-doc"><p>**The call of a callee with a prefix of join points and field reads keeps the scalar areas of the
+heap.** For an input with <code>CalleeEntryReady</code>, evaluated with the inline-closure header (<code>inline</code>),
+whose body has the facts <code>ScalarPrefixBody extraCheck</code> and is accepted by <code>ScalarPrefix.check</code> with
+no leaf and the <code>let</code> check <code>extraCheck</code> alone (<code>prefixBody</code>), whose <code>let</code>s of <code>extraCheck</code> are
+calls of <code>JoinCallStep</code> over the call table <code>functions</code> and the module <code>P</code> (<code>extraSound</code>): for every
+primitives <code>primitives</code> whose literals refine (<code>literalRefinement</code>) with the little-endian byte
+order (<code>littleEndian</code>) and every call relation <code>R</code> contained in the closed calls of <code>P</code> over them
+(<code>closed</code>) whose typed calls refine under <code>ScalarHeapReady</code> (<code>calls</code>), a run of the body in the
+model with the call relation <code>R</code> from the parameters bound to <code>arguments</code> is a
+<code>ClightCallRunAt ScalarHeapReady</code> of <code>input.function</code>.
+<code>JoinedCallee.scalarHeapCallRunAt_of_steps</code> at <code>CalleeEntryReady.scalarPrefixCallee</code>, with the
+program and header facts of <code>CalleeEntryReady.scalarPrefixCallRefines_linked</code>. For every input.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixCallRunAt
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (inline : input.inlineClosure = Bool.true)
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (literalRefinement :
+    <a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  (littleEndian : primitives.byteOrder = <a href="../../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>)
+  (extraSound :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      extraCheck declaration = Bool.true →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep</a> (input.headerProgram inline)
+          primitives input.directContext input.function functions P declaration)
+  (body :
+    input.ScalarPrefixBody extraCheck
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.Closing.lineArity">CertiLean.EndToEnd.Closing.lineArity</a> input.directContext))
+  (prefixBody :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check</a> input.directContext
+        input.declaration.type (fun x =&gt; Bool.false) extraCheck [] input.code =
+      Bool.true)
+  {R : <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (closed :
+    ∀ (name : Lean.Name) (arguments : List (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state finalState : (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name arguments state finalState result →
+        <a href="../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P primitives.call <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+          <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state finalState result)
+  (calls :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a>
+      (input.headerProgram inline) (input.headerRuntime inline)
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+      P functions R)
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state entryState bodyState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (bound :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+          { byteOrder := primitives.byteOrder, literal := primitives.literal, call := R,
+            partialApply := primitives.partialApply,
+            applyClosure := primitives.applyClosure, reset := primitives.reset,
+            reuse := primitives.reuse, box := primitives.box, unbox := primitives.unbox,
+            decrement := primitives.decrement, delete := primitives.delete,
+            smallTags := primitives.smallTags })
+        input.declaration.params.toList arguments (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState)
+  (typed :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> input.directContext
+      entryState)
+  (execution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        { byteOrder := primitives.byteOrder, literal := primitives.literal, call := R,
+          partialApply := primitives.partialApply,
+          applyClosure := primitives.applyClosure, reset := primitives.reset,
+          reuse := primitives.reuse, box := primitives.box, unbox := primitives.unbox,
+          decrement := primitives.decrement, delete := primitives.delete,
+          smallTags := primitives.smallTags })
+      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState input.code
+      (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState)) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> (input.headerProgram inline)
+    (input.headerRuntime inline)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    input.function
+    (fun x =&gt;
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x
+        input.declaration.type)
+    arguments state (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) result</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/PrefixKeep.lean#L253-L309">Source ↗</a></h2><div class="lean-doc"><p>**The call of a callee with a prefix of join points and field reads in a module keeps the scalar
+areas of the heap.** <code>CalleeEntryReady.scalarPrefixCallRunAt</code> at the closed calls of a module <code>P</code>
+over the modeled externs, for a call table <code>functions</code> over which the typed closed calls of <code>P</code>
+refine under <code>ScalarHeapReady</code> (<code>calls</code>) and a body whose call <code>let</code>s are calls of
+<code>JoinCallStep</code> over <code>functions</code> and <code>P</code> (<code>extraSound</code>): for arguments with the parameter types of
+the declaration (<code>typedArguments</code>), every binding of the parameters in the frame
+<code>Source.Model.enter state</code> and every run of the body, both in the model of
+<code>Source.Model.prims.closeCalls P</code>, give a <code>FundefCallRunAt ScalarHeapReady</code> of the internal
+definition of <code>input.function</code>: from every caller world, state and memory with <code>ScalarHeapReady</code>
+to the return, with <code>ScalarHeapReady</code> again. The entry state is typed by
+<code>SourceStateTyped.of_bindParams</code>, and <code>ClightCallRunAt.fundefCallRunAt</code> gives the run of the
+definition. The calls refine over the lookup of header-row and conversion links when no name of
+<code>P</code> is a modeled extern (<code>Input.closedCallsRefineAt_links</code>), and over the functions of members
+with member claims (<code>MemberCallRefinesWith.callsRefineAt</code>). The declaration of <code>input</code> need not be
+one of <code>P</code>. For every input, module and call table.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (inline : input.inlineClosure = Bool.true)
+  {functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (calls :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a>
+      (input.headerProgram inline) (input.headerRuntime inline)
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+      P functions
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>).call)
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (extraSound :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      extraCheck declaration = Bool.true →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep</a> (input.headerProgram inline)
+          (CertiLean.Source.Model.prims.withPartialApply (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))
+          input.directContext input.function functions P declaration)
+  (body :
+    input.ScalarPrefixBody extraCheck
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.Closing.lineArity">CertiLean.EndToEnd.Closing.lineArity</a> input.directContext))
+  (prefixBody :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check</a> input.directContext
+        input.declaration.type (fun x =&gt; Bool.false) extraCheck [] input.code =
+      Bool.true)
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state entryState bodyState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (typedArguments :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a>
+      input.declaration.params.toList arguments)
+  (bound :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>))
+        input.declaration.params.toList arguments (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState)
+  (execution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>))
+      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState input.code
+      (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState)) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FundefCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.FundefCallRunAt</a>
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> (input.headerProgram inline)
+    (input.headerRuntime inline)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> input.function)
+    (List.map Prod.snd input.function.parameters)
+    (fun x =&gt;
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x
+        input.declaration.type)
+    arguments state (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) result</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt_header" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt_header"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt_header</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/PrefixKeep.lean#L311-L351">Source ↗</a></h2><div class="lean-doc"><p><code>CalleeEntryReady.scalarPrefixModuleRunAt</code> with the call <code>let</code>s of <code>JoinCallStep.check</code> at
+the profile <code>BodyProfile.header</code> of the build of the inline-closure header at the arities of <code>P</code>
+over a call table <code>module</code> over <code>functions</code>: the form certify uses, whose kernel decides the body
+check. For every such input, module, call table and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixModuleRunAt_header
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (inline : input.inlineClosure = Bool.true)
+  {functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (calls :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a>
+      (input.headerProgram inline) (input.headerRuntime inline)
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+      P functions
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>).call)
+  (module :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> (input.headerProgram inline)
+      functions)
+  (body :
+    input.ScalarPrefixBody
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check</a>
+        (<a href="../../../../../api/CertiLean/EndToEnd/Body/Profile.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.header">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.header</a>
+          input.programCertificate [] ⋯ (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))
+        module P input.directContext input.function)
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.Closing.lineArity">CertiLean.EndToEnd.Closing.lineArity</a> input.directContext))
+  (prefixBody :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check</a> input.directContext
+        input.declaration.type (fun x =&gt; Bool.false)
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check</a>
+          (<a href="../../../../../api/CertiLean/EndToEnd/Body/Profile.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.header">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.header</a>
+            input.programCertificate [] ⋯ (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))
+          module P input.directContext input.function)
+        [] input.code =
+      Bool.true)
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state entryState bodyState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (typedArguments :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a>
+      input.declaration.params.toList arguments)
+  (bound :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>))
+        input.declaration.params.toList arguments (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState)
+  (execution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>))
+      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState input.code
+      (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState)) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FundefCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.FundefCallRunAt</a>
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> (input.headerProgram inline)
+    (input.headerRuntime inline)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> input.function)
+    (List.map Prod.snd input.function.parameters)
+    (fun x =&gt;
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x
+        input.declaration.type)
+    arguments state (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) result</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Scalar/PrefixKeep.lean#L387-L428">Source ↗</a></h2><div class="lean-doc"><p>**The member claim of a callee with a prefix of join points and field reads.** Let <code>input</code> be an
+input evaluated with the inline-closure header (<code>inline</code>) whose header program is that of a caller
+<code>caller</code> (<code>sameProgram</code>: two inputs of one evaluation, which differ in the index of the function
+alone), with the premises of <code>CalleeEntryReady.scalarPrefixModuleRunAt</code> over a module <code>P</code> and a
+call table <code>functions</code> over which its typed closed calls refine under <code>ScalarHeapReady</code> (<code>calls</code>).
+Then the Clight function of <code>input</code> refines its body in the model of the closed calls of <code>P</code> over
+the top-half primitives from and to <code>ScalarHeapReady</code>, over the header program and runtime of the
+caller (<code>MemberCallRefines ScalarHeapReady</code>), at every shape context <code>shapes</code> and claim context
+<code>claims</code>: the run asks only for arguments with the parameter types. This is the premise <code>refines</code>
+of <code>BodyModule.checkMemberLet_sound</code> at such a member, and a member claim of
+<code>MemberCallRefinesWith.callsRefineAt</code> for the members that call it. For every input, caller,
+module and call table.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (inline : input.inlineClosure = Bool.true) {caller : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (callerInline : caller.inlineClosure = Bool.true)
+  (sameProgram : input.headerProgram inline = caller.headerProgram callerInline)
+  {functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (calls :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a>
+      (input.headerProgram inline) (input.headerRuntime inline)
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+      P functions
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>).call)
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (extraSound :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      extraCheck declaration = Bool.true →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep</a> (input.headerProgram inline)
+          (CertiLean.Source.Model.prims.withPartialApply (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))
+          input.directContext input.function functions P declaration)
+  (body :
+    input.ScalarPrefixBody extraCheck
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.Closing.lineArity">CertiLean.EndToEnd.Closing.lineArity</a> input.directContext))
+  (prefixBody :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/ScalarPrefix.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check">CertiLean.CompCert.V318.Concrete.Runtime.ScalarPrefix.check</a> input.directContext
+        input.declaration.type (fun x =&gt; Bool.false) extraCheck [] input.code =
+      Bool.true)
+  (shapes : <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>)
+  (claims : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/FieldShaped.html#d-CertiLean.Simulation.Concrete.Heap.ClaimContext">CertiLean.Simulation.Concrete.Heap.ClaimContext</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Scalar/Member.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MemberCallRefines">CertiLean.CompCert.V318.Concrete.Runtime.MemberCallRefines</a>
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a>
+    (caller.headerProgram callerInline) (caller.headerRuntime callerInline)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a> shapes claims P input.function input.declaration
+    input.code</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

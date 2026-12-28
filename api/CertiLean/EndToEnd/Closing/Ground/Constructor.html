@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Ground.Constructor · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Ground.Constructor · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground/Constructor.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Ground.Constructor</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Ground.Constructor</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The claim at the initial memory with the objects of constructor statics</h3><p><code>GroundInitialRefines</code> takes a source state whose object of every static is uncounted, related to
+the initial memory by <code>AllocationStateRelation</code>. For a body that reads constructor statics whose
+fields are boxed scalars (<code>ToClight.flatConstructorStatics</code>), this module states the claim with the
+source object of every static, which the block of its address represents:</p><p>* <code>GroundConstructorInitialRefines</code>: <code>GroundInitialRefines</code> at the source state
+  <code>GroundStatics.initialSourceOf</code> whose object at the address of each static is an uncounted
+  constructor object with tagged object fields and no <code>size_t</code> field or scalar byte, related to
+  the initial memory (<code>AllocationStateRelation.ofInitialObjects</code>), so the block of the address of
+  each static represents its object (<code>EmbeddedConstructorBlockRelation</code>);
+* <code>GroundConstructorInitialRefines.groundInitialRefines</code>: it gives <code>GroundInitialRefines</code>;
+* <code>Closing.Input.CalleeEntryReady.groundConstructorInitialRefines</code>: that claim for a table whose
+  pointer globals pass <code>Closing.Input.groundReadCheck</code> and point to statics that pass
+  <code>ToClight.flatConstructorStatics</code>, with the object of each static read by
+  <code>ToClight.flatConstructor?</code> (<code>Program.Certificate.flatConstructor?_blockRelation</code>).</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Ground.html"><code>CertiLean.EndToEnd.Closing.Ground</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/GroundConstructor.html"><code>CertiLean.Simulation.Concrete.Body.GroundConstructor</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Ground/Arguments.html"><code>CertiLean.EndToEnd.Closing.Ground.Arguments</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.GroundConstructorInitialRefines">EndToEnd.GroundConstructorInitialRefines</a></li><li><a href="#d-CertiLean.EndToEnd.GroundConstructorInitialRefines.groundInitialRefines">EndToEnd.GroundConstructorInitialRefines.groundInitialRefines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.groundConstructorObjectsOfRefines">EndToEnd.Closing.Input.groundConstructorObjectsOfRefines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorObjects">EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorObjects</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorInitialRefines">EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorInitialRefines</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.GroundConstructorInitialRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.GroundConstructorInitialRefines"><code>CertiLean.EndToEnd.GroundConstructorInitialRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground/Constructor.lean#L43-L78">Source ↗</a></h2><div class="lean-doc"><p>The claim of a body that reads the constructor statics <code>pointers</code>, at the initial memory of the
+program, with the value of every static: <code>program</code> has an initial memory <code>memory</code>, and for some
+source address of each name of <code>pointers</code>, some world <code>allocation</code> and some object at each source
+address, with the pointer blocks of the table as the reserved set, the table is placed in <code>memory</code>
+(<code>GroundStatics.Placed</code>), the pointer blocks are valid blocks of <code>memory</code>, the world avoids them
+and its frontier is that of <code>memory</code>, the source state <code>GroundStatics.initialSourceOf</code> of these
+objects at the source frontier of the world is in <code>AllocationStateRelation</code> with the world and
+<code>memory</code> (so the block of the address of each constructor object represents it,
+<code>EmbeddedConstructorBlockRelation</code>), the object at the address of each name of <code>pointers</code> is an
+uncounted constructor object whose object fields are boxed scalars (<code>Value.tagged</code>) and that has
+no <code>size_t</code> field and no scalar byte, and the Clight function <code>function</code> refines the body <code>code</code>
+of <code>declaration</code> over the table from that world (<code>GroundCallRefinesFrom</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.GroundConstructorInitialRefines
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.GroundConstructorInitialRefines.groundInitialRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.GroundConstructorInitialRefines.groundInitialRefines"><code>CertiLean.EndToEnd.GroundConstructorInitialRefines.groundInitialRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground/Constructor.lean#L80-L92">Source ↗</a></h2><div class="lean-doc"><p><code>GroundConstructorInitialRefines</code> gives <code>GroundInitialRefines</code>: its source state holds the
+uncounted constructor object of every static at its address.</p></div><pre class="type"><code>CertiLean.EndToEnd.GroundConstructorInitialRefines.groundInitialRefines
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (refines :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Ground/Constructor.html#d-CertiLean.EndToEnd.GroundConstructorInitialRefines">CertiLean.EndToEnd.GroundConstructorInitialRefines</a> program pointers function
+      declaration code) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.GroundInitialRefines">CertiLean.EndToEnd.GroundInitialRefines</a> program pointers function declaration code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.groundConstructorObjectsOfRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.groundConstructorObjectsOfRefines"><code>CertiLean.EndToEnd.Closing.Input.groundConstructorObjectsOfRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground/Constructor.lean#L98-L197">Source ↗</a></h2><div class="lean-doc"><p>The same constructor-static initial world from any proof of ground-call refinement for
+its address assignment. The memory and object construction is independent of the body fragment.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.groundConstructorObjectsOfRefines
+  (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.groundTableCheck pointers = Bool.true)
+  (refines :
+    ∀ (address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.GroundCallRefines">CertiLean.EndToEnd.GroundCallRefines</a> input.program
+        { pointers := pointers, address := address } input.function input.declaration
+        input.code)
+  {<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List (Lean.Name × String)}
+  (table :
+    pointers =
+      List.map
+        (fun entry =&gt;
+          (entry.fst, <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+        <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a>)
+  (read : input.groundReadCheck <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> = Bool.true)
+  (constructorRead :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/GroundConstructor.html#d-CertiLean.EmitC.ToClight.flatConstructorStatics">CertiLean.EmitC.ToClight.flatConstructorStatics</a>
+        input.programCertificate.surfaceUnit.items <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> =
+      Bool.true) :
+  ∃ memory,
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> input.program.input =
+        Option.some memory ∧
+      ∃ address allocation objects,
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.Placed">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.Placed</a> input.program.input
+            { pointers := pointers, address := address }
+            (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock</a>
+              input.program.input { pointers := pointers, address := address })
+            allocation memory ∧
+          (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock</a>
+                  input.program.input { pointers := pointers, address := address } block →
+                memory.validBlock block) ∧
+            allocation.embedding.Avoids
+                (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock</a>
+                  input.program.input { pointers := pointers, address := address }) ∧
+              allocation.targetNext = memory.nextBlock ∧
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a>
+                    <a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a>
+                    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock</a>
+                      input.program.input { pointers := pointers, address := address })
+                    allocation
+                    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf</a>
+                      allocation.sourceNext objects)
+                    memory ∧
+                  (∀ (entry : Lean.Name × String),
+                      entry ∈ <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> →
+                        ∃ target,
+                          <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.EmitC.ToClight.pointerTarget%3F">CertiLean.EmitC.ToClight.pointerTarget?</a>
+                                input.programCertificate.surfaceUnit.items entry.snd =
+                              Option.some target ∧
+                            <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/GroundConstructor.html#d-CertiLean.EmitC.ToClight.flatConstructor%3F">CertiLean.EmitC.ToClight.flatConstructor?</a>
+                                input.programCertificate.surfaceUnit.items target =
+                              Option.some (objects (address entry.fst))) ∧
+                    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.GroundCallRefinesFrom">CertiLean.EndToEnd.GroundCallRefinesFrom</a> input.program
+                      { pointers := pointers, address := address }
+                      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock</a>
+                        input.program.input { pointers := pointers, address := address })
+                      allocation memory input.function input.declaration input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorObjects" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorObjects"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorObjects</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground/Constructor.lean#L199-L257">Source ↗</a></h2><div class="lean-doc"><p>The world, source addresses and objects of the constructor statics of a body at the initial
+memory of its program, with the global each object is read from.</p><p>For an input whose <code>CalleeEntryReady</code> holds, the facts <code>body</code> of its body, a table <code>pointers</code> of
+ground statics that passes <code>groundTableCheck</code> and is the table of the names <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> with the LP64
+identifiers of their C names, whose pointer globals pass <code>groundReadCheck</code> and point to constructor
+statics that pass <code>ToClight.flatConstructorStatics</code>, and the certificate <code>bodyReady</code> of
+<code>groundCallRefines</code>: the world and source addresses are those of
+<code>GroundStatics.placed_avoids_initialMemory</code>; the object at the address of a static is the source
+object that <code>ToClight.flatConstructor?</code> reads from the global its pointer global points to
+(chosen through one name at that address, and the same for every name at that address, because
+their pointer globals point to the global of the block of that address,
+<code>Global.ofProgram_symbolsDistinct</code>), and the uncounted empty string object at every other
+address; the block of the address of each static is the block of that global, which represents the
+object in persistent storage (<code>Certificate.flatConstructor?_blockRelation</code>), so
+<code>AllocationStateRelation.ofInitialObjects</code> relates the source state; and the call refines by
+<code>groundCallRefines</code> at that world.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorObjects
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (body : input.CalleeBody)
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.groundTableCheck pointers = Bool.true)
+  (bodyReady :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt</a> input.programCertificate
+      input.program (<a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program)
+      <a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> [input.declaration]
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+      (fun x =&gt; Option.none)
+      (ready.callee body input.program (<a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program))
+      Bool.false pointers input.code)
+  {<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List (Lean.Name × String)}
+  (table :
+    pointers =
+      List.map
+        (fun entry =&gt;
+          (entry.fst, <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+        <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a>)
+  (read : input.groundReadCheck <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> = Bool.true)
+  (constructorRead :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/GroundConstructor.html#d-CertiLean.EmitC.ToClight.flatConstructorStatics">CertiLean.EmitC.ToClight.flatConstructorStatics</a>
+        input.programCertificate.surfaceUnit.items <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> =
+      Bool.true) :
+  ∃ memory,
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> input.program.input =
+        Option.some memory ∧
+      ∃ address allocation objects,
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.Placed">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.Placed</a> input.program.input
+            { pointers := pointers, address := address }
+            (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock</a>
+              input.program.input { pointers := pointers, address := address })
+            allocation memory ∧
+          (∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock</a>
+                  input.program.input { pointers := pointers, address := address } block →
+                memory.validBlock block) ∧
+            allocation.embedding.Avoids
+                (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock</a>
+                  input.program.input { pointers := pointers, address := address }) ∧
+              allocation.targetNext = memory.nextBlock ∧
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a>
+                    <a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a>
+                    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock</a>
+                      input.program.input { pointers := pointers, address := address })
+                    allocation
+                    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf</a>
+                      allocation.sourceNext objects)
+                    memory ∧
+                  (∀ (entry : Lean.Name × String),
+                      entry ∈ <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> →
+                        ∃ target,
+                          <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.EmitC.ToClight.pointerTarget%3F">CertiLean.EmitC.ToClight.pointerTarget?</a>
+                                input.programCertificate.surfaceUnit.items entry.snd =
+                              Option.some target ∧
+                            <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/GroundConstructor.html#d-CertiLean.EmitC.ToClight.flatConstructor%3F">CertiLean.EmitC.ToClight.flatConstructor?</a>
+                                input.programCertificate.surfaceUnit.items target =
+                              Option.some (objects (address entry.fst))) ∧
+                    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Ground.html#d-CertiLean.EndToEnd.GroundCallRefinesFrom">CertiLean.EndToEnd.GroundCallRefinesFrom</a> input.program
+                      { pointers := pointers, address := address }
+                      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock</a>
+                        input.program.input { pointers := pointers, address := address })
+                      allocation memory input.function input.declaration input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorInitialRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorInitialRefines"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorInitialRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Ground/Constructor.lean#L259-L299">Source ↗</a></h2><div class="lean-doc"><p>**The body of a declaration that reads constructor statics refines under its closed calls at
+the initial memory of its program, from the source state that holds their constructor objects
+(compiler IR → C refinement).**</p><p>For an input whose <code>CalleeEntryReady</code> holds, the facts <code>body</code> of its body, a table <code>pointers</code> of
+ground statics that passes <code>groundTableCheck</code> and is the table of the names <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> with the LP64
+identifiers of their C names, whose pointer globals pass <code>groundReadCheck</code> and point to constructor
+statics that pass <code>ToClight.flatConstructorStatics</code>, and the certificate <code>bodyReady</code> of
+<code>groundCallRefines</code>, <code>GroundConstructorInitialRefines</code> holds at the world, source addresses and
+objects of <code>groundConstructorObjects</code>: each object is <code>ToClight.flatObject</code> of its global
+(<code>ToClight.flatConstructor?_eq_flatObject</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.groundConstructorInitialRefines
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (body : input.CalleeBody)
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked : input.groundTableCheck pointers = Bool.true)
+  (bodyReady :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt</a> input.programCertificate
+      input.program (<a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program)
+      <a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> [input.declaration]
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+      (fun x =&gt; Option.none)
+      (ready.callee body input.program (<a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program))
+      Bool.false pointers input.code)
+  {<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List (Lean.Name × String)}
+  (table :
+    pointers =
+      List.map
+        (fun entry =&gt;
+          (entry.fst, <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+        <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a>)
+  (read : input.groundReadCheck <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> = Bool.true)
+  (constructorRead :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/GroundConstructor.html#d-CertiLean.EmitC.ToClight.flatConstructorStatics">CertiLean.EmitC.ToClight.flatConstructorStatics</a>
+        input.programCertificate.surfaceUnit.items <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> =
+      Bool.true) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Ground/Constructor.html#d-CertiLean.EndToEnd.GroundConstructorInitialRefines">CertiLean.EndToEnd.GroundConstructorInitialRefines</a> input.program pointers input.function
+    input.declaration input.code</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.SelfTail.Bind · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.SelfTail.Bind · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/SelfTail/Bind.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.SelfTail.Bind</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.SelfTail.Bind</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The parameters bound by a self tail call</h3><p>A self tail call <code>f args</code> of the function being emitted assigns only the pairs
+<code>selfTailAssignedPairs directContext args</code>: the non-<code>void</code> parameters whose argument is not the
+parameter itself. The source call of <code>f</code> instead binds every parameter to its argument value in
+the callee frame. When the parameter names are distinct, the two agree on every non-<code>void</code>
+parameter:</p><p>* <code>exists_mem_zip_of_length_eq</code>: every parameter is paired with an argument;
+* <code>bindParams_read_of_forall_ne</code>, <code>bindParams_read_of_read_eq_some</code>: binding leaves every variable
+  outside the parameters unchanged;
+* <code>bindParams_read_of_mem_zip</code>: binding parameters with distinct names reads each parameter as
+  its value;
+* <code>bindParams_filter_read</code>: binding a filter of the parameter and argument pairs from one state,
+  against binding all parameters from another, at each pair;
+* <code>selfTailAssignedPairs_bindParams_read</code>: the frame after the assignments of a self tail call
+  agrees on every non-<code>void</code> parameter with the callee frame of the call.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/Passes/ElimDead/Primitive.html"><code>CertiLean.Passes.ElimDead.Primitive</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/SelfTail/Let.html"><code>CertiLean.Simulation.Concrete.SelfTail.Let</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>9</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Ground/Run.html"><code>CertiLean.EndToEnd.Closing.Ground.Run</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Concrete/Closure/OwnedPapCases.html"><code>CertiLean.EndToEnd.Concrete.Closure.OwnedPapCases</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/SpineEntry.html"><code>CertiLean.Simulation.Concrete.Closure.SpineEntry</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/CallRuns.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.CallRuns</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/DeleteReset.html"><code>CertiLean.Simulation.Concrete.Heap.DeleteReset</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/SelfTail/Closed.html"><code>CertiLean.Simulation.Concrete.SelfTail.Closed</code></a></li><li><a href="../../../../../api/CertiLean/Source/Ownership/Initial.html"><code>CertiLean.Source.Ownership.Initial</code></a></li><li><a href="../../../../../api/CertiLean/Source/Ownership/Jump.html"><code>CertiLean.Source.Ownership.Jump</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/EntrySwitch.html"><code>CertiLean.Tactic.Certify.Route.EntrySwitch</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.exists_mem_zip_of_length_eq">CompCert.V318.Concrete.Runtime.exists_mem_zip_of_length_eq</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_forall_ne">CompCert.V318.Concrete.Runtime.bindParams_read_of_forall_ne</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_read_eq_some">CompCert.V318.Concrete.Runtime.bindParams_read_of_read_eq_some</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_mem_zip">CompCert.V318.Concrete.Runtime.bindParams_read_of_mem_zip</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.mem_of_mem_filter_zip_fst">CompCert.V318.Concrete.Runtime.mem_of_mem_filter_zip_fst</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_filter_read">CompCert.V318.Concrete.Runtime.bindParams_filter_read</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.selfTailAssignedPairs_bindParams_read">CompCert.V318.Concrete.Runtime.selfTailAssignedPairs_bindParams_read</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.exists_mem_zip_of_length_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.exists_mem_zip_of_length_eq"><code>CertiLean.CompCert.V318.Concrete.Runtime.exists_mem_zip_of_length_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/SelfTail/Bind.lean#L43-L54">Source ↗</a></h2><div class="lean-doc"><p>Every member of a list is paired with a member of a list of the same length.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.exists_mem_zip_of_length_eq {α β : Type}
+  {left : List α} {right : List β} {value : α} :
+  left.length = right.length → value ∈ left → ∃ other, (value, other) ∈ left.zip right</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_forall_ne" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_forall_ne"><code>CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_forall_ne</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/SelfTail/Bind.lean#L56-L73">Source ↗</a></h2><div class="lean-doc"><p>Binding parameters leaves every variable whose name is not a parameter name unchanged.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_forall_ne
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state bound : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {fvarId : Lean.FVarId} :
+  <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) parameters values state =
+      Option.some bound →
+    (∀ (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+        parameter ∈ parameters → parameter.fvarId.name ≠ fvarId.name) →
+      bound.read fvarId = state.read fvarId</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_read_eq_some" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_read_eq_some"><code>CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_read_eq_some</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/SelfTail/Bind.lean#L75-L89">Source ↗</a></h2><div class="lean-doc"><p>A variable bound after binding parameters is named by a parameter or was bound before.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_read_eq_some
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state bound : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {fvarId : Lean.FVarId} {value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (binding :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) parameters values state =
+      Option.some bound)
+  (found : bound.read fvarId = Option.some value) :
+  (∃ parameter, parameter ∈ parameters ∧ parameter.fvarId.name = fvarId.name) ∨
+    state.read fvarId = Option.some value</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_mem_zip" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_mem_zip"><code>CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_mem_zip</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/SelfTail/Bind.lean#L91-L114">Source ↗</a></h2><div class="lean-doc"><p>Binding parameters with distinct names reads each parameter as its value.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.bindParams_read_of_mem_zip
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state bound : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  (List.map (fun parameter =&gt; parameter.fvarId.name) parameters).Nodup →
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) parameters values state =
+        Option.some bound →
+      (parameter, value) ∈ parameters.zip values →
+        bound.read parameter.fvarId = Option.some value</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.mem_of_mem_filter_zip_fst" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.mem_of_mem_filter_zip_fst"><code>CertiLean.CompCert.V318.Concrete.Runtime.mem_of_mem_filter_zip_fst</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/SelfTail/Bind.lean#L116-L123">Source ↗</a></h2><div class="lean-doc"><p>The parameters of a filter of the pairs of parameters and arguments are parameters.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.mem_of_mem_filter_zip_fst
+  {keep :
+    Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure ×
+        Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure →
+      Bool}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (member : parameter ∈ List.map Prod.fst (List.filter keep (parameters.zip arguments))) :
+  parameter ∈ parameters</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_filter_read" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.bindParams_filter_read"><code>CertiLean.CompCert.V318.Concrete.Runtime.bindParams_filter_read</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/SelfTail/Bind.lean#L125-L208">Source ↗</a></h2><div class="lean-doc"><p>Binding a filter <code>keep</code> of the pairs of parameters and arguments from <code>state</code>, and binding all
+parameters from <code>entryFrame</code>, with the argument values in <code>sourceState</code> and distinct parameter
+names: at each pair, the argument has a value, the parameter of the second frame reads it, and
+the parameter of the first frame reads it when <code>keep</code> keeps the pair and is unchanged otherwise.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.bindParams_filter_read
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {sourceState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (keep :
+    Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure ×
+        Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure →
+      Bool)
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values keptValues : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state entryFrame bound entry : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} :
+  (List.map (fun parameter =&gt; parameter.fvarId.name) parameters).Nodup →
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceState arguments values →
+      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceState
+          (List.map Prod.snd (List.filter keep (parameters.zip arguments))) keptValues →
+        <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)
+              (List.map Prod.fst (List.filter keep (parameters.zip arguments))) keptValues
+              state =
+            Option.some bound →
+          <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) parameters values
+                entryFrame =
+              Option.some entry →
+            ∀ {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+              {argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure},
+              (parameter, argument) ∈ parameters.zip arguments →
+                ∃ value,
+                  <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArg">CertiLean.EvalArg</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceState
+                      argument value ∧
+                    entry.read parameter.fvarId = Option.some value ∧
+                      bound.read parameter.fvarId =
+                        if keep (parameter, argument) = Bool.true then Option.some value
+                        else state.read parameter.fvarId</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.selfTailAssignedPairs_bindParams_read" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.selfTailAssignedPairs_bindParams_read"><code>CertiLean.CompCert.V318.Concrete.Runtime.selfTailAssignedPairs_bindParams_read</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/SelfTail/Bind.lean#L210-L261">Source ↗</a></h2><div class="lean-doc"><p>**The frame after the assignments of a self tail call.** A self tail call <code>f args</code> of the
+function being emitted, with distinct parameter names, assigns the pairs
+<code>selfTailAssignedPairs directContext args</code> in place in the caller frame <code>sourceState</code>, giving
+<code>bound</code>; the source call binds every parameter to its argument value from <code>entryFrame</code>, giving
+<code>entry</code>. At every non-<code>void</code> parameter the two frames agree: an assigned parameter reads its
+argument value in both, and an unassigned one is its own argument.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.selfTailAssignedPairs_bindParams_read
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {directContext : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {argumentArray : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceState entryFrame bound entry : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {values assignedValues : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (nodup :
+    (List.map (fun parameter =&gt; parameter.fvarId.name)
+        directContext.currentParameters.toList).Nodup)
+  (evaluated :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceState
+      argumentArray.toList values)
+  (assignedEvaluated :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) sourceState
+      (List.map Prod.snd
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/SelfTail/Let.html#d-CertiLean.CompCert.V318.Concrete.Runtime.selfTailAssignedPairs">CertiLean.CompCert.V318.Concrete.Runtime.selfTailAssignedPairs</a> directContext
+          argumentArray))
+      assignedValues)
+  (assigned :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)
+        (List.map Prod.fst
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/SelfTail/Let.html#d-CertiLean.CompCert.V318.Concrete.Runtime.selfTailAssignedPairs">CertiLean.CompCert.V318.Concrete.Runtime.selfTailAssignedPairs</a> directContext
+            argumentArray))
+        assignedValues sourceState =
+      Option.some bound)
+  (entryBound :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)
+        directContext.currentParameters.toList values entryFrame =
+      Option.some entry)
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure}
+  (member :
+    (parameter, argument) ∈
+      directContext.currentParameters.toList.zip argumentArray.toList)
+  (nonvoid : parameter.type.isVoid = Bool.false) :
+  entry.read parameter.fvarId = bound.read parameter.fvarId</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CertiLean.EmitC.Direct.parameterEqualsArgument.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Direct.parameterEqualsArgument.match_1.congr_eq_1"><code>CertiLean.EmitC.Direct.parameterEqualsArgument.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/SelfTail/Bind.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Direct.parameterEqualsArgument.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Arg.fvar fvarId))
+  (h_2 : Unit → motive Lean.Compiler.LCNF.Arg.erased) (fvarId : Lean.FVarId)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Arg.fvar fvarId) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Arg.fvar fvarId =&gt; h_1 fvarId
+    | Lean.Compiler.LCNF.Arg.erased =&gt; h_2 ()) ≍
+    h_1 fvarId</code></pre></article><article id="d-CertiLean.EmitC.Direct.parameterEqualsArgument.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Direct.parameterEqualsArgument.match_1.congr_eq_2"><code>CertiLean.EmitC.Direct.parameterEqualsArgument.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/SelfTail/Bind.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Direct.parameterEqualsArgument.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.Arg.fvar fvarId))
+  (h_2 : Unit → motive Lean.Compiler.LCNF.Arg.erased)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Arg.erased) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Arg.fvar fvarId =&gt; h_1 fvarId
+    | Lean.Compiler.LCNF.Arg.erased =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

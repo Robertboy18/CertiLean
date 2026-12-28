@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Nat.Scalar · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Nat.Scalar · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Nat.Scalar</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Nat.Scalar</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Scalar branches of the natural-number runtime</h3><p>The LP64 shift checks both the result and a reverse shift before returning
+a tagged word. Power handles exponents above <code>UINT_MAX</code> without allocation
+for bases zero and one. The logarithm halves an unsigned word until it is
+less than two. Each model below proves the corresponding <code>NatCall</code> outcome.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Nat/Call.html"><code>CertiLean.Contract.Nat.Call</code></a></li><li><a href="../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html"><code>CertiLean.Contract.Rows.Nat.ArithRun</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/NumberScalar.html"><code>CertiLean.Contract.NumberScalar</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast">CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shift_lt">CompCert.V318.Concrete.Runtime.Contract.NatCall.shift_lt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_tagged">CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_tagged</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.representation">CompCert.V318.Concrete.Runtime.Contract.NatCall.representation</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.tagged_of_small">CompCert.V318.Concrete.Runtime.Contract.NatCall.tagged_of_small</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_eq">CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_eq</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_model">CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_model</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftSlow_model">CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftSlow_model</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.powLarge_model">CompCert.V318.Concrete.Runtime.Contract.NatCall.powLarge_model</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop">CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop_count">CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop_count</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2_model">CompCert.V318.Concrete.Runtime.Contract.NatCall.log2_model</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L25-L40">Source ↗</a></h2><div class="lean-doc"><p>The nonallocating cases in Lean 4.37&#x27;s <code>lean.h</code>, lines 1891–1908, on represented
+inputs. The zero test precedes even the scalar test of the shift count.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> →
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Option <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shift_lt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shift_lt"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shift_lt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L42-L48">Source ↗</a></h2><div class="lean-doc"><p>A nonzero input whose result fits cannot require a full-word shift.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shift_lt {a b : Nat}
+  (pos : 0 &lt; a) (fits : a &lt;&lt;&lt; b &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>) : b &lt; 64</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_tagged" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_tagged"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_tagged</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L50-L89">Source ↗</a></h2><div class="lean-doc"><p>On two tagged operands the scalar path returns precisely when the result fits in
+a tagged word. Shifting back excludes outputs with lost high bits.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_tagged {a b : Nat}
+  (ha : a &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>) (hb : b &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>) :
+  <a href="../../../../api/CertiLean/Contract/Nat/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> a))
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> b)) =
+    if a &lt;&lt;&lt; b &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a> then
+      Option.some
+        (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> (a &lt;&lt;&lt; b)))
+    else Option.none</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.representation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.representation"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.representation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L91-L100">Source ↗</a></h2><div class="lean-doc"><p>A ghost distinguishes the two normalized representations. The tagged and
+MPZ read lemmas also recover the machine value in each case.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.representation
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {x : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {a : Nat}
+  (read : ghost.natOf m x = Option.some a) :
+  a &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a> ∧
+      x =
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> a) ∨
+    <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a> ≤ a ∧
+      ∃ b,
+        x =
+          <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> b
+            <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.tagged_of_small" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.tagged_of_small"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.tagged_of_small</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L102-L106">Source ↗</a></h2><div class="lean-doc"><p>A represented operand below the bound is the tagged word of its value.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.tagged_of_small
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {x : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {n : Nat}
+  (read : ghost.natOf m x = Option.some n) (small : n &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>) :
+  x =
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+      (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_eq"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L108-L131">Source ↗</a></h2><div class="lean-doc"><p>The scalar branch returns exactly the results that fit. The zero test
+precedes the scalar test on the exponent, including every MPZ shift count.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_eq
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {x y : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {a b : Nat}
+  (readX : ghost.natOf m x = Option.some a) (readY : ghost.natOf m y = Option.some b) :
+  <a href="../../../../api/CertiLean/Contract/Nat/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast</a> x y =
+    if a &lt;&lt;&lt; b &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a> then
+      Option.some
+        (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> (a &lt;&lt;&lt; b)))
+    else Option.none</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_model" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_model"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_model</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L133-L148">Source ↗</a></h2><div class="lean-doc"><p>Any successful scalar outcome on represented inputs satisfies the existing
+contract, including zero shifted by an arbitrary MPZ count. No memory changes.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast_model
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {x y result : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {a b : Nat}
+  (readX : ghost.natOf memory x = Option.some a)
+  (readY : ghost.natOf memory y = Option.some b)
+  (fast :
+    <a href="../../../../api/CertiLean/Contract/Nat/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast</a> x y =
+      Option.some result) :
+  <a href="../../../../api/CertiLean/Contract/Nat/Call.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.Domain">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.Domain</a>
+      <a href="../../../../api/CertiLean/Source/Claim/NatCall.html#d-CertiLean.Source.Model.NatCallOp.shiftLeft">CertiLean.Source.Model.NatCallOp.shiftLeft</a> ghost memory [x, y] (a &lt;&lt;&lt; b) ∧
+    <a href="../../../../api/CertiLean/Contract/Nat/Arith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Builds">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Builds</a> ghost memory
+      (a &lt;&lt;&lt; b) result memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftSlow_model" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftSlow_model"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftSlow_model</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L150-L179">Source ↗</a></h2><div class="lean-doc"><p>The call to <code>lean_nat_big_shiftl</code> is reached exactly on the large results
+of the allowed domain. The count is tagged and fits <code>unsigned</code>. Every result
+allocates an MPZ and a satisfiable ghost gives such a result at the next block.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftSlow_model
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {x y : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {a b : Nat}
+  (readX : ghost.natOf m x = Option.some a) (readY : ghost.natOf m y = Option.some b)
+  (allowed : CertiLean.Source.Model.NatCallOp.shiftLeft.Guard [a, b])
+  (slow :
+    <a href="../../../../api/CertiLean/Contract/Nat/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast</a> x y =
+      Option.none) :
+  <a href="../../../../api/CertiLean/Contract/Nat/Call.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.Domain">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.Domain</a>
+      <a href="../../../../api/CertiLean/Source/Claim/NatCall.html#d-CertiLean.Source.Model.NatCallOp.shiftLeft">CertiLean.Source.Model.NatCallOp.shiftLeft</a> ghost m [x, y] (a &lt;&lt;&lt; b) ∧
+    b &lt; 2 ^ 32 ∧
+      y =
+          <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> b) ∧
+        <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a> ≤ a &lt;&lt;&lt; b ∧
+          (∀ (result : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+              (out : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+              <a href="../../../../api/CertiLean/Contract/Nat/Arith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Builds">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Builds</a> ghost m
+                  (a &lt;&lt;&lt; b) result out →
+                <a href="../../../../api/CertiLean/Simulation/Contract/BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Allocates">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Allocates</a> ghost m
+                  (↑(a &lt;&lt;&lt; b)) result out) ∧
+            (<a href="../../../../api/CertiLean/Simulation/Contract/Extent.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Satisfiable">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Satisfiable</a> ghost m →
+              ∃ out,
+                <a href="../../../../api/CertiLean/Contract/Nat/Arith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Builds">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Builds</a> ghost m
+                  (a &lt;&lt;&lt; b)
+                  (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> m.nextBlock
+                    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+                  out)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.powLarge_model" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.powLarge_model"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.powLarge_model</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L181-L213">Source ↗</a></h2><div class="lean-doc"><p>For every exponent too large for the runtime call to <code>mpz::pow</code>, the
+guard selects exactly the two returning branches. Both return the original
+tagged word with no allocation, and that word represents the Lean power.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.powLarge_model
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {x y : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {a e : Nat}
+  (base : ghost.natOf m x = Option.some a) (exponent : ghost.natOf m y = Option.some e)
+  (large : 2 ^ 32 ≤ e) :
+  (CertiLean.Source.Model.NatCallOp.pow.Guard [a, e] ↔
+      x =
+          <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> 0) ∨
+        x =
+          <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> 1)) ∧
+    (CertiLean.Source.Model.NatCallOp.pow.Guard [a, e] →
+      <a href="../../../../api/CertiLean/Contract/Nat/Call.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.Domain">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.Domain</a>
+          <a href="../../../../api/CertiLean/Source/Claim/NatCall.html#d-CertiLean.Source.Model.NatCallOp.pow">CertiLean.Source.Model.NatCallOp.pow</a> ghost m [x, y] (a ^ e) ∧
+        <a href="../../../../api/CertiLean/Contract/Nat/Arith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Builds">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Builds</a> ghost m (a ^ e)
+          x m)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L215-L221">Source ↗</a></h2><div class="lean-doc"><p>The <code>unsigned</code> counter and <code>size_t</code> operand of <code>lean_nat_log2</code> on a scalar.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop (n : UInt64)
+  (r : UInt32) : UInt32</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop_count" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop_count"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop_count</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L223-L243">Source ↗</a></h2><div class="lean-doc"><p>Each division decreases the remaining count by exactly one. The bound
+on the final value rules out unsigned counter overflow at every iteration.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop_count (n : UInt64)
+  (r : UInt32) (room : r.toNat + n.toNat.log2 &lt; 2 ^ 32) :
+  (<a href="../../../../api/CertiLean/Contract/Nat/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop</a> n r).toNat =
+    r.toNat + n.toNat.log2</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2_model" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2_model"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2_model</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean#L245-L261">Source ↗</a></h2><div class="lean-doc"><p>The scalar logarithm has at most 62 iterations. Its LP64 loop returns
+the tagged Lean result without changing memory, including at zero.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2_model
+  (ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+  (m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) {n : Nat}
+  (small : n &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>) :
+  have w := <a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n;
+  have r :=
+    (<a href="../../../../api/CertiLean/Contract/Nat/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop</a> (w &gt;&gt;&gt; 1)
+        0).toNat;
+  <a href="../../../../api/CertiLean/Contract/Nat/Call.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.Domain">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.Domain</a>
+      <a href="../../../../api/CertiLean/Source/Claim/NatCall.html#d-CertiLean.Source.Model.NatCallOp.log2">CertiLean.Source.Model.NatCallOp.log2</a> ghost m
+      [<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w] n.log2 ∧
+    <a href="../../../../api/CertiLean/Contract/Nat/Arith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Builds">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Builds</a> ghost m n.log2
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> r))
+      m</code></pre></article><details class="api-generated"><summary>Generated declarations <code>6</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop.eq_def (n : UInt64)
+  (r : UInt32) :
+  <a href="../../../../api/CertiLean/Contract/Nat/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop</a> n r =
+    if 2 ≤ n.toNat then
+      <a href="../../../../api/CertiLean/Contract/Nat/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.log2Loop</a> (n / 2) (r + 1)
+    else r</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.eq_def
+  (x✝ x✝¹ : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../api/CertiLean/Contract/Nat/Scalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast</a> x✝ x✝¹ =
+    match x✝, x✝¹ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x, y =&gt;
+      have a := x &gt;&gt;&gt; 1;
+      if a = 0 then Option.some (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x)
+      else
+        match y with
+        | <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w =&gt;
+          have b := w &gt;&gt;&gt; 1;
+          if b &lt; 64 then
+            have r := a &lt;&lt;&lt; b;
+            if
+                r ≤ <a href="../../../../api/CertiLean/Contract/Nat/Arith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.maxSmall">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.maxSmall</a> ∧
+                  r &gt;&gt;&gt; b = a then
+              Option.some
+                (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                  (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> r.toNat))
+            else Option.none
+          else Option.none
+        | x =&gt; Option.none
+    | x, x_1 =&gt; Option.none</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (y✝ : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 : (w : UInt64) → motive (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w))
+  (h_2 : (x : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive x) (w : UInt64)
+  (heq_1 : y✝ = <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w) :
+  (match y✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w =&gt; h_1 w
+    | x =&gt; h_2 x) ≍
+    h_1 w</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (y✝ : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 : (w : UInt64) → motive (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w))
+  (h_2 : (x : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive x)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) (heq_1 : y✝ = x✝) :
+  (∀ (w : UInt64), x✝ = <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w → False) →
+    (match y✝ with
+      | <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w =&gt; h_1 w
+      | x =&gt; h_2 x) ≍
+      h_2 x✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_4.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_4.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_4.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_4.congr_eq_1.{u_1}
+  (motive :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> →
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (x✝ x✝¹ : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 :
+    (x : UInt64) →
+      (y : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x) y)
+  (h_2 : (x x_1 : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive x x_1) (x : UInt64)
+  (y : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x) (heq_2 : x✝¹ = y) :
+  (match x✝, x✝¹ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x, y =&gt; h_1 x y
+    | x, x_1 =&gt; h_2 x x_1) ≍
+    h_1 x y</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_4.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_4.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_4.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Nat/Scalar.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.shiftFast.match_4.congr_eq_2.{u_1}
+  (motive :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> →
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (x✝ x✝¹ : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 :
+    (x : UInt64) →
+      (y : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x) y)
+  (h_2 : (x x_1 : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive x x_1)
+  (x✝² x✝³ : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) (heq_1 : x✝ = x✝²)
+  (heq_2 : x✝¹ = x✝³) :
+  (∀ (x : UInt64), x✝² = <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x → False) →
+    (match x✝, x✝¹ with
+      | <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x, y =&gt; h_1 x y
+      | x, x_1 =&gt; h_2 x x_1) ≍
+      h_2 x✝² x✝³</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

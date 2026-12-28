@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Heap.Cell.Locals · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Heap.Cell.Locals · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../../assets/reference.css">
+<script defer src="../../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../../index.html">Overview</a><a href="../../../../../../start.html">Get started</a><a href="../../../../../../how.html">How it works</a><a href="../../../../../../progress.html">Coverage</a><a href="../../../../../../assembly.html">Assembly</a><a href="../../../../../../compare.html">Comparison</a><a href="../../../../../../roadmap.html">Roadmap</a><a href="../../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../../api.html">Lean API</a> / <a href="../../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.Cell.Locals</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.Cell.Locals</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Calls do not read the caller&#x27;s locals</h3><p>A closed call enters its callee with no locals (<code>Source.Model.enter</code>) and returns with the
+caller&#x27;s locals (<code>Source.Model.leave</code>), and no modeled extern reads or writes a local. So a closed
+call runs the same from the state with any other locals, and a counted C run of a call sees only
+the heaps and the frontiers of its source states. This file proves it for every program, state,
+callee, argument list and locals:</p><p>* <code>CallIgnoresLocals call</code>: every step of <code>call</code> runs with any locals in place of those of its
+  two states.
+* <code>LiteralEvaluation.withLocals</code>, <code>DecrementNonfinal.withLocals</code>, and in <code>Source.Model</code>
+  <code>IntReps.withLocals</code>, <code>IntResult.withLocals</code>, <code>IntOfNatResult.withLocals</code>,
+  <code>IntOp.Result.withLocals</code>, <code>NatModResult.withLocals</code>, <code>NatAbsKept.withLocals</code>: the parts of the
+  modeled externs run with any locals.
+* <code>Source.Model.prim_ignoresLocals</code>: the modeled externs (<code>Prim</code>) ignore the locals.
+* <code>closedCall_ignoresLocals</code>: the closed calls of every program over calls that ignore the locals
+  ignore them.
+* <code>Source.Model.prims_closeCallsAt_ignoresLocals</code>: the closed calls over the modeled externs
+  ignore the locals.
+* <code>Source.Model.prims_closeCallsAt_compactCallAt</code>: <code>prims_closeCallsAt_compactCall</code> for every
+  state at <code>CellOut</code>, also when a local reads the cell: the renamed call runs from the compact
+  state with no locals.
+* <code>CountedClightCallRun.ofSameHeap</code>: a counted C run holds for all source states with the same
+  heaps and frontiers.
+* <code>CountedClightCallRun.ofCompactCall</code>: every closed call beside a cell at <code>CellOut</code>, whatever
+  its locals, has a counted C run when every closed call of the callee from the compact state
+  with no locals has one.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Cell/Call.html"><code>CertiLean.Simulation.Concrete.Heap.Cell.Call</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Images.html"><code>CertiLean.Simulation.Concrete.Heap.Call.Images</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Runtime.CallIgnoresLocals">Runtime.CallIgnoresLocals</a></li><li><a href="#d-CertiLean.Runtime.LiteralEvaluation.withLocals">Runtime.LiteralEvaluation.withLocals</a></li><li><a href="#d-CertiLean.Runtime.DecrementNonfinal.withLocals">Runtime.DecrementNonfinal.withLocals</a></li><li><a href="#d-CertiLean.Runtime.closedCall_ignoresLocals">Runtime.closedCall_ignoresLocals</a></li><li><a href="#d-CertiLean.Source.Model.IntReps.withLocals">Source.Model.IntReps.withLocals</a></li><li><a href="#d-CertiLean.Source.Model.IntResult.withLocals">Source.Model.IntResult.withLocals</a></li><li><a href="#d-CertiLean.Source.Model.IntOfNatResult.withLocals">Source.Model.IntOfNatResult.withLocals</a></li><li><a href="#d-CertiLean.Source.Model.IntOp.Result.withLocals">Source.Model.IntOp.Result.withLocals</a></li><li><a href="#d-CertiLean.Source.Model.NatModResult.withLocals">Source.Model.NatModResult.withLocals</a></li><li><a href="#d-CertiLean.Source.Model.NatAbsKept.withLocals">Source.Model.NatAbsKept.withLocals</a></li><li><a href="#d-CertiLean.Source.Model.prim_ignoresLocals">Source.Model.prim_ignoresLocals</a></li><li><a href="#d-CertiLean.Source.Model.prims_closeCallsAt_ignoresLocals">Source.Model.prims_closeCallsAt_ignoresLocals</a></li><li><a href="#d-CertiLean.Source.Model.prims_closeCallsAt_compactCallAt">Source.Model.prims_closeCallsAt_compactCallAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofSameHeap">CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofSameHeap</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofCompactCall">CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofCompactCall</a></li></ul></details></div>
+<article id="d-CertiLean.Runtime.CallIgnoresLocals" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.CallIgnoresLocals"><code>CertiLean.Runtime.CallIgnoresLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L47-L53">Source ↗</a></h2><div class="lean-doc"><p><code>CallIgnoresLocals call</code>: every step of <code>call</code> from <code>state</code> to <code>state&#x27;</code> is also a step from
+<code>state</code> with the locals <code>locals</code> to <code>state&#x27;</code> with the same locals, for all locals.</p></div><pre class="type"><code>CertiLean.Runtime.CallIgnoresLocals
+  (call :
+    Lean.Name →
+      List <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop) :
+  Prop</code></pre></article><article id="d-CertiLean.Runtime.LiteralEvaluation.withLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.LiteralEvaluation.withLocals"><code>CertiLean.Runtime.LiteralEvaluation.withLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L55-L69">Source ↗</a></h2><div class="lean-doc"><p>A literal evaluation runs with any locals in place of those of its states.</p></div><pre class="type"><code>CertiLean.Runtime.LiteralEvaluation.withLocals {limits : <a href="../../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits">CertiLean.RuntimeLimits</a>}
+  {literal : Lean.Compiler.LCNF.LitValue} {state state&#x27; : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (step : <a href="../../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralEvaluation">CertiLean.Runtime.LiteralEvaluation</a> limits literal state state&#x27; result)
+  (locals : Lean.FVarId → Option <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  <a href="../../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralEvaluation">CertiLean.Runtime.LiteralEvaluation</a> limits literal
+    { locals := locals, heap := state.heap, next := state.next }
+    { locals := locals, heap := state&#x27;.heap, next := state&#x27;.next } result</code></pre></article><article id="d-CertiLean.Runtime.DecrementNonfinal.withLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.DecrementNonfinal.withLocals"><code>CertiLean.Runtime.DecrementNonfinal.withLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L71-L81">Source ↗</a></h2><div class="lean-doc"><p>A non-final decrement runs with any locals in place of those of its states.</p></div><pre class="type"><code>CertiLean.Runtime.DecrementNonfinal.withLocals {value : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {check persistent : Bool} {knownObjects : Option Nat}
+  {state state&#x27; : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (step :
+    <a href="../../../../../../api/CertiLean/Runtime/RefCount.html#d-CertiLean.Runtime.DecrementNonfinal">CertiLean.Runtime.DecrementNonfinal</a> value check persistent knownObjects state state&#x27;)
+  (locals : Lean.FVarId → Option <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  <a href="../../../../../../api/CertiLean/Runtime/RefCount.html#d-CertiLean.Runtime.DecrementNonfinal">CertiLean.Runtime.DecrementNonfinal</a> value check persistent knownObjects
+    { locals := locals, heap := state.heap, next := state.next }
+    { locals := locals, heap := state&#x27;.heap, next := state&#x27;.next }</code></pre></article><article id="d-CertiLean.Runtime.closedCall_ignoresLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.closedCall_ignoresLocals"><code>CertiLean.Runtime.closedCall_ignoresLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L83-L110">Source ↗</a></h2><div class="lean-doc"><p>**The closed calls ignore the locals**, for every program and every primitives whose calls
+ignore them: the body of a callee runs from <code>Source.Model.enter</code>, which clears the locals, and
+<code>Source.Model.leave</code> puts back those of the caller.</p></div><pre class="type"><code>CertiLean.Runtime.closedCall_ignoresLocals
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (calls : <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Cell/Locals.html#d-CertiLean.Runtime.CallIgnoresLocals">CertiLean.Runtime.CallIgnoresLocals</a> primitives.call) :
+  <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Cell/Locals.html#d-CertiLean.Runtime.CallIgnoresLocals">CertiLean.Runtime.CallIgnoresLocals</a>
+    (<a href="../../../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P primitives.call <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+      <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>)</code></pre></article><article id="d-CertiLean.Source.Model.IntReps.withLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.IntReps.withLocals"><code>CertiLean.Source.Model.IntReps.withLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L119-L125">Source ↗</a></h2><div class="lean-doc"><p>Integer representations hold with any locals in place of those of the state.</p></div><pre class="type"><code>CertiLean.Source.Model.IntReps.withLocals {state : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {integers : List Int} {values : List <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (reps : <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.IntReps">CertiLean.Source.Model.IntReps</a> state integers values)
+  (locals : Lean.FVarId → Option <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.IntReps">CertiLean.Source.Model.IntReps</a>
+    { locals := locals, heap := state.heap, next := state.next } integers values</code></pre></article><article id="d-CertiLean.Source.Model.IntResult.withLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.IntResult.withLocals"><code>CertiLean.Source.Model.IntResult.withLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L127-L133">Source ↗</a></h2><div class="lean-doc"><p>A built <code>Int</code> result runs with any locals in place of those of its states.</p></div><pre class="type"><code>CertiLean.Source.Model.IntResult.withLocals {state state&#x27; : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {i : Int} {result : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (built : <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.IntResult">CertiLean.Source.Model.IntResult</a> state i state&#x27; result)
+  (locals : Lean.FVarId → Option <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.IntResult">CertiLean.Source.Model.IntResult</a>
+    { locals := locals, heap := state.heap, next := state.next } i
+    { locals := locals, heap := state&#x27;.heap, next := state&#x27;.next } result</code></pre></article><article id="d-CertiLean.Source.Model.IntOfNatResult.withLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.IntOfNatResult.withLocals"><code>CertiLean.Source.Model.IntOfNatResult.withLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L135-L141">Source ↗</a></h2><div class="lean-doc"><p>The result of <code>Int.ofNat</code> runs with any locals in place of those of its states.</p></div><pre class="type"><code>CertiLean.Source.Model.IntOfNatResult.withLocals {state state&#x27; : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {n : Nat} {value result : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (built : <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.IntOfNatResult">CertiLean.Source.Model.IntOfNatResult</a> state n value state&#x27; result)
+  (locals : Lean.FVarId → Option <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.IntOfNatResult">CertiLean.Source.Model.IntOfNatResult</a>
+    { locals := locals, heap := state.heap, next := state.next } n value
+    { locals := locals, heap := state&#x27;.heap, next := state&#x27;.next } result</code></pre></article><article id="d-CertiLean.Source.Model.IntOp.Result.withLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.IntOp.Result.withLocals"><code>CertiLean.Source.Model.IntOp.Result.withLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L143-L153">Source ↗</a></h2><div class="lean-doc"><p>The result of an <code>Int</code> step runs with any locals in place of those of its states.</p></div><pre class="type"><code>CertiLean.Source.Model.IntOp.Result.withLocals {op : <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.IntOp">CertiLean.Source.Model.IntOp</a>}
+  {values : List <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state state&#x27; : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {i : Int} {result : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (built : op.Result values state i state&#x27; result)
+  (locals : Lean.FVarId → Option <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  op.Result values { locals := locals, heap := state.heap, next := state.next } i
+    { locals := locals, heap := state&#x27;.heap, next := state&#x27;.next } result</code></pre></article><article id="d-CertiLean.Source.Model.NatModResult.withLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.NatModResult.withLocals"><code>CertiLean.Source.Model.NatModResult.withLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L155-L165">Source ↗</a></h2><div class="lean-doc"><p>The result of <code>Nat.mod</code> runs with any locals in place of those of its states.</p></div><pre class="type"><code>CertiLean.Source.Model.NatModResult.withLocals
+  {dividend divisor : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state state&#x27; : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {n : Nat} {result : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (built : <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.NatModResult">CertiLean.Source.Model.NatModResult</a> dividend divisor state n state&#x27; result)
+  (locals : Lean.FVarId → Option <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.NatModResult">CertiLean.Source.Model.NatModResult</a> dividend divisor
+    { locals := locals, heap := state.heap, next := state.next } n
+    { locals := locals, heap := state&#x27;.heap, next := state&#x27;.next } result</code></pre></article><article id="d-CertiLean.Source.Model.NatAbsKept.withLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.NatAbsKept.withLocals"><code>CertiLean.Source.Model.NatAbsKept.withLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L167-L189">Source ↗</a></h2><div class="lean-doc"><p>The reference that <code>lean_nat_abs</code> takes and drops runs with any locals in place of those of
+its states.</p></div><pre class="type"><code>CertiLean.Source.Model.NatAbsKept.withLocals {i : Int} {value : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state kept : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (step : <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.NatAbsKept">CertiLean.Source.Model.NatAbsKept</a> i value state kept)
+  (locals : Lean.FVarId → Option <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.NatAbsKept">CertiLean.Source.Model.NatAbsKept</a> i value
+    { locals := locals, heap := state.heap, next := state.next }
+    { locals := locals, heap := kept.heap, next := kept.next }</code></pre></article><article id="d-CertiLean.Source.Model.prim_ignoresLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.prim_ignoresLocals"><code>CertiLean.Source.Model.prim_ignoresLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L191-L223">Source ↗</a></h2><div class="lean-doc"><p>**The modeled externs ignore the locals**, for every extern: every step of <code>Prim</code> reads its
+arguments through the heap (<code>NatRep</code>, <code>IntRep</code>) and the words of scalars, and changes only the
+heap and the frontier.</p></div><pre class="type"><code>CertiLean.Source.Model.prim_ignoresLocals :
+  <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Cell/Locals.html#d-CertiLean.Runtime.CallIgnoresLocals">CertiLean.Runtime.CallIgnoresLocals</a> <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a></code></pre></article><article id="d-CertiLean.Source.Model.prims_closeCallsAt_ignoresLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.prims_closeCallsAt_ignoresLocals"><code>CertiLean.Source.Model.prims_closeCallsAt_ignoresLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L225-L231">Source ↗</a></h2><div class="lean-doc"><p>**The closed calls over the modeled externs ignore the locals**, for every program and every
+arities of the partial applications: the calls of <code>prims.closeCallsAt globals P</code>.</p></div><pre class="type"><code>CertiLean.Source.Model.prims_closeCallsAt_ignoresLocals (globals : <a href="../../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Cell/Locals.html#d-CertiLean.Runtime.CallIgnoresLocals">CertiLean.Runtime.CallIgnoresLocals</a>
+    (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P
+        <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>).call</code></pre></article><article id="d-CertiLean.Source.Model.prims_closeCallsAt_compactCallAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.prims_closeCallsAt_compactCallAt"><code>CertiLean.Source.Model.prims_closeCallsAt_compactCallAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L233-L259">Source ↗</a></h2><div class="lean-doc"><p>**A closed call beside a cell runs from the compact state, whatever the locals**, for every
+program, every arities of the partial applications, every state at <code>CellOut</code> (a local may read
+the cell), every callee and all arguments other than <code>.heap cell</code>: the call runs from the state
+without the cell to an outcome without the cell whose heap with the object put back and frontier
+are those of the outcome of the call, and from the compact state with no locals on the renamed
+arguments to the renamed result, with the two outcomes related and a result other than
+<code>.heap cell</code>. It is <code>prims_closeCallsAt_compactCall</code> at the state with no locals.</p></div><pre class="type"><code>CertiLean.Source.Model.prims_closeCallsAt_compactCallAt (globals : <a href="../../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  {callee : Lean.Name} {arguments : List <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {cell : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {object : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (out : state.CellOut cell object)
+  (away :
+    ∀ (value : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈ arguments → value ≠ <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell)
+  (run :
+    (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P
+          <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>).call
+      callee arguments state state&#x27; result) :
+  ∃ erased&#x27; compact&#x27;,
+    (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P
+            <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>).call
+        callee
+        (List.map (<a href="../../../../../../api/CertiLean/Source/Ownership/ReuseRun.html#d-CertiLean.Runtime.Value.rename">CertiLean.Runtime.Value.rename</a> (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Cell/Compact.html#d-CertiLean.Runtime.compactAddress">CertiLean.Runtime.compactAddress</a> cell))
+          arguments)
+        (have __src := (state.eraseObject cell).compactCell cell;
+        { locals := fun x =&gt; Option.none, heap := __src.heap, next := __src.next })
+        compact&#x27;
+        (<a href="../../../../../../api/CertiLean/Source/Ownership/ReuseRun.html#d-CertiLean.Runtime.Value.rename">CertiLean.Runtime.Value.rename</a> (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Cell/Compact.html#d-CertiLean.Runtime.compactAddress">CertiLean.Runtime.compactAddress</a> cell) result) ∧
+      <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Cell/Rename.html#d-CertiLean.Runtime.State.HeapRenamedOn">CertiLean.Runtime.State.HeapRenamedOn</a> (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Cell/Compact.html#d-CertiLean.Runtime.compactAddress">CertiLean.Runtime.compactAddress</a> cell)
+          (fun x =&gt; x ≠ cell) erased&#x27; compact&#x27; ∧
+        result ≠ <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell ∧
+          erased&#x27;.heap cell = Option.none ∧
+            state.next ≤ erased&#x27;.next ∧
+              state&#x27;.heap = erased&#x27;.heap.insert cell object ∧ state&#x27;.next = erased&#x27;.next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofSameHeap" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofSameHeap"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofSameHeap</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L271-L298">Source ↗</a></h2><div class="lean-doc"><p>A counted C run holds for all source states with the same heaps and frontiers as its own, for
+every program, runtime, function, result predicate, pair of headrooms, argument list and result:
+<code>AllocationStateRelation</code> and <code>CountsReady</code> read only the heap and the frontier of a source
+state.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofSameHeap
+  {program : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {function : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {resultTyped : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {headroom finalHeadroom : Nat}
+  {arguments : List <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state finalState other otherFinal : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (run :
+    <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Call.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun">CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun</a> program runtime
+      projectionIds function resultTyped headroom finalHeadroom arguments state finalState
+      result)
+  (heap_eq : other.heap = state.heap) (next_eq : other.next = state.next)
+  (finalHeap_eq : otherFinal.heap = finalState.heap)
+  (finalNext_eq : otherFinal.next = finalState.next) :
+  <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Call.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun">CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun</a> program runtime
+    projectionIds function resultTyped headroom finalHeadroom arguments other otherFinal
+    result</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofCompactCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofCompactCall"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofCompactCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Heap/Cell/Locals.lean#L300-L332">Source ↗</a></h2><div class="lean-doc"><p>**A closed call beside a cell has a counted C run, whatever the locals**, for every program,
+every arities of the partial applications, C function, generated type, pair of headrooms with less
+room after the return, state at <code>CellOut</code> (a local may read the cell), callee and arguments other
+than <code>.heap cell</code>: when every closed call of the callee on the renamed arguments from the compact
+state with no locals has a counted C run, so has every closed call from the state with the cell.
+The premise is about the compact state only, where the block of the cell is out of the world.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun.ofCompactCall
+  (globals : <a href="../../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  {program : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {function : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {type : Lean.Expr}
+  {headroom finalHeadroom : Nat} {state : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {cell : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {object : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (out : state.CellOut cell object) {callee : Lean.Name}
+  {values : List <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (other :
+    ∀ (value : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈ values → value ≠ <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell)
+  (room : finalHeadroom ≤ headroom)
+  (runs :
+    ∀ (after : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P
+              <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>).call
+          callee
+          (List.map
+            (<a href="../../../../../../api/CertiLean/Source/Ownership/ReuseRun.html#d-CertiLean.Runtime.Value.rename">CertiLean.Runtime.Value.rename</a> (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Cell/Compact.html#d-CertiLean.Runtime.compactAddress">CertiLean.Runtime.compactAddress</a> cell))
+            values)
+          (have __src := (state.eraseObject cell).compactCell cell;
+          { locals := fun x =&gt; Option.none, heap := __src.heap, next := __src.next })
+          after result →
+        <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Call.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun">CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun</a> program runtime
+          projectionIds function
+          (fun x =&gt; <a href="../../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x type)
+          headroom finalHeadroom
+          (List.map
+            (<a href="../../../../../../api/CertiLean/Source/Ownership/ReuseRun.html#d-CertiLean.Runtime.Value.rename">CertiLean.Runtime.Value.rename</a> (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Cell/Compact.html#d-CertiLean.Runtime.compactAddress">CertiLean.Runtime.compactAddress</a> cell))
+            values)
+          (have __src := (state.eraseObject cell).compactCell cell;
+          { locals := fun x =&gt; Option.none, heap := __src.heap, next := __src.next })
+          after result)
+  {after : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (step :
+    (<a href="../../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P
+          <a href="../../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>).call
+      callee values state after result) :
+  <a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Call.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun">CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRun</a> program runtime
+    projectionIds function
+    (fun x =&gt; <a href="../../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x type) headroom
+    finalHeadroom values state after result</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

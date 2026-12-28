@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Warm.Tables · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Warm.Tables · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Warm.Tables</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Warm.Tables</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Modules whose members read one table of statics and once cells</h3><p>The members of a module read statics and once cells. One table of statics <code>pointers</code> and one
+table of once cells <code>cells</code> serve every member, with one map <code>value</code> of their values; the premise
+on the caller world is <code>TablesWarm</code>: the statics are placed at the signatures of the direct context
+of every member (<code>StaticValues.PlacedAt</code>) and the once cells are warm (<code>OnceStatics.Warm</code>).</p><p>* <code>Closing.TablesWarm</code>, <code>Closing.tablesStored</code>: that premise, and the stored values of the two
+  tables (<code>StaticValues.storedWithCells</code>).
+* <code>Closing.tablesWarm_transport</code>, <code>Closing.tablesWarm_mono</code>: it passes to later worlds and to larger
+  sets of reserved blocks.
+* <code>Closing.tablesWarm_rebase</code>: with no heap address among the values of the entries it passes to
+  every allocation world and to every memory that keeps the reserved blocks.
+* <code>Closing.tablesApart</code>, <code>Closing.of_tablesApart</code>: the check that no declaration of the module has
+  the name of an entry.
+* <code>Closing.Input.LineCalleeReady.tablesCallee</code>: a member on the line route whose body is certified
+  at the two tables (<code>CalleeBodyReadyWith</code>) and whose context calls no name of the tables as a
+  standard extern (<code>Closing.Input.staticTableCheck</code>, <code>Closing.Input.onceCellsCheck</code>) is a
+  <code>WarmModuleCallee</code> at <code>TablesWarm</code> over the primitives that return the stored values.
+* <code>Closing.tablesModuleCallRefines_linked_at</code>: the module theorem
+  <code>warmModuleCallRefines_linked_at</code> at <code>TablesWarm</code>, with the premise that the function map maps no
+  name of the tables by a Boolean check.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html"><code>CertiLean.EndToEnd.Closing.Once.Cold</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/Once.html"><code>CertiLean.EndToEnd.Closing.Static.Once</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Module.html"><code>CertiLean.EndToEnd.Closing.Warm.Module</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>12</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/TablesModule.html"><code>CertiLean.Contract.TablesModule</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/Read.html"><code>CertiLean.EndToEnd.Closing.Counted.Read</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Covered/Warm.html"><code>CertiLean.EndToEnd.Closing.Covered.Warm</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Init/Placed.html"><code>CertiLean.EndToEnd.Closing.Init.Placed</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/OfBitVec.html"><code>CertiLean.EndToEnd.Closing.OfBitVec</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html"><code>CertiLean.EndToEnd.Closing.Route.Cells</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Initial.html"><code>CertiLean.EndToEnd.Closing.Warm.Initial</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Contract/HeaderWarmShaped.html"><code>CertiLean.EndToEnd.Contract.HeaderWarmShaped</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/ArrayPersistent/PushFunction.html"><code>CertiLean.Tactic.Certify.ArrayPersistent.PushFunction</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Counted/Locks.html"><code>CertiLean.Tactic.Certify.Counted.Locks</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html"><code>CertiLean.Tactic.Certify.Route.Claim</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Warm/Module.html"><code>CertiLean.Tactic.Certify.Warm.Module</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.TablesWarm">EndToEnd.Closing.TablesWarm</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.tablesStored">EndToEnd.Closing.tablesStored</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.tablesWarm_transport">EndToEnd.Closing.tablesWarm_transport</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.tablesWarm_mono">EndToEnd.Closing.tablesWarm_mono</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.tablesWarm_rebase">EndToEnd.Closing.tablesWarm_rebase</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.tablesStored_of_static">EndToEnd.Closing.tablesStored_of_static</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.tablesStored_of_cell">EndToEnd.Closing.tablesStored_of_cell</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.exists_mem_of_tablesStored">EndToEnd.Closing.exists_mem_of_tablesStored</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.tablesApart">EndToEnd.Closing.tablesApart</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.of_tablesApart">EndToEnd.Closing.of_tablesApart</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.tablesUnmapped">EndToEnd.Closing.tablesUnmapped</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.of_tablesUnmapped">EndToEnd.Closing.of_tablesUnmapped</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.withoutTables">EndToEnd.Closing.withoutTables</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.eq_some_of_withoutTables">EndToEnd.Closing.eq_some_of_withoutTables</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.withoutTables_unmapped">EndToEnd.Closing.withoutTables_unmapped</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.LineCalleeReady.tablesCallee">EndToEnd.Closing.Input.LineCalleeReady.tablesCallee</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.tablesModuleCallRefines_linked_at">EndToEnd.Closing.tablesModuleCallRefines_linked_at</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Closing.TablesWarm" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.TablesWarm"><code>CertiLean.EndToEnd.Closing.TablesWarm</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L50-L62">Source ↗</a></h2><div class="lean-doc"><p>The premise of the caller world at the table of statics <code>pointers</code> and the table of once cells
+<code>cells</code> of the members <code>members</code>, with the values <code>value</code>, in the program input <code>input</code>: the
+statics are placed at the signatures of the direct context of every member
+(<code>StaticValues.PlacedAt</code>) and the once cells are warm (<code>OnceStatics.Warm</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.TablesWarm (members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (input : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.tablesStored" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.tablesStored"><code>CertiLean.EndToEnd.Closing.tablesStored</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L64-L70">Source ↗</a></h2><div class="lean-doc"><p>The stored values of the table of statics <code>pointers</code> and the table of once cells <code>cells</code> with
+the values <code>value</code> (<code>StaticValues.storedWithCells</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.tablesStored
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) :
+  Lean.Name → Option <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.tablesWarm_transport" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.tablesWarm_transport"><code>CertiLean.EndToEnd.Closing.tablesWarm_transport</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L72-L80">Source ↗</a></h2><div class="lean-doc"><p><code>TablesWarm</code> passes to later worlds (<code>StaticValues.PlacedAt.transport</code>,
+<code>OnceStatics.Warm.transport</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.tablesWarm_transport
+  (members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (input : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Warm.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmTransport">CertiLean.CompCert.V318.Concrete.Runtime.WarmTransport</a>
+    (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members input pointers cells value)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.tablesWarm_mono" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.tablesWarm_mono"><code>CertiLean.EndToEnd.Closing.tablesWarm_mono</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L82-L91">Source ↗</a></h2><div class="lean-doc"><p><code>TablesWarm</code> at some reserved blocks holds at every larger set
+(<code>StaticValues.PlacedAt.warmMono</code>, <code>OnceStatics.Warm.warmMono</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.tablesWarm_mono
+  (members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (input : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/WarmLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmMono">CertiLean.CompCert.V318.Concrete.Runtime.WarmMono</a>
+    (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members input pointers cells value)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.tablesWarm_rebase" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.tablesWarm_rebase"><code>CertiLean.EndToEnd.Closing.tablesWarm_rebase</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L93-L128">Source ↗</a></h2><div class="lean-doc"><p><code>TablesWarm</code> passes to every allocation and to every memory that preserves the <code>reserved</code>
+blocks of <code>memory</code> when no entry of either table has a heap address as its value: a tagged or
+scalar value has the same C value in every allocation world. So the caller&#x27;s warm tables hold in
+the world of the arguments that a heap image places after the caller&#x27;s memory.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.tablesWarm_rebase
+  (members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (input : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (unboxedStatics :
+    ∀ (entry : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ pointers →
+        ∀ (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+          value entry.fst ≠ <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address)
+  (unboxedCells :
+    ∀
+      (entry :
+        Lean.Name ×
+          Lean.Expr ×
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ cells →
+        ∀ (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+          value entry.fst ≠ <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address)
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation laterAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (holds :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members input pointers cells value reserved
+      allocation memory)
+  (preserves :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a> reserved memory
+      laterMemory) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members input pointers cells value reserved
+    laterAllocation laterMemory</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.tablesStored_of_static" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.tablesStored_of_static"><code>CertiLean.EndToEnd.Closing.tablesStored_of_static</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L130-L135">Source ↗</a></h2><div class="lean-doc"><p>The name of an entry of either table has its value as its stored value.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.tablesStored_of_static
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {entry : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} (member : entry ∈ pointers) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells value entry.fst =
+    Option.some (value entry.fst)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.tablesStored_of_cell" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.tablesStored_of_cell"><code>CertiLean.EndToEnd.Closing.tablesStored_of_cell</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L137-L143">Source ↗</a></h2><div class="lean-doc"><p>The name of an entry of the table of once cells has its value as its stored value.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.tablesStored_of_cell
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {entry :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (member : entry ∈ cells) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells value entry.fst =
+    Option.some (value entry.fst)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.exists_mem_of_tablesStored" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.exists_mem_of_tablesStored"><code>CertiLean.EndToEnd.Closing.exists_mem_of_tablesStored</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L145-L154">Source ↗</a></h2><div class="lean-doc"><p>A name with a stored value is the name of an entry of the table of statics or of the table of
+once cells.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.exists_mem_of_tablesStored
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {name : Lean.Name}
+  (found :
+    (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells value name).isSome =
+      Bool.true) :
+  (∃ entry, entry ∈ pointers ∧ entry.fst = name) ∨
+    ∃ entry, entry ∈ cells ∧ entry.fst = name</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.tablesApart" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.tablesApart"><code>CertiLean.EndToEnd.Closing.tablesApart</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L156-L161">Source ↗</a></h2><div class="lean-doc"><p>The check that no name of <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> is the name of an entry of the table of statics <code>pointers</code>
+or of the table of once cells <code>cells</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.tablesApart (<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List Lean.Name)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)) :
+  Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.of_tablesApart" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.of_tablesApart"><code>CertiLean.EndToEnd.Closing.of_tablesApart</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L163-L176">Source ↗</a></h2><div class="lean-doc"><p><code>tablesApart</code> at the names of the declarations <code>P</code> is sound: no declaration of <code>P</code> has the name
+of an entry.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.of_tablesApart
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (checked :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesApart">CertiLean.EndToEnd.Closing.tablesApart</a> (List.map (fun x =&gt; x.name) P) pointers cells =
+      Bool.true)
+  (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) :
+  d ∈ P →
+    (∀ (entry : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+        entry ∈ pointers → d.name ≠ entry.fst) ∧
+      ∀
+        (entry :
+          Lean.Name ×
+            Lean.Expr ×
+              <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> ×
+                <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+        entry ∈ cells → d.name ≠ entry.fst</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.tablesUnmapped" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.tablesUnmapped"><code>CertiLean.EndToEnd.Closing.tablesUnmapped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L178-L184">Source ↗</a></h2><div class="lean-doc"><p>The check that the function map <code>functions</code> maps no name of an entry of the table of statics
+<code>pointers</code> or of the table of once cells <code>cells</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.tablesUnmapped
+  (functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)) :
+  Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.of_tablesUnmapped" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.of_tablesUnmapped"><code>CertiLean.EndToEnd.Closing.of_tablesUnmapped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L186-L197">Source ↗</a></h2><div class="lean-doc"><p><code>tablesUnmapped</code> is sound: the function map maps no name with a stored value of the tables.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.of_tablesUnmapped
+  {functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (checked :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesUnmapped">CertiLean.EndToEnd.Closing.tablesUnmapped</a> functions pointers cells = Bool.true)
+  {name : Lean.Name} {stored : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (found :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells value name =
+      Option.some stored) :
+  functions name = Option.none</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.withoutTables" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.withoutTables"><code>CertiLean.EndToEnd.Closing.withoutTables</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L199-L207">Source ↗</a></h2><div class="lean-doc"><p><code>functions</code> without the names of the entries of the table of statics <code>pointers</code> and of the
+table of once cells <code>cells</code>, whose values the claims read from the memory.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.withoutTables
+  (functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)) :
+  Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.eq_some_of_withoutTables" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.eq_some_of_withoutTables"><code>CertiLean.EndToEnd.Closing.eq_some_of_withoutTables</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L209-L221">Source ↗</a></h2><div class="lean-doc"><p><code>withoutTables</code> has only entries of the map.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.eq_some_of_withoutTables
+  {functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {name : Lean.Name} {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (found :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.withoutTables">CertiLean.EndToEnd.Closing.withoutTables</a> functions pointers cells name =
+      Option.some function) :
+  functions name = Option.some function</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.withoutTables_unmapped" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.withoutTables_unmapped"><code>CertiLean.EndToEnd.Closing.withoutTables_unmapped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L223-L235">Source ↗</a></h2><div class="lean-doc"><p><code>withoutTables</code> maps no name of the tables.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.withoutTables_unmapped
+  (functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesUnmapped">CertiLean.EndToEnd.Closing.tablesUnmapped</a>
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.withoutTables">CertiLean.EndToEnd.Closing.withoutTables</a> functions pointers cells) pointers cells =
+    Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.LineCalleeReady.tablesCallee" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.LineCalleeReady.tablesCallee"><code>CertiLean.EndToEnd.Closing.Input.LineCalleeReady.tablesCallee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L241-L289">Source ↗</a></h2><div class="lean-doc"><p>**A member on the line route that reads the two tables is a warm module callee.**</p><p>For an input on the line route (<code>LineCalleeReady</code>) among the members <code>members</code>, whose body is
+certified over its generated callee <code>ready.callee input.program runtime</code> at the table of statics
+<code>pointers</code> and the table of once cells <code>cells</code> (<code>bodyReady</code>), whose context calls no name of the
+tables as a standard extern and whose own name is none of them (<code>staticChecked</code>, <code>cellsChecked</code>),
+over a function map that maps no name of the tables (<code>unmapped</code>), in a module <code>P</code> that has no declaration of the name of an entry (<code>undeclared</code>), and for values
+<code>value</code> of the IR types of the once cells (<code>valueTyped</code>): its declaration is a <code>WarmModuleCallee</code>
+at <code>TablesWarm members</code> over the primitives that return the stored values of the tables
+(<code>WarmModuleCallee.ofTables</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.LineCalleeReady.tablesCallee
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.LineCalleeReady)
+  (mem : input ∈ members) {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (lookup : functions input.declaration.name = Option.some input.function)
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (staticChecked : input.staticTableCheck pointers = Bool.true)
+  (cellsChecked : input.onceCellsCheck cells = Bool.true)
+  (unmapped :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesUnmapped">CertiLean.EndToEnd.Closing.tablesUnmapped</a> functions pointers cells = Bool.true)
+  (undeclared :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        (∀ (entry : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+            entry ∈ pointers → d.name ≠ entry.fst) ∧
+          ∀
+            (entry :
+              Lean.Name ×
+                Lean.Expr ×
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> ×
+                    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+            entry ∈ cells → d.name ≠ entry.fst)
+  (bodyReady :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith</a> input.programCertificate
+      input.program runtime projectionIds P primitives functions
+      (ready.callee input.program runtime).toJoinedCallee Bool.false pointers cells
+      Bool.false Bool.false input.code)
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (valueTyped :
+    ∀
+      (entry :
+        Lean.Name ×
+          Lean.Expr ×
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ cells →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> (value entry.fst)
+          entry.snd.fst) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmModuleCallee">CertiLean.CompCert.V318.Concrete.Runtime.WarmModuleCallee</a>
+    (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members input.program.input pointers cells
+      value)
+    input.program runtime projectionIds P
+    (primitives.withWarmCells
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells value))
+    functions input.declaration</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.tablesModuleCallRefines_linked_at" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.tablesModuleCallRefines_linked_at"><code>CertiLean.EndToEnd.Closing.tablesModuleCallRefines_linked_at</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Warm/Tables.lean#L293-L329">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module that read one table of statics and once cells, linked with header-table
+functions, refine under its closed calls from the caller worlds where the tables are placed and
+warm (compiler IR → C refinement under <code>TablesWarm</code>).**</p><p><code>warmModuleCallRefines_linked_at</code> at the premise `TablesWarm members input.program.input pointers
+cells value<code> (which passes to later worlds, </code>tablesWarm_transport`) and the stored values
+<code>tablesStored pointers cells value</code>, when every member&#x27;s declaration is a <code>WarmModuleCallee</code> at it
+(<code>callees</code>, for instance <code>Input.LineCalleeReady.tablesCallee</code>), no member is named by a modeled
+extern (<code>notExtern</code>) and the function map maps no name of the tables (<code>unmapped</code>, a Boolean check,
+<code>of_tablesUnmapped</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.tablesModuleCallRefines_linked_at
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {members : List <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  (runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (callees :
+    ∀ (member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members →
+        Nonempty
+          (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmModuleCallee">CertiLean.CompCert.V318.Concrete.Runtime.WarmModuleCallee</a>
+            (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members input.program.input pointers
+              cells value)
+            input.program runtime projectionIds
+            (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+            ((CertiLean.Source.Model.prims.withWarmCells
+                  (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells
+                    value)).withPartialApply
+              (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a>
+                (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)))
+            (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links)
+            member.declaration))
+  (notExtern :
+    ∀ (member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (unmapped :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesUnmapped">CertiLean.EndToEnd.Closing.tablesUnmapped</a>
+        (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links) pointers cells =
+      Bool.true)
+  {member : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (mem : member ∈ members)
+  (valueEq : member.declaration.value = Lean.Compiler.LCNF.DeclValue.code member.code)
+  (lookup :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links
+        member.declaration.name =
+      Option.some member.function) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Module.html#d-CertiLean.EndToEnd.Closing.WarmModuleCallRefinesAt">CertiLean.EndToEnd.Closing.WarmModuleCallRefinesAt</a>
+    (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members input.program.input pointers cells
+      value)
+    input.program runtime projectionIds
+    (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells value)
+    (List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) member.function
+    member.declaration member.code</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

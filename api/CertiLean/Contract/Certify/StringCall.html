@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Certify.StringCall · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Certify.StringCall · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Certify.StringCall</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Certify.StringCall</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The calls of the <code>String</code> operations of the table as external call runs</h3><p>The block-world relation <code>AllocationStateRelation</code> says nothing of the string objects of the
+source heap. <code>StringTie</code> is their tie: every string object of the heap, with the bytes <code>bytes</code>, is
+at the block of its address a string object of memory (<code>Source.Claim.stringRep</code>) of a string whose
+UTF-8 bytes followed by the terminator are <code>bytes</code>. It is the invariant <code>good</code> of
+<code>ExternalCallRunAt</code> at the call of <code>lean_string_utf8_byte_size</code>.</p><p>* <code>size_sub_one_eq</code>: the size of a tied string object less one is the UTF-8 size of its string.
+* <code>stringRep_holds_ofAgreesAt</code>: a string object of a block is one of every memory that agrees at
+  the block.
+* <code>StringTie.preserveTarget</code>, <code>StringTie.write</code>, <code>StringTie.heap</code>, <code>StringTie.freeList</code>,
+  <code>StringTie.allocateConstructor</code>: the tie survives every memory that
+  preserves the existing blocks, the write of a source local with the assignment of a local block,
+  a change of the state that keeps its heap, the release of the local blocks at a return and the
+  allocation of a constructor object, as <code>ArrayTie</code> does; <code>StringTie.keeps</code>: these are the laws of
+  <code>TieKeeps</code>, so the tie goes beside the array tie (<code>TieKeeps.and</code>).
+* <code>StringTie.replace</code>: the tie survives the replacement of an object by one that, if it is a string,
+  is a string object of the memory at its block, in a memory that agrees outside that block;
+  <code>StringTie.replaceObject</code>, <code>StringTie.allocate</code>: the replacement of an object by one that is no
+  string (the store of <code>lean_array_push</code>), and the allocation of an object that is no string, in a
+  memory that preserves the existing blocks (<code>lean_mk_empty_array_with_capacity</code>).
+* <code>MeasureStep measure</code>: a source step of a string measure <code>measure</code>: on a string object of size
+  <code>size</code> with the bytes <code>bytes</code>, the state kept, and for every string whose UTF-8 bytes and
+  terminator are the <code>size</code> bytes <code>bytes</code>, its measure is below <code>2 ^ 63</code> and the result is its
+  tagged measure; <code>byteSize_measureStep</code> and <code>length_measureStep</code>: the steps of
+  <code>String.utf8ByteSize</code> and <code>String.length</code> are such steps.
+* <code>measureExternal_callRunAt</code>: **the external call step of a string measure.** At every runtime
+  that includes the contract <code>Contract.stringMeasureEntry name measure</code>, every `MeasureStep
+  measure<code> has an </code>ExternalCallRunAt good<code> of the C function </code>name<code> at every invariant </code>good` of
+  the world that gives the string tie: the call returns the boxed measure, in the same memory and
+  the same world (at <code>lean_string_utf8_byte_size</code> and <code>lean_string_length</code>).
+* <code>decEqExternal_callRunAt</code>: **the external call step of <code>String.decEq</code>.** At every runtime that
+  includes the contract of <code>lean_string_dec_eq</code>, every source step of <code>String.decEq</code>
+  (<code>Source.Model.ArrayOp.Step .decEq</code>: on two string objects, the <code>UInt8</code> 1 when their bytes are
+  equal and 0 otherwise, the state kept) has an <code>ExternalCallRunAt good</code> of <code>lean_string_dec_eq</code>
+  at every invariant <code>good</code> of the world that gives the string tie: the call returns the C
+  <code>uint8_t</code> 1 when the two strings are equal and 0 otherwise, in the same memory and the same
+  world.
+* <code>memcmpExternal_callRunAt</code>: **the external call step of a comparison of string slices.** At
+  every runtime that includes the contract <code>Contract.stringMemcmpEntry symbol code</code>, every source
+  call on two string objects of <code>text</code> and <code>text&#x27;</code>, tagged positions <code>i</code>, <code>j</code> and a tagged length
+  <code>n</code> below <code>2 ^ 63</code> whose slices fit in the strings, which keeps the state and returns the
+  <code>UInt8</code> <code>sourceCode</code> of <code>memcmpStrCompare text text&#x27; ⟨i⟩ ⟨j⟩ n</code>, has an `ExternalCallRunAt
+  good<code> of </code>symbol<code> at every invariant </code>good<code> of the world that gives the string tie, when </code>code`
+  is <code>sourceCode</code> as a <code>uint32_t</code>: the call returns that code, in the same memory and the same
+  world (the steps of <code>memcmpStr</code>, <code>memcmpStrLt</code> and <code>memcmpStrCompare</code>,
+  <code>Source.Model.ArrayOp.MemcmpStep</code>).
+* <code>stringReadExternal_callRunAt</code>: **the external call step of a read of a string.** At every
+  runtime that includes the contract <code>Contract.stringReadEntry symbol resultType read</code> of a read
+  of a string at a position, every source call on a string object of <code>text</code> and a tagged position
+  <code>n &lt; 2 ^ 63</code> at which <code>read text n</code> is a C value, which keeps the state and returns a result
+  related to that value, has an <code>ExternalCallRunAt good</code> of <code>symbol</code> on the string and the position
+  at every invariant <code>good</code> of the world that gives the string tie: the call returns that value, in
+  the same memory and the same world. It is the call step of <code>String.Pos.Raw.get</code>
+  (<code>Source.Model.ArrayOp.Step .utf8Get</code>: at a valid position of <code>text</code> or at or past its end, the
+  <code>UInt32</code> code point of <code>String.Pos.Raw.get text ⟨n⟩</code>, returned as a <code>uint32_t</code> by
+  <code>lean_string_utf8_get</code>), of <code>String.getUTF8Byte</code>
+  (<code>Source.Model.ArrayOp.Step .utf8Byte</code>: at a position before the end of <code>text</code>, the <code>UInt8</code> byte
+  <code>text.getUTF8Byte ⟨n⟩ _</code>, returned as a <code>uint8_t</code> by <code>lean_string_get_byte_fast</code>), of
+  <code>String.decodeChar</code> (<code>Source.Model.ArrayOp.Step .decodeChar</code>: at a position where
+  <code>ByteArray.utf8DecodeChar?</code> decodes a character, the <code>UInt32</code> code point of
+  <code>text.decodeChar n _</code>, returned as a <code>uint32_t</code> by <code>lean_string_utf8_get_fast</code>), of
+  <code>String.Pos.next</code> (<code>Source.Model.ArrayOp.Step .posNext</code>: at a position of <code>text</code> that is not
+  its end, the tagged byte index of the next position, returned as a boxed scalar by
+  <code>lean_string_utf8_next_fast</code>), of <code>String.Pos.Raw.atEnd</code>
+  (<code>Source.Model.ArrayOp.Step .atEnd</code>: at every byte index, <code>String.Pos.Raw.atEnd text ⟨n⟩</code> as a
+  <code>uint8_t</code>, returned by <code>lean_string_utf8_at_end</code>), of <code>String.Pos.Raw.next&#x27;</code>
+  (<code>Source.Model.ArrayOp.Step .rawNextFast</code>: at a valid position of <code>text</code> before its end, the
+  tagged byte index of <code>String.Pos.Raw.next&#x27; text ⟨n⟩ _</code>, returned as a boxed scalar by
+  <code>lean_string_utf8_next_fast</code>) and of <code>String.Pos.Raw.get&#x27;</code>
+  (<code>Source.Model.ArrayOp.Step .rawGetFast</code>: at a valid position of <code>text</code> before its end, the
+  <code>UInt32</code> code point of <code>String.Pos.Raw.get&#x27; text ⟨n⟩ _</code>, returned as a <code>uint32_t</code> by
+  <code>lean_string_utf8_get_fast</code>).
+* <code>positionExternal_callRunAt</code>: the step under <code>stringReadExternal_callRunAt</code>: a call on a
+  string object of the heap and a tagged position that keeps the state has an
+  <code>ExternalCallRunAt good</code> of every external function that the runtime calls on every string
+  object of the same string and the scalar object of the position, with a related result and the
+  memory unchanged.
+* <code>stringPositionExternal_callRunAt</code>: **the external call step of a position operation <code>op</code>.**
+  <code>stringReadExternal_callRunAt</code> at the contract <code>Contract.stringPositionEntry symbol op</code> of the C
+  function of <code>op</code>, the member <code>Contract.stringPositionRead op</code> of the family (once for
+  <code>String.Pos.Raw.next</code>, <code>lean_string_utf8_next</code>, and <code>String.Pos.Raw.prev</code>,
+  <code>lean_string_utf8_prev</code>) on the arguments of <code>String.Pos.Raw.get</code> whose result position
+  <code>op text ⟨n⟩</code> is below <code>2 ^ 63</code> (the source steps <code>Source.Model.ArrayOp.Step .utf8Next</code> and
+  <code>.utf8Prev</code>): the call returns that result position boxed, in the same memory and the same
+  world.</p><h3>Scope</h3><p>For every program, every runtime that includes the contracts and every string of the heap tied by
+<code>StringTie</code>. The array route of <code>certilean</code> lowers the calls of <code>String.utf8ByteSize</code>,
+<code>String.decEq</code>, <code>String.Pos.Raw.get</code> and <code>String.Pos.Raw.next</code> by them
+(<code>Tactic.Certify.ArrayCall.callee_callRunAt</code>, under <code>RouteTie</code>).</p></div><div class="api-edges"><details><summary>Imports <code>12</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Exact/String.html"><code>CertiLean.Contract.Exact.String</code></a></li><li><a href="../../../../api/CertiLean/Contract/Rows/StringSize.html"><code>CertiLean.Contract.Rows.StringSize</code></a></li><li><a href="../../../../api/CertiLean/Contract/String/Byte.html"><code>CertiLean.Contract.String.Byte</code></a></li><li><a href="../../../../api/CertiLean/Contract/String/ByteSize.html"><code>CertiLean.Contract.String.ByteSize</code></a></li><li><a href="../../../../api/CertiLean/Contract/String/DecEq.html"><code>CertiLean.Contract.String.DecEq</code></a></li><li><a href="../../../../api/CertiLean/Contract/String/Get.html"><code>CertiLean.Contract.String.Get</code></a></li><li><a href="../../../../api/CertiLean/Contract/String/Memcmp.html"><code>CertiLean.Contract.String.Memcmp</code></a></li><li><a href="../../../../api/CertiLean/Contract/String/Position.html"><code>CertiLean.Contract.String.Position</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Call/External.html"><code>CertiLean.Simulation.Concrete.Call.External</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Data/LetCall.html"><code>CertiLean.Simulation.Concrete.Data.LetCall</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Contract/Route.html"><code>CertiLean.Simulation.Contract.Route</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>9</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Certify/ArrayCall.html"><code>CertiLean.Contract.Certify.ArrayCall</code></a></li><li><a href="../../../../api/CertiLean/Contract/Certify/ArrayTie.html"><code>CertiLean.Contract.Certify.ArrayTie</code></a></li><li><a href="../../../../api/CertiLean/Contract/Certify/ThunkTie.html"><code>CertiLean.Contract.Certify.ThunkTie</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Certify/StringWritable.html"><code>CertiLean.EndToEnd.Certify.StringWritable</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Calls/Name.html"><code>CertiLean.Tactic.Certify.Calls.Name</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/IP/Call.html"><code>CertiLean.Tactic.Certify.IP.Call</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/String/Drops.html"><code>CertiLean.Tactic.Certify.String.Drops</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/String/NewCall.html"><code>CertiLean.Tactic.Certify.String.NewCall</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/String/Writes.html"><code>CertiLean.Tactic.Certify.String.Writes</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.StringCall.StringTie">Tactic.Certify.StringCall.StringTie</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.stringRep_holds_ofAgreesAt">Tactic.Certify.StringCall.stringRep_holds_ofAgreesAt</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.preserveTarget">Tactic.Certify.StringCall.StringTie.preserveTarget</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.write">Tactic.Certify.StringCall.StringTie.write</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.heap">Tactic.Certify.StringCall.StringTie.heap</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.freeList">Tactic.Certify.StringCall.StringTie.freeList</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.allocateConstructor">Tactic.Certify.StringCall.StringTie.allocateConstructor</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.replace">Tactic.Certify.StringCall.StringTie.replace</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.replaceObject">Tactic.Certify.StringCall.StringTie.replaceObject</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.allocate">Tactic.Certify.StringCall.StringTie.allocate</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.allocateString">Tactic.Certify.StringCall.StringTie.allocateString</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.size_sub_one_eq">Tactic.Certify.StringCall.size_sub_one_eq</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.MeasureStep">Tactic.Certify.StringCall.MeasureStep</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.byteSize_measureStep">Tactic.Certify.StringCall.byteSize_measureStep</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.length_measureStep">Tactic.Certify.StringCall.length_measureStep</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.measureExternal_callRunAt">Tactic.Certify.StringCall.measureExternal_callRunAt</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.decEqExternal_callRunAt">Tactic.Certify.StringCall.decEqExternal_callRunAt</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.memcmpExternal_callRunAt">Tactic.Certify.StringCall.memcmpExternal_callRunAt</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.positionExternal_callRunAt">Tactic.Certify.StringCall.positionExternal_callRunAt</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.stringReadExternal_callRunAt">Tactic.Certify.StringCall.stringReadExternal_callRunAt</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.stringPositionExternal_callRunAt">Tactic.Certify.StringCall.stringPositionExternal_callRunAt</a></li><li><a href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.keeps">Tactic.Certify.StringCall.StringTie.keeps</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Certify.StringCall.StringTie" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.StringTie"><code>CertiLean.Tactic.Certify.StringCall.StringTie</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L128-L137">Source ↗</a></h2><div class="lean-doc"><p>**The string tie.** Every string object of the source heap of <code>state</code> with the bytes <code>bytes</code>
+is, at the block of its address in the world <code>allocation</code>, a string object of <code>memory</code>
+(<code>ObjectReading.strings</code>: <code>stringRep</code> when no other reading is named) of a string whose UTF-8 bytes
+and terminator are <code>bytes</code> (<a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes"><code>CertiLean.Runtime.stringRuntimeBytes</code></a>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.StringTie [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  (allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.stringRep_holds_ofAgreesAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.stringRep_holds_ofAgreesAt"><code>CertiLean.Tactic.Certify.StringCall.stringRep_holds_ofAgreesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L139-L145">Source ↗</a></h2><div class="lean-doc"><p>A string object of a block is one of every memory that agrees with <code>memory</code> at the block.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.stringRep_holds_ofAgreesAt [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {memory later : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String}
+  (holds :
+    CertiLean.ObjectReading.strings.holds memory text
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>))
+  (agreement : memory.AgreesAt later block) :
+  CertiLean.ObjectReading.strings.holds later text
+    (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.StringTie.preserveTarget" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.preserveTarget"><code>CertiLean.Tactic.Certify.StringCall.StringTie.preserveTarget</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L147-L162">Source ↗</a></h2><div class="lean-doc"><p>The tie of a heap related to <code>memory</code> survives every memory <code>later</code> that preserves the
+existing blocks of <code>memory</code>, in every world that extends <code>allocation</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.StringTie.preserveTarget [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation laterAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory later : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (relation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (tie : <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (preservation : memory.PreservesExistingBlocks later)
+  (extension : allocation.Extends laterAllocation) :
+  <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> laterAllocation state later</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.StringTie.write" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.write"><code>CertiLean.Tactic.Certify.StringCall.StringTie.write</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L164-L191">Source ↗</a></h2><div class="lean-doc"><p>The tie survives the write of a source local with the assignment of a local block of the
+generated function: the write keeps the heap, and the block of an allocated source address is not
+a local block, so the assignment keeps it (<code>Memory.assignLocation_agreesAt_of_ne</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.StringTie.write [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {composites assignedComposites : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>}
+  {locals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironmentData">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironmentData</a>
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory laterMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {fvarId : Lean.FVarId} {value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {identifier : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {block : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {localType assignedType : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {offset : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>}
+  {bitfield : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield">CertiLean.CompCert.V318.Concrete.Bitfield</a>}
+  {assigned : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (tie : <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (laterRelation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation</a> ids composites
+      locals allocation (state.write fvarId value) laterMemory)
+  (lookup : locals.lookup identifier = Option.some (block, localType))
+  (assignment :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.assignLocation">CertiLean.CompCert.V318.Concrete.Memory.assignLocation</a> assignedComposites assignedType
+        memory block offset bitfield assigned =
+      Option.some laterMemory) :
+  <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation (state.write fvarId value)
+    laterMemory</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.StringTie.heap" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.heap"><code>CertiLean.Tactic.Certify.StringCall.StringTie.heap</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L193-L199">Source ↗</a></h2><div class="lean-doc"><p>The tie reads the source state only through its heap.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.StringTie.heap [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state later : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (tie : <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (same : later.heap = state.heap) :
+  <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation later memory</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.StringTie.freeList" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.freeList"><code>CertiLean.Tactic.Certify.StringCall.StringTie.freeList</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L201-L217">Source ↗</a></h2><div class="lean-doc"><p>The tie survives the release of blocks of <code>reserved</code> (<code>Memory.State.freeList</code>) at a source heap
+related to the released memory, whose world avoids <code>reserved</code>: the release of the local blocks of
+a generated function at its return.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.StringTie.freeList [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory freed : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {ranges : List (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> × Int × Int)}
+  (tie : <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (relation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state freed)
+  (freedReserved :
+    ∀ (range : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> × Int × Int),
+      range ∈ ranges → reserved range.fst)
+  (freedEquation : memory.freeList ranges = Option.some freed) :
+  <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state freed</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.StringTie.allocateConstructor" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.allocateConstructor"><code>CertiLean.Tactic.Certify.StringCall.StringTie.allocateConstructor</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L219-L252">Source ↗</a></h2><div class="lean-doc"><p>The tie survives the allocation of a constructor object and the write of a source local, at
+every later world and every memory that keeps the block of each allocated source address
+(<code>agrees</code>): the new object holds a constructor payload, which is no string, and every older string
+keeps its block and its memory.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.StringTie.allocateConstructor
+  [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>] {ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation laterAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory laterMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {info : Lean.Compiler.LCNF.CtorInfo} {fields : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {fvarId : Lean.FVarId} {value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (tie : <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (relation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (extension : allocation.Extends laterAllocation)
+  (agrees :
+    ∀ ⦃address : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>⦄
+      ⦃object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>⦄,
+      state.heap address = Option.some object →
+        memory.AgreesAt laterMemory (allocation.embedding.toBlock address)) :
+  <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> laterAllocation
+    ((state.allocateConstructor info fields).fst.write fvarId value) laterMemory</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.StringTie.replace" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.replace"><code>CertiLean.Tactic.Certify.StringCall.StringTie.replace</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L254-L286">Source ↗</a></h2><div class="lean-doc"><p>**The string tie survives the replacement of a heap object.** At a source heap related to
+<code>memory</code>, the replacement of the object <code>o</code> at <code>a</code> by <code>replacement</code> keeps the string tie in every
+memory <code>later</code> that agrees with <code>memory</code> at every block other than that of <code>a</code> (<code>agree</code>), when
+<code>replacement</code>, if it is a string with the bytes <code>bytes</code>, is a string object of <code>later</code> at the block
+of <code>a</code> of a string whose UTF-8 bytes and terminator are <code>bytes</code> (<code>held</code>): every other string keeps
+its block, apart from that of <code>a</code> by the injectivity of the world below <code>next</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.StringTie.replace [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory later : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {o replacement : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (tie : <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (relation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (found : state.heap a = Option.some o)
+  (agree :
+    ∀ (block : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      block ≠ allocation.embedding.toBlock a → memory.AgreesAt later block)
+  (held :
+    ∀ (size capacity length : Nat) (bytes : List UInt8),
+      replacement.payload = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity length bytes →
+        ∃ text,
+          <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text = bytes ∧
+            CertiLean.ObjectReading.strings.holds later text
+              (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a>
+                (allocation.embedding.toBlock a)
+                <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)) :
+  <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation
+    (state.replaceObject a replacement) later</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.StringTie.replaceObject" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.replaceObject"><code>CertiLean.Tactic.Certify.StringCall.StringTie.replaceObject</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L288-L302">Source ↗</a></h2><div class="lean-doc"><p>The tie survives the replacement of the object at a source address <code>a</code> by one with a payload
+that is no string, in every memory that agrees with <code>memory</code> at every block other than that of
+<code>a</code> (the store of <code>lean_array_push</code> into its array): <code>StringTie.replace</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.StringTie.replaceObject [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory later : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {o : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {payload : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload">CertiLean.Runtime.Payload</a>}
+  (tie : <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (relation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (found : state.heap a = Option.some o)
+  (notString :
+    ∀ (size capacity length : Nat) (bytes : List UInt8),
+      payload ≠ <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity length bytes)
+  (agree :
+    ∀ (block : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      block ≠ allocation.embedding.toBlock a → memory.AgreesAt later block) :
+  <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation
+    (state.replaceObject a { header := o.header, payload := payload }) later</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.StringTie.allocate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.allocate"><code>CertiLean.Tactic.Certify.StringCall.StringTie.allocate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L304-L327">Source ↗</a></h2><div class="lean-doc"><p>The tie survives the allocation of an object whose payload is no string, in every memory that
+preserves the existing blocks of <code>memory</code> and every world that extends <code>allocation</code> (the
+allocation of <code>lean_mk_empty_array_with_capacity</code>): the new object is no string, and every older
+string keeps its block (<code>StringTie.preserveTarget</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.StringTie.allocate [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation laterAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory later : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (tie : <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (relation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (preservation : memory.PreservesExistingBlocks later)
+  (extension : allocation.Extends laterAllocation)
+  (notString :
+    ∀ (size capacity length : Nat) (bytes : List UInt8),
+      object.payload ≠ <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity length bytes) :
+  <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> laterAllocation
+    (state.allocate object).fst later</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.StringTie.allocateString" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.allocateString"><code>CertiLean.Tactic.Certify.StringCall.StringTie.allocateString</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L329-L358">Source ↗</a></h2><div class="lean-doc"><p>The tie survives the allocation of a fresh string object of <code>text</code>
+(<code>HeapObject.initialString text</code>), in every memory that preserves the existing blocks of <code>memory</code>
+and every world that extends <code>allocation</code> and maps the new address to a block that holds a string
+object of <code>text</code> in the later memory (the allocation of <code>lean_string_utf8_extract_fast</code>): the new
+object is that string, and every older string keeps its block (<code>StringTie.preserveTarget</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.StringTie.allocateString [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation laterAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory later : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {text : String}
+  {block : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (tie : <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (relation :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (preservation : memory.PreservesExistingBlocks later)
+  (extension : allocation.Extends laterAllocation)
+  (mapped : laterAllocation.embedding.toBlock allocation.sourceNext = block)
+  (holds :
+    CertiLean.Source.Claim.stringRep.holds later text
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)) :
+  <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> laterAllocation
+    (state.allocate (<a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.HeapObject.initialString">CertiLean.Runtime.HeapObject.initialString</a> text)).fst later</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.size_sub_one_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.size_sub_one_eq"><code>CertiLean.Tactic.Certify.StringCall.size_sub_one_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L360-L365">Source ↗</a></h2><div class="lean-doc"><p>A string object of size <code>size</code> whose bytes are the UTF-8 bytes of <code>text</code> and the terminator
+has <code>size - 1 = text.utf8ByteSize</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.size_sub_one_eq {text : String} {size : Nat}
+  {bytes : List UInt8} (encoded : <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text = bytes)
+  (sized : bytes.length = size) : size - 1 = text.utf8ByteSize</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.MeasureStep" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.MeasureStep"><code>CertiLean.Tactic.Certify.StringCall.MeasureStep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L367-L376">Source ↗</a></h2><div class="lean-doc"><p>**A source step of the string measure <code>measure</code>** on <code>arguments</code> from <code>state</code> to
+<code>finalState</code>: the one argument is a string object of size <code>size</code> with the bytes <code>bytes</code>, the state
+is kept, and for every string <code>text</code> whose UTF-8 bytes and terminator are <code>bytes</code>, <code>size</code> of them,
+<code>measure text &lt; 2 ^ 63</code> and the result is the tagged <code>measure text</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.MeasureStep (measure : String → Nat)
+  (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.byteSize_measureStep" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.byteSize_measureStep"><code>CertiLean.Tactic.Certify.StringCall.byteSize_measureStep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L378-L387">Source ↗</a></h2><div class="lean-doc"><p>Every source step of <code>String.utf8ByteSize</code> is a step of the measure <code>String.utf8ByteSize</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.byteSize_measureStep
+  {arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (step :
+    CertiLean.Source.Model.ArrayOp.utf8ByteSize.Step arguments state finalState result) :
+  <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.MeasureStep">CertiLean.Tactic.Certify.StringCall.MeasureStep</a> String.utf8ByteSize arguments state
+    finalState result</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.length_measureStep" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.length_measureStep"><code>CertiLean.Tactic.Certify.StringCall.length_measureStep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L389-L399">Source ↗</a></h2><div class="lean-doc"><p>Every source step of <code>String.length</code> is a step of the measure <code>String.length</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.length_measureStep
+  {arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (step : CertiLean.Source.Model.ArrayOp.length.Step arguments state finalState result) :
+  <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.MeasureStep">CertiLean.Tactic.Certify.StringCall.MeasureStep</a> String.length arguments state finalState
+    result</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.measureExternal_callRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.measureExternal_callRunAt"><code>CertiLean.Tactic.Certify.StringCall.measureExternal_callRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L401-L440">Source ↗</a></h2><div class="lean-doc"><p>**The external call step of a string measure.** At every runtime that includes the contract
+<code>Contract.stringMeasureEntry name measure</code> (<code>ContractLayer.IncludesOf</code>), every source step of the
+measure <code>measure</code> (<code>MeasureStep</code>) on <code>arguments</code> from <code>state</code> to <code>finalState</code> with a result that
+satisfies <code>resultTyped</code> has an <code>ExternalCallRunAt good</code> of the C function <code>name</code> on <code>arguments</code>, at
+every list of parameter types and every invariant <code>good</code> of the world that gives the string tie
+(<code>strings</code>; <code>StringTie</code> itself, or <code>RouteTie</code>): from every memory related to <code>state</code> in a world
+of <code>good</code>, the runtime call returns the boxed measure, related to the result, in the same memory
+and the same world.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.measureExternal_callRunAt [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {good :
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (strings :
+    ∀ {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      good allocation state memory →
+        <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  {name : String} {measure : String → Nat}
+  (includes :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      [<a href="../../../../api/CertiLean/Contract/String/ByteSize.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringMeasureEntry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringMeasureEntry</a> name measure]
+      runtime ghost)
+  {parameterTypes : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {resultTyped : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  {arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (step :
+    <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.MeasureStep">CertiLean.Tactic.Certify.StringCall.MeasureStep</a> measure arguments state finalState
+      result)
+  (typed : resultTyped result) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/External.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt</a> good program runtime
+    projectionIds
+    (<a href="../../../../api/CertiLean/Contract/String/ByteSize.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringMeasureEntry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringMeasureEntry</a> name
+        measure).external
+    parameterTypes resultTyped arguments state finalState result</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.decEqExternal_callRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.decEqExternal_callRunAt"><code>CertiLean.Tactic.Certify.StringCall.decEqExternal_callRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L442-L493">Source ↗</a></h2><div class="lean-doc"><p>**The external call step of <code>String.decEq</code>.** At every runtime that includes the contract of
+<code>lean_string_dec_eq</code> (<code>ContractLayer.IncludesOf</code>), every source step of <code>String.decEq</code> on
+<code>arguments</code> from <code>state</code> to <code>finalState</code> with a result that satisfies <code>resultTyped</code> has an
+<code>ExternalCallRunAt good</code> of <code>lean_string_dec_eq</code> on <code>arguments</code>, at every list of parameter types
+and every invariant <code>good</code> of the world that gives the string tie (<code>strings</code>; <code>StringTie</code> itself,
+or <code>RouteTie</code>): from every memory related to <code>state</code> in a world of <code>good</code>, the runtime call
+returns the C <code>uint8_t</code> 1 when the two strings are equal and 0 otherwise, related to the result,
+in the same memory and the same world.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.decEqExternal_callRunAt [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {good :
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (strings :
+    ∀ {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      good allocation state memory →
+        <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  (includes :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      [<a href="../../../../api/CertiLean/Contract/String/DecEq.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringDecEqEntry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringDecEqEntry</a>] runtime ghost)
+  {parameterTypes : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {resultTyped : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  {arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (step : CertiLean.Source.Model.ArrayOp.decEq.Step arguments state finalState result)
+  (typed : resultTyped result) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/External.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt</a> good program runtime
+    projectionIds
+    CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringDecEqEntry.external
+    parameterTypes resultTyped arguments state finalState result</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.memcmpExternal_callRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.memcmpExternal_callRunAt"><code>CertiLean.Tactic.Certify.StringCall.memcmpExternal_callRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L495-L580">Source ↗</a></h2><div class="lean-doc"><p>**The external call step of a comparison of string slices.** At every runtime that includes
+the contract <code>Contract.stringMemcmpEntry symbol code</code> (<code>ContractLayer.IncludesOf</code>;
+<code>Contract.stringMemcmpEqEntry</code>, <code>Contract.stringMemcmpLtEntry</code> and
+<code>Contract.stringMemcmpCompareEntry</code> for <code>memcmpStr</code>, <code>memcmpStrLt</code> and <code>memcmpStrCompare</code>), every
+source call on two string objects of the heap whose bytes are those of <code>text</code> and <code>text&#x27;</code>
+(<code>encoded</code>, <code>encoded&#x27;</code>), tagged positions <code>i</code>, <code>j</code> and a tagged length <code>n</code> below <code>2 ^ 63</code> whose
+slices fit in the strings (<code>left</code>, <code>right</code>), which keeps the state and returns the <code>UInt8</code>
+<code>sourceCode</code> of <code>memcmpStrCompare text text&#x27; ⟨i⟩ ⟨j⟩ n</code> (with <code>resultTyped</code> of it), has an
+<code>ExternalCallRunAt good</code> of <code>symbol</code>, at every list of parameter types and every invariant <code>good</code>
+of the world that gives the string tie (<code>strings</code>), when <code>code</code> is <code>sourceCode</code> as a <code>uint32_t</code>
+(<code>codes</code>): the call returns the code of the <code>compare</code> of the two byte slices, which is that of
+<code>memcmpStrCompare</code> (<code>memcmpStrCompare_eq_compare</code>), in the same memory and the same world.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.memcmpExternal_callRunAt [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {good :
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (strings :
+    ∀ {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      good allocation state memory →
+        <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  {symbol : String} {code : Ordering → UInt32} {sourceCode : Ordering → UInt8}
+  (codes : ∀ (o : Ordering), (sourceCode o).toUInt32 = code o)
+  (includes :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      [<a href="../../../../api/CertiLean/Contract/String/Memcmp.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringMemcmpEntry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringMemcmpEntry</a> symbol code]
+      runtime ghost)
+  {parameterTypes : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {resultTyped : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {a b : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {o o&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {size capacity length size&#x27; capacity&#x27; length&#x27; : Nat} {bytes bytes&#x27; : List UInt8}
+  {text text&#x27; : String} {i j n : Nat} (found : state.heap a = Option.some o)
+  (payload : o.payload = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity length bytes)
+  (found&#x27; : state.heap b = Option.some o&#x27;)
+  (payload&#x27; :
+    o&#x27;.payload = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size&#x27; capacity&#x27; length&#x27; bytes&#x27;)
+  (encoded : <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text = bytes)
+  (encoded&#x27; : <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text&#x27; = bytes&#x27;)
+  (smallLeft : i &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>)
+  (smallRight : j &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>)
+  (smallLength : n &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>)
+  (left : { byteIdx := i }.increaseBy n ≤ text.rawEndPos)
+  (right : { byteIdx := j }.increaseBy n ≤ text&#x27;.rawEndPos)
+  (typed :
+    resultTyped
+      (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a>
+        (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar.uint8">CertiLean.Runtime.Scalar.uint8</a>
+          (sourceCode
+            (String.Slice.Pattern.Internal.memcmpStrCompare text text&#x27; { byteIdx := i }
+              { byteIdx := j } n left right))))) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/External.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt</a> good program runtime
+    projectionIds
+    (<a href="../../../../api/CertiLean/Contract/String/Memcmp.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringMemcmpEntry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringMemcmpEntry</a> symbol
+        code).external
+    parameterTypes resultTyped
+    [<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a, <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> b,
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> i, <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> j,
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> n]
+    state state
+    (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a>
+      (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar.uint8">CertiLean.Runtime.Scalar.uint8</a>
+        (sourceCode
+          (String.Slice.Pattern.Internal.memcmpStrCompare text text&#x27; { byteIdx := i }
+            { byteIdx := j } n left right))))</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.positionExternal_callRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.positionExternal_callRunAt"><code>CertiLean.Tactic.Certify.StringCall.positionExternal_callRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L582-L628">Source ↗</a></h2><div class="lean-doc"><p>**The external call step of a position operation on strings.** Every source call on a string
+object of the heap whose bytes are those of <code>text</code> (<code>encoded</code>) and on the tagged position <code>n</code>,
+which keeps the state and returns <code>result</code> (with <code>resultTyped result</code>), has an
+<code>ExternalCallRunAt good</code> of <code>external</code> at every list of parameter types and every invariant <code>good</code>
+of the world that gives the string tie (<code>strings</code>), when the runtime calls <code>external</code> on every
+string object of <code>text</code> of a memory and the scalar object of <code>n</code> with a result related to
+<code>result</code> in every world and the memory unchanged (<code>call</code>): the argument values are the pointer to
+the string object of the address and the scalar object of <code>n</code>, and the call keeps the memory and
+the world. The step under <code>stringReadExternal_callRunAt</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.positionExternal_callRunAt [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {good :
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (strings :
+    ∀ {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      good allocation state memory →
+        <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  {external : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>}
+  {parameterTypes : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {resultTyped : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {a : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {o : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {size capacity length : Nat} {bytes : List UInt8} {text : String} {n : Nat}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} (found : state.heap a = Option.some o)
+  (payload : o.payload = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity length bytes)
+  (encoded : <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text = bytes)
+  (call :
+    ∀ (memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (x : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      CertiLean.ObjectReading.strings.holds memory text x →
+        ∃ trace resultValue,
+          runtime.externalCall external
+              [x,
+                <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                  (<a href="../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n)]
+              memory trace resultValue memory ∧
+            ∀ (allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>),
+              allocation.ValueRelation result resultValue)
+  (typed : resultTyped result) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/External.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt</a> good program runtime
+    projectionIds external parameterTypes resultTyped
+    [<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a, <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> n] state state result</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.stringReadExternal_callRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.stringReadExternal_callRunAt"><code>CertiLean.Tactic.Certify.StringCall.stringReadExternal_callRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L630-L666">Source ↗</a></h2><div class="lean-doc"><p>**The external call step of a read of a string.** At every runtime that includes the contract
+<code>Contract.stringReadEntry symbol resultType read</code> of the C function <code>symbol</code> of a read <code>read</code> of a
+string at a position (<code>ContractLayer.IncludesOf</code>; <code>Contract.stringUtf8GetEntry</code> for
+<code>String.Pos.Raw.get</code>, <code>Contract.stringGetByteEntry</code> for <code>String.getUTF8Byte</code>,
+<code>Contract.stringDecodeCharEntry</code> for <code>String.decodeChar</code>, <code>Contract.stringNextFastEntry</code> for
+<code>String.Pos.next</code>, <code>Contract.stringAtEndEntry</code> for <code>String.Pos.Raw.atEnd</code>), every source call
+on a string object of the heap whose bytes are those of <code>text</code> (<code>encoded</code>) and on a tagged position
+<code>n &lt; 2 ^ 63</code> at which <code>read text n</code> is the C value <code>value</code>, which keeps the state and returns a
+result related to <code>value</code> at every allocation (with <code>resultTyped</code> of it), has an
+<code>ExternalCallRunAt good</code> of <code>symbol</code> on the string object and the position, at every list of
+parameter types and every invariant <code>good</code> of the world that gives the string tie (<code>strings</code>;
+<code>StringTie</code> itself, or <code>RouteTie</code>): from every memory related to the state in a world of <code>good</code>,
+the runtime call returns <code>value</code>, related to the result, in the same memory and the same world.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.stringReadExternal_callRunAt [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {good :
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (strings :
+    ∀ {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      good allocation state memory →
+        <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  {symbol : String} {resultType : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {read : String → Nat → Option <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (includes :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      [<a href="../../../../api/CertiLean/Contract/String/Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadEntry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadEntry</a> symbol resultType
+          read]
+      runtime ghost)
+  {parameterTypes : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {resultTyped : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {a : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {o : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {size capacity length : Nat} {bytes : List UInt8} {text : String} {n : Nat}
+  {value : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (found : state.heap a = Option.some o)
+  (payload : o.payload = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity length bytes)
+  (encoded : <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text = bytes)
+  (small : n &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>) (reads : read text n = Option.some value)
+  (related :
+    ∀ (allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>),
+      allocation.ValueRelation result value)
+  (typed : resultTyped result) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/External.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt</a> good program runtime
+    projectionIds
+    (<a href="../../../../api/CertiLean/Contract/String/Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadEntry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadEntry</a> symbol resultType
+        read).external
+    parameterTypes resultTyped
+    [<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a, <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> n] state state result</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.stringPositionExternal_callRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.stringPositionExternal_callRunAt"><code>CertiLean.Tactic.Certify.StringCall.stringPositionExternal_callRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L668-L702">Source ↗</a></h2><div class="lean-doc"><p>**The external call step of a position operation on strings.** At every runtime that includes
+the contract <code>Contract.stringPositionEntry symbol op</code> of the C function <code>symbol</code> of a position
+operation <code>op</code> (<code>ContractLayer.IncludesOf</code>; <code>Contract.stringUtf8NextEntry</code> for
+<code>String.Pos.Raw.next</code>, <code>Contract.stringUtf8PrevEntry</code> for <code>String.Pos.Raw.prev</code>), every source call
+on a string object of the heap whose bytes are those of <code>text</code> (<code>encoded</code>) and on a tagged position
+<code>n</code> below <code>2 ^ 63</code> that is a valid position of <code>text</code> or at least its UTF-8 size, and whose result
+position <code>op text ⟨n⟩</code> is below <code>2 ^ 63</code>, which keeps the state and returns the tagged result
+position (with <code>resultTyped</code> of it), has an <code>ExternalCallRunAt good</code> of <code>symbol</code>, at every list of
+parameter types and every invariant <code>good</code> of the world that gives the string tie (<code>strings</code>;
+<code>StringTie</code> itself, or <code>RouteTie</code>): from every memory related to the state in a world of <code>good</code>,
+the runtime call returns the boxed result position, related to the result, in the same memory and
+the same world.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.stringPositionExternal_callRunAt
+  [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>] {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {good :
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (strings :
+    ∀ {allocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {memory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      good allocation state memory →
+        <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a> allocation state memory)
+  {symbol : String} {op : String → String.Pos.Raw → String.Pos.Raw}
+  (includes :
+    <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      [<a href="../../../../api/CertiLean/Contract/String/Position.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringPositionEntry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringPositionEntry</a> symbol op]
+      runtime ghost)
+  {parameterTypes : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {resultTyped : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {a : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {o : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {size capacity length : Nat} {bytes : List UInt8} {text : String} {n : Nat}
+  (found : state.heap a = Option.some o)
+  (payload : o.payload = <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.string">CertiLean.Runtime.Payload.string</a> size capacity length bytes)
+  (encoded : <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.stringRuntimeBytes">CertiLean.Runtime.stringRuntimeBytes</a> text = bytes)
+  (small : n &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>)
+  (fits : (op text { byteIdx := n }).byteIdx &lt; <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>)
+  (valid : String.Pos.Raw.IsValid text { byteIdx := n } ∨ text.utf8ByteSize ≤ n)
+  (typed :
+    resultTyped (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> (op text { byteIdx := n }).byteIdx)) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Call/External.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt</a> good program runtime
+    projectionIds
+    (<a href="../../../../api/CertiLean/Contract/String/Position.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringPositionEntry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringPositionEntry</a> symbol
+        op).external
+    parameterTypes resultTyped
+    [<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a, <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> n] state state
+    (<a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> (op text { byteIdx := n }).byteIdx)</code></pre></article><article id="d-CertiLean.Tactic.Certify.StringCall.StringTie.keeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.StringCall.StringTie.keeps"><code>CertiLean.Tactic.Certify.StringCall.StringTie.keeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Certify/StringCall.lean#L704-L717">Source ↗</a></h2><div class="lean-doc"><p>The string tie has the laws of <code>TieKeeps</code>: <code>StringTie.preserveTarget</code>, <code>StringTie.write</code>,
+<code>StringTie.freeList</code>, <code>StringTie.heap</code> and <code>StringTie.allocateConstructor</code>, so it goes beside the
+array tie (<code>TieKeeps.and</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.StringCall.StringTie.keeps [<a href="../../../../api/CertiLean/Simulation/Claim/ObjectReading.html#d-CertiLean.ObjectReading">CertiLean.ObjectReading</a>]
+  (projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>) :
+  <a href="../../../../api/CertiLean/Simulation/Contract/RouteLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.TieKeeps">CertiLean.CompCert.V318.Concrete.Runtime.TieKeeps</a> projectionIds
+    <a href="../../../../api/CertiLean/Contract/Certify/StringCall.html#d-CertiLean.Tactic.Certify.StringCall.StringTie">CertiLean.Tactic.Certify.StringCall.StringTie</a></code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

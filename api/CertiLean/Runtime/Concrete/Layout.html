@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Runtime.Concrete.Layout · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Runtime.Concrete.Layout · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Runtime">CertiLean.Runtime</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Runtime.Concrete.Layout</code></h1>
+<div class="api-import"><code>import CertiLean.Runtime.Concrete.Layout</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Concrete runtime layouts</h3><p>The LP64 byte offsets of <code>lean_object</code> and <code>lean_ctor_object</code> and the CompCert
+layouts of the runtime composites declared by the reconstructed header. The
+projection header&#x27;s <code>lean_object</code> and <code>lean_ctor_object</code> composites are those of
+<code>Runtime.Lowering.Objects</code> when their identifiers name the same C names, and the layout
+environment of the LP64 object composites gives them the layouts
+<code>ObjectHeaderIdentifiers.objectLayout</code> and <code>ctorLayout</code> that the header proofs use.</p></div><div class="lean-doc"><h3>Pinned LP64 Lean object offsets</h3><p>These are the byte offsets used by Lean 4.37.0&#x27;s <code>lean_object</code> and
+<code>lean_ctor_object</code> layouts. They are kept in one low-level module so the
+general heap relation and the generated-main specialization use
+the same arithmetic.</p></div><div class="lean-doc"><h3>Concrete layouts of generated runtime composites</h3><p>This module connects the exact reconstructed Lean 4.37.0 runtime composites
+to the executable CompCert 3.18 layout mirror. The equalities here expose the
+sizes and alignments used by generated field accesses, pointer arithmetic, and
+by-copy operations.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../api/CertiLean/Runtime/Header/ObjTag.html"><code>CertiLean.Runtime.Header.ObjTag</code></a></li><li><a href="../../../../api/CertiLean/Runtime/Header/Projection.html"><code>CertiLean.Runtime.Header.Projection</code></a></li><li><a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html"><code>CertiLean.Runtime.Lowering.LP64</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Runtime/Concrete/Alloc.html"><code>CertiLean.Runtime.Concrete.Alloc</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset">CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectsOffset">CompCert.V318.Concrete.Runtime.Layout.constructorObjectsOffset</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset">CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset</a></li><li><a href="#d-CertiLean.EmitC.ObjectHeaderIdentifiers.objectLayout">EmitC.ObjectHeaderIdentifiers.objectLayout</a></li><li><a href="#d-CertiLean.EmitC.ConcreteTypeLayout.OnceCell.layout">EmitC.ConcreteTypeLayout.OnceCell.layout</a></li><li><a href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorLayout">EmitC.ConcreteTypeLayout.Projection.ctorLayout</a></li><li><a href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.objectEnvironment">EmitC.ConcreteTypeLayout.Projection.objectEnvironment</a></li><li><a href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.objectComposite_layout">EmitC.ConcreteTypeLayout.Projection.objectComposite_layout</a></li><li><a href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorComposite_layout">EmitC.ConcreteTypeLayout.Projection.ctorComposite_layout</a></li><li><a href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.objectComposite_eq_objects">EmitC.ConcreteTypeLayout.Projection.objectComposite_eq_objects</a></li><li><a href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorComposite_eq_objects">EmitC.ConcreteTypeLayout.Projection.ctorComposite_eq_objects</a></li><li><a href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_object">EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_object</a></li><li><a href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_ctor">EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_ctor</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset"><code>CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L39-L41">Source ↗</a></h2><div class="lean-doc"><p>Offset of the packed <code>m_cs_sz</code>, <code>m_other</code>, and <code>m_tag</code> carrier.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Layout.packedHeaderOffset :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectsOffset" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectsOffset"><code>CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectsOffset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L43-L45">Source ↗</a></h2><div class="lean-doc"><p>Offset of the first constructor object field.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectsOffset :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset"><code>CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L47-L49">Source ↗</a></h2><div class="lean-doc"><p>Pointer-sized byte offset of constructor object field <code>index</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset
+  (index : Nat) : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a></code></pre></article><article id="d-CertiLean.EmitC.ObjectHeaderIdentifiers.objectLayout" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ObjectHeaderIdentifiers.objectLayout"><code>CertiLean.EmitC.ObjectHeaderIdentifiers.objectLayout</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L58-L70">Source ↗</a></h2><div class="lean-doc"><p>The checked CompCert layout of <code>lean_object</code> for every choice of header identifiers: a struct of
+the members of <code>ids.composite</code>, 8 bytes, aligned to 4, rank 0. The exclusivity, object-tag and
+projection identifiers extend <code>ObjectHeaderIdentifiers</code>, so each of them names this one layout by
+field notation (<code>ids.objectLayout</code>).</p></div><pre class="type"><code>CertiLean.EmitC.ObjectHeaderIdentifiers.objectLayout
+  (ids : <a href="../../../../api/CertiLean/Runtime/Header/ObjectIdentifiers.html#d-CertiLean.EmitC.ObjectHeaderIdentifiers">CertiLean.EmitC.ObjectHeaderIdentifiers</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Composite">CertiLean.CompCert.V318.Concrete.Composite</a></code></pre></article><article id="d-CertiLean.EmitC.ConcreteTypeLayout.OnceCell.layout" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConcreteTypeLayout.OnceCell.layout"><code>CertiLean.EmitC.ConcreteTypeLayout.OnceCell.layout</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L92-L99">Source ↗</a></h2><div class="lean-doc"><p>Checked CompCert layout of the pinned <code>lean_once_cell_t</code> structure.</p></div><pre class="type"><code>CertiLean.EmitC.ConcreteTypeLayout.OnceCell.layout
+  (ids : <a href="../../../../api/CertiLean/Runtime/Header/OnceCell.html#d-CertiLean.EmitC.OnceCellClight.Identifiers">CertiLean.EmitC.OnceCellClight.Identifiers</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Composite">CertiLean.CompCert.V318.Concrete.Composite</a></code></pre></article><article id="d-CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorLayout" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorLayout"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorLayout</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L107-L114">Source ↗</a></h2><div class="lean-doc"><p>Checked CompCert layout of the pinned constructor wrapper.</p></div><pre class="type"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorLayout
+  (ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Composite">CertiLean.CompCert.V318.Concrete.Composite</a></code></pre></article><article id="d-CertiLean.EmitC.ConcreteTypeLayout.Projection.objectEnvironment" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.objectEnvironment"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.objectEnvironment</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L116-L120">Source ↗</a></h2><div class="lean-doc"><p>The composite environment whose one entry is <code>lean_object</code> (<code>ids.objectComposite</code>), at
+<code>ids.objectLayout</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.objectEnvironment
+  (ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a></code></pre></article><article id="d-CertiLean.EmitC.ConcreteTypeLayout.Projection.objectComposite_layout" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.objectComposite_layout"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.objectComposite_layout</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L122-L128">Source ↗</a></h2><div class="lean-doc"><p>In the empty environment, <code>compositeOfDefinition</code> gives <code>lean_object</code> the layout
+<code>ids.objectLayout</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.objectComposite_layout
+  (ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.compositeOfDefinition">CertiLean.CompCert.V318.Concrete.compositeOfDefinition</a>
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment.empty">CertiLean.CompCert.V318.Concrete.CompositeEnvironment.empty</a> ids.composite =
+    Except.ok ids.objectLayout</code></pre></article><article id="d-CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorComposite_layout" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorComposite_layout"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorComposite_layout</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L130-L150">Source ↗</a></h2><div class="lean-doc"><p>When the identifiers of <code>lean_ctor_object</code> and <code>lean_object</code> differ, <code>compositeOfDefinition</code> in
+<code>objectEnvironment ids</code> gives <code>lean_ctor_object</code> the layout <code>ctorLayout ids</code>: 8 bytes, aligned to 8,
+rank 1.</p></div><pre class="type"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorComposite_layout
+  (ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (hdistinct : ids.ctorComposite ≠ ids.objectComposite) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.compositeOfDefinition">CertiLean.CompCert.V318.Concrete.compositeOfDefinition</a>
+      (<a href="../../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.objectEnvironment">CertiLean.EmitC.ConcreteTypeLayout.Projection.objectEnvironment</a> ids)
+      (<a href="../../../../api/CertiLean/Runtime/Header/Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.ctorComposite">CertiLean.EmitC.ProjectionHeaderClight.ctorComposite</a> ids) =
+    Except.ok (<a href="../../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorLayout">CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorLayout</a> ids)</code></pre></article><article id="d-CertiLean.EmitC.ConcreteTypeLayout.Projection.objectComposite_eq_objects" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.objectComposite_eq_objects"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.objectComposite_eq_objects</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L153-L166">Source ↗</a></h2><div class="lean-doc"><p>With identifiers that name <code>lean_object</code> and its members by the identifiers of their C names under
+<code>identifier</code>, the projection header&#x27;s <code>lean_object</code> composite is <code>ToClight.Objects.objectComposite</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.objectComposite_eq_objects
+  (identifier : String → <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (object : ids.objectComposite = identifier &quot;lean_object&quot;)
+  (referenceCount : ids.referenceCountField = identifier &quot;m_rc&quot;)
+  (scalarSize : ids.scalarSizeField = identifier &quot;m_cs_sz&quot;)
+  (other : ids.otherField = identifier &quot;m_other&quot;)
+  (tag : ids.tagField = identifier &quot;m_tag&quot;) :
+  ids.composite = <a href="../../../../api/CertiLean/Runtime/Lowering/Objects.html#d-CertiLean.EmitC.ToClight.Objects.objectComposite">CertiLean.EmitC.ToClight.Objects.objectComposite</a> identifier</code></pre></article><article id="d-CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorComposite_eq_objects" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorComposite_eq_objects"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorComposite_eq_objects</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L168-L181">Source ↗</a></h2><div class="lean-doc"><p>With identifiers that name <code>lean_object</code>, <code>lean_ctor_object</code> and the members of
+<code>lean_ctor_object</code> by the identifiers of their C names under <code>identifier</code>, the projection header&#x27;s
+<code>lean_ctor_object</code> composite is <code>ToClight.Objects.ctorComposite</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorComposite_eq_objects
+  (identifier : String → <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (object : ids.objectComposite = identifier &quot;lean_object&quot;)
+  (ctor : ids.ctorComposite = identifier &quot;lean_ctor_object&quot;)
+  (header : ids.headerField = identifier &quot;m_header&quot;)
+  (objects : ids.objectsField = identifier &quot;m_objs&quot;) :
+  <a href="../../../../api/CertiLean/Runtime/Header/Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.ctorComposite">CertiLean.EmitC.ProjectionHeaderClight.ctorComposite</a> ids =
+    <a href="../../../../api/CertiLean/Runtime/Lowering/Objects.html#d-CertiLean.EmitC.ToClight.Objects.ctorComposite">CertiLean.EmitC.ToClight.Objects.ctorComposite</a> identifier</code></pre></article><article id="d-CertiLean.EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_object" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_object"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_object</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L183-L227">Source ↗</a></h2><div class="lean-doc"><p>CompCert&#x27;s layout functions accept the LP64 object composites of <code>Runtime.Lowering.Objects</code>, and their
+environment gives <code>lean_object</code> the layout <code>ids.objectLayout</code> of any projection identifiers that
+name <code>lean_object</code> and its members by their LP64 identifiers.</p></div><pre class="type"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_object
+  (ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (object :
+    ids.objectComposite =
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;lean_object&quot;)
+  (referenceCount :
+    ids.referenceCountField = <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;m_rc&quot;)
+  (scalarSize :
+    ids.scalarSizeField = <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;m_cs_sz&quot;)
+  (other : ids.otherField = <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;m_other&quot;)
+  (tag : ids.tagField = <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;m_tag&quot;) :
+  ∃ environment,
+    <a href="../../../../api/CertiLean/Runtime/Lowering/Objects.html#d-CertiLean.EmitC.ToClight.Objects.environment%3F">CertiLean.EmitC.ToClight.Objects.environment?</a>
+          <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> =
+        Option.some environment ∧
+      environment ids.objectComposite = Option.some ids.objectLayout</code></pre></article><article id="d-CertiLean.EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_ctor" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_ctor"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_ctor</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean#L229-L273">Source ↗</a></h2><div class="lean-doc"><p>CompCert&#x27;s layout functions accept the LP64 object composites of <code>Runtime.Lowering.Objects</code>, and their
+environment gives <code>lean_ctor_object</code> the layout <code>ctorLayout ids</code> of any projection identifiers that
+name <code>lean_object</code>, <code>lean_ctor_object</code> and the members of <code>lean_ctor_object</code> by their LP64
+identifiers.</p></div><pre class="type"><code>CertiLean.EmitC.ConcreteTypeLayout.Projection.lp64ObjectsEnvironment_ctor
+  (ids : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (object :
+    ids.objectComposite =
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;lean_object&quot;)
+  (ctor :
+    ids.ctorComposite =
+      <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;lean_ctor_object&quot;)
+  (header :
+    ids.headerField = <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;m_header&quot;)
+  (objects :
+    ids.objectsField = <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;m_objs&quot;) :
+  ∃ environment,
+    <a href="../../../../api/CertiLean/Runtime/Lowering/Objects.html#d-CertiLean.EmitC.ToClight.Objects.environment%3F">CertiLean.EmitC.ToClight.Objects.environment?</a>
+          <a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> =
+        Option.some environment ∧
+      environment ids.ctorComposite =
+        Option.some (<a href="../../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorLayout">CertiLean.EmitC.ConcreteTypeLayout.Projection.ctorLayout</a> ids)</code></pre></article><details class="api-generated"><summary>Generated declarations <code>31</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.alignAttribute.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.alignAttribute.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.alignAttribute.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.alignAttribute.match_1.congr_eq_1.{u_1}
+  (motive : Option Nat → Sort u_1) (x✝ : Option Nat)
+  (h_1 : (exponent : Nat) → motive (Option.some exponent))
+  (h_2 : Unit → motive Option.none) (exponent : Nat) (heq_1 : x✝ = Option.some exponent) :
+  (match x✝ with
+    | Option.some exponent =&gt; h_1 exponent
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 exponent</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.alignAttribute.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.alignAttribute.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.alignAttribute.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.alignAttribute.match_1.congr_eq_2.{u_1}
+  (motive : Option Nat → Sort u_1) (x✝ : Option Nat)
+  (h_1 : (exponent : Nat) → motive (Option.some exponent))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some exponent =&gt; h_1 exponent
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.alignOf.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.alignOf.eq_def"><code>CertiLean.CompCert.V318.Concrete.alignOf.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.alignOf.eq_def
+  (environment : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignOf">CertiLean.CompCert.V318.Concrete.alignOf</a> environment x✝ =
+    match x✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a> =&gt; 1
+    |
+    <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i8">CertiLean.CompCert.V318.Clight.IntSize.i8</a>
+        signedness attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignAttribute">CertiLean.CompCert.V318.Concrete.alignAttribute</a> attr 1
+    |
+    <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.ibool">CertiLean.CompCert.V318.Clight.IntSize.ibool</a>
+        signedness attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignAttribute">CertiLean.CompCert.V318.Concrete.alignAttribute</a> attr 1
+    |
+    <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i16">CertiLean.CompCert.V318.Clight.IntSize.i16</a>
+        signedness attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignAttribute">CertiLean.CompCert.V318.Concrete.alignAttribute</a> attr 2
+    |
+    <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i32">CertiLean.CompCert.V318.Clight.IntSize.i32</a>
+        signedness attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignAttribute">CertiLean.CompCert.V318.Concrete.alignAttribute</a> attr 4
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignAttribute">CertiLean.CompCert.V318.Concrete.alignAttribute</a> attr 8
+    |
+    <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a>
+        <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize.f32">CertiLean.CompCert.V318.Clight.FloatSize.f32</a> attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignAttribute">CertiLean.CompCert.V318.Concrete.alignAttribute</a> attr 4
+    |
+    <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a>
+        <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize.f64">CertiLean.CompCert.V318.Clight.FloatSize.f64</a> attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignAttribute">CertiLean.CompCert.V318.Concrete.alignAttribute</a> attr 8
+    | element.pointer attr =&gt; <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignAttribute">CertiLean.CompCert.V318.Concrete.alignAttribute</a> attr 8
+    | element.array length attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignAttribute">CertiLean.CompCert.V318.Concrete.alignAttribute</a> attr
+        (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignOf">CertiLean.CompCert.V318.Concrete.alignOf</a> environment element)
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result callingConvention =&gt;
+      1
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignAttribute">CertiLean.CompCert.V318.Concrete.alignAttribute</a> attr
+        (match environment name with
+        | Option.some composite =&gt; composite.alignment
+        | Option.none =&gt; 1)
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignAttribute">CertiLean.CompCert.V318.Concrete.alignAttribute</a> attr
+        (match environment name with
+        | Option.some composite =&gt; composite.alignment
+        | Option.none =&gt; 1)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.alignOfComposite.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.alignOfComposite.eq_def"><code>CertiLean.CompCert.V318.Concrete.alignOfComposite.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.alignOfComposite.eq_def
+  (environment : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>)
+  (x✝ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignOfComposite">CertiLean.CompCert.V318.Concrete.alignOfComposite</a> environment x✝ =
+    match x✝ with
+    | [] =&gt; 1
+    | member :: members =&gt;
+      if <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.memberIsPadding">CertiLean.CompCert.V318.Concrete.memberIsPadding</a> member = Bool.true then
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignOfComposite">CertiLean.CompCert.V318.Concrete.alignOfComposite</a> environment members
+      else
+        Max.max
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignOf">CertiLean.CompCert.V318.Concrete.alignOf</a> environment
+            (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.memberType">CertiLean.CompCert.V318.Concrete.memberType</a> member))
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.alignOfComposite">CertiLean.CompCert.V318.Concrete.alignOfComposite</a> environment members)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a>)
+  (h_2 :
+    (arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (result : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (callingConvention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+          motive
+            (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result
+              callingConvention))
+  (h_3 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+      (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr))
+  (h_4 :
+    (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr))
+  (h_5 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize">CertiLean.CompCert.V318.Clight.FloatSize</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr))
+  (h_6 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.pointer attr))
+  (h_7 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_8 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_9 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a>) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result callingConvention =&gt;
+      h_2 arguments result callingConvention
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr =&gt;
+      h_3 size signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr =&gt; h_4 signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr =&gt; h_5 size attr
+    | element.pointer attr =&gt; h_6 element attr
+    | element.array length attr =&gt; h_7 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_8 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_9 name attr) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a>)
+  (h_2 :
+    (arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (result : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (callingConvention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+          motive
+            (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result
+              callingConvention))
+  (h_3 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+      (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr))
+  (h_4 :
+    (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr))
+  (h_5 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize">CertiLean.CompCert.V318.Clight.FloatSize</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr))
+  (h_6 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.pointer attr))
+  (h_7 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_8 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_9 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (arguments✝ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (result✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (callingConvention✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>)
+  (heq_1 :
+    x✝ =
+      <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments✝ result✝
+        callingConvention✝) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result callingConvention =&gt;
+      h_2 arguments result callingConvention
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr =&gt;
+      h_3 size signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr =&gt; h_4 signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr =&gt; h_5 size attr
+    | element.pointer attr =&gt; h_6 element attr
+    | element.array length attr =&gt; h_7 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_8 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_9 name attr) ≍
+    h_2 arguments✝ result✝ callingConvention✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_3.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a>)
+  (h_2 :
+    (arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (result : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (callingConvention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+          motive
+            (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result
+              callingConvention))
+  (h_3 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+      (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr))
+  (h_4 :
+    (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr))
+  (h_5 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize">CertiLean.CompCert.V318.Clight.FloatSize</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr))
+  (h_6 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.pointer attr))
+  (h_7 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_8 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_9 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (size✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>)
+  (signedness✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>)
+  (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size✝ signedness✝ attr) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result callingConvention =&gt;
+      h_2 arguments result callingConvention
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr =&gt;
+      h_3 size signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr =&gt; h_4 signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr =&gt; h_5 size attr
+    | element.pointer attr =&gt; h_6 element attr
+    | element.array length attr =&gt; h_7 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_8 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_9 name attr) ≍
+    h_3 size✝ signedness✝ attr</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_4"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_4.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a>)
+  (h_2 :
+    (arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (result : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (callingConvention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+          motive
+            (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result
+              callingConvention))
+  (h_3 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+      (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr))
+  (h_4 :
+    (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr))
+  (h_5 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize">CertiLean.CompCert.V318.Clight.FloatSize</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr))
+  (h_6 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.pointer attr))
+  (h_7 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_8 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_9 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (signedness✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>)
+  (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness✝ attr) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result callingConvention =&gt;
+      h_2 arguments result callingConvention
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr =&gt;
+      h_3 size signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr =&gt; h_4 signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr =&gt; h_5 size attr
+    | element.pointer attr =&gt; h_6 element attr
+    | element.array length attr =&gt; h_7 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_8 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_9 name attr) ≍
+    h_4 signedness✝ attr</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_5"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_5.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a>)
+  (h_2 :
+    (arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (result : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (callingConvention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+          motive
+            (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result
+              callingConvention))
+  (h_3 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+      (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr))
+  (h_4 :
+    (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr))
+  (h_5 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize">CertiLean.CompCert.V318.Clight.FloatSize</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr))
+  (h_6 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.pointer attr))
+  (h_7 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_8 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_9 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (size✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize">CertiLean.CompCert.V318.Clight.FloatSize</a>)
+  (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size✝ attr) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result callingConvention =&gt;
+      h_2 arguments result callingConvention
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr =&gt;
+      h_3 size signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr =&gt; h_4 signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr =&gt; h_5 size attr
+    | element.pointer attr =&gt; h_6 element attr
+    | element.array length attr =&gt; h_7 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_8 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_9 name attr) ≍
+    h_5 size✝ attr</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_6" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_6"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_6</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_6.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a>)
+  (h_2 :
+    (arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (result : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (callingConvention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+          motive
+            (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result
+              callingConvention))
+  (h_3 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+      (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr))
+  (h_4 :
+    (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr))
+  (h_5 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize">CertiLean.CompCert.V318.Clight.FloatSize</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr))
+  (h_6 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.pointer attr))
+  (h_7 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_8 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_9 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (element✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) (heq_1 : x✝ = element✝.pointer attr) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result callingConvention =&gt;
+      h_2 arguments result callingConvention
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr =&gt;
+      h_3 size signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr =&gt; h_4 signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr =&gt; h_5 size attr
+    | element.pointer attr =&gt; h_6 element attr
+    | element.array length attr =&gt; h_7 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_8 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_9 name attr) ≍
+    h_6 element✝ attr</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_7" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_7"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_7</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_7.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a>)
+  (h_2 :
+    (arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (result : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (callingConvention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+          motive
+            (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result
+              callingConvention))
+  (h_3 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+      (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr))
+  (h_4 :
+    (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr))
+  (h_5 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize">CertiLean.CompCert.V318.Clight.FloatSize</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr))
+  (h_6 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.pointer attr))
+  (h_7 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_8 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_9 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (element✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) (length✝ : Int)
+  (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>)
+  (heq_1 : x✝ = element✝.array length✝ attr) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result callingConvention =&gt;
+      h_2 arguments result callingConvention
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr =&gt;
+      h_3 size signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr =&gt; h_4 signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr =&gt; h_5 size attr
+    | element.pointer attr =&gt; h_6 element attr
+    | element.array length attr =&gt; h_7 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_8 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_9 name attr) ≍
+    h_7 element✝ length✝ attr</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_8" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_8"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_8</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_8.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a>)
+  (h_2 :
+    (arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (result : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (callingConvention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+          motive
+            (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result
+              callingConvention))
+  (h_3 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+      (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr))
+  (h_4 :
+    (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr))
+  (h_5 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize">CertiLean.CompCert.V318.Clight.FloatSize</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr))
+  (h_6 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.pointer attr))
+  (h_7 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_8 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_9 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (name✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name✝ attr) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result callingConvention =&gt;
+      h_2 arguments result callingConvention
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr =&gt;
+      h_3 size signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr =&gt; h_4 signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr =&gt; h_5 size attr
+    | element.pointer attr =&gt; h_6 element attr
+    | element.array length attr =&gt; h_7 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_8 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_9 name attr) ≍
+    h_8 name✝ attr</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_9" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_9"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_9</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.attributeOfType.match_1.congr_eq_9.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a>)
+  (h_2 :
+    (arguments : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (result : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (callingConvention : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+          motive
+            (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result
+              callingConvention))
+  (h_3 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+      (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr))
+  (h_4 :
+    (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr))
+  (h_5 :
+    (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.FloatSize">CertiLean.CompCert.V318.Clight.FloatSize</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr))
+  (h_6 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.pointer attr))
+  (h_7 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_8 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_9 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (name✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name✝ attr) :
+  (match x✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result callingConvention =&gt;
+      h_2 arguments result callingConvention
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr =&gt;
+      h_3 size signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr =&gt; h_4 signedness attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr =&gt; h_5 size attr
+    | element.pointer attr =&gt; h_6 element attr
+    | element.array length attr =&gt; h_7 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_8 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_9 name attr) ≍
+    h_9 name✝ attr</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.eq_def"><code>CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.eq_def
+  (environment : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>) (x✝ : Int)
+  (x✝¹ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.bitSizeOfStruct">CertiLean.CompCert.V318.Concrete.bitSizeOfStruct</a> environment x✝ x✝¹ =
+    match x✝, x✝¹ with
+    | current, [] =&gt; current
+    | current, member :: members =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.bitSizeOfStruct">CertiLean.CompCert.V318.Concrete.bitSizeOfStruct</a> environment
+        (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.nextField">CertiLean.CompCert.V318.Concrete.nextField</a> environment current member) members</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.match_1.congr_eq_1.{u_1}
+  (motive : Int → List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a> → Sort u_1) (x✝ : Int)
+  (x✝¹ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>)
+  (h_1 : (current : Int) → motive current [])
+  (h_2 :
+    (current : Int) →
+      (member : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+        (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+          motive current (member :: members))
+  (current : Int) (heq_1 : x✝ = current) (heq_2 : x✝¹ = []) :
+  (match x✝, x✝¹ with
+    | current, [] =&gt; h_1 current
+    | current, member :: members =&gt; h_2 current member members) ≍
+    h_1 current</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.bitSizeOfStruct.match_1.congr_eq_2.{u_1}
+  (motive : Int → List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a> → Sort u_1) (x✝ : Int)
+  (x✝¹ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>)
+  (h_1 : (current : Int) → motive current [])
+  (h_2 :
+    (current : Int) →
+      (member : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+        (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+          motive current (member :: members))
+  (current : Int) (member : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>)
+  (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) (heq_1 : x✝ = current)
+  (heq_2 : x✝¹ = member :: members) :
+  (match x✝, x✝¹ with
+    | current, [] =&gt; h_1 current
+    | current, member :: members =&gt; h_2 current member members) ≍
+    h_2 current member members</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.completeMembers.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.completeMembers.eq_def"><code>CertiLean.CompCert.V318.Concrete.completeMembers.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.completeMembers.eq_def
+  (environment : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>)
+  (x✝ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.completeMembers">CertiLean.CompCert.V318.Concrete.completeMembers</a> environment x✝ =
+    match x✝ with
+    | [] =&gt; Bool.true
+    | member :: members =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.completeType">CertiLean.CompCert.V318.Concrete.completeType</a> environment
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.memberType">CertiLean.CompCert.V318.Concrete.memberType</a> member) &amp;&amp;
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.completeMembers">CertiLean.CompCert.V318.Concrete.completeMembers</a> environment members</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.completeMembers.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.completeMembers.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.completeMembers.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.completeMembers.match_1.congr_eq_1.{u_1}
+  (motive : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a> → Sort u_1)
+  (x✝ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) (h_1 : Unit → motive [])
+  (h_2 :
+    (member : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+      (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) → motive (member :: members))
+  (heq_1 : x✝ = []) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | member :: members =&gt; h_2 member members) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.completeMembers.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.completeMembers.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.completeMembers.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.completeMembers.match_1.congr_eq_2.{u_1}
+  (motive : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a> → Sort u_1)
+  (x✝ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) (h_1 : Unit → motive [])
+  (h_2 :
+    (member : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+      (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) → motive (member :: members))
+  (member : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>)
+  (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>)
+  (heq_1 : x✝ = member :: members) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | member :: members =&gt; h_2 member members) ≍
+    h_2 member members</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.completeType.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.completeType.eq_def"><code>CertiLean.CompCert.V318.Concrete.completeType.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.completeType.eq_def
+  (environment : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.completeType">CertiLean.CompCert.V318.Concrete.completeType</a> environment x✝ =
+    match x✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.void">CertiLean.CompCert.V318.Clight.CType.void</a> =&gt; Bool.false
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> arguments result callingConvention =&gt;
+      Bool.false
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> size signedness attr =&gt; Bool.true
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr =&gt; Bool.true
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.float">CertiLean.CompCert.V318.Clight.CType.float</a> size attr =&gt; Bool.true
+    | element.pointer attr =&gt; Bool.true
+    | element.array length attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.completeType">CertiLean.CompCert.V318.Concrete.completeType</a> environment element
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; (environment name).isSome
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; (environment name).isSome</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.rankOfMembers.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.rankOfMembers.eq_def"><code>CertiLean.CompCert.V318.Concrete.rankOfMembers.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.rankOfMembers.eq_def
+  (environment : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>)
+  (x✝ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.rankOfMembers">CertiLean.CompCert.V318.Concrete.rankOfMembers</a> environment x✝ =
+    match x✝ with
+    | [] =&gt; 0
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.plain">CertiLean.CompCert.V318.Clight.Member.plain</a> name type :: members =&gt;
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.rankOfType">CertiLean.CompCert.V318.Concrete.rankOfType</a> environment type).max
+        (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.rankOfMembers">CertiLean.CompCert.V318.Concrete.rankOfMembers</a> environment members)
+    |
+    <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.bitfield">CertiLean.CompCert.V318.Clight.Member.bitfield</a> name size signedness attr width
+          padding ::
+        members =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.rankOfMembers">CertiLean.CompCert.V318.Concrete.rankOfMembers</a> environment members</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_1.{u_1}
+  (motive : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a> → Sort u_1)
+  (x✝ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) (h_1 : Unit → motive [])
+  (h_2 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (type : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.plain">CertiLean.CompCert.V318.Clight.Member.plain</a> name type :: members))
+  (h_3 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+        (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+          (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+            (width : Int) →
+              (padding : Bool) →
+                (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+                  motive
+                    (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.bitfield">CertiLean.CompCert.V318.Clight.Member.bitfield</a> name size signedness
+                        attr width padding ::
+                      members))
+  (heq_1 : x✝ = []) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.plain">CertiLean.CompCert.V318.Clight.Member.plain</a> name type :: members =&gt;
+      h_2 name type members
+    |
+    <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.bitfield">CertiLean.CompCert.V318.Clight.Member.bitfield</a> name size signedness attr width
+          padding ::
+        members =&gt;
+      h_3 name size signedness attr width padding members) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_2.{u_1}
+  (motive : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a> → Sort u_1)
+  (x✝ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) (h_1 : Unit → motive [])
+  (h_2 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (type : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.plain">CertiLean.CompCert.V318.Clight.Member.plain</a> name type :: members))
+  (h_3 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+        (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+          (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+            (width : Int) →
+              (padding : Bool) →
+                (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+                  motive
+                    (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.bitfield">CertiLean.CompCert.V318.Clight.Member.bitfield</a> name size signedness
+                        attr width padding ::
+                      members))
+  (name✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (type : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.plain">CertiLean.CompCert.V318.Clight.Member.plain</a> name✝ type :: members) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.plain">CertiLean.CompCert.V318.Clight.Member.plain</a> name type :: members =&gt;
+      h_2 name type members
+    |
+    <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.bitfield">CertiLean.CompCert.V318.Clight.Member.bitfield</a> name size signedness attr width
+          padding ::
+        members =&gt;
+      h_3 name size signedness attr width padding members) ≍
+    h_2 name✝ type members</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.rankOfMembers.match_1.congr_eq_3.{u_1}
+  (motive : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a> → Sort u_1)
+  (x✝ : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) (h_1 : Unit → motive [])
+  (h_2 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (type : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+          motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.plain">CertiLean.CompCert.V318.Clight.Member.plain</a> name type :: members))
+  (h_3 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (size : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>) →
+        (signedness : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) →
+          (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+            (width : Int) →
+              (padding : Bool) →
+                (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>) →
+                  motive
+                    (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.bitfield">CertiLean.CompCert.V318.Clight.Member.bitfield</a> name size signedness
+                        attr width padding ::
+                      members))
+  (name✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (size✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize">CertiLean.CompCert.V318.Clight.IntSize</a>)
+  (signedness✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>)
+  (attr✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) (width✝ : Int) (padding✝ : Bool)
+  (members : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member">CertiLean.CompCert.V318.Clight.Member</a>)
+  (heq_1 :
+    x✝ =
+      <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.bitfield">CertiLean.CompCert.V318.Clight.Member.bitfield</a> name✝ size✝ signedness✝ attr✝ width✝
+          padding✝ ::
+        members) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.plain">CertiLean.CompCert.V318.Clight.Member.plain</a> name type :: members =&gt;
+      h_2 name type members
+    |
+    <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Member.bitfield">CertiLean.CompCert.V318.Clight.Member.bitfield</a> name size signedness attr width
+          padding ::
+        members =&gt;
+      h_3 name size signedness attr width padding members) ≍
+    h_3 name✝ size✝ signedness✝ attr✝ width✝ padding✝ members</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.rankOfType.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.rankOfType.eq_def"><code>CertiLean.CompCert.V318.Concrete.rankOfType.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.rankOfType.eq_def
+  (environment : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.rankOfType">CertiLean.CompCert.V318.Concrete.rankOfType</a> environment x✝ =
+    match x✝ with
+    | element.array length attr =&gt;
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.rankOfType">CertiLean.CompCert.V318.Concrete.rankOfType</a> environment element + 1
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt;
+      match environment name with
+      | Option.some composite =&gt; composite.rank + 1
+      | Option.none =&gt; 0
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt;
+      match environment name with
+      | Option.some composite =&gt; composite.rank + 1
+      | Option.none =&gt; 0
+    | x =&gt; 0</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_2 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_3 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (h_4 : (x : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) → motive x)
+  (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) (length✝ : Int)
+  (attr✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>)
+  (heq_1 : x✝ = element.array length✝ attr✝) :
+  (match x✝ with
+    | element.array length attr =&gt; h_1 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_2 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_3 name attr
+    | x =&gt; h_4 x) ≍
+    h_1 element length✝ attr✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_2 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_3 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (h_4 : (x : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) → motive x)
+  (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (attr✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr✝) :
+  (match x✝ with
+    | element.array length attr =&gt; h_1 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_2 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_3 name attr
+    | x =&gt; h_4 x) ≍
+    h_2 name attr✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_3.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_2 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_3 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (h_4 : (x : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) → motive x)
+  (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (attr✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>)
+  (heq_1 : x✝ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr✝) :
+  (match x✝ with
+    | element.array length attr =&gt; h_1 element length attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_2 name attr
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_3 name attr
+    | x =&gt; h_4 x) ≍
+    h_3 name attr✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_4"><code>CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.rankOfType.match_1.congr_eq_4.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 :
+    (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (length : Int) →
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) → motive (element.array length attr))
+  (h_2 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr))
+  (h_3 :
+    (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) →
+        motive (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr))
+  (h_4 : (x : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) → motive x)
+  (x✝¹ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) (heq_1 : x✝ = x✝¹) :
+  (∀ (element : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) (length : Int)
+      (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>),
+      x✝¹ = element.array length attr → False) →
+    (∀ (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+        (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>),
+        x✝¹ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr → False) →
+      (∀ (name : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+          (attr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>),
+          x✝¹ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr → False) →
+        (match x✝ with
+          | element.array length attr =&gt; h_1 element length attr
+          | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> name attr =&gt; h_2 name attr
+          | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.union">CertiLean.CompCert.V318.Clight.CType.union</a> name attr =&gt; h_3 name attr
+          | x =&gt; h_4 x) ≍
+          h_4 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.sizeOfComposite.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.sizeOfComposite.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.sizeOfComposite.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.sizeOfComposite.match_1.congr_eq_1.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion">CertiLean.CompCert.V318.Clight.StructOrUnion</a> → Sort u_1)
+  (kind✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion">CertiLean.CompCert.V318.Clight.StructOrUnion</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion.struct">CertiLean.CompCert.V318.Clight.StructOrUnion.struct</a>)
+  (h_2 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion.union">CertiLean.CompCert.V318.Clight.StructOrUnion.union</a>)
+  (heq_1 : kind✝ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion.struct">CertiLean.CompCert.V318.Clight.StructOrUnion.struct</a>) :
+  (match kind✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion.struct">CertiLean.CompCert.V318.Clight.StructOrUnion.struct</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion.union">CertiLean.CompCert.V318.Clight.StructOrUnion.union</a> =&gt; h_2 ()) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.sizeOfComposite.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.sizeOfComposite.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.sizeOfComposite.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Concrete/Layout.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.sizeOfComposite.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion">CertiLean.CompCert.V318.Clight.StructOrUnion</a> → Sort u_1)
+  (kind✝ : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion">CertiLean.CompCert.V318.Clight.StructOrUnion</a>)
+  (h_1 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion.struct">CertiLean.CompCert.V318.Clight.StructOrUnion.struct</a>)
+  (h_2 : Unit → motive <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion.union">CertiLean.CompCert.V318.Clight.StructOrUnion.union</a>)
+  (heq_1 : kind✝ = <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion.union">CertiLean.CompCert.V318.Clight.StructOrUnion.union</a>) :
+  (match kind✝ with
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion.struct">CertiLean.CompCert.V318.Clight.StructOrUnion.struct</a> =&gt; h_1 ()
+    | <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.StructOrUnion.union">CertiLean.CompCert.V318.Clight.StructOrUnion.union</a> =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

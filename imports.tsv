@@ -297,6 +297,7 @@ CertiLean	CertiLean.Tactic.Certify.FloatData.Result
 CertiLean	CertiLean.Tactic.Certify.FloatText.Endpoint
 CertiLean	CertiLean.Tactic.Certify.Fresh.ForeignRuns
 CertiLean	CertiLean.Tactic.Certify.Held.Statics
+CertiLean	CertiLean.Tactic.Certify.Info
 CertiLean	CertiLean.Tactic.Certify.Linked
 CertiLean	CertiLean.Tactic.Certify.LiveRoot.Retains
 CertiLean	CertiLean.Tactic.Certify.Nat.Closing
@@ -9350,6 +9351,8 @@ CertiLean.Tactic.Certify.ImportedIdentity	Lean.Compiler.LCNF.Types
 CertiLean.Tactic.Certify.InPlaceCall	CertiLean.Contract.Certify.ArrayTie
 CertiLean.Tactic.Certify.InPlaceCall	CertiLean.Contract.StepsTo
 CertiLean.Tactic.Certify.InPlaceCall	Init
+CertiLean.Tactic.Certify.Info	CertiLeanCertify.Blockers
+CertiLean.Tactic.Certify.Info	Init
 CertiLean.Tactic.Certify.Initializer	CertiLean.Tactic.Certify.Array.Module
 CertiLean.Tactic.Certify.Initializer	CertiLean.Tactic.Certify.Counted.Read
 CertiLean.Tactic.Certify.Initializer	CertiLean.Tactic.Certify.Once.InitObjectNested

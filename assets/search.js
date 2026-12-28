@@ -2,6 +2,9 @@
 (() => {
   "use strict";
   const $ = (sel, root = document) => root.querySelector(sel);
+  // Resolve against the loaded asset so nested pages also work under a project subpath.
+  const root = new URL("../", document.currentScript.src);
+  const apiPage = name => "api/" + name.replaceAll(".", "/") + ".html";
   const link = $(".open-search");
   const page = $(".search-page");
   const make = (tag, text = "", cls = "") => {
@@ -118,17 +121,17 @@
     const rows = [];
     function put(type, title, detail, href, context) {
       // Never turn text from the search data into HTML or an off-site link.
-      if (!/^[\w.-]+\.html(?:#.*)?$/u.test(href)) throw Error("Non-local result");
+      if (!/^(?:[\w-]+\/)*[\w-]+\.html(?:#.*)?$/u.test(href)) throw Error("Non-local result");
       const key = normalize(title);
       rows.push({type, title, detail, href, key, compact: compact(key), context: normalize(context)});
     }
     for (const [title, href, text] of data.guides) put("Guides", title, text, href, text);
-    for (const name of data.modules) put("Modules", name, "Lean module", "api-" + name + ".html", "");
+    for (const name of data.modules) put("Modules", name, "Lean module", apiPage(name), "");
     for (const [name, kind, i] of data.declarations) {
       const mod = data.modules[i];
       const id = name.replace(/[%\s]/gu, encodeURIComponent);
       put("Declarations", name, kind + " · " + mod,
-        "api-" + mod + ".html#d-" + encodeURIComponent(id), kind + " " + mod);
+        apiPage(mod) + "#d-" + encodeURIComponent(id), kind + " " + mod);
     }
     for (const [name, state, mod, href] of data.coverage)
       put("Coverage", name, state + " · " + mod, href, state + " " + mod);
@@ -166,7 +169,7 @@
       result.setAttribute("role", "option");
       result.setAttribute("aria-selected", "false");
       result.tabIndex = -1;
-      result.href = item.href;
+      result.href = new URL(item.href, root);
       result.append(make("strong", item.title), make("span", item.detail));
       if (!page) result.addEventListener("click", () => box.close());
       li.append(result);
@@ -233,7 +236,7 @@
     if (!rows) {
       status.textContent = "Loading the search index…";
       try {
-        pending ||= fetch("search.json").then(response => {
+        pending ||= fetch(new URL("search.json", root)).then(response => {
           if (!response.ok) throw Error("Search index unavailable");
           return response.json();
         }).then(decode);
@@ -243,7 +246,7 @@
         status.textContent = "Search is unavailable. Browse the indexes instead.";
         if (!page) {
           const fallback = make("a", "Browse indexes", "btn");
-          fallback.href = "search.html";
+          fallback.href = new URL("search.html", root);
           status.append(" ", fallback);
         }
         return;

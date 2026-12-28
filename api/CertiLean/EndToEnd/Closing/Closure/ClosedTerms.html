@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Closure.ClosedTerms · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Closure.ClosedTerms · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Closure.ClosedTerms</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Closure.ClosedTerms</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Closed terms that hold what the program computes</h3><p>The claim of a function <code>f</code> over every closed world (<code>RouteFunction.RefinesOverEveryWorld</code>) has a
+condition on the closed terms of <code>f</code>: they reach only closures of certified functions. A caller
+cannot choose what a closed term holds. It is a static object of the C file, or the result of the
+initializer of a once cell. This module proves the condition from this:</p><p>* <code>State.SameContents</code>: values with the same contents in two states. The counts of the objects may
+  differ, and so may everything that the values do not reach;
+* <code>ClosedTerms</code>: where the closed terms of a module come from: the static objects of its C file and
+  the initializers of its once cells, with the functions <code>held</code> of the closures that these can make.
+  <code>ClosedTerms.Of</code>: these data are those of a given C file and cover the closed terms of <code>f</code>;
+* <code>ClosedTerms.Computed</code>: **the closed terms have in a source state the contents that the program
+  computes**: they started as the C file lays them out, the initializers ran, each after those of
+  the cells that it reads, and between the runs anything happened that keeps their contents
+  (<code>ClosedTerms.ComputedBy</code>);
+* <code>ClosedTerms.Computed.closuresOf</code>: **then every closure that they reach is one of a function of
+  <code>held</code>**, by the static objects and by the runs of the initializers (<code>Exec.within</code>), at any depth;
+* <code>RouteFunction.RefinesOverEveryCaller</code>: **the claim of <code>f</code> over every closed world, with the
+  closed terms of <code>f</code> as the program computes them**. The condition on closures is left on the
+  arguments, on the closed terms of the functions of the world and on the values that other threads store.
+  <code>RouteFunction.RefinesOverWorlds.everyCaller</code> gives it when the C file also certifies the functions
+  <code>held</code>;
+* <code>ClosedTerms.computed_start</code>, <code>ClosedTerms.Computed.of_initializersRun</code>: the contents are there in
+  the initial heap of the program when no once cell is read, and after the initializers ran one after
+  another.</p><p>An initializer that applies a closure has no run in the source model of these runs, so the premise
+<code>Computed</code> does not hold for a program with one, and certify does not add this claim then. All results
+are for every program and every closed world (compiler IR → C refinement).</p></div><div class="lean-doc"><h3>Values with the same contents in two states</h3></div><div class="lean-doc"><h3>The static objects</h3></div><div class="lean-doc"><h3>The closed terms of a module</h3></div><div class="lean-doc"><h3>The data from a C file</h3></div><div class="lean-doc"><h3>The premise holds in the program</h3></div><div class="lean-doc"><h3>The claim</h3></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/EveryWorld.html"><code>CertiLean.EndToEnd.Closing.Closure.EveryWorld</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html"><code>CertiLean.EndToEnd.Closing.Route.Cells</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/Runs.html"><code>CertiLean.EndToEnd.Closing.Static.Runs</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ProgramStates.html"><code>CertiLean.EndToEnd.Closing.Closure.ProgramStates</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Process/Observed.html"><code>CertiLean.Tactic.Certify.Process.Observed</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Runtime.State.SameContents">Runtime.State.SameContents</a></li><li><a href="#d-CertiLean.Runtime.State.SameContents.reaches">Runtime.State.SameContents.reaches</a></li><li><a href="#d-CertiLean.Runtime.State.SameContents.closuresOf">Runtime.State.SameContents.closuresOf</a></li><li><a href="#d-CertiLean.Runtime.MarkPersistentRun.payload_eq">Runtime.MarkPersistentRun.payload_eq</a></li><li><a href="#d-CertiLean.Runtime.MarkCell.sameContents">Runtime.MarkCell.sameContents</a></li><li><a href="#d-CertiLean.Runtime.MarkCell.heapBelowNext">Runtime.MarkCell.heapBelowNext</a></li><li><a href="#d-CertiLean.Runtime.State.Reaches.mono">Runtime.State.Reaches.mono</a></li><li><a href="#d-CertiLean.Runtime.State.Reaches.or">Runtime.State.Reaches.or</a></li><li><a href="#d-CertiLean.Runtime.State.ClosuresOf.or">Runtime.State.ClosuresOf.or</a></li><li><a href="#d-CertiLean.Runtime.State.ClosuresOf.mono">Runtime.State.ClosuresOf.mono</a></li><li><a href="#d-CertiLean.EndToEnd.StaticPlan.LaidOut">EndToEnd.StaticPlan.LaidOut</a></li><li><a href="#d-CertiLean.EndToEnd.StaticPlan.laidOut_state">EndToEnd.StaticPlan.laidOut_state</a></li><li><a href="#d-CertiLean.EmitC.ToClight.ShapeWord.source_in">EmitC.ToClight.ShapeWord.source_in</a></li><li><a href="#d-CertiLean.EmitC.ToClight.StaticShape.Sound.payload_in">EmitC.ToClight.StaticShape.Sound.payload_in</a></li><li><a href="#d-CertiLean.EndToEnd.StaticPlan.LaidOut.closuresOf">EndToEnd.StaticPlan.LaidOut.closuresOf</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms">EndToEnd.ClosedTerms</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.mk">EndToEnd.ClosedTerms.mk</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.plan">EndToEnd.ClosedTerms.plan</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.statics">EndToEnd.ClosedTerms.statics</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.units">EndToEnd.ClosedTerms.units</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.held">EndToEnd.ClosedTerms.held</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit.reads">CompCert.V318.Concrete.Runtime.CellUnit.reads</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Values">EndToEnd.ClosedTerms.Values</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy">EndToEnd.ClosedTerms.ComputedBy</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.start">EndToEnd.ClosedTerms.ComputedBy.start</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.run">EndToEnd.ClosedTerms.ComputedBy.run</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.keep">EndToEnd.ClosedTerms.ComputedBy.keep</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Computed">EndToEnd.ClosedTerms.Computed</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.orderedCheck">EndToEnd.ClosedTerms.orderedCheck</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.check">EndToEnd.ClosedTerms.check</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.plan_of_check">EndToEnd.ClosedTerms.plan_of_check</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.unit_of_check">EndToEnd.ClosedTerms.unit_of_check</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.stored_eq">EndToEnd.ClosedTerms.stored_eq</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.within_run">EndToEnd.ClosedTerms.within_run</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.closuresOf">EndToEnd.ClosedTerms.ComputedBy.closuresOf</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Of">EndToEnd.ClosedTerms.Of</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Of.mk">EndToEnd.ClosedTerms.Of.mk</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Of.sound">EndToEnd.ClosedTerms.Of.sound</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Of.named">EndToEnd.ClosedTerms.Of.named</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Of.reads">EndToEnd.ClosedTerms.Of.reads</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Of.recorded">EndToEnd.ClosedTerms.Of.recorded</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Of.covered">EndToEnd.ClosedTerms.Of.covered</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Of.checked">EndToEnd.ClosedTerms.Of.checked</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Computed.closuresOf">EndToEnd.ClosedTerms.Computed.closuresOf</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Of.member">EndToEnd.ClosedTerms.Of.member</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer">EndToEnd.ClosedTerms.Initializer</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.mk">EndToEnd.ClosedTerms.Initializer.mk</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.cell">EndToEnd.ClosedTerms.Initializer.cell</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.own">EndToEnd.ClosedTerms.Initializer.own</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.calls">EndToEnd.ClosedTerms.Initializer.calls</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.pointers">EndToEnd.ClosedTerms.Initializer.pointers</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.cells">EndToEnd.ClosedTerms.Initializer.cells</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.unit%3F">EndToEnd.ClosedTerms.Initializer.unit?</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.ofTables">EndToEnd.ClosedTerms.ofTables</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.of_unit%3F">EndToEnd.ClosedTerms.Initializer.of_unit?</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.recorded_ofTables">EndToEnd.ClosedTerms.recorded_ofTables</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.of_tables">EndToEnd.ClosedTerms.of_tables</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.computed_start">EndToEnd.ClosedTerms.computed_start</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.of_initializersRun">EndToEnd.ClosedTerms.ComputedBy.of_initializersRun</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.Computed.of_initializersRun">EndToEnd.ClosedTerms.Computed.of_initializersRun</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCallerOf">EndToEnd.RouteFunction.RefinesOverEveryCallerOf</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller">EndToEnd.RouteFunction.RefinesOverEveryCaller</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.mk">EndToEnd.RouteFunction.RefinesOverEveryCaller.mk</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.data">EndToEnd.RouteFunction.RefinesOverEveryCaller.data</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.everywhere">EndToEnd.RouteFunction.RefinesOverEveryCaller.everywhere</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverWorlds.everyCaller">EndToEnd.RouteFunction.RefinesOverWorlds.everyCaller</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.refines">EndToEnd.RouteFunction.RefinesOverEveryCaller.refines</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.keep">EndToEnd.ClosedTerms.ComputedBy.below.keep</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.run">EndToEnd.ClosedTerms.ComputedBy.below.run</a></li><li><a href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.start">EndToEnd.ClosedTerms.ComputedBy.below.start</a></li></ul></details></div>
+<article id="d-CertiLean.Runtime.State.SameContents" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.State.SameContents"><code>CertiLean.Runtime.State.SameContents</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L56-L61">Source ↗</a></h2><div class="lean-doc"><p>**The values <code>roots</code> have in <code>other</code> the contents that they have in <code>state</code>**: at every address
+that they reach in <code>state</code> the two heaps have an object with the same payload, or none. The headers
+may differ, so counts and the marks of <code>lean_mark_persistent</code> do not matter.</p></div><pre class="type"><code>CertiLean.Runtime.State.SameContents (state other : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (roots : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop) : Prop</code></pre></article><article id="d-CertiLean.Runtime.State.SameContents.reaches" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.SameContents.reaches"><code>CertiLean.Runtime.State.SameContents.reaches</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L63-L72">Source ↗</a></h2><div class="lean-doc"><p>Values with the same contents reach no address in <code>other</code> that they do not reach in <code>state</code>.</p></div><pre class="type"><code>CertiLean.Runtime.State.SameContents.reaches {state other : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {roots : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} (same : state.SameContents other roots)
+  {address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} (reached : other.Reaches roots address) :
+  state.Reaches roots address</code></pre></article><article id="d-CertiLean.Runtime.State.SameContents.closuresOf" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.SameContents.closuresOf"><code>CertiLean.Runtime.State.SameContents.closuresOf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L74-L82">Source ↗</a></h2><div class="lean-doc"><p>**Values with the same contents reach the same closures.**</p></div><pre class="type"><code>CertiLean.Runtime.State.SameContents.closuresOf {state other : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {roots : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {N : Lean.Name → Prop}
+  (same : state.SameContents other roots) (closures : state.ClosuresOf roots N) :
+  other.ClosuresOf roots N</code></pre></article><article id="d-CertiLean.Runtime.MarkPersistentRun.payload_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.MarkPersistentRun.payload_eq"><code>CertiLean.Runtime.MarkPersistentRun.payload_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L84-L99">Source ↗</a></h2><div class="lean-doc"><p>The marks of <code>lean_mark_persistent</code> change no payload.</p></div><pre class="type"><code>CertiLean.Runtime.MarkPersistentRun.payload_eq {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {worklist worklist&#x27; : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (run : <a href="../../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.MarkPersistentRun">CertiLean.Runtime.MarkPersistentRun</a> worklist state worklist&#x27; later)
+  (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) :
+  Option.map (fun x =&gt; x.payload) (state.heap address) =
+    Option.map (fun x =&gt; x.payload) (later.heap address)</code></pre></article><article id="d-CertiLean.Runtime.MarkCell.sameContents" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.MarkCell.sameContents"><code>CertiLean.Runtime.MarkCell.sameContents</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L101-L108">Source ↗</a></h2><div class="lean-doc"><p>**The step of the cold read of a cell keeps the contents of all values.**</p></div><pre class="type"><code>CertiLean.Runtime.MarkCell.sameContents {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (mark : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/MarkWalk.html#d-CertiLean.Runtime.MarkCell">CertiLean.Runtime.MarkCell</a> value state later)
+  (roots : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop) : state.SameContents later roots</code></pre></article><article id="d-CertiLean.Runtime.MarkCell.heapBelowNext" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.MarkCell.heapBelowNext"><code>CertiLean.Runtime.MarkCell.heapBelowNext</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L110-L127">Source ↗</a></h2><div class="lean-doc"><p>The step of the cold read of a cell keeps the heap below its frontier.</p></div><pre class="type"><code>CertiLean.Runtime.MarkCell.heapBelowNext {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (mark : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/MarkWalk.html#d-CertiLean.Runtime.MarkCell">CertiLean.Runtime.MarkCell</a> value state later) (bounded : state.HeapBelowNext) :
+  later.HeapBelowNext</code></pre></article><article id="d-CertiLean.Runtime.State.Reaches.mono" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.Reaches.mono"><code>CertiLean.Runtime.State.Reaches.mono</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L129-L135">Source ↗</a></h2><div class="lean-doc"><p>What fewer values reach, more reach.</p></div><pre class="type"><code>CertiLean.Runtime.State.Reaches.mono {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {roots fewer : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  (reached : state.Reaches fewer address)
+  (within : ∀ (value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>), fewer value → roots value) :
+  state.Reaches roots address</code></pre></article><article id="d-CertiLean.Runtime.State.Reaches.or" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.Reaches.or"><code>CertiLean.Runtime.State.Reaches.or</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L137-L143">Source ↗</a></h2><div class="lean-doc"><p>What values reach, some of them reach.</p></div><pre class="type"><code>CertiLean.Runtime.State.Reaches.or {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {first second : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  (reached : state.Reaches (fun value =&gt; first value ∨ second value) address) :
+  state.Reaches first address ∨ state.Reaches second address</code></pre></article><article id="d-CertiLean.Runtime.State.ClosuresOf.or" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.ClosuresOf.or"><code>CertiLean.Runtime.State.ClosuresOf.or</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L145-L150">Source ↗</a></h2><div class="lean-doc"><p>The closures that values reach are those that some of them reach.</p></div><pre class="type"><code>CertiLean.Runtime.State.ClosuresOf.or {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {N : Lean.Name → Prop} {first second : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  (one : state.ClosuresOf first N) (two : state.ClosuresOf second N) :
+  state.ClosuresOf (fun value =&gt; first value ∨ second value) N</code></pre></article><article id="d-CertiLean.Runtime.State.ClosuresOf.mono" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.ClosuresOf.mono"><code>CertiLean.Runtime.State.ClosuresOf.mono</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L152-L156">Source ↗</a></h2><div class="lean-doc"><p>The closures that fewer values reach are of functions of a larger set.</p></div><pre class="type"><code>CertiLean.Runtime.State.ClosuresOf.mono {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {roots : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {N : Lean.Name → Prop}
+  {fewer : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {more : Lean.Name → Prop}
+  (closures : state.ClosuresOf roots N)
+  (within : ∀ (value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>), fewer value → roots value)
+  (<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : ∀ (name : Lean.Name), N name → more name) : state.ClosuresOf fewer more</code></pre></article><article id="d-CertiLean.EndToEnd.StaticPlan.LaidOut" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.StaticPlan.LaidOut"><code>CertiLean.EndToEnd.StaticPlan.LaidOut</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L178-L191">Source ↗</a></h2><div class="lean-doc"><p>**The closed terms <code>statics</code> have in the heap of <code>state</code> the contents that a C file with the items
+<code>items</code> lays out**, each with its C name. There is a place for every static object of the plan <code>plan</code>
+at which the heap has an object with the payload of that static, whose fields are the places of the
+statics that it names (<code>StaticShape.object</code>). And each closed term is the place of the static to which
+its pointer global points (<code>pointerPosition?</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.StaticPlan.LaidOut (plan : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/World.html#d-CertiLean.EndToEnd.StaticPlan">CertiLean.EndToEnd.StaticPlan</a>)
+  (items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>)
+  (statics : List (Lean.Name × String))
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.StaticPlan.laidOut_state" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.StaticPlan.laidOut_state"><code>CertiLean.EndToEnd.StaticPlan.laidOut_state</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L193-L203">Source ↗</a></h2><div class="lean-doc"><p>**The initial heap of the statics has them as the C file lays them out**: at the source addresses
+of the plan, where the claims from the initial memory of the program start.</p></div><pre class="type"><code>CertiLean.EndToEnd.StaticPlan.laidOut_state {plan : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/World.html#d-CertiLean.EndToEnd.StaticPlan">CertiLean.EndToEnd.StaticPlan</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {statics : List (Lean.Name × String)}
+  (reads : plan.readsCheck items statics = Bool.true) :
+  plan.LaidOut items statics (plan.value items statics) plan.state</code></pre></article><article id="d-CertiLean.EmitC.ToClight.ShapeWord.source_in" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.ShapeWord.source_in"><code>CertiLean.EmitC.ToClight.ShapeWord.source_in</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L205-L211">Source ↗</a></h2><div class="lean-doc"><p>A word that is an object field is in every part of the heap with the places of the statics.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.ShapeWord.source_in {positions : List Nat}
+  {word : <a href="../../../../../api/CertiLean/Program/Ground/Shapes.html#d-CertiLean.EmitC.ToClight.ShapeWord">CertiLean.EmitC.ToClight.ShapeWord</a>}
+  (field : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/Held.html#d-CertiLean.EmitC.ToClight.ShapeWord.IsField">CertiLean.EmitC.ToClight.ShapeWord.IsField</a> positions word)
+  {place : Nat → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {S : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a> → Prop}
+  (inside : ∀ (position : Nat), position ∈ positions → S (place position)) :
+  <a href="../../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a> S (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/Held.html#d-CertiLean.EmitC.ToClight.ShapeWord.source">CertiLean.EmitC.ToClight.ShapeWord.source</a> place word)</code></pre></article><article id="d-CertiLean.EmitC.ToClight.StaticShape.Sound.payload_in" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.StaticShape.Sound.payload_in"><code>CertiLean.EmitC.ToClight.StaticShape.Sound.payload_in</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L213-L233">Source ↗</a></h2><div class="lean-doc"><p>The object of a static whose fields are statics of the plan is in every part of the heap with
+their places, when a closure is one of a function of <code>N</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.StaticShape.Sound.payload_in {positions : List Nat}
+  {split : Nat × Nat} {shape : <a href="../../../../../api/CertiLean/Program/Ground/Shapes.html#d-CertiLean.EmitC.ToClight.StaticShape">CertiLean.EmitC.ToClight.StaticShape</a>}
+  (sound : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/Held.html#d-CertiLean.EmitC.ToClight.StaticShape.Sound">CertiLean.EmitC.ToClight.StaticShape.Sound</a> positions split shape)
+  {place : Nat → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {function : String → Lean.Name}
+  {S : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a> → Prop}
+  {N : Lean.Name → Prop}
+  (inside : ∀ (position : Nat), position ∈ positions → S (place position))
+  (closure :
+    ∀ (cName : String) (arity : Nat) (fixed : List <a href="../../../../../api/CertiLean/Program/Ground/Shapes.html#d-CertiLean.EmitC.ToClight.ShapeWord">CertiLean.EmitC.ToClight.ShapeWord</a>),
+      shape = <a href="../../../../../api/CertiLean/Program/Ground/Shapes.html#d-CertiLean.EmitC.ToClight.StaticShape.closure">CertiLean.EmitC.ToClight.StaticShape.closure</a> cName arity fixed →
+        N (function cName)) :
+  <a href="../../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Payload.In">CertiLean.Runtime.Payload.In</a> S N
+    (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/Held.html#d-CertiLean.EmitC.ToClight.StaticShape.object">CertiLean.EmitC.ToClight.StaticShape.object</a> place function split shape).payload</code></pre></article><article id="d-CertiLean.EndToEnd.StaticPlan.LaidOut.closuresOf" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.StaticPlan.LaidOut.closuresOf"><code>CertiLean.EndToEnd.StaticPlan.LaidOut.closuresOf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L235-L256">Source ↗</a></h2><div class="lean-doc"><p>**Static objects reach only the closures that the C file has among them.**</p></div><pre class="type"><code>CertiLean.EndToEnd.StaticPlan.LaidOut.closuresOf {plan : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/World.html#d-CertiLean.EndToEnd.StaticPlan">CertiLean.EndToEnd.StaticPlan</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {statics : List (Lean.Name × String)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} (laidOut : plan.LaidOut items statics value state)
+  (sound : plan.Sound items) (reads : plan.readsCheck items statics = Bool.true)
+  {N : Lean.Name → Prop}
+  (closures :
+    ∀ (position : Nat),
+      position ∈ plan.positions →
+        ∀ (cName : String) (arity : Nat)
+          (fixed : List <a href="../../../../../api/CertiLean/Program/Ground/Shapes.html#d-CertiLean.EmitC.ToClight.ShapeWord">CertiLean.EmitC.ToClight.ShapeWord</a>),
+          plan.shape? position =
+              Option.some
+                (<a href="../../../../../api/CertiLean/Program/Ground/Shapes.html#d-CertiLean.EmitC.ToClight.StaticShape.closure">CertiLean.EmitC.ToClight.StaticShape.closure</a> cName arity fixed) →
+            N (plan.function cName)) :
+  state.ClosuresOf (fun found =&gt; ∃ entry, entry ∈ statics ∧ value entry.fst = found) N</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms"><code>CertiLean.EndToEnd.ClosedTerms</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L260-L271">Source ↗</a></h2><div class="lean-doc"><p>**Where the closed terms of a module come from.**</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms : Type</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.mk"><code>CertiLean.EndToEnd.ClosedTerms.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L261">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.mk (plan : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/World.html#d-CertiLean.EndToEnd.StaticPlan">CertiLean.EndToEnd.StaticPlan</a>)
+  (statics : List (Lean.Name × String))
+  (units : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>)
+  (held : List Lean.Name) : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a></code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.plan" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.plan"><code>CertiLean.EndToEnd.ClosedTerms.plan</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L263">Source ↗</a></h2><div class="lean-doc"><p>The static objects of the C file that the closed terms reach.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.plan (self : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/World.html#d-CertiLean.EndToEnd.StaticPlan">CertiLean.EndToEnd.StaticPlan</a></code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.statics" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.statics"><code>CertiLean.EndToEnd.ClosedTerms.statics</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L265">Source ↗</a></h2><div class="lean-doc"><p>The closed terms that are static objects, each with its C name.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.statics (self : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>) :
+  List (Lean.Name × String)</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.units" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.units"><code>CertiLean.EndToEnd.ClosedTerms.units</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L269">Source ↗</a></h2><div class="lean-doc"><p>The initializers of the once cells, and of the constants that the initializer of the module
+computes: those of the closed terms that the module reads, and of those that the initializers read
+in turn, each after the ones that it reads.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.units (self : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>) :
+  List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a></code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.held" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.held"><code>CertiLean.EndToEnd.ClosedTerms.held</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L271">Source ↗</a></h2><div class="lean-doc"><p>The functions of the closures that the static objects have and that the initializers build.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.held (self : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>) :
+  List Lean.Name</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit.reads" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit.reads"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellUnit.reads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L273-L275">Source ↗</a></h2><div class="lean-doc"><p>The names of the closed terms that an initializer reads.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellUnit.reads
+  (unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>) : List Lean.Name</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Values" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Values"><code>CertiLean.EndToEnd.ClosedTerms.Values</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L279-L283">Source ↗</a></h2><div class="lean-doc"><p>The values of the closed terms that are static objects and of the once cells of the initializers
+<code>done</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Values (terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>)
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (done : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>)
+  (found : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ComputedBy" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L285-L319">Source ↗</a></h2><div class="lean-doc"><p>**How the program computes the closed terms**, up to the source state of the last index, when the
+initializers <code>done</code> ran:</p><p>* <code>start</code>: the static objects are as the C file lays them out (<code>StaticPlan.LaidOut</code>), and no
+  initializer ran;
+* <code>run</code>: the initializer <code>unit</code> runs. It reads static objects and results of <code>done</code>, and its body
+  returns the value of its cell in the calls of its module. The answers of foreign calls, the tags
+  that a <code>cases</code> reads and the arities of the closures may be any (<code>externs</code>, <code>smallTags</code>,
+  <code>globals</code>). Other threads may run beside it. A value that they store is new, or the closed terms before it
+  reach it (<code>others</code>);
+* <code>keep</code>: anything happens that keeps the contents of the closed terms there are
+  (<code>State.SameContents</code>): the marks of the cold read of a cell (<code>MarkCell.sameContents</code>), counts,
+  and all changes of other objects.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy (terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>)
+  (items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>)
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) :
+  List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.start" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.start"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.start</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L300-L302">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.start {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (laidOut : terms.plan.LaidOut items terms.statics value state) :
+  terms.ComputedBy items value [] state</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.run" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.run"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.run</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L303-L315">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.run {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {done : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {state last : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {externs : <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>}
+  {smallTags : Bool} {globals : <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  (before : terms.ComputedBy items value done state) (listed : unit ∈ terms.units)
+  (reads :
+    ∀ (name : Lean.Name),
+      name ∈ unit.reads →
+        (∃ entry, entry ∈ terms.statics ∧ entry.fst = name) ∨
+          ∃ earlier, earlier ∈ done ∧ earlier.cell.fst = name)
+  (bounded : state.HeapBelowNext)
+  (others :
+    ∀ (found : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      externs.gives.Stores found →
+        <a href="../../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a>
+          (fun address =&gt;
+            state.Reaches (terms.Values value done) address ∨ state.next ≤ address)
+          found)
+  (execution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals unit.calls
+          ((<a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.routePrims">CertiLean.Source.Model.routePrims</a> externs smallTags).withWarmCells
+            (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> unit.pointers unit.cells value))))
+      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) unit.code
+      (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> (value unit.cell.fst) last)) :
+  terms.ComputedBy items value (unit :: done) (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state last)</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.keep" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.keep"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.keep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L316-L319">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.keep {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {done : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {state later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (before : terms.ComputedBy items value done state)
+  (same : state.SameContents later (terms.Values value done)) :
+  terms.ComputedBy items value done later</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Computed" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Computed"><code>CertiLean.EndToEnd.ClosedTerms.Computed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L321-L326">Source ↗</a></h2><div class="lean-doc"><p>**The closed terms hold in <code>state</code> what the program computes**: with the values <code>value</code> they come
+from the static objects of the C file with the items <code>items</code> and from the runs of all initializers
+(<code>ComputedBy</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Computed (terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>)
+  (items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>)
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.orderedCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.orderedCheck"><code>CertiLean.EndToEnd.ClosedTerms.orderedCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L328-L333">Source ↗</a></h2><div class="lean-doc"><p>Whether each initializer of a list reads only closed terms with a name in <code>ready</code> and results of
+the initializers before it.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.orderedCheck :
+  List Lean.Name → List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a> → Bool</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.check" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.check"><code>CertiLean.EndToEnd.ClosedTerms.check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L335-L345">Source ↗</a></h2><div class="lean-doc"><p>The check of <code>terms</code>: the functions of the closures among the static objects, and those that the
+initializers and their modules partially apply, are in <code>held</code>, and each initializer reads static
+objects and results of the initializers before it.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.check (terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.plan_of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.plan_of_check"><code>CertiLean.EndToEnd.ClosedTerms.plan_of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L347-L357">Source ↗</a></h2><div class="lean-doc"><p>The check gives the functions of the closures among the static objects.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.plan_of_check {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  (checked : terms.check = Bool.true) (position : Nat) :
+  position ∈ terms.plan.positions →
+    ∀ (cName : String) (arity : Nat) (fixed : List <a href="../../../../../api/CertiLean/Program/Ground/Shapes.html#d-CertiLean.EmitC.ToClight.ShapeWord">CertiLean.EmitC.ToClight.ShapeWord</a>),
+      terms.plan.shape? position =
+          Option.some (<a href="../../../../../api/CertiLean/Program/Ground/Shapes.html#d-CertiLean.EmitC.ToClight.StaticShape.closure">CertiLean.EmitC.ToClight.StaticShape.closure</a> cName arity fixed) →
+        terms.plan.function cName ∈ terms.held</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.unit_of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.unit_of_check"><code>CertiLean.EndToEnd.ClosedTerms.unit_of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L359-L368">Source ↗</a></h2><div class="lean-doc"><p>The check gives the functions that an initializer and its module partially apply.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.unit_of_check {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  (checked : terms.check = Bool.true)
+  {unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  (listed : unit ∈ terms.units) :
+  (∀ (name : Lean.Name), name ∈ <a href="../../../../../api/CertiLean/Simulation/RefCount/RunWithin.html#d-CertiLean.paps">CertiLean.paps</a> unit.code → name ∈ terms.held) ∧
+    ∀ (name : Lean.Name), name ∈ <a href="../../../../../api/CertiLean/Simulation/RefCount/RunWithin.html#d-CertiLean.modulePaps">CertiLean.modulePaps</a> unit.calls → name ∈ terms.held</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.stored_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.stored_eq"><code>CertiLean.EndToEnd.ClosedTerms.stored_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L370-L382">Source ↗</a></h2><div class="lean-doc"><p>A stored value of tables is the value of one of their names.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.stored_eq
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {name : Lean.Name} {found : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (read :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells value name =
+      Option.some found) :
+  (name ∈ List.map (fun x =&gt; x.fst) pointers ∨ name ∈ List.map (fun x =&gt; x.fst) cells) ∧
+    value name = found</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.within_run" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.within_run"><code>CertiLean.EndToEnd.ClosedTerms.within_run</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L384-L419">Source ↗</a></h2><div class="lean-doc"><p>**The run of an initializer stays in what the closed terms reach that it reads and in what it
+allocates** (<code>Exec.within</code>), and so does its value. Every closure that it can reach there is one of a
+function of <code>N</code>, when those that the closed terms reach are, and the functions that the initializer
+and its module partially apply.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.within_run {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {done : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {state last : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {externs : <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>}
+  {smallTags : Bool} {globals : <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>} {N : Lean.Name → Prop}
+  (closures : state.ClosuresOf (terms.Values value done) N)
+  (own : ∀ (name : Lean.Name), name ∈ <a href="../../../../../api/CertiLean/Simulation/RefCount/RunWithin.html#d-CertiLean.paps">CertiLean.paps</a> unit.code → N name)
+  (calls : ∀ (name : Lean.Name), name ∈ <a href="../../../../../api/CertiLean/Simulation/RefCount/RunWithin.html#d-CertiLean.modulePaps">CertiLean.modulePaps</a> unit.calls → N name)
+  (reads :
+    ∀ (name : Lean.Name),
+      name ∈ unit.reads →
+        (∃ entry, entry ∈ terms.statics ∧ entry.fst = name) ∨
+          ∃ earlier, earlier ∈ done ∧ earlier.cell.fst = name)
+  (bounded : state.HeapBelowNext)
+  (others :
+    ∀ (found : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      externs.gives.Stores found →
+        <a href="../../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a>
+          (fun address =&gt;
+            state.Reaches (terms.Values value done) address ∨ state.next ≤ address)
+          found)
+  (execution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals unit.calls
+          ((<a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.routePrims">CertiLean.Source.Model.routePrims</a> externs smallTags).withWarmCells
+            (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> unit.pointers unit.cells value))))
+      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) unit.code
+      (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> (value unit.cell.fst) last)) :
+  <a href="../../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.State.Within">CertiLean.Runtime.State.Within</a>
+      (fun address =&gt;
+        state.Reaches (terms.Values value done) address ∨ state.next ≤ address)
+      N last ∧
+    <a href="../../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a>
+      (fun address =&gt;
+        state.Reaches (terms.Values value done) address ∨ state.next ≤ address)
+      (value unit.cell.fst)</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.closuresOf" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.closuresOf"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.closuresOf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L421-L444">Source ↗</a></h2><div class="lean-doc"><p>**Closed terms that the program computes reach only closures of the functions <code>held</code>**, by
+induction on how it computes them. The static objects have only such closures
+(<code>StaticPlan.LaidOut.closuresOf</code>), and the run of an initializer builds and reaches only such ones
+(<code>within_run</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.closuresOf
+  {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>} (sound : terms.plan.Sound items)
+  (reads : terms.plan.readsCheck items terms.statics = Bool.true)
+  (checked : terms.check = Bool.true)
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {done : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} (computed : terms.ComputedBy items value done state) :
+  state.ClosuresOf (terms.Values value done) fun x =&gt; x ∈ terms.held</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Of" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Of"><code>CertiLean.EndToEnd.ClosedTerms.Of</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L446-L471">Source ↗</a></h2><div class="lean-doc"><p>**The data <code>terms</code> are those of the C file of <code>input</code>, for the closed terms of <code>f</code>**:</p><p>* <code>sound</code>, <code>named</code>: the plan has static objects of the C file, with the functions of its function
+  table;
+* <code>reads</code>: the pointer globals of <code>statics</code> point to static objects of the plan;
+* <code>recorded</code>: each initializer is the body of its closed term among the declarations of the program,
+  with functions of the program;
+* <code>covered</code>: the closed terms of <code>f</code> are among <code>statics</code> and the results of the initializers;
+* <code>checked</code>: every closure of these data is one of a function of <code>held</code> (<code>check</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Of (terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>)
+  (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Of.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Of.mk"><code>CertiLean.EndToEnd.ClosedTerms.Of.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L455">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Of.mk {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  (sound : terms.plan.Sound input.programCertificate.surfaceUnit.items)
+  (named : terms.plan.Named f.context)
+  (reads :
+    terms.plan.readsCheck input.programCertificate.surfaceUnit.items terms.statics =
+      Bool.true)
+  (recorded :
+    ∀ (unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>),
+      unit ∈ terms.units →
+        (∃ declaration,
+            declaration ∈ input.resolved.internalized.declarations.toList ∧
+              declaration.name = unit.cell.fst ∧
+                declaration.value = Lean.Compiler.LCNF.DeclValue.code unit.code) ∧
+          ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+            declaration ∈ unit.calls →
+              declaration ∈ input.resolved.internalized.declarations.toList)
+  (covered :
+    (∀ (pointer : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+        pointer ∈ f.pointers →
+          (∃ entry,
+              entry ∈ terms.statics ∧
+                pointer =
+                  (entry.fst,
+                    <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd)) ∨
+            ∃ unit,
+              unit ∈ terms.units ∧ pointer = (unit.cell.fst, unit.cell.snd.snd.fst)) ∧
+      ∀
+        (cell :
+          Lean.Name ×
+            Lean.Expr ×
+              <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> ×
+                <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+        cell ∈ f.cells → ∃ unit, unit ∈ terms.units ∧ unit.cell = cell)
+  (checked : terms.check = Bool.true) : terms.Of input f</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Of.sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Of.sound"><code>CertiLean.EndToEnd.ClosedTerms.Of.sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L456">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Of.sound {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  (self : terms.Of input f) : terms.plan.Sound input.programCertificate.surfaceUnit.items</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Of.named" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Of.named"><code>CertiLean.EndToEnd.ClosedTerms.Of.named</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L457">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Of.named {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  (self : terms.Of input f) : terms.plan.Named f.context</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Of.reads" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Of.reads"><code>CertiLean.EndToEnd.ClosedTerms.Of.reads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L458">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Of.reads {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  (self : terms.Of input f) :
+  terms.plan.readsCheck input.programCertificate.surfaceUnit.items terms.statics =
+    Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Of.recorded" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Of.recorded"><code>CertiLean.EndToEnd.ClosedTerms.Of.recorded</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L460">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Of.recorded {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  (self : terms.Of input f) (unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>) :
+  unit ∈ terms.units →
+    (∃ declaration,
+        declaration ∈ input.resolved.internalized.declarations.toList ∧
+          declaration.name = unit.cell.fst ∧
+            declaration.value = Lean.Compiler.LCNF.DeclValue.code unit.code) ∧
+      ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+        declaration ∈ unit.calls →
+          declaration ∈ input.resolved.internalized.declarations.toList</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Of.covered" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Of.covered"><code>CertiLean.EndToEnd.ClosedTerms.Of.covered</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L465">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Of.covered {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  (self : terms.Of input f) :
+  (∀ (pointer : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      pointer ∈ f.pointers →
+        (∃ entry,
+            entry ∈ terms.statics ∧
+              pointer =
+                (entry.fst,
+                  <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd)) ∨
+          ∃ unit, unit ∈ terms.units ∧ pointer = (unit.cell.fst, unit.cell.snd.snd.fst)) ∧
+    ∀
+      (cell :
+        Lean.Name ×
+          Lean.Expr ×
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      cell ∈ f.cells → ∃ unit, unit ∈ terms.units ∧ unit.cell = cell</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Of.checked" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Of.checked"><code>CertiLean.EndToEnd.ClosedTerms.Of.checked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L471">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Of.checked {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  (self : terms.Of input f) : terms.check = Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Computed.closuresOf" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Computed.closuresOf"><code>CertiLean.EndToEnd.ClosedTerms.Computed.closuresOf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L473-L489">Source ↗</a></h2><div class="lean-doc"><p>**The closed terms of <code>f</code> that hold what the program computes reach only closures of the
+functions <code>held</code>**, at any depth of fields and captured values.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Computed.closuresOf
+  {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>} {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>} (of : terms.Of input f)
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (computed : terms.Computed input.programCertificate.surfaceUnit.items f.value state) :
+  state.ClosuresOf f.Stored fun x =&gt; x ∈ terms.held</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Of.member" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Of.member"><code>CertiLean.EndToEnd.ClosedTerms.Of.member</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L491-L495">Source ↗</a></h2><div class="lean-doc"><p>They are the data of the closed terms of every function of the module of <code>f</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Of.member {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  (of : terms.Of input f) (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  terms.Of input
+    { context := f.context, members := f.members, pointers := f.pointers,
+      cells := f.cells, value := f.value, globals := f.globals, built := f.built,
+      P := f.P, function := function, declaration := declaration, code := code,
+      externs := f.externs, smallTags := f.smallTags, contracts := f.contracts }</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer"><code>CertiLean.EndToEnd.ClosedTerms.Initializer</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L499-L512">Source ↗</a></h2><div class="lean-doc"><p>**An initializer in a program, by the positions of its declarations**: the closed term <code>cell</code> with
+its type and its identifiers, the position <code>own</code> of its declaration, the positions <code>calls</code> of the
+declarations of its module, and the closed terms that these read.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer : Type</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.mk"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L502">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.mk
+  (cell :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (own : Nat) (calls : List Nat)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a></code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.cell" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.cell"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.cell</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L504">Source ↗</a></h2><div class="lean-doc"><p>The closed term.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.cell
+  (self : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a>) :
+  Lean.Name ×
+    Lean.Expr ×
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.own" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.own"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.own</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L506">Source ↗</a></h2><div class="lean-doc"><p>The position of its declaration.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.own
+  (self : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a>) : Nat</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.calls" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.calls"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.calls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L508">Source ↗</a></h2><div class="lean-doc"><p>The positions of the declarations of its module.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.calls
+  (self : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a>) : List Nat</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.pointers" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.pointers"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.pointers</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L510">Source ↗</a></h2><div class="lean-doc"><p>The static objects that the module reads.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.pointers
+  (self : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a>) :
+  List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.cells" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.cells"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.cells</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L512">Source ↗</a></h2><div class="lean-doc"><p>The once cells that the module reads.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.cells
+  (self : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a>) :
+  List
+    (Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.unit?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.unit%3F"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.unit?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L514-L531">Source ↗</a></h2><div class="lean-doc"><p>The initializer with its declarations among <code>declarations</code>. There is none when the declaration at
+the position <code>own</code> has another name than the closed term, or no body.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.unit?
+  (declarations : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (initializer : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a>) :
+  Option <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a></code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ofTables" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ofTables"><code>CertiLean.EndToEnd.ClosedTerms.ofTables</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L533-L543">Source ↗</a></h2><div class="lean-doc"><p>The data with these tables for the program of <code>input</code>: the positions of the static objects in its C
+file with the split of their scalar words and the functions of their closures
+(<code>StaticPlan.ofTables</code>), the closed terms <code>statics</code> that are static objects, the initializers, and the
+functions <code>held</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ofTables (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (positions : List Nat) (splits : List (Nat × Nat × Nat))
+  (functions : List (String × Lean.Name)) (statics : List (Lean.Name × String))
+  (initializers : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a>)
+  (held : List Lean.Name) : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a></code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.of_unit?" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.of_unit%3F"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.of_unit?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L545-L563">Source ↗</a></h2><div class="lean-doc"><p>An initializer among <code>declarations</code> has the body of the declaration at the position <code>own</code>, with its
+name, and the declarations at the positions <code>calls</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.of_unit?
+  {declarations : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {initializer : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a>}
+  {unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  (found :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer.unit%3F">CertiLean.EndToEnd.ClosedTerms.Initializer.unit?</a> declarations initializer =
+      Option.some unit) :
+  (∃ declaration,
+      declarations[initializer.own]? = Option.some declaration ∧
+        declaration.name = unit.cell.fst ∧
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code unit.code) ∧
+    unit.calls = List.filterMap (fun x =&gt; declarations[x]?) initializer.calls</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.recorded_ofTables" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.recorded_ofTables"><code>CertiLean.EndToEnd.ClosedTerms.recorded_ofTables</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L565-L576">Source ↗</a></h2><div class="lean-doc"><p>The initializers of <code>ofTables</code> are declarations of the program with functions of the program.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.recorded_ofTables
+  {declarations : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {initializers : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a>}
+  (unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>) :
+  unit ∈
+      List.filterMap
+        (fun x =&gt; <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer.unit%3F">CertiLean.EndToEnd.ClosedTerms.Initializer.unit?</a> declarations x)
+        initializers →
+    (∃ declaration,
+        declaration ∈ declarations ∧
+          declaration.name = unit.cell.fst ∧
+            declaration.value = Lean.Compiler.LCNF.DeclValue.code unit.code) ∧
+      ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+        declaration ∈ unit.calls → declaration ∈ declarations</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.of_tables" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.of_tables"><code>CertiLean.EndToEnd.ClosedTerms.of_tables</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L578-L613">Source ↗</a></h2><div class="lean-doc"><p>**The data <code>terms</code> with tables for a C file are those of this file** for the closed terms of <code>f</code>,
+by these checks:</p><p>* <code>sound</code>: the plan has static objects of the file with their layouts;
+* <code>named</code>: the function table gives the functions of their closures their C functions;
+* <code>reads</code>: the pointer globals of the statics point to static objects of the plan;
+* <code>pointers</code>, <code>cells</code>: the closed terms of <code>f</code> are among the static objects <code>statics</code> and the closed
+  terms of the initializers;
+* <code>checked</code>: the functions of all closures are in <code>held</code>, and the initializers are in order.</p><p>That each initializer is the body of its closed term in the program needs no check
+(<code>recorded_ofTables</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.of_tables {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>} {positions : List Nat}
+  {splits : List (Nat × Nat × Nat)} {functions : List (String × Lean.Name)}
+  {statics : List (Lean.Name × String)}
+  {initializers : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a>} {held : List Lean.Name}
+  {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  (tables :
+    terms =
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.ofTables">CertiLean.EndToEnd.ClosedTerms.ofTables</a> input positions splits functions statics
+        initializers held)
+  (sound : terms.plan.check input.programCertificate.surfaceUnit.items = Bool.true)
+  (named : terms.plan.namedCheck f.context = Bool.true)
+  (reads :
+    terms.plan.readsCheck input.programCertificate.surfaceUnit.items terms.statics =
+      Bool.true)
+  (pointers :
+    f.pointers ⊆
+      List.map
+          (fun entry =&gt;
+            (entry.fst, <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> entry.snd))
+          terms.statics ++
+        List.map (fun unit =&gt; (unit.cell.fst, unit.cell.snd.snd.fst)) terms.units)
+  (cells : f.cells ⊆ List.map (fun x =&gt; x.cell) terms.units)
+  (checked : terms.check = Bool.true) : terms.Of input f</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.computed_start" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.computed_start"><code>CertiLean.EndToEnd.ClosedTerms.computed_start</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L617-L622">Source ↗</a></h2><div class="lean-doc"><p>**In the initial heap of the program the closed terms hold what it computes**, when none is a once
+cell.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.computed_start {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  (reads : terms.plan.readsCheck items terms.statics = Bool.true)
+  (none : terms.units = []) :
+  terms.Computed items (terms.plan.value items terms.statics) terms.plan.state</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.of_initializersRun" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.of_initializersRun"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.of_initializersRun</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L624-L665">Source ↗</a></h2><div class="lean-doc"><p>**The runs of the initializers one after another compute the closed terms**: after them the
+closed terms of <code>units</code> hold what the program computes, when those of <code>done</code> did before them. The runs
+are those of the claims after the initializers (<code>InitializersRun</code>), with the marks of each cold read.
+No body has a <code>del</code>, and no other thread stores a value while they run (<code>alone</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.of_initializersRun
+  {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {units : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {start final : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (run : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InitializersRun">CertiLean.CompCert.V318.Concrete.Runtime.InitializersRun</a> value units start final)
+  (alone :
+    ∀ (unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>),
+      unit ∈ units →
+        ∀ (found : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>), ¬unit.externs.gives.Stores found)
+  {done : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>} :
+  terms.ComputedBy items value done start →
+    start.HeapBelowNext →
+      (∀ (unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>),
+          unit ∈ units → unit ∈ terms.units) →
+        (∀ (unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>),
+            unit ∈ units →
+              <a href="../../../../../api/CertiLean/Runtime/RefCount/RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> unit.code ∧
+                ∀
+                  (declaration :
+                    Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+                  declaration ∈ unit.calls →
+                    ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+                      declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+                        <a href="../../../../../api/CertiLean/Runtime/RefCount/RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> body) →
+          ∀ {ready : List Lean.Name},
+            <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.orderedCheck">CertiLean.EndToEnd.ClosedTerms.orderedCheck</a> ready units = Bool.true →
+              (∀ (name : Lean.Name),
+                  name ∈ ready →
+                    (∃ entry, entry ∈ terms.statics ∧ entry.fst = name) ∨
+                      ∃ earlier, earlier ∈ done ∧ earlier.cell.fst = name) →
+                terms.ComputedBy items value (units.reverse ++ done) final</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Computed.of_initializersRun" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Computed.of_initializersRun"><code>CertiLean.EndToEnd.ClosedTerms.Computed.of_initializersRun</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L667-L683">Source ↗</a></h2><div class="lean-doc"><p>**After the initializers ran one after another, the closed terms hold what the program
+computes**, from a state where the static objects are as the C file lays them out, when no other thread stores a
+value while they run (<code>alone</code>). So the callers of the claims after the initializers have the premise
+<code>Computed</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Computed.of_initializersRun
+  {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>} (checked : terms.check = Bool.true)
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {start final : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (laidOut : terms.plan.LaidOut items terms.statics value start)
+  (bounded : start.HeapBelowNext)
+  (free :
+    ∀ (unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>),
+      unit ∈ terms.units →
+        <a href="../../../../../api/CertiLean/Runtime/RefCount/RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> unit.code ∧
+          ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+            declaration ∈ unit.calls →
+              ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+                declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+                  <a href="../../../../../api/CertiLean/Runtime/RefCount/RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> body)
+  (alone :
+    ∀ (unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>),
+      unit ∈ terms.units →
+        ∀ (found : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>), ¬unit.externs.gives.Stores found)
+  (run :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InitializersRun">CertiLean.CompCert.V318.Concrete.Runtime.InitializersRun</a> value terms.units start
+      final) :
+  terms.Computed items value final</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCallerOf" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCallerOf"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCallerOf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L691-L708">Source ↗</a></h2><div class="lean-doc"><p>**The claim of <code>f</code> over every closed world of <code>program</code> that has the functions <code>needs</code>, with the
+closed terms of <code>f</code> as the program computes them**, over the base runtimes <code>base</code> and at the tie <code>more</code>
+(<code>RefinesBesideOf</code>). It is beside the functions that the module of <code>f</code> partially applies and the
+functions <code>terms.held</code>. The callers are those with two properties:</p><p>* every closure that the arguments, the closed terms of the functions of the world and the values that other
+  threads store reach is one of a function of the world or of these functions;
+* the closed terms of <code>f</code> hold what the program computes (<code>ClosedTerms.Computed</code>), from the static
+  objects of the C file with the items <code>items</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCallerOf
+  (f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) (terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>)
+  (items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>)
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (base :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (more : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>)
+  (needs : List Lean.Name := []) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L710-L727">Source ↗</a></h2><div class="lean-doc"><p>**The claim of <code>f</code> over every closed world, with the closed terms of <code>f</code> as the program computes
+them**: the data <code>terms</code> are those of the C file of <code>input</code> (<code>ClosedTerms.Of</code>), and in every program
+that contains this file up to local names and has an initial memory, over all base runtimes with the
+layers of the route and at every tie with the switches <code>need</code>, <code>f</code> refines from all callers of
+<code>RefinesOverEveryCallerOf</code>, over every closed world that has the functions <code>needs</code>, by default none.
+It is the claim of the C function of <code>f</code> under all local names <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> that are not names of
+definitions of the program.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller
+  (f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) (terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>)
+  (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>)
+  (needs : List Lean.Name := []) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.mk"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L717">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.mk
+  {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>} {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {needs : optParam (List Lean.Name) []} (data : terms.Of input f)
+  (everywhere :
+    ∀ (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>),
+      program.input.ContainsUpToLocals input.whole →
+        (∃ memory,
+            <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> program.input =
+              Option.some memory) →
+          ∀
+            (base :
+              <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+                <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>),
+            <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.RouteRuntime">CertiLean.EndToEnd.RouteRuntime</a> program base f.externs f.contracts →
+              ∀ (more : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>),
+                more.Extends need →
+                  ∀ (<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Rename.html#d-CertiLean.CompCert.V318.Clight.Renaming">CertiLean.CompCert.V318.Clight.Renaming</a>),
+                    names.Fixes program.input →
+                      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction.renameLocals">CertiLean.EndToEnd.RouteFunction.renameLocals</a> <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a>
+                            f).RefinesOverEveryCallerOf
+                        terms input.programCertificate.surfaceUnit.items program base more
+                        needs) :
+  f.RefinesOverEveryCaller terms input need needs</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.data" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.data"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.data</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L719">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.data
+  {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>} {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {needs : optParam (List Lean.Name) []}
+  (self : f.RefinesOverEveryCaller terms input need needs) : terms.Of input f</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.everywhere" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.everywhere"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.everywhere</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L720">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.everywhere
+  {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>} {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {needs : optParam (List Lean.Name) []}
+  (self : f.RefinesOverEveryCaller terms input need needs)
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>) :
+  program.input.ContainsUpToLocals input.whole →
+    (∃ memory,
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> program.input =
+          Option.some memory) →
+      ∀
+        (base :
+          <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+            <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>),
+        <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.RouteRuntime">CertiLean.EndToEnd.RouteRuntime</a> program base f.externs f.contracts →
+          ∀ (more : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>),
+            more.Extends need →
+              ∀ (<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Rename.html#d-CertiLean.CompCert.V318.Clight.Renaming">CertiLean.CompCert.V318.Clight.Renaming</a>),
+                names.Fixes program.input →
+                  (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction.renameLocals">CertiLean.EndToEnd.RouteFunction.renameLocals</a> <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a>
+                        f).RefinesOverEveryCallerOf
+                    terms input.programCertificate.surfaceUnit.items program base more
+                    needs</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.RefinesOverWorlds.everyCaller" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverWorlds.everyCaller"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverWorlds.everyCaller</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L729-L748">Source ↗</a></h2><div class="lean-doc"><p>**A function has its claim over every closed world that has <code>needs</code>, with its closed terms as the
+program computes them**, when its C file certifies the functions that its module partially applies and
+those of the closures that its closed terms can hold (<code>ClosedTerms.held</code>), except those in <code>needs</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverWorlds.everyCaller
+  {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>} {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  (refines : f.RefinesOverWorlds input.whole need)
+  {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>} (of : terms.Of input f)
+  {needs : List Lean.Name}
+  (certifies :
+    f.Certifies (<a href="../../../../../api/CertiLean/Simulation/RefCount/RunWithin.html#d-CertiLean.modulePaps">CertiLean.modulePaps</a> f.P ++ terms.held) input.whole need needs) :
+  f.RefinesOverEveryCaller terms input need needs</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.refines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.refines"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.refines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean#L750-L762">Source ↗</a></h2><div class="lean-doc"><p>The claim in a program that contains the file, for the C function with the local names of the
+file.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.RefinesOverEveryCaller.refines
+  {f : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>} {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>} {needs : List Lean.Name}
+  (claim : f.RefinesOverEveryCaller terms input need needs)
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (contains : program.input.ContainsUpToLocals input.whole)
+  (starts :
+    ∃ memory,
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> program.input =
+        Option.some memory)
+  {base :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (runtime : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.RouteRuntime">CertiLean.EndToEnd.RouteRuntime</a> program base f.externs f.contracts)
+  {more : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>} (le : more.Extends need) :
+  f.RefinesOverEveryCallerOf terms input.programCertificate.surfaceUnit.items program base
+    more needs</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.keep" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.keep"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.keep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.keep
+  {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {motive :
+    (a : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>) →
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) → terms.ComputedBy items value a a_1 → Prop}
+  {done : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {state later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (before : terms.ComputedBy items value done state)
+  (same : state.SameContents later (terms.Values value done)) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below">CertiLean.EndToEnd.ClosedTerms.ComputedBy.below</a> before →
+    ∀ (before_ih : motive done state before),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below">CertiLean.EndToEnd.ClosedTerms.ComputedBy.below</a> ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.run" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.run"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.run</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.run
+  {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {motive :
+    (a : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>) →
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) → terms.ComputedBy items value a a_1 → Prop}
+  {done : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {state last : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {externs : <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>}
+  {smallTags : Bool} {globals : <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  (before : terms.ComputedBy items value done state) (listed : unit ∈ terms.units)
+  (reads :
+    ∀ (name : Lean.Name),
+      name ∈ unit.reads →
+        (∃ entry, entry ∈ terms.statics ∧ entry.fst = name) ∨
+          ∃ earlier, earlier ∈ done ∧ earlier.cell.fst = name)
+  (bounded : state.HeapBelowNext)
+  (others :
+    ∀ (found : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      externs.gives.Stores found →
+        <a href="../../../../../api/CertiLean/Source/Ownership/Within.html#d-CertiLean.Runtime.Value.In">CertiLean.Runtime.Value.In</a>
+          (fun address =&gt;
+            state.Reaches (terms.Values value done) address ∨ state.next ≤ address)
+          found)
+  (execution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals unit.calls
+          ((<a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.routePrims">CertiLean.Source.Model.routePrims</a> externs smallTags).withWarmCells
+            (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> unit.pointers unit.cells value))))
+      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) unit.code
+      (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> (value unit.cell.fst) last)) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below">CertiLean.EndToEnd.ClosedTerms.ComputedBy.below</a> before →
+    ∀ (before_ih : motive done state before),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below">CertiLean.EndToEnd.ClosedTerms.ComputedBy.below</a> ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.start" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.start"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.start</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.below.start
+  {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {motive :
+    (a : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>) →
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) → terms.ComputedBy items value a a_1 → Prop}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (laidOut : terms.plan.LaidOut items terms.statics value state) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below">CertiLean.EndToEnd.ClosedTerms.ComputedBy.below</a> ⋯</code></pre></article><details class="api-generated"><summary>Generated declarations <code>12</code></summary><article id="d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.below {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {motive :
+    (a : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>) →
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) → terms.ComputedBy items value a a_1 → Prop}
+  {a✝ : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {a✝¹ : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} (t : terms.ComputedBy items value a✝ a✝¹) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.brecOn"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ComputedBy.brecOn {terms : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>}
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {motive :
+    (a : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>) →
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) → terms.ComputedBy items value a a_1 → Prop}
+  {a✝ : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {a✝¹ : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} (t : terms.ComputedBy items value a✝ a✝¹)
+  (F_1 :
+    ∀ (a : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>)
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (t : terms.ComputedBy items value a a_1),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.ComputedBy.below">CertiLean.EndToEnd.ClosedTerms.ComputedBy.below</a> t → motive a a_1 t) :
+  motive a✝ a✝¹ t</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.ctorIdx"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.ctorIdx :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a> → Nat</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.mk.inj"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.mk.inj
+  {cell :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {own : Nat} {calls : List Nat}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cell✝ :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {own✝ : Nat} {calls✝ : List Nat}
+  {pointers✝ : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells✝ :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)} :
+  { cell := cell, own := own, calls := calls, pointers := pointers, cells := cells } =
+      { cell := cell✝, own := own✝, calls := calls✝, pointers := pointers✝,
+        cells := cells✝ } →
+    cell = cell✝ ∧ own = own✝ ∧ calls = calls✝ ∧ pointers = pointers✝ ∧ cells = cells✝</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.mk.injEq"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.mk.injEq
+  (cell :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (own : Nat) (calls : List Nat)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cell✝ :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (own✝ : Nat) (calls✝ : List Nat)
+  (pointers✝ : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells✝ :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)) :
+  ({ cell := cell, own := own, calls := calls, pointers := pointers, cells := cells } =
+      { cell := cell✝, own := own✝, calls := calls✝, pointers := pointers✝,
+        cells := cells✝ }) =
+    (cell = cell✝ ∧ own = own✝ ∧ calls = calls✝ ∧ pointers = pointers✝ ∧ cells = cells✝)</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.mk.sizeOf_spec"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.mk.sizeOf_spec
+  (cell :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (own : Nat) (calls : List Nat)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)) :
+  SizeOf.sizeOf
+      { cell := cell, own := own, calls := calls, pointers := pointers, cells := cells } =
+    1 + SizeOf.sizeOf cell + SizeOf.sizeOf own + SizeOf.sizeOf calls +
+        SizeOf.sizeOf pointers +
+      SizeOf.sizeOf cells</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.Initializer.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.Initializer.noConfusionType"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.Initializer.noConfusionType.{u} (P : Sort u)
+  (t t&#x27; : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms.Initializer">CertiLean.EndToEnd.ClosedTerms.Initializer</a>) : Sort u</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.ctorIdx"><code>CertiLean.EndToEnd.ClosedTerms.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.ctorIdx : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a> → Nat</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.mk.inj"><code>CertiLean.EndToEnd.ClosedTerms.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.mk.inj {plan : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/World.html#d-CertiLean.EndToEnd.StaticPlan">CertiLean.EndToEnd.StaticPlan</a>}
+  {statics : List (Lean.Name × String)}
+  {units : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>} {held : List Lean.Name}
+  {plan✝ : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/World.html#d-CertiLean.EndToEnd.StaticPlan">CertiLean.EndToEnd.StaticPlan</a>} {statics✝ : List (Lean.Name × String)}
+  {units✝ : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {held✝ : List Lean.Name} :
+  { plan := plan, statics := statics, units := units, held := held } =
+      { plan := plan✝, statics := statics✝, units := units✝, held := held✝ } →
+    plan = plan✝ ∧ statics = statics✝ ∧ units = units✝ ∧ held = held✝</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.mk.injEq"><code>CertiLean.EndToEnd.ClosedTerms.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.mk.injEq (plan : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/World.html#d-CertiLean.EndToEnd.StaticPlan">CertiLean.EndToEnd.StaticPlan</a>)
+  (statics : List (Lean.Name × String))
+  (units : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>) (held : List Lean.Name)
+  (plan✝ : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/World.html#d-CertiLean.EndToEnd.StaticPlan">CertiLean.EndToEnd.StaticPlan</a>) (statics✝ : List (Lean.Name × String))
+  (units✝ : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>)
+  (held✝ : List Lean.Name) :
+  ({ plan := plan, statics := statics, units := units, held := held } =
+      { plan := plan✝, statics := statics✝, units := units✝, held := held✝ }) =
+    (plan = plan✝ ∧ statics = statics✝ ∧ units = units✝ ∧ held = held✝)</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.mk.sizeOf_spec"><code>CertiLean.EndToEnd.ClosedTerms.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.mk.sizeOf_spec (plan : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/World.html#d-CertiLean.EndToEnd.StaticPlan">CertiLean.EndToEnd.StaticPlan</a>)
+  (statics : List (Lean.Name × String))
+  (units : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>)
+  (held : List Lean.Name) :
+  SizeOf.sizeOf { plan := plan, statics := statics, units := units, held := held } =
+    1 + SizeOf.sizeOf plan + SizeOf.sizeOf statics + SizeOf.sizeOf units +
+      SizeOf.sizeOf held</code></pre></article><article id="d-CertiLean.EndToEnd.ClosedTerms.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosedTerms.noConfusionType"><code>CertiLean.EndToEnd.ClosedTerms.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosedTerms.noConfusionType.{u} (P : Sort u)
+  (t t&#x27; : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/ClosedTerms.html#d-CertiLean.EndToEnd.ClosedTerms">CertiLean.EndToEnd.ClosedTerms</a>) : Sort u</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

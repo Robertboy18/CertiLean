@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Ownership.DeepRun · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Ownership.DeepRun · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Ownership.DeepRun</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Ownership.DeepRun</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Runs that keep the field types of the heap</h3><p><code>DeepsHold layouts fields types</code> (module <code>FieldTypes</code>) survives each checked step of the impure
+LCNF; here it holds at every state of a run of a checked code, for every program, by the walks of
+module <code>StepsKeep</code>:</p><p>* <code>DeepsHold.steps</code>: where every tag of <code>layouts</code> is below <code>ctors</code>, the steps other than a <code>let</code>,
+  a <code>cases</code> and a <code>setTag</code> keep <code>DeepsHold</code> at the object stores that <code>objectSetTyped</code> accepts
+  (<code>StepsKeep</code>): the write of a variable without a type (<code>DeepsHold.writeUntyped</code>), a checked
+  object store (<code>DeepsHold.objectSetTyped</code>), and a word store and a byte store, which keep the
+  cells and the variables (<code>DeepsHold.kept</code>).
+* <code>letDeeps ctors layouts fields types d</code>: the decidable check of a <code>let</code> in such a run:
+  <code>letDeepsTyped</code>, or the variable of <code>d</code> has no type in <code>types</code> (<code>untyped</code>).
+  <code>DeepsHold.writeDeeps</code>: the write of a <code>let</code> that <code>letDeeps</code> accepts keeps <code>DeepsHold</code>, under
+  primitives that keep the cells and the locals and calls of <code>R</code> that keep both
+  (<code>DeepsHold.writeLet</code>, <code>DeepsHold.writeUntypedLet</code>).
+* <code>CasesFit.ofDeeps</code>: every code that <code>layoutCheckedLets c (letDeeps ..) types</code> and
+  <code>osetsChecked (objectSetTyped ..)</code> accept fits, from a state of <code>DeepsHold</code>, a condition <code>fit</code> at
+  its <code>cases</code> when <code>fit</code> holds at the alternatives of each <code>cases</code> that <code>c</code> accepts in a state of
+  <code>DeepsHold</code>, at jump facts that hold where <code>DeepsHold</code> holds (<code>CasesFit.ofSteps</code> at
+  <code>DeepsHold.steps</code>). At <code>fit</code> the state condition <code>DeepsHold</code>, <code>DeepsHold</code> holds at every <code>cases</code>
+  of the run.
+* <code>exec_deepsRestrict</code>: a run of such a code whose calls pass <code>CallsLayoutTyped</code>, from a state of
+  <code>DeepsHold</code>, is a run under the calls of <code>R</code> at values with <code>CallLayouts</code> in the caller state
+  (<code>exec_stepsRestrict</code> at <code>DeepsHold.steps</code>; the arguments by <code>DeepsHold.layoutsHold</code> and
+  <code>ArgsLayouts.ofEvalArgs</code>). <code>exec_deepsHold</code>: such a run returns in a state of <code>DeepsHold</code>
+  (<code>exec_deepsCall</code> at no signature).
+* <code>DeepsAbove.steps</code>: the same steps keep <code>DeepsAbove</code> at every base typing; <code>DeepsHold.steps</code> is
+  its instance (<code>StepsKeep.ofIff</code>).
+* <code>letDeepsCall ctors layouts fields types signature d</code>: <code>callTyped</code> at <code>signature</code>,
+  <code>letDeepsTyped</code>, or a variable without a type of a <code>let</code> that is not a call of a function with a
+  signature (<code>callSigned</code>). <code>DeepsAbove.writeDeepsCall</code>: its write keeps <code>DeepsAbove</code> under the
+  contract <code>CallTyped</code> at every function with a signature and calls of the other functions that
+  keep the cells. <code>exec_deepsCall</code>: a run of a code whose <code>let</code>s pass it returns in a state of
+  <code>DeepsAbove</code> at the same base typing; <code>exec_deepsHold</code> is its instance at no signature
+  (<code>letDeeps_call</code>).
+* <code>CellsKept.prim</code>: the modeled externs of the source model keep the cells (<code>Model.Prim.keeps</code>).
+  <code>CellsKept.stepsRel</code>: <code>CellsKept</code> is a relation of <code>StepsRel</code> at no object store.
+  <code>closedCall_cellsKept</code>: every closed call of a program whose bodies have no object store keeps
+  the cells (<code>closedCall_keeps</code>); with <code>closedCall_keepsLocals</code> such calls satisfy the
+  premises on the calls above.
+* <code>TagsKnown types known state</code>: each variable with a type and a known tag in <code>known</code> (the tags of
+  the alternatives of the enclosing <code>cases</code>, module <code>StepsKeep</code>: <code>knownCheckedLets</code>) holds a value
+  of that case tag. <code>TagsKnown.cons</code> adds the tag of a <code>cases</code>; <code>TagsKnown.kept</code> and
+  <code>TagsKnown.write</code>: the steps that keep the layouts keep it, and so does the write of a variable
+  without a type or without a known tag.
+* <code>projectionKnown fields types known d</code>: an object projection of a variable with a known tag
+  whose field type at that tag is the type of the variable of <code>d</code>;
+  <code>DeepsHold.writeProjectionKnown</code>: its write keeps <code>DeepsHold</code> in a state of <code>TagsKnown</code>.
+  <code>letKnown</code>: <code>letDeeps</code> or <code>projectionKnown</code>, at a variable without a type or a known tag.
+* <code>exec_deepsKnown</code>: a run of a code that <code>knownCheckedLets c (letKnown ..) types []</code> and
+  <code>osetsChecked (objectSetTyped ..)</code> accept, from a state of <code>DeepsHold</code>, returns in a state of
+  <code>DeepsHold</code> (<code>exec_stepsKnown</code> at <code>DeepsHold.stepsKnown</code> and <code>DeepsHold.writeKnown</code>): the
+  projections of a field whose type depends on the constructor are checked in the alternative of
+  that constructor. The code of a join point is checked with no known tag.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html"><code>CertiLean.Contract.Ownership.FieldTypes</code></a></li><li><a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html"><code>CertiLean.Source.Ownership.StepsKeep</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean.html"><code>CertiLean</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Ownership.Invariant.StepsKeep.ofIff">Source.Ownership.Invariant.StepsKeep.ofIff</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.DeepsAbove.steps">Source.Ownership.Invariant.DeepsAbove.steps</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.DeepsHold.steps">Source.Ownership.Invariant.DeepsHold.steps</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.letDeeps">Source.Ownership.Invariant.letDeeps</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.DeepsHold.writeDeeps">Source.Ownership.Invariant.DeepsHold.writeDeeps</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.CellsKept.prim">Source.Ownership.Invariant.CellsKept.prim</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.CellsKept.stepsRel">Source.Ownership.Invariant.CellsKept.stepsRel</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.closedCall_cellsKept">Source.Ownership.Invariant.closedCall_cellsKept</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.TagsKnown">Source.Ownership.Invariant.TagsKnown</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.TagsKnown.nil">Source.Ownership.Invariant.TagsKnown.nil</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.TagsKnown.cons">Source.Ownership.Invariant.TagsKnown.cons</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.TagsKnown.kept">Source.Ownership.Invariant.TagsKnown.kept</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.TagsKnown.write">Source.Ownership.Invariant.TagsKnown.write</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.mem_of_any_name">Source.Ownership.Invariant.mem_of_any_name</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.projectionKnown">Source.Ownership.Invariant.projectionKnown</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.DeepsHold.writeProjectionKnown">Source.Ownership.Invariant.DeepsHold.writeProjectionKnown</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.letKnown">Source.Ownership.Invariant.letKnown</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.DeepsHold.stepsKnown">Source.Ownership.Invariant.DeepsHold.stepsKnown</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.callSigned">Source.Ownership.Invariant.callSigned</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.letDeepsCall">Source.Ownership.Invariant.letDeepsCall</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.letDeeps_call">Source.Ownership.Invariant.letDeeps_call</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.DeepsAbove.writeDeepsCall">Source.Ownership.Invariant.DeepsAbove.writeDeepsCall</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.exec_deepsCall">Source.Ownership.Invariant.exec_deepsCall</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.CasesFit.ofDeeps">Source.Ownership.Invariant.CasesFit.ofDeeps</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.exec_deepsRestrict">Source.Ownership.Invariant.exec_deepsRestrict</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.exec_deepsHold">Source.Ownership.Invariant.exec_deepsHold</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.DeepsHold.writeKnown">Source.Ownership.Invariant.DeepsHold.writeKnown</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.exec_deepsKnown">Source.Ownership.Invariant.exec_deepsKnown</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Ownership.Invariant.StepsKeep.ofIff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.StepsKeep.ofIff"><code>CertiLean.Source.Ownership.Invariant.StepsKeep.ofIff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L78-L87">Source ↗</a></h2><div class="lean-doc"><p>**<code>StepsKeep</code> along an equivalence**: a condition equivalent to a condition that the steps
+keep is kept by them. For every condition.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.StepsKeep.ofIff
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {types : List (Lean.FVarId × Lean.Name)}
+  {o : Lean.FVarId → Nat → Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure → Bool}
+  {Inv Inv&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  (h : <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.StepsKeep">CertiLean.Source.Ownership.Invariant.StepsKeep</a> primitives R types o Inv)
+  (hiff : ∀ (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>), Inv&#x27; state ↔ Inv state) :
+  <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.StepsKeep">CertiLean.Source.Ownership.Invariant.StepsKeep</a> primitives R types o Inv&#x27;</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.DeepsAbove.steps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.DeepsAbove.steps"><code>CertiLean.Source.Ownership.Invariant.DeepsAbove.steps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L89-L107">Source ↗</a></h2><div class="lean-doc"><p>**The steps other than a <code>let</code>, a <code>cases</code> and a <code>setTag</code> keep <code>DeepsAbove</code>** at the object
+stores that <code>objectSetTyped</code> accepts (<code>StepsKeep</code>), where every tag of <code>layouts</code> is below <code>ctors</code>:
+the write of a variable without a type (<code>DeepsAbove.writeUntyped</code>), a checked object store
+(<code>DeepsAbove.objectSetTyped</code>), and a word store (<code>CellsKept.usizeSet</code>) and a byte store
+(<code>CellsKept.scalarSet</code>), which keep the cells and the variables (<code>DeepsAbove.kept</code>). For every
+program, every calls and every base typing.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.DeepsAbove.steps
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {ctors : Lean.Name → Nat}
+  {above : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Option Lean.Name}
+  (hctors :
+    ∀ (typeName : Lean.Name) (tag : Nat) (info : Lean.Compiler.LCNF.CtorInfo),
+      layouts typeName tag = Option.some info → tag &lt; ctors typeName) :
+  <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.StepsKeep">CertiLean.Source.Ownership.Invariant.StepsKeep</a> primitives R types
+    (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields types)
+    (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsAbove">CertiLean.Source.Ownership.Invariant.DeepsAbove</a> layouts fields types above)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.DeepsHold.steps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.DeepsHold.steps"><code>CertiLean.Source.Ownership.Invariant.DeepsHold.steps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L109-L123">Source ↗</a></h2><div class="lean-doc"><p>**The steps other than a <code>let</code>, a <code>cases</code> and a <code>setTag</code> keep <code>DeepsHold</code>** at the object
+stores that <code>objectSetTyped</code> accepts (<code>StepsKeep</code>), where every tag of <code>layouts</code> is below <code>ctors</code>:
+the write of a variable without a type (<code>DeepsHold.writeUntyped</code>), a checked object store
+(<code>DeepsHold.objectSetTyped</code>), and a word store (<code>CellsKept.usizeSet</code>) and a byte store
+(<code>CellsKept.scalarSet</code>), which keep the cells and the variables (<code>DeepsHold.kept</code>):
+<code>DeepsAbove.steps</code> at no base typing. For every program and every calls.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.DeepsHold.steps
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {ctors : Lean.Name → Nat}
+  (hctors :
+    ∀ (typeName : Lean.Name) (tag : Nat) (info : Lean.Compiler.LCNF.CtorInfo),
+      layouts typeName tag = Option.some info → tag &lt; ctors typeName) :
+  <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.StepsKeep">CertiLean.Source.Ownership.Invariant.StepsKeep</a> primitives R types
+    (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields types)
+    (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.letDeeps" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.letDeeps"><code>CertiLean.Source.Ownership.Invariant.letDeeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L125-L131">Source ↗</a></h2><div class="lean-doc"><p><code>letDeeps ctors layouts fields types d</code>: the decidable check of the write of a <code>let</code> in a run
+at <code>DeepsHold</code>: <code>d</code> passes <code>letDeepsTyped</code>, or its variable has no type in <code>types</code>
+(<code>untyped</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.letDeeps (ctors : Lean.Name → Nat)
+  (layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo)
+  (fields : Lean.Name → Nat → Nat → Option Lean.Name)
+  (types : List (Lean.FVarId × Lean.Name))
+  (d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.DeepsHold.writeDeeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.DeepsHold.writeDeeps"><code>CertiLean.Source.Ownership.Invariant.DeepsHold.writeDeeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L133-L150">Source ↗</a></h2><div class="lean-doc"><p>**The write of a checked <code>let</code> keeps <code>DeepsHold</code>**: where every tag of <code>layouts</code> is below
+<code>ctors</code>, under primitives that keep the cells and the locals and calls of <code>R</code> that keep both, the
+write of a <code>let</code> that <code>letDeeps</code> accepts keeps <code>DeepsHold</code> (<code>DeepsHold.writeLet</code>,
+<code>DeepsHold.writeUntypedLet</code>). For every <code>let</code> and every state.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.DeepsHold.writeDeeps
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {ctors : Lean.Name → Nat}
+  (hprims : primitives.KeepsCells) (hkeeps : primitives.KeepsLocals)
+  (hlocals :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → s&#x27;.locals = s.locals)
+  (hcall :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a> s s&#x27;)
+  (hctors :
+    ∀ (typeName : Lean.Name) (tag : Nat) (info : Lean.Compiler.LCNF.CtorInfo),
+      layouts typeName tag = Option.some info → tag &lt; ctors typeName)
+  {d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {v : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hd :
+    <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letDeeps">CertiLean.Source.Ownership.Invariant.letDeeps</a> ctors layouts fields types d =
+      Bool.true)
+  (hv :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a>
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)
+      s d.type d.value s&#x27; v)
+  (h : <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types s) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types
+    (s&#x27;.write d.fvarId v)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.CellsKept.prim" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.CellsKept.prim"><code>CertiLean.Source.Ownership.Invariant.CellsKept.prim</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L152-L159">Source ↗</a></h2><div class="lean-doc"><p>The modeled externs of the source model (<code>Model.Prim</code>, the calls of <code>Model.prims</code>) keep the
+cells: <code>Model.Prim.keeps</code> at <code>CellsKept</code>; a change of a reference count keeps the tag and the
+fields of its cell.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.CellsKept.prim {function : Lean.Name}
+  {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hcall : <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> function values state state&#x27; result) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a> state state&#x27;</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.CellsKept.stepsRel" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.CellsKept.stepsRel"><code>CertiLean.Source.Ownership.Invariant.CellsKept.stepsRel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L161-L166">Source ↗</a></h2><div class="lean-doc"><p><code>CellsKept</code> is a relation of <code>StepsRel</code> at no object store: the other steps keep the tag and
+the object fields of every old cell (an object store changes an object field).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.CellsKept.stepsRel :
+  <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.StepsRel">CertiLean.Source.Ownership.Invariant.StepsRel</a> (fun x x_1 x_2 =&gt; Bool.false)
+    <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a></code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.closedCall_cellsKept" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.closedCall_cellsKept"><code>CertiLean.Source.Ownership.Invariant.closedCall_cellsKept</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L168-L186">Source ↗</a></h2><div class="lean-doc"><p>**Every closed call of a program without object stores keeps the cells**: under primitives
+whose transitions keep the cells, at every external call relation <code>prim</code> whose calls keep them,
+when <code>layoutCheckedLets c l types</code> accepts every body of <code>decls</code> and no body has an object store
+(<code>osetsChecked</code> at the condition false):
+<code>closedCall_keeps</code> at <code>CellsKept</code> (<code>CellsKept.stepsRel</code>). Such calls are calls of <code>R</code> as in
+<code>CasesFit.ofDeeps</code> (with <code>closedCall_keepsLocals</code>). For every program.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.closedCall_cellsKept
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {decls : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {c :
+    Lean.FVarId → List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Bool}
+  {l : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {types : List (Lean.FVarId × Lean.Name)}
+  {prim :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  (hprims : primitives.KeepsCells)
+  (hcall :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      prim f vs s s&#x27; v → <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a> s s&#x27;)
+  (hbodies :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ decls →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code body →
+            <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.layoutCheckedLets">CertiLean.Source.Ownership.Invariant.layoutCheckedLets</a> c l types body =
+                Bool.true ∧
+              <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.osetsChecked">CertiLean.Source.Ownership.Invariant.osetsChecked</a>
+                  (fun x x_1 x_2 =&gt; Bool.false) body =
+                Bool.true)
+  {function : Lean.Name} {values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (h :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> decls prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+      <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> function values state state&#x27; value) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a> state state&#x27;</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.TagsKnown" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.TagsKnown"><code>CertiLean.Source.Ownership.Invariant.TagsKnown</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L188-L193">Source ↗</a></h2><div class="lean-doc"><p><code>TagsKnown types known state</code>: every variable <code>x</code> with a known tag <code>(x, tag) ∈ known</code> and a
+type in <code>types</code> holds in <code>state</code> a value whose case tag, where it has one, is <code>tag</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.TagsKnown (types : List (Lean.FVarId × Lean.Name))
+  (known : List (Lean.FVarId × Nat)) (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.TagsKnown.nil" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.TagsKnown.nil"><code>CertiLean.Source.Ownership.Invariant.TagsKnown.nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L195-L198">Source ↗</a></h2><div class="lean-doc"><p>No known tag: <code>TagsKnown</code> at the empty list holds in every state.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.TagsKnown.nil
+  (types : List (Lean.FVarId × Lean.Name)) (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.TagsKnown">CertiLean.Source.Ownership.Invariant.TagsKnown</a> types [] state</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.TagsKnown.cons" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.TagsKnown.cons"><code>CertiLean.Source.Ownership.Invariant.TagsKnown.cons</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L200-L214">Source ↗</a></h2><div class="lean-doc"><p>**The tag of a <code>cases</code> is known in its alternative**: where the scrutinee <code>discr</code> reads a
+value of case tag <code>tag</code>, <code>TagsKnown</code> holds at the fact <code>(discr, tag)</code> added to <code>known</code>. For every
+state.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.TagsKnown.cons
+  {types : List (Lean.FVarId × Lean.Name)} {known : List (Lean.FVarId × Nat)}
+  {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {discr : Lean.FVarId}
+  {value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {tag : Nat}
+  (hread : state.read discr = Option.some value)
+  (htag : value.caseTag? state = Option.some tag)
+  (h : <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.TagsKnown">CertiLean.Source.Ownership.Invariant.TagsKnown</a> types known state) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.TagsKnown">CertiLean.Source.Ownership.Invariant.TagsKnown</a> types ((discr, tag) :: known) state</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.TagsKnown.kept" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.TagsKnown.kept"><code>CertiLean.Source.Ownership.Invariant.TagsKnown.kept</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L216-L230">Source ↗</a></h2><div class="lean-doc"><p>**A step that keeps the layouts keeps <code>TagsKnown</code>** from a state of <code>LayoutsHold</code> where it
+keeps the values of the variables with a type and a known tag: the value of such a variable is
+below the old next address (<code>LayoutAt</code>), so its case tag is that of the old state
+(<code>LayoutsKept.caseTag</code>). For every step and every state.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.TagsKnown.kept
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {types : List (Lean.FVarId × Lean.Name)} {known : List (Lean.FVarId × Nat)}
+  {state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (hkept : <a href="../../../../api/CertiLean/Source/Ownership/CasesLayout.html#d-CertiLean.Source.Ownership.Invariant.LayoutsKept">CertiLean.Source.Ownership.Invariant.LayoutsKept</a> state state&#x27;)
+  (hreads :
+    ∀ (x : Lean.FVarId) (tag : Nat) (typeName : Lean.Name),
+      (x, tag) ∈ known → (x, typeName) ∈ types → state&#x27;.read x = state.read x)
+  (hl : <a href="../../../../api/CertiLean/Source/Ownership/CasesLayout.html#d-CertiLean.Source.Ownership.Invariant.LayoutsHold">CertiLean.Source.Ownership.Invariant.LayoutsHold</a> layouts types state)
+  (h : <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.TagsKnown">CertiLean.Source.Ownership.Invariant.TagsKnown</a> types known state) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.TagsKnown">CertiLean.Source.Ownership.Invariant.TagsKnown</a> types known state&#x27;</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.TagsKnown.write" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.TagsKnown.write"><code>CertiLean.Source.Ownership.Invariant.TagsKnown.write</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L232-L249">Source ↗</a></h2><div class="lean-doc"><p>**The write of a variable without a type or without a known tag keeps <code>TagsKnown</code>** after a
+step that keeps the layouts and the values of the variables, from a state of <code>LayoutsHold</code>
+(<code>TagsKnown.kept</code>): the write changes no variable with a type and a known tag. For every step and
+every state.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.TagsKnown.write
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {types : List (Lean.FVarId × Lean.Name)} {known : List (Lean.FVarId × Nat)}
+  {state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {x : Lean.FVarId}
+  {value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hkept : <a href="../../../../api/CertiLean/Source/Ownership/CasesLayout.html#d-CertiLean.Source.Ownership.Invariant.LayoutsKept">CertiLean.Source.Ownership.Invariant.LayoutsKept</a> state state&#x27;)
+  (hreads : ∀ (y : Lean.FVarId), state&#x27;.read y = state.read y)
+  (hx :
+    (<a href="../../../../api/CertiLean/Source/Ownership/CasesLayoutSteps.html#d-CertiLean.Source.Ownership.Invariant.untyped">CertiLean.Source.Ownership.Invariant.untyped</a> types x ||
+        known.all fun fact =&gt; fact.fst.name != x.name) =
+      Bool.true)
+  (hl : <a href="../../../../api/CertiLean/Source/Ownership/CasesLayout.html#d-CertiLean.Source.Ownership.Invariant.LayoutsHold">CertiLean.Source.Ownership.Invariant.LayoutsHold</a> layouts types state)
+  (h : <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.TagsKnown">CertiLean.Source.Ownership.Invariant.TagsKnown</a> types known state) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.TagsKnown">CertiLean.Source.Ownership.Invariant.TagsKnown</a> types known (state&#x27;.write x value)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.mem_of_any_name" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.mem_of_any_name"><code>CertiLean.Source.Ownership.Invariant.mem_of_any_name</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L251-L264">Source ↗</a></h2><div class="lean-doc"><p>An entry of <code>entries</code> with the name of <code>x</code> that passes <code>p</code> is an entry <code>(x, a)</code> that passes
+<code>p</code>: a variable is its name.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.mem_of_any_name {α : Type}
+  {entries : List (Lean.FVarId × α)} {x : Lean.FVarId} {p : Lean.FVarId × α → Bool}
+  (h : (entries.any fun entry =&gt; entry.fst.name == x.name &amp;&amp; p entry) = Bool.true) :
+  ∃ a, (x, a) ∈ entries ∧ p (x, a) = Bool.true</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.projectionKnown" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.projectionKnown"><code>CertiLean.Source.Ownership.Invariant.projectionKnown</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L266-L276">Source ↗</a></h2><div class="lean-doc"><p><code>projectionKnown fields types known d</code>: <code>d</code> is an object projection <code>oproj index base</code> of a
+variable <code>base</code> with a type <code>baseType</code> in <code>types</code> and a known tag <code>tag</code> in <code>known</code> at which the
+field type <code>fields baseType tag index</code> is every type in <code>types</code> of a variable with the name of the
+variable of <code>d</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.projectionKnown
+  (fields : Lean.Name → Nat → Nat → Option Lean.Name)
+  (types : List (Lean.FVarId × Lean.Name)) (known : List (Lean.FVarId × Nat))
+  (d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.DeepsHold.writeProjectionKnown" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.DeepsHold.writeProjectionKnown"><code>CertiLean.Source.Ownership.Invariant.DeepsHold.writeProjectionKnown</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L278-L302">Source ↗</a></h2><div class="lean-doc"><p>**The write of an object projection at a known tag keeps <code>DeepsHold</code>**: in a state of
+<code>TagsKnown</code> at <code>known</code>, the write of a <code>let</code> that <code>projectionKnown</code> accepts keeps <code>DeepsHold</code>
+(<code>DeepsHold.writeProjection</code>: the case tag of the base is its known tag). For every <code>let</code> and
+every state.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.DeepsHold.writeProjectionKnown
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {known : List (Lean.FVarId × Nat)}
+  {d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {v : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hd :
+    <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.projectionKnown">CertiLean.Source.Ownership.Invariant.projectionKnown</a> fields types known d = Bool.true)
+  (hv :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a>
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)
+      s d.type d.value s&#x27; v)
+  (hknown : <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.TagsKnown">CertiLean.Source.Ownership.Invariant.TagsKnown</a> types known s)
+  (h : <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types s) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types
+    (s&#x27;.write d.fvarId v)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.letKnown" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.letKnown"><code>CertiLean.Source.Ownership.Invariant.letKnown</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L304-L311">Source ↗</a></h2><div class="lean-doc"><p><code>letKnown ctors layouts fields types known d</code>: the decidable check of the write of a <code>let</code> in a
+run at <code>DeepsHold</code> and <code>TagsKnown</code> at the known tags <code>known</code>: <code>d</code> passes <code>letDeeps</code> or
+<code>projectionKnown</code>, and its variable has no type in <code>types</code> or no known tag in <code>known</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.letKnown (ctors : Lean.Name → Nat)
+  (layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo)
+  (fields : Lean.Name → Nat → Nat → Option Lean.Name)
+  (types : List (Lean.FVarId × Lean.Name)) (known : List (Lean.FVarId × Nat))
+  (d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.DeepsHold.stepsKnown" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.DeepsHold.stepsKnown"><code>CertiLean.Source.Ownership.Invariant.DeepsHold.stepsKnown</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L313-L333">Source ↗</a></h2><div class="lean-doc"><p>**The steps other than a <code>let</code>, a <code>cases</code> and a <code>setTag</code> keep <code>DeepsHold</code> and <code>TagsKnown</code>**
+at the object stores that <code>objectSetTyped</code> accepts, where every tag of <code>layouts</code> is below <code>ctors</code>:
+<code>DeepsHold.steps</code>, and <code>TagsKnown.write</code> and <code>TagsKnown.kept</code> (the stores keep the layouts and the
+locals). For every program, every calls and every known tags.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.DeepsHold.stepsKnown
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {ctors : Lean.Name → Nat}
+  (known : List (Lean.FVarId × Nat))
+  (hctors :
+    ∀ (typeName : Lean.Name) (tag : Nat) (info : Lean.Compiler.LCNF.CtorInfo),
+      layouts typeName tag = Option.some info → tag &lt; ctors typeName) :
+  <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.StepsKeep">CertiLean.Source.Ownership.Invariant.StepsKeep</a> primitives R types
+    (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields types)
+    fun state =&gt;
+    <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types state ∧
+      <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.TagsKnown">CertiLean.Source.Ownership.Invariant.TagsKnown</a> types known state</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.callSigned" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.callSigned"><code>CertiLean.Source.Ownership.Invariant.callSigned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L335-L340">Source ↗</a></h2><div class="lean-doc"><p><code>callSigned signature d</code>: <code>d</code> is a full application of a function with a signature.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.callSigned
+  (signature : Lean.Name → Option ((Nat → Option Lean.Name) × Lean.Name))
+  (d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.letDeepsCall" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.letDeepsCall"><code>CertiLean.Source.Ownership.Invariant.letDeepsCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L342-L350">Source ↗</a></h2><div class="lean-doc"><p><code>letDeepsCall ctors layouts fields types signature d</code>: the decidable check of the write of a
+<code>let</code> in a run at <code>DeepsAbove</code> under calls of typed results: <code>d</code> passes <code>callTyped</code> at
+<code>signature</code>, or <code>letDeepsTyped</code>, or its variable has no type in <code>types</code> (<code>untyped</code>) and it is not
+a call of a function with a signature (<code>callSigned</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.letDeepsCall (ctors : Lean.Name → Nat)
+  (layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo)
+  (fields : Lean.Name → Nat → Nat → Option Lean.Name)
+  (types : List (Lean.FVarId × Lean.Name))
+  (signature : Lean.Name → Option ((Nat → Option Lean.Name) × Lean.Name))
+  (d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.letDeeps_call" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.letDeeps_call"><code>CertiLean.Source.Ownership.Invariant.letDeeps_call</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L352-L361">Source ↗</a></h2><div class="lean-doc"><p><code>letDeeps</code> at no signature is <code>letDeepsCall</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.letDeeps_call {ctors : Lean.Name → Nat}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)}
+  {d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  (hd :
+    <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letDeeps">CertiLean.Source.Ownership.Invariant.letDeeps</a> ctors layouts fields types d =
+      Bool.true) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letDeepsCall">CertiLean.Source.Ownership.Invariant.letDeepsCall</a> ctors layouts fields types
+      (fun x =&gt; Option.none) d =
+    Bool.true</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.DeepsAbove.writeDeepsCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.DeepsAbove.writeDeepsCall"><code>CertiLean.Source.Ownership.Invariant.DeepsAbove.writeDeepsCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L363-L397">Source ↗</a></h2><div class="lean-doc"><p>**The write of a <code>let</code> under calls of typed results keeps <code>DeepsAbove</code>**: where every tag of
+<code>layouts</code> is below <code>ctors</code>, under primitives that keep the cells and the locals, calls of <code>R</code> that
+keep the locals, the contract <code>CallTyped</code> at every function with a signature and calls of the
+other functions that keep the cells, the write of a <code>let</code> that <code>letDeepsCall</code> accepts keeps
+<code>DeepsAbove</code> (<code>DeepsAbove.writeCallTyped</code>, <code>DeepsAbove.writeLet</code>, <code>DeepsAbove.writeUntyped</code>). For
+every <code>let</code>, every base typing and every state.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.DeepsAbove.writeDeepsCall
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {ctors : Lean.Name → Nat}
+  {above : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Option Lean.Name}
+  {signature : Lean.Name → Option ((Nat → Option Lean.Name) × Lean.Name)}
+  (hprims : primitives.KeepsCells) (hkeeps : primitives.KeepsLocals)
+  (hlocals :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → s&#x27;.locals = s.locals)
+  (hcalls :
+    ∀ (function : Lean.Name) (argType : Nat → Option Lean.Name) (resultType : Lean.Name),
+      signature function = Option.some (argType, resultType) →
+        <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CallTyped">CertiLean.Source.Ownership.Invariant.CallTyped</a> layouts fields R function argType
+          resultType)
+  (hcall :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v →
+        signature f = Option.none → <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a> s s&#x27;)
+  (hctors :
+    ∀ (typeName : Lean.Name) (tag : Nat) (info : Lean.Compiler.LCNF.CtorInfo),
+      layouts typeName tag = Option.some info → tag &lt; ctors typeName)
+  {d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {v : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hd :
+    <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letDeepsCall">CertiLean.Source.Ownership.Invariant.letDeepsCall</a> ctors layouts fields types signature
+        d =
+      Bool.true)
+  (hv :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a>
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)
+      s d.type d.value s&#x27; v)
+  (h : <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsAbove">CertiLean.Source.Ownership.Invariant.DeepsAbove</a> layouts fields types above s) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsAbove">CertiLean.Source.Ownership.Invariant.DeepsAbove</a> layouts fields types above
+    (s&#x27;.write d.fvarId v)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.exec_deepsCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.exec_deepsCall"><code>CertiLean.Source.Ownership.Invariant.exec_deepsCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L399-L433">Source ↗</a></h2><div class="lean-doc"><p>**A run under calls of typed results keeps <code>DeepsAbove</code>**: under primitives and calls as in
+<code>DeepsAbove.writeDeepsCall</code>, a run of a code that <code>layoutCheckedLets c l types</code> and
+<code>osetsChecked (objectSetTyped ctors layouts fields types)</code> accept (also at the code of every join
+point of <code>joins</code>), where every <code>let</code> that <code>l</code> accepts passes <code>letDeepsCall</code>, from a state of
+<code>DeepsAbove</code>, returns in a state of <code>DeepsAbove</code> at the same base typing: <code>exec_stepsKeep</code> at
+<code>DeepsAbove.steps</code> and <code>DeepsAbove.writeDeepsCall</code>. For every program and every such code.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.exec_deepsCall
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {ctors : Lean.Name → Nat}
+  {above : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a> → Option Lean.Name}
+  {signature : Lean.Name → Option ((Nat → Option Lean.Name) × Lean.Name)}
+  (hprims : primitives.KeepsCells) (hkeeps : primitives.KeepsLocals)
+  (hlocals :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → s&#x27;.locals = s.locals)
+  (hcalls :
+    ∀ (function : Lean.Name) (argType : Nat → Option Lean.Name) (resultType : Lean.Name),
+      signature function = Option.some (argType, resultType) →
+        <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CallTyped">CertiLean.Source.Ownership.Invariant.CallTyped</a> layouts fields R function argType
+          resultType)
+  (hcall :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v →
+        signature f = Option.none → <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a> s s&#x27;)
+  (hctors :
+    ∀ (typeName : Lean.Name) (tag : Nat) (info : Lean.Compiler.LCNF.CtorInfo),
+      layouts typeName tag = Option.some info → tag &lt; ctors typeName)
+  {c :
+    Lean.FVarId → List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Bool}
+  {l : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (hl :
+    ∀ (d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      l d = Bool.true →
+        <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letDeepsCall">CertiLean.Source.Ownership.Invariant.letDeepsCall</a> ctors layouts fields types
+            signature d =
+          Bool.true)
+  {joins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {state final :
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R).State}
+  {value :
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R).Value}
+  (hexec :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)
+      joins state code (<a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> value final))
+  (hjoins :
+    ∀ (j : Lean.FVarId)
+      (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure),
+      joins j = Option.some decl →
+        <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.funLayoutCheckedLets">CertiLean.Source.Ownership.Invariant.funLayoutCheckedLets</a> c l types decl =
+            Bool.true ∧
+          <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.osetsChecked">CertiLean.Source.Ownership.Invariant.osetsChecked</a>
+              (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields
+                types)
+              decl.value =
+            Bool.true)
+  (hcode :
+    <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.layoutCheckedLets">CertiLean.Source.Ownership.Invariant.layoutCheckedLets</a> c l types code = Bool.true)
+  (hosets :
+    <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.osetsChecked">CertiLean.Source.Ownership.Invariant.osetsChecked</a>
+        (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields types)
+        code =
+      Bool.true)
+  (h : <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsAbove">CertiLean.Source.Ownership.Invariant.DeepsAbove</a> layouts fields types above state) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsAbove">CertiLean.Source.Ownership.Invariant.DeepsAbove</a> layouts fields types above final</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.CasesFit.ofDeeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.CasesFit.ofDeeps"><code>CertiLean.Source.Ownership.Invariant.CasesFit.ofDeeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L445-L467">Source ↗</a></h2><div class="lean-doc"><p>**<code>CasesFit</code> at <code>DeepsHold</code>**: under primitives that keep the cells and the locals and calls
+of <code>R</code> that keep both, where every tag of <code>layouts</code> is below <code>ctors</code>, every code that
+<code>layoutCheckedLets c (letDeeps ctors layouts fields types) types</code> and
+<code>osetsChecked (objectSetTyped ctors layouts fields types)</code> accept fits a condition <code>fit</code> at its
+<code>cases</code> from a state of <code>DeepsHold</code>, at jump facts that hold where <code>DeepsHold</code> holds, when <code>fit</code>
+holds at every alternative of a <code>cases</code> that <code>c</code> accepts in a state of <code>DeepsHold</code> (<code>hc</code>):
+<code>CasesFit.ofSteps</code> at <code>DeepsHold.steps</code> and <code>DeepsHold.writeDeeps</code>. For every program and every
+such code.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.CasesFit.ofDeeps
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {ctors : Lean.Name → Nat}
+  (hprims : primitives.KeepsCells) (hkeeps : primitives.KeepsLocals)
+  (hlocals :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → s&#x27;.locals = s.locals)
+  (hcall :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a> s s&#x27;)
+  (hctors :
+    ∀ (typeName : Lean.Name) (tag : Nat) (info : Lean.Compiler.LCNF.CtorInfo),
+      layouts typeName tag = Option.some info → tag &lt; ctors typeName)
+  {fit :
+    <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+      Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure →
+        <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  {c :
+    Lean.FVarId → List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Bool}
+  (hc :
+    ∀ (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (discr : Lean.FVarId)
+      (alts : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)),
+      <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types state →
+        c discr alts = Bool.true →
+          ∀ (alt : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure),
+            alt ∈ alts →
+              ∀ (value : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (tag : Nat),
+                state.read discr = Option.some value →
+                  value.caseTag? state = Option.some tag →
+                    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.selectAlt%3F">CertiLean.selectAlt?</a> tag alts = Option.some alt.getCode →
+                      (∀ (info : Lean.Compiler.LCNF.CtorInfo)
+                          (code :
+                            Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+                          alt =
+                              Lean.Compiler.LCNF.Alt.ctorAlt info code
+                                CertiLean.Source.Ownership.Invariant.callSigned._proof_1 →
+                            info.cidx = tag) →
+                        fit state alt value)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  {jumps :
+    Lean.FVarId →
+      List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+        <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  (hj :
+    ∀ (j : Lean.FVarId)
+      (args : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+      (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>),
+      <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types state →
+        jumps j args state)
+  (hcheck :
+    <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.layoutCheckedLets">CertiLean.Source.Ownership.Invariant.layoutCheckedLets</a> c
+        (<a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letDeeps">CertiLean.Source.Ownership.Invariant.letDeeps</a> ctors layouts fields types) types
+        code =
+      Bool.true)
+  (hosets :
+    <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.osetsChecked">CertiLean.Source.Ownership.Invariant.osetsChecked</a>
+        (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields types)
+        code =
+      Bool.true)
+  (state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (h : <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types state) :
+  <a href="../../../../api/CertiLean/Source/Ownership/TreeFacts.html#d-CertiLean.Source.Ownership.Invariant.CasesFit">CertiLean.Source.Ownership.Invariant.CasesFit</a>
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)
+    fit jumps state code</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.exec_deepsRestrict" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.exec_deepsRestrict"><code>CertiLean.Source.Ownership.Invariant.exec_deepsRestrict</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L469-L497">Source ↗</a></h2><div class="lean-doc"><p>**A run at <code>DeepsHold</code> is a run under calls at arguments with their layouts**: under
+primitives and calls as in <code>CasesFit.ofDeeps</code>, a run of a code that
+<code>layoutCheckedLets c (letDeeps ctors layouts fields types) types</code> and
+<code>osetsChecked (objectSetTyped ctors layouts fields types)</code> accept and whose calls pass
+<code>CallsLayoutTyped</code> (also at the code of every join point of <code>joins</code>), from a state of
+<code>DeepsHold</code>, is a run under the calls of <code>R</code> at values with <code>CallLayouts</code> in the caller state:
+<code>exec_stepsRestrict</code> at <code>DeepsHold.steps</code> and <code>DeepsHold.writeDeeps</code>, the arguments by
+<code>DeepsHold.layoutsHold</code> and <code>ArgsLayouts.ofEvalArgs</code>. For every program and every such code.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.exec_deepsRestrict
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {ctors : Lean.Name → Nat}
+  (hprims : primitives.KeepsCells) (hkeeps : primitives.KeepsLocals)
+  (hlocals :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → s&#x27;.locals = s.locals)
+  (hcall :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a> s s&#x27;)
+  (hctors :
+    ∀ (typeName : Lean.Name) (tag : Nat) (info : Lean.Compiler.LCNF.CtorInfo),
+      layouts typeName tag = Option.some info → tag &lt; ctors typeName)
+  {c :
+    Lean.FVarId → List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Bool}
+  {decls : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {joins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {state :
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R).State}
+  {res :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a>
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)}
+  (hexec :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)
+      joins state code res)
+  (hjoins :
+    ∀ (j : Lean.FVarId)
+      (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure),
+      joins j = Option.some decl →
+        <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.funLayoutCheckedLets">CertiLean.Source.Ownership.Invariant.funLayoutCheckedLets</a> c
+              (<a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letDeeps">CertiLean.Source.Ownership.Invariant.letDeeps</a> ctors layouts fields types)
+              types decl =
+            Bool.true ∧
+          <a href="../../../../api/CertiLean/Source/Ownership/Typed.html#d-CertiLean.Source.Ownership.Invariant.LetsHold">CertiLean.Source.Ownership.Invariant.LetsHold</a>
+              (<a href="../../../../api/CertiLean/Source/Ownership/CasesFitLayout.html#d-CertiLean.Source.Ownership.Invariant.CallsLayoutTyped">CertiLean.Source.Ownership.Invariant.CallsLayoutTyped</a> types decls)
+              decl.value ∧
+            <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.osetsChecked">CertiLean.Source.Ownership.Invariant.osetsChecked</a>
+                (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields
+                  types)
+                decl.value =
+              Bool.true)
+  (hcode :
+    <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.layoutCheckedLets">CertiLean.Source.Ownership.Invariant.layoutCheckedLets</a> c
+        (<a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letDeeps">CertiLean.Source.Ownership.Invariant.letDeeps</a> ctors layouts fields types) types
+        code =
+      Bool.true)
+  (hlets :
+    <a href="../../../../api/CertiLean/Source/Ownership/Typed.html#d-CertiLean.Source.Ownership.Invariant.LetsHold">CertiLean.Source.Ownership.Invariant.LetsHold</a>
+      (<a href="../../../../api/CertiLean/Source/Ownership/CasesFitLayout.html#d-CertiLean.Source.Ownership.Invariant.CallsLayoutTyped">CertiLean.Source.Ownership.Invariant.CallsLayoutTyped</a> types decls) code)
+  (hosets :
+    <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.osetsChecked">CertiLean.Source.Ownership.Invariant.osetsChecked</a>
+        (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields types)
+        code =
+      Bool.true)
+  (h : <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types state) :
+  <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)
+      fun f vs s s&#x27; v =&gt;
+      R f vs s s&#x27; v ∧
+        <a href="../../../../api/CertiLean/Source/Ownership/CasesFitLayout.html#d-CertiLean.Source.Ownership.Invariant.CallLayouts">CertiLean.Source.Ownership.Invariant.CallLayouts</a> layouts types decls f vs s)
+    joins state code
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.ExecResult.withCall">CertiLean.Source.ExecResult.withCall</a>
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)
+      (fun f vs s s&#x27; v =&gt;
+        R f vs s s&#x27; v ∧
+          <a href="../../../../api/CertiLean/Source/Ownership/CasesFitLayout.html#d-CertiLean.Source.Ownership.Invariant.CallLayouts">CertiLean.Source.Ownership.Invariant.CallLayouts</a> layouts types decls f vs s)
+      res)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.exec_deepsHold" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.exec_deepsHold"><code>CertiLean.Source.Ownership.Invariant.exec_deepsHold</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L499-L519">Source ↗</a></h2><div class="lean-doc"><p>**A run at <code>DeepsHold</code> returns in a state of <code>DeepsHold</code>**: under primitives and calls as in
+<code>CasesFit.ofDeeps</code>, a run of a code that
+<code>layoutCheckedLets c (letDeeps ctors layouts fields types) types</code> and
+<code>osetsChecked (objectSetTyped ctors layouts fields types)</code> accept (also at the code of every join
+point of <code>joins</code>), from a state of <code>DeepsHold</code>, returns in a state of <code>DeepsHold</code>:
+<code>exec_deepsCall</code> at no signature and no base typing (<code>letDeeps_call</code>). For every program and
+every such code.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.exec_deepsHold
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {ctors : Lean.Name → Nat}
+  (hprims : primitives.KeepsCells) (hkeeps : primitives.KeepsLocals)
+  (hlocals :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → s&#x27;.locals = s.locals)
+  (hcall :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a> s s&#x27;)
+  (hctors :
+    ∀ (typeName : Lean.Name) (tag : Nat) (info : Lean.Compiler.LCNF.CtorInfo),
+      layouts typeName tag = Option.some info → tag &lt; ctors typeName)
+  {c :
+    Lean.FVarId → List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Bool}
+  {joins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {state final :
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R).State}
+  {value :
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R).Value}
+  (hexec :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)
+      joins state code (<a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> value final))
+  (hjoins :
+    ∀ (j : Lean.FVarId)
+      (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure),
+      joins j = Option.some decl →
+        <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.funLayoutCheckedLets">CertiLean.Source.Ownership.Invariant.funLayoutCheckedLets</a> c
+              (<a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letDeeps">CertiLean.Source.Ownership.Invariant.letDeeps</a> ctors layouts fields types)
+              types decl =
+            Bool.true ∧
+          <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.osetsChecked">CertiLean.Source.Ownership.Invariant.osetsChecked</a>
+              (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields
+                types)
+              decl.value =
+            Bool.true)
+  (hcode :
+    <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.layoutCheckedLets">CertiLean.Source.Ownership.Invariant.layoutCheckedLets</a> c
+        (<a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letDeeps">CertiLean.Source.Ownership.Invariant.letDeeps</a> ctors layouts fields types) types
+        code =
+      Bool.true)
+  (hosets :
+    <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.osetsChecked">CertiLean.Source.Ownership.Invariant.osetsChecked</a>
+        (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields types)
+        code =
+      Bool.true)
+  (h : <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types state) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types final</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.DeepsHold.writeKnown" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.DeepsHold.writeKnown"><code>CertiLean.Source.Ownership.Invariant.DeepsHold.writeKnown</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L521-L539">Source ↗</a></h2><div class="lean-doc"><p>**The write of a <code>let</code> at known tags keeps <code>DeepsHold</code> and <code>TagsKnown</code>**: under primitives
+and calls as in <code>CasesFit.ofDeeps</code>, the write of a <code>let</code> that <code>letKnown</code> accepts at <code>known</code> keeps
+<code>DeepsHold</code> (<code>DeepsHold.writeDeeps</code>, <code>DeepsHold.writeProjectionKnown</code>) and <code>TagsKnown</code> at
+<code>known</code> (<code>TagsKnown.write</code>: the <code>let</code> keeps the cells and the locals). For every <code>let</code> and every
+state.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.DeepsHold.writeKnown
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {ctors : Lean.Name → Nat}
+  (hprims : primitives.KeepsCells) (hkeeps : primitives.KeepsLocals)
+  (hlocals :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → s&#x27;.locals = s.locals)
+  (hcall :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a> s s&#x27;)
+  (hctors :
+    ∀ (typeName : Lean.Name) (tag : Nat) (info : Lean.Compiler.LCNF.CtorInfo),
+      layouts typeName tag = Option.some info → tag &lt; ctors typeName)
+  {known : List (Lean.FVarId × Nat)}
+  {d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {v : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hd :
+    <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letKnown">CertiLean.Source.Ownership.Invariant.letKnown</a> ctors layouts fields types known d =
+      Bool.true)
+  (hv :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a>
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)
+      s d.type d.value s&#x27; v)
+  (h :
+    <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types s ∧
+      <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.TagsKnown">CertiLean.Source.Ownership.Invariant.TagsKnown</a> types known s) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types
+      (s&#x27;.write d.fvarId v) ∧
+    <a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.TagsKnown">CertiLean.Source.Ownership.Invariant.TagsKnown</a> types known (s&#x27;.write d.fvarId v)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.exec_deepsKnown" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.exec_deepsKnown"><code>CertiLean.Source.Ownership.Invariant.exec_deepsKnown</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean#L541-L569">Source ↗</a></h2><div class="lean-doc"><p>**A run at known tags returns in a state of <code>DeepsHold</code>**: under primitives and calls as in
+<code>CasesFit.ofDeeps</code>, a run of a code that `knownCheckedLets c (letKnown ctors layouts fields types)
+types []<code> and </code>osetsChecked (objectSetTyped ctors layouts fields types)` accept (the code of every
+join point of <code>joins</code> by <code>funKnownCheckedLets</code>), from a state of <code>DeepsHold</code>, returns in a state of
+<code>DeepsHold</code>: <code>exec_stepsKnown</code> at <code>DeepsHold</code> and <code>TagsKnown</code> (<code>DeepsHold.stepsKnown</code>,
+<code>DeepsHold.writeKnown</code>, <code>TagsKnown.cons</code> at each <code>cases</code>). An object projection in the
+alternative of a <code>cases</code> reads the field type of the constructor of that alternative. For every
+program and every such code.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.exec_deepsKnown
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R :
+    <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {layouts : Lean.Name → Nat → Option Lean.Compiler.LCNF.CtorInfo}
+  {fields : Lean.Name → Nat → Nat → Option Lean.Name}
+  {types : List (Lean.FVarId × Lean.Name)} {ctors : Lean.Name → Nat}
+  (hprims : primitives.KeepsCells) (hkeeps : primitives.KeepsLocals)
+  (hlocals :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → s&#x27;.locals = s.locals)
+  (hcall :
+    ∀ (f : Lean.Name)
+      (vs : List (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (v : (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+      R f vs s s&#x27; v → <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.CellsKept">CertiLean.Source.Ownership.Invariant.CellsKept</a> s s&#x27;)
+  (hctors :
+    ∀ (typeName : Lean.Name) (tag : Nat) (info : Lean.Compiler.LCNF.CtorInfo),
+      layouts typeName tag = Option.some info → tag &lt; ctors typeName)
+  {c :
+    Lean.FVarId → List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Bool}
+  {joins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {state final :
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R).State}
+  {value :
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R).Value}
+  (hexec :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a>
+        (<a href="../../../../api/CertiLean/Source/EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) R)
+      joins state code (<a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> value final))
+  (hjoins :
+    ∀ (j : Lean.FVarId)
+      (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure),
+      joins j = Option.some decl →
+        <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.funKnownCheckedLets">CertiLean.Source.Ownership.Invariant.funKnownCheckedLets</a> c
+              (<a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letKnown">CertiLean.Source.Ownership.Invariant.letKnown</a> ctors layouts fields types)
+              types decl =
+            Bool.true ∧
+          <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.osetsChecked">CertiLean.Source.Ownership.Invariant.osetsChecked</a>
+              (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields
+                types)
+              decl.value =
+            Bool.true)
+  (hcode :
+    <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.knownCheckedLets">CertiLean.Source.Ownership.Invariant.knownCheckedLets</a> c
+        (<a href="../../../../api/CertiLean/Contract/Ownership/DeepRun.html#d-CertiLean.Source.Ownership.Invariant.letKnown">CertiLean.Source.Ownership.Invariant.letKnown</a> ctors layouts fields types) types
+        [] code =
+      Bool.true)
+  (hosets :
+    <a href="../../../../api/CertiLean/Source/Ownership/StepsKeep.html#d-CertiLean.Source.Ownership.Invariant.osetsChecked">CertiLean.Source.Ownership.Invariant.osetsChecked</a>
+        (<a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.objectSetTyped">CertiLean.Source.Ownership.Invariant.objectSetTyped</a> ctors layouts fields types)
+        code =
+      Bool.true)
+  (h : <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types state) :
+  <a href="../../../../api/CertiLean/Contract/Ownership/FieldTypes.html#d-CertiLean.Source.Ownership.Invariant.DeepsHold">CertiLean.Source.Ownership.Invariant.DeepsHold</a> layouts fields types final</code></pre></article><details class="api-generated"><summary>Generated declarations <code>1</code></summary><article id="d-CertiLean.Source.Ownership.Invariant.callSigned.match_2.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.callSigned.match_2.congr_eq_2"><code>CertiLean.Source.Ownership.Invariant.callSigned.match_2.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Ownership/DeepRun.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.Invariant.callSigned.match_2.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (function : Lean.Name) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap function args ⋯))
+  (h_2 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (function : Lean.Name)
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+      x✝¹ = Lean.Compiler.LCNF.LetValue.fap function args ⋯ → False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.LetValue.fap function args ⋯ =&gt; h_1 function args
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

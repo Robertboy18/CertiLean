@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The covered claim of a call-free body with scalar field reads before its join points</h3><p>* <code>CoveredScalarJoinsEntryRefinesAt</code>: the claim <code>CoveredJoinsEntryRefinesAt</code> of a declaration at a
+  list <code>parameters</code>, whose world of the boundary also relates the <code>size_t</code> fields and scalar bytes
+  of the source heap to the placed memory (<code>ScalarHeapReady</code>). <code>CoveredScalarJoinsEntryRefines</code> is
+  the claim at no parameters, from all the arguments; <code>CoveredScalarJoinsPresentEntryRefines</code> the
+  claim at the parameters of the declaration, from the arguments that its C function takes.
+* <code>Closing.Input.noneCoveredModule</code>: every module is covered at the certify input header with no
+  signatures.
+* <code>Closing.Input.coveredScalarJoinsEntryRefines</code>: for an input evaluated with the inline-closure
+  header, whose body is of the line route with join points, whose entry takes its arguments
+  unboxed and whose parameters are not void, and whose body passes <code>checkScalarJoins</code> with no
+  calls at its owned parameters with no selected arm, within a budget, the declaration of the
+  input has the claim in the module of that one declaration, for all programs. It is
+  <code>Closing.Input.coveredScalarJoinsModuleRefines</code> at the joined callee
+  <code>JoinLineCalleeReady.joinedCallee</code> of the input.
+* <code>Closing.Input.coveredScalarJoinsEntryRefinesWith</code>: the same for a body that passes
+  <code>checkScalarCasesWith … resetCalls</code>, whose reset blocks may hold boxed scalar <code>let</code>s (such as
+  nullary constructors) and releases, and whose byte <code>cases</code> may read scalar fields in their arms,
+  when <code>resetCalls = true</code>; <code>coveredScalarJoinsEntryRefines</code> is its case <code>resetCalls = false</code>.
+  It is the instance at <code>boxes = false</code> of <code>Closing.Input.coveredScalarJoinsEntryRefinesWithAt</code>,
+  whose reset blocks may also hold tagged box lets.
+* <code>Closing.Input.coveredScalarJoinsPresentEntryRefinesWithAt</code>: the claim
+  <code>CoveredScalarJoinsPresentEntryRefines</code> at the arguments of the parameters that are not void, for
+  a body that passes <code>checkScalarCasesOnAt boxes … resetCalls</code>, for all programs, void parameters
+  included; <code>coveredScalarJoinsEntryRefinesWithAt</code> (with <code>nonvoid</code>) is its corollary when the
+  parameters are not void.
+* <code>Closing.Input.coveredJoinsEntryRefines_of_scalarJoins</code>: the claim <code>CoveredJoinsEntryRefines</code>
+  itself for the bodies of <code>coveredScalarJoinsEntryRefines</code>.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Covered/JoinsEntry.html"><code>CertiLean.EndToEnd.Closing.Covered.JoinsEntry</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Covered/ScalarJoins.html"><code>CertiLean.EndToEnd.Closing.Covered.ScalarJoins</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>6</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Covered/JoinsMembers.html"><code>CertiLean.EndToEnd.Closing.Covered.JoinsMembers</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Covered/JoinsWrapper.html"><code>CertiLean.EndToEnd.Closing.Covered.JoinsWrapper</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Covered/Jumps.html"><code>CertiLean.EndToEnd.Closing.Covered.Jumps</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Counted/Images.html"><code>CertiLean.Tactic.Certify.Counted.Images</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Covered/JoinsRoute.html"><code>CertiLean.Tactic.Certify.Covered.JoinsRoute</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefinesAt">CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefinesAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines">CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines">CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.noneCoveredModule">EndToEnd.Closing.Input.noneCoveredModule</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsPresentEntryRefinesWithAt">EndToEnd.Closing.Input.coveredScalarJoinsPresentEntryRefinesWithAt</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWithAt">EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWithAt</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWith">EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWith</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefines">EndToEnd.Closing.Input.coveredScalarJoinsEntryRefines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.coveredJoinsEntryRefines_of_scalarJoins">EndToEnd.Closing.Input.coveredJoinsEntryRefines_of_scalarJoins</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefinesAt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefinesAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefinesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.lean#L59-L99">Source ↗</a></h2><div class="lean-doc"><p>**The claim of the covered route for a body with scalar field reads before its join points, from
+the arguments at the parameters of a list that are not void.** The claim
+<code>CoveredJoinsEntryRefinesAt</code> of <code>declaration</code> in <code>P</code> at <code>function</code>, the cost <code>cost</code>, the list
+<code>parameters</code>, the shapes <code>layoutsOf</code> and the field layouts <code>fieldLayoutsOf</code> (none by default),
+whose world of the boundary also relates the <code>size_t</code> fields and scalar bytes of the source state
+of the image to the placed memory (<code>ScalarHeapReady</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefinesAt
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) (cost : Nat)
+  (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (layoutsOf :
+    Lean.FVarId → Option (List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>))
+  (fieldLayoutsOf :
+    Lean.FVarId →
+      Option (List (Nat × List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>)) :=
+    fun x =&gt; Option.none) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.lean#L101-L114">Source ↗</a></h2><div class="lean-doc"><p>**The claim of the covered route for a body with scalar field reads before its join points.**
+The claim <code>CoveredJoinsEntryRefines</code> of <code>declaration</code> in <code>P</code> at <code>function</code>, the cost <code>cost</code>, the
+shapes <code>layoutsOf</code> and the field layouts <code>fieldLayoutsOf</code> (none by default), whose world of the
+boundary also relates the <code>size_t</code> fields and scalar bytes of the source state of the image to the
+placed memory (<code>ScalarHeapReady</code>): <code>CoveredScalarJoinsEntryRefinesAt</code> at no parameters, where
+<code>nonvoidEntries</code> keeps every argument.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) (cost : Nat)
+  (layoutsOf :
+    Lean.FVarId → Option (List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>))
+  (fieldLayoutsOf :
+    Lean.FVarId →
+      Option (List (Nat × List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>)) :=
+    fun x =&gt; Option.none) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.lean#L116-L127">Source ↗</a></h2><div class="lean-doc"><p>**The claim of the covered route for a body with scalar field reads before its join points,
+from the arguments that its C function takes.** <code>CoveredScalarJoinsEntryRefinesAt</code> at the
+parameters of <code>declaration</code>: the C arguments are those at the parameters that are not void, as the
+C definition of a declaration has no parameter at a void one (<code>emitDefinitionParameters</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) (cost : Nat)
+  (layoutsOf :
+    Lean.FVarId → Option (List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>))
+  (fieldLayoutsOf :
+    Lean.FVarId →
+      Option (List (Nat × List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>)) :=
+    fun x =&gt; Option.none) :
+  Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.noneCoveredModule" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.noneCoveredModule"><code>CertiLean.EndToEnd.Closing.Input.noneCoveredModule</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.lean#L144-L158">Source ↗</a></h2><div class="lean-doc"><p>**Every module is covered with no signatures at the certify input header.** For an input
+evaluated with the inline-closure header (<code>inline</code>) and every module <code>P</code>: no signature names a
+declaration, a primitive or a body, and the program of the header is the input&#x27;s.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.noneCoveredModule
+  (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (inline : input.inlineClosure = Bool.true)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Covered/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredModule">CertiLean.CompCert.V318.Concrete.Runtime.CoveredModule</a>
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    (CertiLean.Source.Model.prims.withPartialApply (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)) P
+    fun x =&gt; Option.none</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsPresentEntryRefinesWithAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsPresentEntryRefinesWithAt"><code>CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsPresentEntryRefinesWithAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.lean#L160-L197">Source ↗</a></h2><div class="lean-doc"><p>**A call-free body with scalar field reads before its join points, whose reset blocks may hold
+nullary constructors, tagged box lets and releases, has the covered claim from the arguments its C
+function takes, for all programs.** As <code>coveredScalarJoinsEntryRefines</code> without <code>nonvoid</code>, for a
+body that passes <code>checkScalarCasesOnAt boxes … resetCalls</code> with the call check that accepts no call
+(<code>checked</code>; its reset blocks may hold tagged box lets when <code>boxes = true</code>): the declaration of the
+input has the claim <code>CoveredScalarJoinsPresentEntryRefines</code> at its function, cost <code>budget</code> and the
+shapes <code>layoutsOf</code>, in the module of that one declaration: the C function is called on the
+arguments at the parameters that are not void. <code>coveredScalarJoinsModuleRefinesWithAt</code> at the
+joined callee <code>JoinLineCalleeReady.joinedCallee</code> of the input and the module of that one
+declaration with no signatures (<code>noneCoveredModule</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsPresentEntryRefinesWithAt
+  (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (inline : input.inlineClosure = Bool.true)
+  (ready : input.JoinLineCalleeReady) (unboxed : input.unboxedCheck = Bool.true)
+  {boxes resetCalls arms : Bool} {fuel budget : Nat} {shaped : List Lean.FVarId}
+  {layoutsOf :
+    Lean.FVarId → Option (List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>)}
+  {fieldLayoutsOf :
+    Lean.FVarId →
+      Option (List (Nat × List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>))}
+  (checked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/ScalarCasesCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkScalarCasesOnAt">CertiLean.CompCert.V318.Concrete.Runtime.checkScalarCasesOnAt</a> boxes
+        input.directContext (fun x x_1 =&gt; Option.none) resetCalls budget shaped layoutsOf
+        fieldLayoutsOf
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a>
+          (List.map (fun x =&gt; x.borrow) input.declaration.params.toList)
+          (List.map (fun x =&gt; x.fvarId) input.declaration.params.toList))
+        [] fuel input.code arms =
+      Bool.true)
+  (notExtern : ¬input.declaration.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines">CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines</a>
+    (input.headerProgram inline) (input.headerRuntime inline)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    (CertiLean.Source.Model.prims.withPartialApply
+      (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+    [input.declaration] input.declaration input.function budget layoutsOf fieldLayoutsOf</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWithAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWithAt"><code>CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWithAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.lean#L199-L232">Source ↗</a></h2><div class="lean-doc"><p>**A call-free body with scalar field reads before its join points, whose reset blocks may hold
+nullary constructors, tagged box lets and releases, has the covered claim, for all programs.** As
+<code>coveredScalarJoinsEntryRefines</code>, for a body that passes <code>checkScalarCasesOnAt boxes … resetCalls</code>
+with the call check that accepts no call (<code>checked</code>; its reset blocks may hold tagged box lets when
+<code>boxes = true</code>): the declaration of the input has the claim <code>CoveredScalarJoinsEntryRefines</code> at its
+function, cost <code>budget</code> and the shapes <code>layoutsOf</code>, in the module of that one declaration.
+<code>coveredScalarJoinsPresentEntryRefinesWithAt</code>: without a void parameter (<code>nonvoid</code>), the C function
+takes all the arguments (<code>nonvoidEntries_of_nonvoid</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWithAt
+  (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (inline : input.inlineClosure = Bool.true)
+  (ready : input.JoinLineCalleeReady) (unboxed : input.unboxedCheck = Bool.true)
+  (nonvoid : input.nonvoidCheck = Bool.true) {boxes resetCalls arms : Bool}
+  {fuel budget : Nat} {shaped : List Lean.FVarId}
+  {layoutsOf :
+    Lean.FVarId → Option (List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>)}
+  {fieldLayoutsOf :
+    Lean.FVarId →
+      Option (List (Nat × List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>))}
+  (checked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/ScalarCasesCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkScalarCasesOnAt">CertiLean.CompCert.V318.Concrete.Runtime.checkScalarCasesOnAt</a> boxes
+        input.directContext (fun x x_1 =&gt; Option.none) resetCalls budget shaped layoutsOf
+        fieldLayoutsOf
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a>
+          (List.map (fun x =&gt; x.borrow) input.declaration.params.toList)
+          (List.map (fun x =&gt; x.fvarId) input.declaration.params.toList))
+        [] fuel input.code arms =
+      Bool.true)
+  (notExtern : ¬input.declaration.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines">CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines</a>
+    (input.headerProgram inline) (input.headerRuntime inline)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    (CertiLean.Source.Model.prims.withPartialApply
+      (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+    [input.declaration] input.declaration input.function budget layoutsOf fieldLayoutsOf</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWith"><code>CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.lean#L234-L254">Source ↗</a></h2><div class="lean-doc"><p><code>coveredScalarJoinsEntryRefinesWithAt</code> at <code>boxes = false</code>: a call-free body with scalar field
+reads before its join points, whose reset blocks may hold nullary constructors and releases, has
+the covered claim, for all programs.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefinesWith
+  (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (inline : input.inlineClosure = Bool.true)
+  (ready : input.JoinLineCalleeReady) (unboxed : input.unboxedCheck = Bool.true)
+  (nonvoid : input.nonvoidCheck = Bool.true) {resetCalls arms : Bool} {fuel budget : Nat}
+  {shaped : List Lean.FVarId}
+  {layoutsOf :
+    Lean.FVarId → Option (List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>)}
+  {fieldLayoutsOf :
+    Lean.FVarId →
+      Option (List (Nat × List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>))}
+  (checked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/ScalarCasesCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkScalarCasesOn">CertiLean.CompCert.V318.Concrete.Runtime.checkScalarCasesOn</a> input.directContext
+        (fun x x_1 =&gt; Option.none) resetCalls budget shaped layoutsOf fieldLayoutsOf
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a>
+          (List.map (fun x =&gt; x.borrow) input.declaration.params.toList)
+          (List.map (fun x =&gt; x.fvarId) input.declaration.params.toList))
+        [] fuel input.code arms =
+      Bool.true)
+  (notExtern : ¬input.declaration.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines">CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines</a>
+    (input.headerProgram inline) (input.headerRuntime inline)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    (CertiLean.Source.Model.prims.withPartialApply
+      (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+    [input.declaration] input.declaration input.function budget layoutsOf fieldLayoutsOf</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefines"><code>CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.lean#L256-L283">Source ↗</a></h2><div class="lean-doc"><p>**A call-free body with scalar field reads before its join points has the covered claim, for all
+programs.** For an input evaluated with the inline-closure header (<code>inline</code>) whose body is of the
+line route with join points (<code>ready</code>), whose entry takes its arguments unboxed (<code>unboxed</code>), whose
+parameters are not void (<code>nonvoid</code>), whose body passes <code>checkScalarJoins</code> with the call check that
+accepts no call, the layouts <code>layoutsOf</code>, at its owned parameters with no selected arm, within
+<code>budget</code> (<code>checked</code>), and whose name no modeled extern takes (<code>notExtern</code>): the declaration of the
+input has the claim <code>CoveredScalarJoinsEntryRefines</code> at its function, cost <code>budget</code> and the shapes
+<code>layoutsOf</code>, in the module of that one declaration. <code>coveredScalarJoinsModuleRefines</code> at the joined
+callee <code>JoinLineCalleeReady.joinedCallee</code> of the input and the module of that one declaration
+with no signatures (<code>noneCoveredModule</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.coveredScalarJoinsEntryRefines
+  (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (inline : input.inlineClosure = Bool.true)
+  (ready : input.JoinLineCalleeReady) (unboxed : input.unboxedCheck = Bool.true)
+  (nonvoid : input.nonvoidCheck = Bool.true) {fuel budget : Nat}
+  {shaped : List Lean.FVarId}
+  {layoutsOf :
+    Lean.FVarId → Option (List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>)}
+  (checked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/ScalarJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkScalarJoins">CertiLean.CompCert.V318.Concrete.Runtime.checkScalarJoins</a> input.directContext
+        (fun x x_1 =&gt; Option.none) budget shaped layoutsOf
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a>
+          (List.map (fun x =&gt; x.borrow) input.declaration.params.toList)
+          (List.map (fun x =&gt; x.fvarId) input.declaration.params.toList))
+        [] fuel input.code =
+      Bool.true)
+  (notExtern : ¬input.declaration.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines">CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines</a>
+    (input.headerProgram inline) (input.headerRuntime inline)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    (CertiLean.Source.Model.prims.withPartialApply
+      (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+    [input.declaration] input.declaration input.function budget layoutsOf</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.coveredJoinsEntryRefines_of_scalarJoins" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.coveredJoinsEntryRefines_of_scalarJoins"><code>CertiLean.EndToEnd.Closing.Input.coveredJoinsEntryRefines_of_scalarJoins</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Covered/ScalarJoinsEntry.lean#L285-L310">Source ↗</a></h2><div class="lean-doc"><p>**A call-free body with scalar field reads before its join points has the covered claim of the
+joins route, for all programs.** <code>coveredScalarJoinsEntryRefines</code> without its conclusion
+<code>ScalarHeapReady</code>: the claim <code>CoveredJoinsEntryRefines</code> itself, at the premises of
+<code>coveredScalarJoinsEntryRefines</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.coveredJoinsEntryRefines_of_scalarJoins
+  (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (inline : input.inlineClosure = Bool.true)
+  (ready : input.JoinLineCalleeReady) (unboxed : input.unboxedCheck = Bool.true)
+  (nonvoid : input.nonvoidCheck = Bool.true) {fuel budget : Nat}
+  {shaped : List Lean.FVarId}
+  {layoutsOf :
+    Lean.FVarId → Option (List <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html#d-CertiLean.Simulation.Concrete.Heap.ConstructorLayout">CertiLean.Simulation.Concrete.Heap.ConstructorLayout</a>)}
+  (checked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Covered/ScalarJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkScalarJoins">CertiLean.CompCert.V318.Concrete.Runtime.checkScalarJoins</a> input.directContext
+        (fun x x_1 =&gt; Option.none) budget shaped layoutsOf
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a>
+          (List.map (fun x =&gt; x.borrow) input.declaration.params.toList)
+          (List.map (fun x =&gt; x.fvarId) input.declaration.params.toList))
+        [] fuel input.code =
+      Bool.true)
+  (notExtern : ¬input.declaration.name ∈ <a href="../../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Covered/JoinsEntry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredJoinsEntryRefines">CertiLean.CompCert.V318.Concrete.Runtime.CoveredJoinsEntryRefines</a>
+    (input.headerProgram inline) (input.headerRuntime inline)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    (CertiLean.Source.Model.prims.withPartialApply
+      (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+    [input.declaration] input.declaration input.function budget layoutsOf</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

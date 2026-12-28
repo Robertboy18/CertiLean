@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Data.GeneratedClosures · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Data.GeneratedClosures · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Data.GeneratedClosures</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Data.GeneratedClosures</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The closure calls of the generated runtime are functional</h3><p><code>GeneratedRuntime base program ids</code> stacks the five data layers over the closure layer
+(<code>ClosureRuntimeLayer.extend base</code>). <code>GeneratedRuntime.externalsFunctional</code> covers the payloads of
+the data layers (<code>GeneratedRuntime.Payload</code>); this module adds the two calls of the closure layer,
+<code>lean_alloc_closure</code> (<code>lean.h:985</code>) and <code>lean_closure_set</code> (<code>lean.h:999</code>), the external calls that a
+partial application emits (<code>EmitC.Direct.emitPartialApplication</code>):</p><p>* <code>ClosureRuntimeLayer.Call.functional</code>: two closure calls on the same external function,
+  arguments and memory have the same trace, result and final memory (the allocation is the
+  function <code>closureAllocationMemory</code> at <code>memory.nextBlock</code>, its arity and fixed count are read from
+  <code>UInt32</code> arguments below <code>UInt32.size</code>; the setter is the function <code>Memory.State.store</code>, its index
+  is below <code>2 ^ 16</code>);
+* <code>GeneratedRuntime.ClosurePayload</code>: the two external functions of the closure layer;
+* <code>GeneratedRuntime.ExcludesClosuresOn base</code>: <code>base</code> has no transition for them;
+* <code>GeneratedRuntime.externalsFunctional_closures</code>: under <code>ExcludesOn base</code> and
+  <code>ExcludesClosuresOn base</code>, the calls of <code>Payload</code> and of <code>ClosurePayload</code> in
+  <code>clightModel program&#x27; (GeneratedRuntime base program ids)</code> are functional
+  (<code>ClightSemantics.ExternalsFunctional</code>), the premise of total correctness
+  (<code>totalCorrect_of_externalCallsClosed_values</code>) for a body that allocates closures;
+* <code>EndToEnd.excludesClosuresOn_empty</code>, <code>EndToEnd.externalsFunctional_dispatcher_closures</code>: the
+  instance of <code>ExcludesClosuresOn</code> at <code>Runtime.Interface.empty</code>, the base of
+  <code>EndToEnd.dispatcher</code>, and the functional calls of the dispatcher (the dispatcher&#x27;s
+  <code>EndToEnd.closureRuntimeIncludes_dispatcher</code> makes both closure calls executable there).</p><p><code>GeneratedRuntime.externalsFunctional</code> keeps its statement (under <code>ExcludesOn base</code> only, at
+<code>Payload</code>): the theorem here takes the extra premise only for the extra functions.</p><p>The saturating cases of <code>lean_apply_n</code> at every fixed arity (<code>src/runtime/apply.cpp</code>, the rules
+<code>exclusive</code> and <code>shared</code> of <code>ClosureApplicationRuntimeLayer.Call</code>), whose callee runs inside the
+program:</p><p>* <code>ClightSemantics.ExternalCallsState.steps_returning_unique</code>: two runs that return to <code>stop</code>
+  from a state of <code>ExternalCallsState</code> with the bottom <code>stop</code> have the same traces, value and
+  memory, when the functions and externals are closed under calls and the externals are
+  functional (a fact of the Clight semantics, every model);
+* <code>ClosureApplicationRuntimeLayer.FixedIncrements.functional</code>: the increments of the fixed
+  arguments in the shared case are a function of the memory;
+* <code>ClosureApplicationRuntimeLayer.Call.functional</code>: two calls of the rules on the same arguments
+  and memory have the same trace, result and final memory, when the internal functions of
+  <code>program</code> of the callee type are in a set <code>S</code> closed under calls in <code>clightModel program base</code>
+  (the count read at byte 0 of the closure block is 1 in the exclusive rule and not 1 in the
+  shared one, so the two rules never both apply);
+* <code>ClosureApplicationRuntimeLayer.externalsFunctional_extend</code>: <code>ExternalsFunctional</code> over <code>base</code>
+  extends to <code>ClosureApplicationRuntimeLayer.extend program base</code> at every <code>lean_apply_n</code>
+  (<code>ClosureApplicationRuntimeLayer.ApplyPayload</code>), when <code>base</code> has no rule for them;
+* <code>GeneratedRuntime.apply_not_call</code>, <code>GeneratedRuntime.externalsFunctional_application</code>: no
+  layer of the generated runtime answers <code>lean_apply_n</code>, so the payload, closure and application
+  calls are functional over `ClosureApplicationRuntimeLayer.extend program (GeneratedRuntime base
+  program ids)`;
+* <code>EndToEnd.externalsFunctional_applyDispatcher</code>: the same over the dispatcher.</p><p>The rules are stratified (a callee runs in <code>clightModel program base</code>, which has no rule for
+<code>lean_apply_n</code>).</p><p>Proof scope: facts of the runtime model, no claim about a source function.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Deterministic.html"><code>CertiLean.Simulation.Concrete.Deterministic</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html"><code>CertiLean.Simulation.Concrete.Layers.ClosureApplication</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Dispatcher.html"><code>CertiLean.Simulation.Dispatcher</code></a></li><li><code>Init</code></li><li><code>Init.Data.Repr</code></li></ul></details><details><summary>Imported by <code>6</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/ReplayHeap.html"><code>CertiLean.Contract.ReplayHeap</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/ApplicationDepth.html"><code>CertiLean.EndToEnd.Closing.ApplicationDepth</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/EntryCheck/Calls.html"><code>CertiLean.EndToEnd.EntryCheck.Calls</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ApplicationTower.html"><code>CertiLean.Simulation.Concrete.Data.ApplicationTower</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Data/OneResult.html"><code>CertiLean.Simulation.Concrete.Data.OneResult</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Instruction/Rows.html"><code>CertiLean.Tactic.Certify.Instruction.Rows</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsState.steps_returning_unique">CompCert.V318.ClightSemantics.ExternalCallsState.steps_returning_unique</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Call.functional">CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Call.functional</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements.functional">CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements.functional</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.fixedCount_eq_of_calleeType">CompCert.V318.Concrete.Runtime.fixedCount_eq_of_calleeType</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call.functional">CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call.functional</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.externalsFunctional_extend">CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.externalsFunctional_extend</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload">CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn">CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.mk">CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.excluded">CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.excluded</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_closures">CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_closures</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.apply_not_call">CompCert.V318.Concrete.Runtime.GeneratedRuntime.apply_not_call</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_application">CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_application</a></li><li><a href="#d-CertiLean.EndToEnd.excludesClosuresOn_empty">EndToEnd.excludesClosuresOn_empty</a></li><li><a href="#d-CertiLean.EndToEnd.externalsFunctional_dispatcher_closures">EndToEnd.externalsFunctional_dispatcher_closures</a></li><li><a href="#d-CertiLean.EndToEnd.externalsFunctional_applyDispatcher">EndToEnd.externalsFunctional_applyDispatcher</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsState.steps_returning_unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsState.steps_returning_unique"><code>CertiLean.CompCert.V318.ClightSemantics.ExternalCallsState.steps_returning_unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L81-L121">Source ↗</a></h2><div class="lean-doc"><p>**Runs that return to <code>stop</code> are functional.** When <code>S</code> and <code>E</code> are closed under calls
+(<code>ExternalCallsClosed</code>) and the calls of <code>E</code> are functional, two runs from a state of
+<code>ExternalCallsState</code> with the bottom <code>stop</code> that both return to <code>stop</code> have the same traces,
+returned value and final memory: each step is unique (<code>ExternalCallsState.step_unique</code>), the
+states stay in <code>ExternalCallsState</code> (<code>ExternalCallsState.step</code>), and a state that returns to
+<code>stop</code> has no step (a fact of the Clight semantics, no compilation claim).</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.ExternalCallsState.steps_returning_unique
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {S : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a> → Prop}
+  {E : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a> → Prop}
+  {callee : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a> → Bool}
+  (hmodel : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html#d-CertiLean.CompCert.V318.ClightSemantics.StepFunctional">CertiLean.CompCert.V318.ClightSemantics.StepFunctional</a> model functionEntry)
+  (closed :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed">CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed</a> model functionEntry S E
+      callee)
+  (functional : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a> model E)
+  {state : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model}
+  {traces traces&#x27; : List model.Trace} {value value&#x27; : model.Value}
+  {memory memory&#x27; : model.Memory}
+  (h :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsState">CertiLean.CompCert.V318.ClightSemantics.ExternalCallsState</a> functionEntry S E callee
+      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> state)
+  (steps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a> model functionEntry state traces
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> value
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory))
+  (steps&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a> model functionEntry state traces&#x27;
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> value&#x27;
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory&#x27;)) :
+  traces = traces&#x27; ∧ value = value&#x27; ∧ memory = memory&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Call.functional" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Call.functional"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Call.functional</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L202-L240">Source ↗</a></h2><div class="lean-doc"><p>**The closure calls are functional.** Two transitions of <code>lean_alloc_closure</code> or
+<code>lean_closure_set</code> on the same external function, arguments and memory have the same trace,
+result and final memory: the allocation returns <code>memory.nextBlock</code> and its memory is the function
+<code>closureAllocationMemory</code> of the function pointer, the arity and the fixed count, which it reads
+from <code>UInt32</code> arguments below <code>UInt32.size</code> (<code>arity &lt; UInt32.size</code>, <code>numFixed &lt; arity</code>); the setter
+stores at the block and index of its arguments, the index below <code>numFixed &lt; 2 ^ 16</code> (a
+runtime-model fact, no compilation claim).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Call.functional
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {external : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>}
+  {arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {trace trace&#x27; : base.Trace}
+  {result result&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {finalMemory finalMemory&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (h :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Closure.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Call">CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Call</a> base external
+      arguments memory trace result finalMemory)
+  (h&#x27; :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Closure.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Call">CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Call</a> base external
+      arguments memory trace&#x27; result&#x27; finalMemory&#x27;) :
+  trace = trace&#x27; ∧ result = result&#x27; ∧ finalMemory = finalMemory&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements.functional" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements.functional"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements.functional</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L247-L262">Source ↗</a></h2><div class="lean-doc"><p>The increments of the fixed arguments of a shared closure are a function of the memory
+(<code>RefCountRuntimeLayer.IncrementMemory.functional</code> for each object; a runtime-model fact, no claim
+level).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements.functional
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {fixed : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {finalMemory finalMemory&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (h :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements</a>
+      memory fixed finalMemory)
+  (h&#x27; :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements</a>
+      memory fixed finalMemory&#x27;) :
+  finalMemory = finalMemory&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.fixedCount_eq_of_calleeType" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.fixedCount_eq_of_calleeType"><code>CertiLean.CompCert.V318.Concrete.Runtime.fixedCount_eq_of_calleeType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L264-L276">Source ↗</a></h2><div class="lean-doc"><p>The fixed count of a callee is determined by its function type (<code>calleeFunctionType</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.fixedCount_eq_of_calleeType
+  {fixedCount fixedCount&#x27; applied : Nat}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (type :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.functionType">CertiLean.CompCert.V318.ClightSemantics.functionType</a> function =
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType</a>
+        (fixedCount + applied))
+  (type&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.functionType">CertiLean.CompCert.V318.ClightSemantics.functionType</a> function =
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType</a>
+        (fixedCount&#x27; + applied)) :
+  fixedCount = fixedCount&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call.functional" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call.functional"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call.functional</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L278-L367">Source ↗</a></h2><div class="lean-doc"><p>**The calls of <code>lean_apply_n</code> are functional.** Two calls of the rules of
+<code>ClosureApplicationRuntimeLayer.Call program base</code> on the same external function, arguments and
+memory have the same trace, result and final memory, at every fixed arity, when the internal
+functions of <code>program</code> of the callee type (<code>calleeFunctionType</code>) are in <code>S</code>, <code>S</code> and <code>E</code> are closed
+under calls in <code>clightModel program base</code> and the calls of <code>E</code> there are functional: the arguments
+give the applied values, hence the arity of both calls, the count of the closure block selects one
+rule (1 for <code>exclusive</code>, any other count for <code>shared</code>), both calls read the same
+callee and arguments from the closure block, the increments of the shared rule are a function
+(<code>FixedIncrements.functional</code>), the free of the closure block and <code>lean_dec_ref</code>
+(<code>DecRefRuntimeLayer.Release.functional</code>) are functions, and the callee&#x27;s runs from its calling
+state to <code>stop</code> agree (<code>ClightSemantics.ExternalCallsState.steps_returning_unique</code>; a runtime-model
+fact, no compilation claim).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call.functional
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {S : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a> → Prop}
+  {E : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a> → Prop}
+  {callee : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a> → Bool}
+  (closed :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed">CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program base)
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program base) S E
+      callee)
+  (functional :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program base) E)
+  (callees :
+    ∀ {value : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {arity : Nat},
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program base).findFunction value =
+          Option.some (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function) →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.functionType">CertiLean.CompCert.V318.ClightSemantics.functionType</a> function =
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType</a>
+              arity →
+          S function)
+  {external : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>}
+  {arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {trace trace&#x27; : base.Trace}
+  {result result&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {finalMemory finalMemory&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (h :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call</a> program
+      base external arguments memory trace result finalMemory)
+  (h&#x27; :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call</a> program
+      base external arguments memory trace&#x27; result&#x27; finalMemory&#x27;) :
+  trace = trace&#x27; ∧ result = result&#x27; ∧ finalMemory = finalMemory&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.externalsFunctional_extend" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.externalsFunctional_extend"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.externalsFunctional_extend</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L369-L401">Source ↗</a></h2><div class="lean-doc"><p>**The calls of <code>extend program base</code> are functional at <code>lean_apply_n</code>.** When the calls of
+<code>E&#x27;</code> are functional in <code>clightModel program&#x27; base</code> and <code>base</code> has no transition for
+<code>lean_apply_n</code> at any fixed arity (<code>ApplyPayload</code>), the calls of <code>E&#x27;</code> and of every <code>lean_apply_n</code>
+are functional in
+<code>clightModel program&#x27; (ClosureApplicationRuntimeLayer.extend program base)</code>, under the premises of
+<code>ClosureApplicationRuntimeLayer.Call.functional</code> for the callees (a runtime-model fact, no claim
+level).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.externalsFunctional_extend
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {S : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a> → Prop}
+  {E : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a> → Prop}
+  {callee : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a> → Bool}
+  {program&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {E&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a> → Prop}
+  (closed :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed">CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program base)
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program base) S E
+      callee)
+  (functional :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program base) E)
+  (callees :
+    ∀ {value : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {arity : Nat},
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program base).findFunction value =
+          Option.some (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function) →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.functionType">CertiLean.CompCert.V318.ClightSemantics.functionType</a> function =
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType</a>
+              arity →
+          S function)
+  (baseFunctional :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program&#x27; base) E&#x27;)
+  (excluded :
+    ∀ {external : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>}
+      {arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {trace : base.Trace}
+      {result : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {finalMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload</a>
+          external →
+        ¬base.externalCall external arguments memory trace result finalMemory) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program&#x27;
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend</a>
+        program base))
+    fun external =&gt;
+    E&#x27; external ∨
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload</a>
+        external</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L407-L411">Source ↗</a></h2><div class="lean-doc"><p>The external functions of the closure layer of the generated runtime: <code>lean_alloc_closure</code>
+and <code>lean_closure_set</code> (a definition of the runtime model, no compilation claim).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload
+  (external : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L413-L421">Source ↗</a></h2><div class="lean-doc"><p>The base <code>base</code> of a generated runtime has no transition for <code>lean_alloc_closure</code> or
+<code>lean_closure_set</code> (<code>ClosurePayload</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn
+  (base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L415">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.mk
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (excluded :
+    ∀ {external : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>}
+      {arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {trace : base.Trace}
+      {result : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {finalMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload</a> external →
+        ¬base.externalCall external arguments memory trace result finalMemory) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn</a> base</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.excluded" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.excluded"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.excluded</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L417">Source ↗</a></h2><div class="lean-doc"><p>No call of a closure external is a transition of <code>base</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn.excluded
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (self :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn</a> base)
+  {external : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>}
+  {arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {trace : base.Trace}
+  {result : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {finalMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload</a> external →
+    ¬base.externalCall external arguments memory trace result finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_closures" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_closures"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_closures</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L517-L533">Source ↗</a></h2><div class="lean-doc"><p>**The payload and closure calls of the generated runtime are functional.** In
+<code>clightModel program&#x27; (GeneratedRuntime base program ids)</code>, two calls of an external function of
+<code>Payload</code> or of <code>ClosurePayload</code> (<code>lean_alloc_closure</code>, <code>lean_closure_set</code>) on the same arguments
+and memory have the same trace, result and final memory, when <code>base</code> has no transition for either
+(<code>ExcludesOn</code>, <code>ExcludesClosuresOn</code>): the <code>ExternalsFunctional</code> premise of total correctness for a body
+that allocates closures (a runtime-model fact, no compilation claim).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_closures
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {program&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (excludes : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesOn">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesOn</a> base)
+  (closures :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn</a> base) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program&#x27;
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a> base program ids))
+    fun external =&gt;
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.Payload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.Payload</a> external ∨
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload</a> external</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.apply_not_call" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.apply_not_call"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.apply_not_call</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L535-L554">Source ↗</a></h2><div class="lean-doc"><p>No call of the generated runtime is a call of <code>lean_apply_n</code> at a fixed arity, when <code>base</code> has
+none: no data layer and not the closure layer has a rule for it (a runtime-model fact, no claim
+level).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.apply_not_call
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {external : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>}
+  {arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory finalMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {trace : base.Trace} {result : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (application :
+    ∀ {external : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>}
+      {arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {trace : base.Trace}
+      {result : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {finalMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload</a>
+          external →
+        ¬base.externalCall external arguments memory trace result finalMemory)
+  (payload :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload</a>
+      external) :
+  ¬(<a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a> base program
+          ids).externalCall
+      external arguments memory trace result finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_application" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_application"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_application</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L556-L588">Source ↗</a></h2><div class="lean-doc"><p>**The payload, closure and application calls are functional.** In
+`clightModel program&#x27; (ClosureApplicationRuntimeLayer.extend program (GeneratedRuntime base
+program ids))<code>, two calls of an external function of </code>Payload<code>, of </code>ClosurePayload` or of
+<code>lean_apply_n</code> at a fixed arity on the same arguments and memory have the same trace, result and
+final memory, when <code>base</code> has no transition for any of them and the callees of <code>lean_apply_n</code>
+satisfy the premises of <code>ClosureApplicationRuntimeLayer.Call.functional</code> (a runtime-model fact, no
+claim level).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_application
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {program&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {S : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a> → Prop}
+  {E : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a> → Prop}
+  {callee : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a> → Bool}
+  (excludes : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesOn">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesOn</a> base)
+  (closures :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn</a> base)
+  (application :
+    ∀ {external : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>}
+      {arguments : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {trace : base.Trace}
+      {result : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {finalMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload</a>
+          external →
+        ¬base.externalCall external arguments memory trace result finalMemory)
+  (closed :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed">CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a> base program ids))
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a> base program ids))
+      S E callee)
+  (functional :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a> base program ids))
+      E)
+  (callees :
+    ∀ {value : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {arity : Nat},
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                (<a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a> base program
+                  ids)).findFunction
+            value =
+          Option.some (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function) →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.functionType">CertiLean.CompCert.V318.ClightSemantics.functionType</a> function =
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType</a>
+              arity →
+          S function) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program&#x27;
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend</a>
+        program
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a> base program ids)))
+    fun external =&gt;
+    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.Payload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.Payload</a> external ∨
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload</a>
+          external) ∨
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload</a>
+        external</code></pre></article><article id="d-CertiLean.EndToEnd.excludesClosuresOn_empty" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.excludesClosuresOn_empty"><code>CertiLean.EndToEnd.excludesClosuresOn_empty</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L601-L603">Source ↗</a></h2><div class="lean-doc"><p>The empty interface, the base of <code>dispatcher</code>, has no transition for a closure external.</p></div><pre class="type"><code>CertiLean.EndToEnd.excludesClosuresOn_empty :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesClosuresOn</a>
+    <a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a></code></pre></article><article id="d-CertiLean.EndToEnd.externalsFunctional_dispatcher_closures" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.externalsFunctional_dispatcher_closures"><code>CertiLean.EndToEnd.externalsFunctional_dispatcher_closures</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L605-L615">Source ↗</a></h2><div class="lean-doc"><p>**The payload and closure calls of the dispatcher are functional.** In
+<code>clightModel program&#x27; (dispatcher program)</code>, two calls of an external function of
+<code>GeneratedRuntime.Payload</code> or of <code>GeneratedRuntime.ClosurePayload</code> (<code>lean_alloc_closure</code>,
+<code>lean_closure_set</code>) on the same arguments and memory have the same trace, result and final memory:
+the <code>ExternalsFunctional</code> premise of total correctness for a body that allocates closures (a runtime-model
+fact, no compilation claim).</p></div><pre class="type"><code>CertiLean.EndToEnd.externalsFunctional_dispatcher_closures
+  (program&#x27; program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program&#x27;
+      (<a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> program))
+    fun external =&gt;
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.Payload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.Payload</a> external ∨
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload</a> external</code></pre></article><article id="d-CertiLean.EndToEnd.externalsFunctional_applyDispatcher" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.externalsFunctional_applyDispatcher"><code>CertiLean.EndToEnd.externalsFunctional_applyDispatcher</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean#L617-L642">Source ↗</a></h2><div class="lean-doc"><p>**The payload, closure and application calls over the dispatcher are functional.** In
+<code>clightModel program&#x27; (ClosureApplicationRuntimeLayer.extend program (dispatcher program))</code>, two
+calls of an external function of <code>GeneratedRuntime.Payload</code>, of <code>GeneratedRuntime.ClosurePayload</code>
+or of <code>lean_apply_n</code> at a fixed arity on the same arguments and memory have the same trace, result
+and final memory, when the callees of <code>lean_apply_n</code> (the internal functions of <code>program</code> of a type
+<code>calleeFunctionType</code>) are in a set <code>S</code> closed under calls into itself and into the payload and
+closure externals in <code>clightModel program (dispatcher program)</code> (a runtime-model fact, no claim
+level).</p></div><pre class="type"><code>CertiLean.EndToEnd.externalsFunctional_applyDispatcher
+  (program&#x27; program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  {S : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a> → Prop}
+  {callee : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a> → Bool}
+  (closed :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed">CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> program))
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+        (<a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> program))
+      S
+      (fun external =&gt;
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.Payload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.Payload</a> external ∨
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload</a>
+            external)
+      callee)
+  (callees :
+    ∀ {value : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {arity : Nat},
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                (<a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> program)).findFunction
+            value =
+          Option.some (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function) →
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.functionType">CertiLean.CompCert.V318.ClightSemantics.functionType</a> function =
+            <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType</a>
+              arity →
+          S function) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program&#x27;
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend</a>
+        program (<a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> program)))
+    fun external =&gt;
+    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.Payload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.Payload</a> external ∨
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/GeneratedClosures.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ClosurePayload</a>
+          external) ∨
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload</a>
+        external</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

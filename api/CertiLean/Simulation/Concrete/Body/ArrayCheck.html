@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Body.ArrayCheck · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Body.ArrayCheck · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Body.ArrayCheck</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Body.ArrayCheck</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The checks of a call of the <code>Array</code> table and of the exported <code>Nat</code> runtime functions</h3><p>* <code>Listing program</code>: a list of definitions, in which the checks look up the C names of the tables that
+  a body calls: <code>program</code> has each of those that it has at such a name. <code>Listing.all</code> has
+  all definitions of the program; a C file that a larger program contains is a listing of that
+  program, so the kernel evaluates the checks at the file.
+* <code>ArrayCallees program</code>: the identifiers of the C names of the operations of the <code>Array</code> table
+  (<code>Source.Model.ArrayOp</code>) and the Clight definitions of <code>program</code> at them, where it has one;
+  <code>ArrayCallees.ofListing</code> computes them (<code>functionAt</code>, by the numbers of the identifiers) in a
+  listing, <code>ArrayCallees.ofNodup</code> in every program with distinct definition names.
+* `checkExternCall callee P declaration next name arguments identifier definition symbol dropped
+  resultScalar`: a Boolean function, evaluated by the kernel and linear in the parameters, the
+  arguments and <code>P</code>. The <code>let</code> is the full application <code>name arguments</code> that the emitter calls as
+  the standard extern <code>symbol</code>, whose dropped parameters are exactly those that <code>dropped</code> marks; its
+  other arguments are variables of the Clight parameter types of <code>definition</code>, the function at
+  <code>identifier</code>; its result is a <code>lean_object *</code>, or the <code>let</code> has the scalar type <code>resultScalar</code>
+  when there is one (<code>ExternResultType</code>); no declaration of <code>P</code> has its name; and it is not a self
+  tail call. <code>checkExternCall_sound</code> gives the call (<code>ErasedExternCallLet</code>) and these facts.
+* <code>ArrayCallees.checkCall callees callee P declaration next</code>: the <code>let</code> calls the name of an
+  operation <code>op</code> of the table (<code>ArrayOp.ofName?</code>, by the UTF-8 bytes of the names) and passes
+  <code>checkExternCall</code> at the definition of <code>callees</code> at <code>op</code>, at <code>op.symbol</code>, <code>op.dropped</code> and the
+  scalar result of <code>op</code> (<code>ArrayOp.resultScalar</code>).
+* <code>ArrayCallees.checkCall_sound</code>: a checked <code>let</code> before a certified body is certified, by the
+  constructor <code>arrayCall</code> of <code>CalleeBodyReadyWith</code>, at every primitives whose calls are modeled
+  extern steps (<code>Source.Model.Prim</code>).
+* <code>ArrayOp.generatedValueType</code>: the result of every step of the table has the generated value type
+  of every result type of its operation (<code>ArrayOp.ResultType</code>).
+* <code>NatCallOp.checkCall listing callee P declaration next</code>: the <code>let</code> calls the name of an
+  operation <code>op</code> of the table of the exported <code>Nat</code> runtime functions (<code>Source.Model.NatCallOp</code>,
+  <code>NatCallOp.ofName?</code>), <code>listing</code> has a function at the identifier of <code>op.symbol</code> in the LP64
+  context (<code>functionAt</code>), and the <code>let</code> passes <code>checkExternCall</code> at that function, at <code>op.symbol</code>,
+  with no dropped parameter and a result that emits to <code>lean_object *</code>.
+* <code>NatCallOp.generatedValueType</code>: the result of every step of that table has the generated value
+  type of every type that emits to <code>lean_object *</code>: a tagged value or the address of a fresh
+  <code>mpz</code> object.
+* <code>NatCallOp.checkCall_sound</code>: at every primitives whose calls are modeled extern steps, a
+  checked <code>let</code> before a certified body is certified, by the constructor <code>natCall</code> of
+  <code>CalleeBodyReadyWith</code>.</p><p>The body validator calls <code>ArrayCallees.checkCall</code> at its <code>arrayCall</code> node when its profile has the
+callees (<code>BodyProfile.arrayCallees</code>, <code>BodyProfile.checkArrayCall</code>), and <code>NatCallOp.checkCall</code> there
+when its profile has the calls of the <code>Nat</code> table (<code>BodyProfile.natCalls</code>).</p></div><div class="lean-doc"><h3>The calls of the exported <code>Nat</code> runtime functions</h3></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/CompCert/V318/PositiveNumber.html"><code>CertiLean.CompCert.V318.PositiveNumber</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Check.html"><code>CertiLean.Simulation.Concrete.Body.Check</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>21</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Counted/CheckedTable.html"><code>CertiLean.Contract.Counted.CheckedTable</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/DivExactCheck.html"><code>CertiLean.Contract.Rows.DivExactCheck</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/Callees.html"><code>CertiLean.Contract.Rows.Nat.Callees</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ApplyCheck.html"><code>CertiLean.Simulation.Concrete.Body.ApplyCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ExactCheck.html"><code>CertiLean.Simulation.Concrete.Body.ExactCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/FloatCheck.html"><code>CertiLean.Simulation.Concrete.Body.FloatCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/IPCheck.html"><code>CertiLean.Simulation.Concrete.Body.IPCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/NameCheck.html"><code>CertiLean.Simulation.Concrete.Body.NameCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/NumberCheck.html"><code>CertiLean.Simulation.Concrete.Body.NumberCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/PanicCheck.html"><code>CertiLean.Simulation.Concrete.Body.PanicCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/PresentedPrimitiveCheck.html"><code>CertiLean.Simulation.Concrete.Body.PresentedPrimitiveCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/RefCheck.html"><code>CertiLean.Simulation.Concrete.Body.RefCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Scalar/ExportCheck.html"><code>CertiLean.Simulation.Concrete.Body.Scalar.ExportCheck</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/StringChecks.html"><code>CertiLean.Simulation.Concrete.Body.StringChecks</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Table.html"><code>CertiLean.Simulation.Concrete.Body.Table</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/TableCheck.html"><code>CertiLean.Simulation.Concrete.Body.TableCheck</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Array/SizeReady.html"><code>CertiLean.Tactic.Certify.Array.SizeReady</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Directory/Table.html"><code>CertiLean.Tactic.Certify.Directory.Table</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/FloatText/Bindings.html"><code>CertiLean.Tactic.Certify.FloatText.Bindings</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Process/Contract.html"><code>CertiLean.Tactic.Certify.Process.Contract</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Streams/Table.html"><code>CertiLean.Tactic.Certify.Streams.Table</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CompCert.V318.Concrete.Runtime.Listing</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk">CompCert.V318.Concrete.Runtime.Listing.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.definitions">CompCert.V318.Concrete.Runtime.Listing.definitions</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.member">CompCert.V318.Concrete.Runtime.Listing.member</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.nodup">CompCert.V318.Concrete.Runtime.Listing.nodup</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.all">CompCert.V318.Concrete.Runtime.Listing.all</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CompCert.V318.Concrete.Runtime.ArrayCallees</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk">CompCert.V318.Concrete.Runtime.ArrayCallees.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.identifier">CompCert.V318.Concrete.Runtime.ArrayCallees.identifier</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.fundef">CompCert.V318.Concrete.Runtime.ArrayCallees.fundef</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.resolution">CompCert.V318.Concrete.Runtime.ArrayCallees.resolution</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.member">CompCert.V318.Concrete.Runtime.ArrayCallees.member</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.definitionNamesNodup">CompCert.V318.Concrete.Runtime.ArrayCallees.definitionNamesNodup</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt">CompCert.V318.Concrete.Runtime.functionAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.mem_of_functionAt">CompCert.V318.Concrete.Runtime.mem_of_functionAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt_of_mem">CompCert.V318.Concrete.Runtime.functionAt_of_mem</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ofListing">CompCert.V318.Concrete.Runtime.ArrayCallees.ofListing</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ofNodup">CompCert.V318.Concrete.Runtime.ArrayCallees.ofNodup</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternResultType">CompCert.V318.Concrete.Runtime.ExternResultType</a></li><li><a href="#d-CertiLean.Source.Model.ArrayOp.ResultType">Source.Model.ArrayOp.ResultType</a></li><li><a href="#d-CertiLean.Source.Model.ArrayOp.generatedValueType">Source.Model.ArrayOp.generatedValueType</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.isVariableArgument">CompCert.V318.Concrete.Runtime.isVariableArgument</a></li><li><a href="#d-CertiLean.Source.Model.ArrayOp.ofName%3F">Source.Model.ArrayOp.ofName?</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall">CompCert.V318.Concrete.Runtime.checkExternCall</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall">CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall</a></li><li><a href="#d-CertiLean.Source.Model.ArrayOp.name_of_ofName%3F">Source.Model.ArrayOp.name_of_ofName?</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall_sound">CompCert.V318.Concrete.Runtime.checkExternCall_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall_sound">CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall_sound</a></li><li><a href="#d-CertiLean.Source.Model.NatCallOp.ofName%3F">Source.Model.NatCallOp.ofName?</a></li><li><a href="#d-CertiLean.Source.Model.NatCallOp.checkCall">Source.Model.NatCallOp.checkCall</a></li><li><a href="#d-CertiLean.Source.Model.NatCallOp.name_of_ofName%3F">Source.Model.NatCallOp.name_of_ofName?</a></li><li><a href="#d-CertiLean.Source.Model.NatCallOp.generatedValueType">Source.Model.NatCallOp.generatedValueType</a></li><li><a href="#d-CertiLean.Source.Model.NatCallOp.checkCall_sound">Source.Model.NatCallOp.checkCall_sound</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Listing" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L69-L79">Source ↗</a></h2><div class="lean-doc"><p>Definitions in which the body validator looks up the C names of the tables of standard externs
+that a body calls (<code>functionAt</code>). What they have at such a name is a definition of <code>program</code>
+(<code>member</code>), whose definition names are distinct. The list need not have every definition of the
+program, and at other names it may have a declaration that another file of the program resolves: the
+kernel evaluates the lookups at a C file, also when the program that contains it is a variable.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>) : Type</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L74">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (definitions :
+    List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>))
+  (member :
+    ∀ (symbol : String),
+      symbol ∈ <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Runtime.Primitives.tableSymbols">CertiLean.Runtime.Primitives.tableSymbols</a> →
+        ∀ (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>),
+          (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              definitions →
+            (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              program.input.definitions)
+  (nodup : (List.map Prod.fst program.input.definitions).Nodup) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CertiLean.CompCert.V318.Concrete.Runtime.Listing</a> program</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.definitions" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.definitions"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.definitions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L75">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.definitions
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CertiLean.CompCert.V318.Concrete.Runtime.Listing</a> program) :
+  List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.member" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.member"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.member</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L76">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.member
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CertiLean.CompCert.V318.Concrete.Runtime.Listing</a> program) (symbol : String) :
+  symbol ∈ <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Runtime.Primitives.tableSymbols">CertiLean.Runtime.Primitives.tableSymbols</a> →
+    ∀ (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>),
+      (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+          self.definitions →
+        (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+          program.input.definitions</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.nodup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.nodup"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.nodup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L79">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.nodup
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CertiLean.CompCert.V318.Concrete.Runtime.Listing</a> program) :
+  (List.map Prod.fst program.input.definitions).Nodup</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.all" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.all"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.all</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L81-L84">Source ↗</a></h2><div class="lean-doc"><p>The listing of all definitions of a program with distinct definition names.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.all
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (nodup : (List.map Prod.fst program.input.definitions).Nodup) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CertiLean.CompCert.V318.Concrete.Runtime.Listing</a> program</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L86-L95">Source ↗</a></h2><div class="lean-doc"><p>The callees of the <code>Array</code> table in <code>program</code>: at every operation <code>op</code>, the identifier of its
+C name <code>op.symbol</code> (<code>resolution</code>) and the Clight definition of <code>program</code> at it, <code>none</code> when
+<code>program</code> defines no function there (<code>member</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>) : Type</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L89">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (identifier : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (fundef : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>)
+  (resolution :
+    ∀ (op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+        Option.some (identifier op))
+  (member :
+    ∀ {op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>}
+      {definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>},
+      fundef op = Option.some definition →
+        (identifier op, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) ∈
+          program.input.definitions)
+  (definitionNamesNodup : (List.map Prod.fst program.input.definitions).Nodup) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.identifier" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.identifier"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.identifier</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L90">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.identifier
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program) :
+  <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.fundef" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.fundef"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.fundef</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L91">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.fundef
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program) :
+  <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.resolution" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.resolution"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.resolution</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L92">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.resolution
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program)
+  (op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>) :
+  CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+    Option.some (self.identifier op)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.member" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.member"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.member</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L93">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.member
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program)
+  {op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>}
+  {definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} :
+  self.fundef op = Option.some definition →
+    (self.identifier op, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) ∈
+      program.input.definitions</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.definitionNamesNodup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.definitionNamesNodup"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.definitionNamesNodup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L95">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.definitionNamesNodup
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program) :
+  (List.map Prod.fst program.input.definitions).Nodup</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.functionAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L97-L103">Source ↗</a></h2><div class="lean-doc"><p>The function that <code>definitions</code> define at <code>identifier</code>, the identifiers compared by
+<code>Positive.number</code>; <code>none</code> at a variable or at no definition.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.functionAt
+  (definitions :
+    List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>))
+  (identifier : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) :
+  Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.mem_of_functionAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.mem_of_functionAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.mem_of_functionAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L105-L117">Source ↗</a></h2><div class="lean-doc"><p>A function that <code>functionAt</code> gives at <code>identifier</code> is defined there.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.mem_of_functionAt
+  {definitions :
+    List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)}
+  {identifier : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>}
+  (found :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt">CertiLean.CompCert.V318.Concrete.Runtime.functionAt</a> definitions identifier =
+      Option.some definition) :
+  (identifier, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) ∈ definitions</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt_of_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt_of_mem"><code>CertiLean.CompCert.V318.Concrete.Runtime.functionAt_of_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L119-L139">Source ↗</a></h2><div class="lean-doc"><p>In definitions with distinct names, <code>functionAt</code> gives the function defined at <code>identifier</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.functionAt_of_mem
+  {definitions :
+    List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)}
+  {identifier : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>}
+  (nodup : (List.map Prod.fst definitions).Nodup)
+  (member :
+    (identifier, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) ∈
+      definitions) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt">CertiLean.CompCert.V318.Concrete.Runtime.functionAt</a> definitions identifier =
+    Option.some definition</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ofListing" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ofListing"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ofListing</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L141-L149">Source ↗</a></h2><div class="lean-doc"><p>The callees of the <code>Array</code> table in a listing of a program: the identifier of each C name in
+the LP64 context and the function that the listing has there (<code>functionAt</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ofListing
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (listing : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CertiLean.CompCert.V318.Concrete.Runtime.Listing</a> program) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ofNodup" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ofNodup"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ofNodup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L151-L157">Source ↗</a></h2><div class="lean-doc"><p>The callees of the <code>Array</code> table in a program with distinct definition names: the identifier
+of each C name in the LP64 context and the function the program defines there
+(<code>functionAt</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ofNodup
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (definitionNamesNodup : (List.map Prod.fst program.input.definitions).Nodup) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ExternResultType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternResultType"><code>CertiLean.CompCert.V318.Concrete.Runtime.ExternResultType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L159-L164">Source ↗</a></h2><div class="lean-doc"><p>The result types of a standard extern at the type <code>type</code> of a <code>let</code>: the scalar type
+<code>resultScalar</code> itself when there is one, and a type that emits to <code>lean_object *</code> otherwise.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ExternResultType
+  (resultScalar : Option Lean.Name) (type : Lean.Expr) : Prop</code></pre></article><article id="d-CertiLean.Source.Model.ArrayOp.ResultType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Model.ArrayOp.ResultType"><code>CertiLean.Source.Model.ArrayOp.ResultType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L166-L171">Source ↗</a></h2><div class="lean-doc"><p>The result types of the steps of an operation <code>op</code> of the table at the type <code>type</code> of a
+<code>let</code>: the scalar type itself when the steps of <code>op</code> return a scalar (<code>ArrayOp.resultScalar</code>),
+and a type that emits to <code>lean_object *</code> otherwise.</p></div><pre class="type"><code>CertiLean.Source.Model.ArrayOp.ResultType (op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>)
+  (type : Lean.Expr) : Prop</code></pre></article><article id="d-CertiLean.Source.Model.ArrayOp.generatedValueType" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ArrayOp.generatedValueType"><code>CertiLean.Source.Model.ArrayOp.generatedValueType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L173-L284">Source ↗</a></h2><div class="lean-doc"><p>The result of every step of an operation of the table has the generated value type of every
+result type of the operation (<code>ArrayOp.ResultType</code>): an address or a tagged value at a type that
+emits to <code>lean_object *</code>, a <code>UInt8</code> at <code>UInt8</code>, a <code>UInt32</code> at <code>UInt32</code> and a <code>USize</code> at
+<code>USize</code>.</p></div><pre class="type"><code>CertiLean.Source.Model.ArrayOp.generatedValueType {op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>}
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {type : Lean.Expr} (typed : op.ResultType type)
+  (step : op.Step arguments state finalState result) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> result type</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.isVariableArgument" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.isVariableArgument"><code>CertiLean.CompCert.V318.Concrete.Runtime.isVariableArgument</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L286-L289">Source ↗</a></h2><div class="lean-doc"><p><code>isVariableArgument argument</code>: the argument is a variable, not <code>◾</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.isVariableArgument :
+  Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.Source.Model.ArrayOp.ofName?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Model.ArrayOp.ofName%3F"><code>CertiLean.Source.Model.ArrayOp.ofName?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L296-L299">Source ↗</a></h2><div class="lean-doc"><p>The operation of the <code>Array</code> table named <code>name</code>, by the UTF-8 bytes of the names.</p></div><pre class="type"><code>CertiLean.Source.Model.ArrayOp.ofName? (name : Lean.Name) :
+  Option <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L301-L362">Source ↗</a></h2><div class="lean-doc"><p>The check of a <code>let</code> of the full application <code>name arguments</code> of a standard extern, followed
+by <code>next</code>, at the Clight definition <code>definition</code> at <code>identifier</code>: <code>definition</code> has a function
+type; the type of the <code>let</code> emits to a C type translating to the result type of that definition,
+and that type is the scalar type <code>resultScalar</code> when there is one and emits to <code>lean_object *</code>
+otherwise; the emitter calls the name as the standard extern <code>symbol</code>, with the result type of
+the <code>let</code>, whose void or erased parameters are exactly those that <code>dropped</code> marks; the call is
+not a self tail call; <code>identifier</code> is not a parameter or variable of the caller; no declaration
+of <code>P</code> has the name; the parameter count is the argument count; the arguments at the other
+parameters (<code>presentBy dropped</code>) are variables with the parameter types of the definition; and
+the function type of the emitted call translates to that of the definition.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (callee : <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (name : Lean.Name)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (identifier : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>) (symbol : String)
+  (dropped : List Bool) (resultScalar : Option Lean.Name) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L364-L382">Source ↗</a></h2><div class="lean-doc"><p>The check of a <code>let</code> of a call of an operation <code>op</code> of the <code>Array</code> table, followed by <code>next</code>:
+the value is the full application of <code>op.name</code> (<code>ArrayOp.ofName?</code>), which has a Clight definition
+in <code>callees</code>, and the <code>let</code> passes <code>checkExternCall</code> at that definition, at the C name
+<code>op.symbol</code>, at the parameters that <code>op.dropped</code> marks (<code>ArrayOp.dropped</code>: the erased type
+argument of an <code>Array</code> extern) and at the scalar result of <code>op</code> (<code>ArrayOp.resultScalar</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (callees : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program)
+  (callee : <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.Source.Model.ArrayOp.name_of_ofName?" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ArrayOp.name_of_ofName%3F"><code>CertiLean.Source.Model.ArrayOp.name_of_ofName?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L386-L393">Source ↗</a></h2><div class="lean-doc"><p><code>ArrayOp.ofName?</code> finds an operation of that name.</p></div><pre class="type"><code>CertiLean.Source.Model.ArrayOp.name_of_ofName? {name : Lean.Name}
+  {op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>}
+  (found : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.Source.Model.ArrayOp.ofName%3F">CertiLean.Source.Model.ArrayOp.ofName?</a> name = Option.some op) : op.name = name</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L411-L532">Source ↗</a></h2><div class="lean-doc"><p>**<code>checkExternCall</code> is sound.** A <code>let</code> of <code>name arguments</code> that passes <code>checkExternCall</code> at
+a function <code>definition</code> of <code>program</code> at <code>identifier</code>, the identifier of <code>symbol</code> in the LP64
+context, in a program with distinct definition names, is a call <code>ErasedExternCallLet</code> of
+<code>definition</code> named <code>name</code> with the C name <code>symbol</code>; it is not a self tail call, no declaration of
+<code>P</code> has its name, its dropped parameters are those that <code>dropped</code> marks, its arguments at the
+others are variables, and the type of the <code>let</code> is a result type of <code>resultScalar</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall_sound
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {callee : <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {name : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {identifier : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {symbol : String}
+  {dropped : List Bool} {resultScalar : Option Lean.Name}
+  (valueShape :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.fap name arguments
+        CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall._proof_1)
+  (member :
+    (identifier, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) ∈
+      program.input.definitions)
+  (definitionNamesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (resolution :
+    CertiLean.EmitC.LP64ClightContext.context.identifier symbol = Option.some identifier)
+  (checked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall">CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall</a> callee P declaration next
+        name arguments identifier definition symbol dropped resultScalar =
+      Bool.true) :
+  ∃ call,
+    call.name = name ∧
+      call.cName = symbol ∧
+        <a href="../../../../../api/CertiLean/EmitC/Direct/Body.html#d-CertiLean.EmitC.Direct.isTailCall">CertiLean.EmitC.Direct.isTailCall</a> callee.directContext
+              (Lean.Compiler.LCNF.Code.let declaration next) =
+            Bool.false ∧
+          (∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+              d ∈ P → d.name ≠ call.name) ∧
+            List.map <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DroppedParameter">CertiLean.CompCert.V318.Concrete.Runtime.DroppedParameter</a>
+                  call.parameters =
+                dropped ∧
+              (∀ (argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure),
+                  argument ∈
+                      <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.presentEntries">CertiLean.CompCert.V318.Concrete.Runtime.presentEntries</a>
+                        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DroppedParameter">CertiLean.CompCert.V318.Concrete.Runtime.DroppedParameter</a>
+                        call.parameters call.arguments.toList →
+                    argument ≠ Lean.Compiler.LCNF.Arg.erased) ∧
+                <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternResultType">CertiLean.CompCert.V318.Concrete.Runtime.ExternResultType</a> resultScalar
+                  declaration.type</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L534-L572">Source ↗</a></h2><div class="lean-doc"><p>**<code>ArrayCallees.checkCall</code> is sound.** At every primitives whose calls are modeled extern
+steps (<code>externCalls</code>), a <code>let</code> that passes <code>ArrayCallees.checkCall</code> before a certified body is
+certified by the constructor <code>arrayCall</code> of <code>CalleeBodyReadyWith</code>: the call is an
+<code>ErasedExternCallLet</code> of the definition of <code>callees</code> at the operation (<code>checkExternCall_sound</code>),
+the name has no call in the primitives (<code>ArrayOp.name_not_mem</code>), and the result of every step of
+the operation has the type of the <code>let</code> (<code>ArrayOp.generatedValueType</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall_sound
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {callee : <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime}
+  {counted : Bool} {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {tails drops applies : Bool}
+  (callees : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program)
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (externCalls :
+    ∀ (name : Lean.Name) (arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      primitives.call name arguments state finalState result →
+        <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> name arguments state finalState result)
+  (checked : callees.checkCall callee P declaration next = Bool.true)
+  (nextReady :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.BodyReadyWith</a> certified program runtime
+      projectionIds P primitives functions callee counted pointers cells tails drops
+      applies next) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.BodyReadyWith</a> certified program runtime
+    projectionIds P primitives functions callee counted pointers cells tails drops applies
+    (Lean.Compiler.LCNF.Code.let declaration next)</code></pre></article><article id="d-CertiLean.Source.Model.NatCallOp.ofName?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Model.NatCallOp.ofName%3F"><code>CertiLean.Source.Model.NatCallOp.ofName?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L582-L586">Source ↗</a></h2><div class="lean-doc"><p>The operation of the table of the exported <code>Nat</code> runtime functions named <code>name</code>, by the
+UTF-8 bytes of the names.</p></div><pre class="type"><code>CertiLean.Source.Model.NatCallOp.ofName? (name : Lean.Name) :
+  Option <a href="../../../../../api/CertiLean/Source/Claim/NatCall.html#d-CertiLean.Source.Model.NatCallOp">CertiLean.Source.Model.NatCallOp</a></code></pre></article><article id="d-CertiLean.Source.Model.NatCallOp.checkCall" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Model.NatCallOp.checkCall"><code>CertiLean.Source.Model.NatCallOp.checkCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L588-L609">Source ↗</a></h2><div class="lean-doc"><p>The check of a <code>let</code> of a call of an operation <code>op</code> of the table of the exported <code>Nat</code>
+runtime functions, followed by <code>next</code>: the value is the full application of <code>op.name</code>
+(<code>NatCallOp.ofName?</code>), <code>listing</code> has a function at the identifier of <code>op.symbol</code> in the LP64
+context (<code>functionAt</code>), and the <code>let</code> passes <code>checkExternCall</code> at that function, at the C name
+<code>op.symbol</code>, with no dropped parameter and a result that emits to <code>lean_object *</code>.</p></div><pre class="type"><code>CertiLean.Source.Model.NatCallOp.checkCall
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (listing : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CertiLean.CompCert.V318.Concrete.Runtime.Listing</a> program)
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (callee : <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.Source.Model.NatCallOp.name_of_ofName?" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.NatCallOp.name_of_ofName%3F"><code>CertiLean.Source.Model.NatCallOp.name_of_ofName?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L613-L620">Source ↗</a></h2><div class="lean-doc"><p><code>NatCallOp.ofName?</code> finds an operation of that name.</p></div><pre class="type"><code>CertiLean.Source.Model.NatCallOp.name_of_ofName? {name : Lean.Name}
+  {op : <a href="../../../../../api/CertiLean/Source/Claim/NatCall.html#d-CertiLean.Source.Model.NatCallOp">CertiLean.Source.Model.NatCallOp</a>}
+  (found : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.Source.Model.NatCallOp.ofName%3F">CertiLean.Source.Model.NatCallOp.ofName?</a> name = Option.some op) :
+  op.name = name</code></pre></article><article id="d-CertiLean.Source.Model.NatCallOp.generatedValueType" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.NatCallOp.generatedValueType"><code>CertiLean.Source.Model.NatCallOp.generatedValueType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L622-L632">Source ↗</a></h2><div class="lean-doc"><p>The result of every step of an operation of the table has the generated value type of every
+type that emits to <code>lean_object *</code>: the literal evaluation of a natural number is a tagged value
+or the address of a fresh <code>mpz</code> object.</p></div><pre class="type"><code>CertiLean.Source.Model.NatCallOp.generatedValueType
+  {op : <a href="../../../../../api/CertiLean/Source/Claim/NatCall.html#d-CertiLean.Source.Model.NatCallOp">CertiLean.Source.Model.NatCallOp</a>} {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {type : Lean.Expr}
+  (emission :
+    <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> type =
+      Except.ok <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.CType.leanObjectPointer">CertiLean.EmitC.Surface.CType.leanObjectPointer</a>)
+  (step : op.Step arguments state finalState result) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> result type</code></pre></article><article id="d-CertiLean.Source.Model.NatCallOp.checkCall_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.NatCallOp.checkCall_sound"><code>CertiLean.Source.Model.NatCallOp.checkCall_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean#L650-L692">Source ↗</a></h2><div class="lean-doc"><p>**<code>NatCallOp.checkCall</code> is sound.** At every primitives whose calls are modeled extern steps
+(<code>externCalls</code>), a <code>let</code> that passes <code>NatCallOp.checkCall</code> before a certified body is certified by
+the constructor <code>natCall</code> of <code>CalleeBodyReadyWith</code>: the call is an <code>ErasedExternCallLet</code> of the
+function of the program at the C name of the operation (<code>checkExternCall_sound</code>), it drops no
+parameter, its name has no call in the primitives (<code>NatCallOp.name_not_mem</code>), and the result of
+every step of the operation has the type of the <code>let</code> (<code>NatCallOp.generatedValueType</code>).</p></div><pre class="type"><code>CertiLean.Source.Model.NatCallOp.checkCall_sound {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {callee : <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime}
+  {counted : Bool} {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {tails drops applies : Bool}
+  (listing : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CertiLean.CompCert.V318.Concrete.Runtime.Listing</a> program)
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (externCalls :
+    ∀ (name : Lean.Name) (arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      primitives.call name arguments state finalState result →
+        <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> name arguments state finalState result)
+  (checked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.Source.Model.NatCallOp.checkCall">CertiLean.Source.Model.NatCallOp.checkCall</a> listing callee P declaration next =
+      Bool.true)
+  (nextReady :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.BodyReadyWith</a> certified program runtime
+      projectionIds P primitives functions callee counted pointers cells tails drops
+      applies next) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyReadyWith">CertiLean.CompCert.V318.Concrete.Runtime.BodyReadyWith</a> certified program runtime
+    projectionIds P primitives functions callee counted pointers cells tails drops applies
+    (Lean.Compiler.LCNF.Code.let declaration next)</code></pre></article><details class="api-generated"><summary>Generated declarations <code>15</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall.match_6.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall.match_6.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall.match_6.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.checkCall.match_6.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (name : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap name arguments ⋯))
+  (h_2 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (name : Lean.Name)
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+      x✝¹ = Lean.Compiler.LCNF.LetValue.fap name arguments ⋯ → False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.LetValue.fap name arguments ⋯ =&gt; h_1 name arguments
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ctorIdx"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.ctorIdx
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>} :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program → Nat</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.inj"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.inj
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {identifier : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {fundef : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>}
+  {resolution :
+    ∀ (op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+        Option.some (identifier op)}
+  {member :
+    ∀ {op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>}
+      {definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>},
+      fundef op = Option.some definition →
+        (identifier op, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) ∈
+          program.input.definitions}
+  {definitionNamesNodup : (List.map Prod.fst program.input.definitions).Nodup}
+  {identifier✝ : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {fundef✝ :
+    <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>}
+  {resolution✝ :
+    ∀ (op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+        Option.some (identifier✝ op)}
+  {member✝ :
+    ∀ {op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>}
+      {definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>},
+      fundef✝ op = Option.some definition →
+        (identifier✝ op, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) ∈
+          program.input.definitions}
+  {definitionNamesNodup✝ : (List.map Prod.fst program.input.definitions).Nodup} :
+  { identifier := identifier, fundef := fundef, resolution := resolution,
+        member := member, definitionNamesNodup := definitionNamesNodup } =
+      { identifier := identifier✝, fundef := fundef✝, resolution := resolution✝,
+        member := member✝, definitionNamesNodup := definitionNamesNodup✝ } →
+    identifier = identifier✝ ∧ fundef = fundef✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.injEq"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.injEq
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (identifier : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (fundef : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>)
+  (resolution :
+    ∀ (op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+        Option.some (identifier op))
+  (member :
+    ∀ {op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>}
+      {definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>},
+      fundef op = Option.some definition →
+        (identifier op, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) ∈
+          program.input.definitions)
+  (definitionNamesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (identifier✝ : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (fundef✝ :
+    <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>)
+  (resolution✝ :
+    ∀ (op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+        Option.some (identifier✝ op))
+  (member✝ :
+    ∀ {op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>}
+      {definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>},
+      fundef✝ op = Option.some definition →
+        (identifier✝ op, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) ∈
+          program.input.definitions)
+  (definitionNamesNodup✝ : (List.map Prod.fst program.input.definitions).Nodup) :
+  ({ identifier := identifier, fundef := fundef, resolution := resolution,
+        member := member, definitionNamesNodup := definitionNamesNodup } =
+      { identifier := identifier✝, fundef := fundef✝, resolution := resolution✝,
+        member := member✝, definitionNamesNodup := definitionNamesNodup✝ }) =
+    (identifier = identifier✝ ∧ fundef = fundef✝)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.sizeOf_spec"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.mk.sizeOf_spec
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (identifier : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (fundef : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a> → Option <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>)
+  (resolution :
+    ∀ (op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+        Option.some (identifier op))
+  (member :
+    ∀ {op : <a href="../../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp">CertiLean.Source.Model.ArrayOp</a>}
+      {definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>},
+      fundef op = Option.some definition →
+        (identifier op, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) ∈
+          program.input.definitions)
+  (definitionNamesNodup : (List.map Prod.fst program.input.definitions).Nodup) :
+  SizeOf.sizeOf
+      { identifier := identifier, fundef := fundef, resolution := resolution,
+        member := member, definitionNamesNodup := definitionNamesNodup } =
+    1 + SizeOf.sizeOf definitionNamesNodup</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.noConfusionType"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.noConfusionType.{u} (P : Sort u)
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (t : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program)
+  {program&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (t&#x27; : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees">CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees</a> program&#x27;) : Sort u</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.ctorIdx"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.ctorIdx
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>} :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CertiLean.CompCert.V318.Concrete.Runtime.Listing</a> program → Nat</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.inj"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.inj
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {definitions :
+    List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)}
+  {member :
+    ∀ (symbol : String),
+      symbol ∈ <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Runtime.Primitives.tableSymbols">CertiLean.Runtime.Primitives.tableSymbols</a> →
+        ∀ (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>),
+          (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              definitions →
+            (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              program.input.definitions}
+  {nodup : (List.map Prod.fst program.input.definitions).Nodup}
+  {definitions✝ :
+    List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)}
+  {member✝ :
+    ∀ (symbol : String),
+      symbol ∈ <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Runtime.Primitives.tableSymbols">CertiLean.Runtime.Primitives.tableSymbols</a> →
+        ∀ (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>),
+          (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              definitions✝ →
+            (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              program.input.definitions}
+  {nodup✝ : (List.map Prod.fst program.input.definitions).Nodup} :
+  { definitions := definitions, member := member, nodup := nodup } =
+      { definitions := definitions✝, member := member✝, nodup := nodup✝ } →
+    definitions = definitions✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.injEq"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.injEq
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (definitions :
+    List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>))
+  (member :
+    ∀ (symbol : String),
+      symbol ∈ <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Runtime.Primitives.tableSymbols">CertiLean.Runtime.Primitives.tableSymbols</a> →
+        ∀ (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>),
+          (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              definitions →
+            (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              program.input.definitions)
+  (nodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (definitions✝ :
+    List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>))
+  (member✝ :
+    ∀ (symbol : String),
+      symbol ∈ <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Runtime.Primitives.tableSymbols">CertiLean.Runtime.Primitives.tableSymbols</a> →
+        ∀ (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>),
+          (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              definitions✝ →
+            (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              program.input.definitions)
+  (nodup✝ : (List.map Prod.fst program.input.definitions).Nodup) :
+  ({ definitions := definitions, member := member, nodup := nodup } =
+      { definitions := definitions✝, member := member✝, nodup := nodup✝ }) =
+    (definitions = definitions✝)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.sizeOf_spec"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.mk.sizeOf_spec
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (definitions :
+    List (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>))
+  (member :
+    ∀ (symbol : String),
+      symbol ∈ <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Runtime.Primitives.tableSymbols">CertiLean.Runtime.Primitives.tableSymbols</a> →
+        ∀ (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>),
+          (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              definitions →
+            (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> symbol, definition) ∈
+              program.input.definitions)
+  (nodup : (List.map Prod.fst program.input.definitions).Nodup) :
+  SizeOf.sizeOf { definitions := definitions, member := member, nodup := nodup } =
+    1 + SizeOf.sizeOf definitions + SizeOf.sizeOf nodup</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing.noConfusionType"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Listing.noConfusionType.{u} (P : Sort u)
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (t : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CertiLean.CompCert.V318.Concrete.Runtime.Listing</a> program)
+  {program&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (t&#x27; : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/ArrayCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Listing">CertiLean.CompCert.V318.Concrete.Runtime.Listing</a> program&#x27;) : Sort u</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall.match_1.congr_eq_2.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a>)
+  (h_1 : (cName : String) → motive (<a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName))
+  (h_2 : (x : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a>) → motive x)
+  (x✝¹ : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a>) (heq_1 : x✝ = x✝¹) :
+  (∀ (cName : String),
+      x✝¹ = <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName → False) →
+    (match x✝ with
+      | <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName =&gt; h_1 cName
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall.match_14.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall.match_14.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall.match_14.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkExternCall.match_14.congr_eq_2.{u_1}
+  (motive : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Sort u_1)
+  (x✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (h_1 :
+    (parameterTypes : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      (resultType : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+        (convention : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+          motive
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> parameterTypes resultType
+              convention))
+  (h_2 : (x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) → motive x)
+  (x✝¹ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) (heq_1 : x✝ = x✝¹) :
+  (∀ (parameterTypes : List <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+      (resultType : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+      (convention : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>),
+      x✝¹ =
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> parameterTypes resultType
+            convention →
+        False) →
+    (match x✝ with
+      |
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> parameterTypes resultType
+          convention =&gt;
+        h_1 parameterTypes resultType convention
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.functionAt.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.functionAt.match_1.congr_eq_1.{u_1}
+  (motive :
+    Option
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>) →
+      Sort u_1)
+  (x✝ :
+    Option
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>))
+  (h_1 :
+    (fst : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>) →
+        motive
+          (Option.some (fst, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition)))
+  (h_2 :
+    (x :
+        Option
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> ×
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)) →
+      motive x)
+  (fst✝ : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>)
+  (heq_1 :
+    x✝ = Option.some (fst✝, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition)) :
+  (match x✝ with
+    | Option.some (fst, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) =&gt;
+      h_1 fst definition
+    | x =&gt; h_2 x) ≍
+    h_1 fst✝ definition</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.functionAt.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.functionAt.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Body/ArrayCheck.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.functionAt.match_1.congr_eq_2.{u_1}
+  (motive :
+    Option
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>) →
+      Sort u_1)
+  (x✝ :
+    Option
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>))
+  (h_1 :
+    (fst : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+      (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>) →
+        motive
+          (Option.some (fst, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition)))
+  (h_2 :
+    (x :
+        Option
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> ×
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)) →
+      motive x)
+  (x✝¹ :
+    Option
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>))
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (fst : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (definition : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>),
+      x✝¹ =
+          Option.some (fst, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) →
+        False) →
+    (match x✝ with
+      | Option.some (fst, <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> definition) =&gt;
+        h_1 fst definition
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

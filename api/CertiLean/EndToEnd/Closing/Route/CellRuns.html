@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Route.CellRuns · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Route.CellRuns · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Route.CellRuns</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Route.CellRuns</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The source runs of the initializers of a list of once cells</h3><p>The value of a once cell is known only after its initializer has run: an object is the address that
+the run allocates. The claims about filled cells therefore take the source runs of the initializers as
+their hypothesis (<code>InitializersRun</code>). This file gives such runs, so it shows that the hypothesis can
+be met.</p><p>* <code>RootsReady base pointers filled value state</code>: the facts on the source state that go along the
+  list. Every counted object is a constructor at an address of at least <code>base</code> (<code>Pack.Graph</code>), and
+  the statics and the filled cells hold persistent values of their types.
+* <code>WordsKnown words value</code>: the values of some cells are known tagged words, as those of
+  <code>_closed_0 := Int.ofNat 1</code> and <code>_closed_1 := Int.neg _closed_0</code>. A later initializer computes with
+  them.
+* <code>CellSource P base pointers filled words cell code word?</code>: from every such state, where the words
+  <code>words</code> are known, the body <code>code</code> of the initializer of <code>cell</code> returns a value of the type of the
+  cell, the tagged word <code>word?</code> when there is one, and keeps these facts.
+  <code>CellSource.of_initializerRun</code> gives it from one evaluation of the body (<code>initializerRun?</code>) when
+  the value is an object, <code>CellSource.of_persistent</code> from runs that return a persistent value.
+* <code>CellsSource</code>: every initializer of a list has its source runs after the cells before it.
+* <code>CellsSource.exists_run</code>: then there are values and a last state with <code>InitializersRun</code>, for every
+  list and every module.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Helpers.html"><code>CertiLean.EndToEnd.Closing.Pack.Helpers</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html"><code>CertiLean.EndToEnd.Closing.Route.Cells</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/FilledCells.html"><code>CertiLean.EndToEnd.Closing.FilledCells</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady">CompCert.V318.Concrete.Runtime.RootsReady</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.mk">CompCert.V318.Concrete.Runtime.RootsReady.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.graph">CompCert.V318.Concrete.Runtime.RootsReady.graph</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.statics">CompCert.V318.Concrete.Runtime.RootsReady.statics</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.cells">CompCert.V318.Concrete.Runtime.RootsReady.cells</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.subset">CompCert.V318.Concrete.Runtime.RootsReady.subset</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.PresentValue.of_persistent">Source.Ownership.Invariant.PresentValue.of_persistent</a></li><li><a href="#d-CertiLean.Runtime.MarkCell.persistent">Runtime.MarkCell.persistent</a></li><li><a href="#d-CertiLean.Runtime.MarkCell.graph">Runtime.MarkCell.graph</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown">CompCert.V318.Concrete.Runtime.WordsKnown</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords">CompCert.V318.Concrete.Runtime.valuesWithWords</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown.valuesWithWords_eq">CompCert.V318.Concrete.Runtime.WordsKnown.valuesWithWords_eq</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.recordWord">CompCert.V318.Concrete.Runtime.recordWord</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource">CompCert.V318.Concrete.Runtime.CellSource</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource">CompCert.V318.Concrete.Runtime.CellsSource</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource.cons">CompCert.V318.Concrete.Runtime.CellsSource.cons</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.tablesStored_congr">EndToEnd.Closing.tablesStored_congr</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource.exists_run">CompCert.V318.Concrete.Runtime.CellsSource.exists_run</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.returnsWord%3F">CompCert.V318.Concrete.Runtime.returnsWord?</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_valueWith">CompCert.V318.Concrete.Runtime.CellSource.of_valueWith</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectRoots">CompCert.V318.Concrete.Runtime.objectRoots</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.initializerRun%3F">CompCert.V318.Concrete.Runtime.initializerRun?</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_initializerRun">CompCert.V318.Concrete.Runtime.CellSource.of_initializerRun</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_persistent">CompCert.V318.Concrete.Runtime.CellSource.of_persistent</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L49-L60">Source ↗</a></h2><div class="lean-doc"><p>**The statics and the filled cells can be read at the source state <code>state</code>**: every counted
+object is a constructor at an address of at least <code>base</code> with present fields (<code>graph</code>), every
+static of <code>pointers</code> has a persistent value that is an object of <code>state</code> or a tagged word
+(<code>statics</code>), and every cell of <code>filled</code> has a persistent value of its type (<code>cells</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady (base : Nat)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L53">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.mk {base : Nat}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (graph : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Source.html#d-CertiLean.EndToEnd.Closing.Pack.Graph">CertiLean.EndToEnd.Closing.Pack.Graph</a> base state)
+  (statics :
+    ∀ (static : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      static ∈ pointers →
+        state.Persistent (value static.fst) ∧
+          <a href="../../../../../api/CertiLean/Source/Ownership/Invariant.html#d-CertiLean.Source.Ownership.Invariant.PresentValue">CertiLean.Source.Ownership.Invariant.PresentValue</a> state (value static.fst))
+  (cells :
+    ∀
+      (cell :
+        Lean.Name ×
+          Lean.Expr ×
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      cell ∈ filled →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> (value cell.fst)
+            cell.snd.fst ∧
+          state.Persistent (value cell.fst)) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady">CertiLean.CompCert.V318.Concrete.Runtime.RootsReady</a> base pointers filled value state</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.graph" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.graph"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.graph</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L56">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.graph {base : Nat}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (self :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady">CertiLean.CompCert.V318.Concrete.Runtime.RootsReady</a> base pointers filled value
+      state) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Source.html#d-CertiLean.EndToEnd.Closing.Pack.Graph">CertiLean.EndToEnd.Closing.Pack.Graph</a> base state</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.statics" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.statics"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.statics</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L57">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.statics {base : Nat}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (self :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady">CertiLean.CompCert.V318.Concrete.Runtime.RootsReady</a> base pointers filled value state)
+  (static : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) :
+  static ∈ pointers →
+    state.Persistent (value static.fst) ∧
+      <a href="../../../../../api/CertiLean/Source/Ownership/Invariant.html#d-CertiLean.Source.Ownership.Invariant.PresentValue">CertiLean.Source.Ownership.Invariant.PresentValue</a> state (value static.fst)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.cells" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.cells"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.cells</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L59">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.cells {base : Nat}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (self :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady">CertiLean.CompCert.V318.Concrete.Runtime.RootsReady</a> base pointers filled value state)
+  (cell :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) :
+  cell ∈ filled →
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> (value cell.fst)
+        cell.snd.fst ∧
+      state.Persistent (value cell.fst)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.subset" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.subset"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.subset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L62-L69">Source ↗</a></h2><div class="lean-doc"><p><code>RootsReady</code> passes to a part of the statics and of the filled cells.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootsReady.subset {base : Nat}
+  {pointers fewerPointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {filled fewer :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (roots :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady">CertiLean.CompCert.V318.Concrete.Runtime.RootsReady</a> base pointers filled value state)
+  (inPointers : fewerPointers ⊆ pointers) (inFilled : fewer ⊆ filled) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady">CertiLean.CompCert.V318.Concrete.Runtime.RootsReady</a> base fewerPointers fewer value state</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.PresentValue.of_persistent" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.PresentValue.of_persistent"><code>CertiLean.Source.Ownership.Invariant.PresentValue.of_persistent</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L71-L81">Source ↗</a></h2><div class="lean-doc"><p>A present value that is persistent in a later state is present there.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.PresentValue.of_persistent
+  {state later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (present : <a href="../../../../../api/CertiLean/Source/Ownership/Invariant.html#d-CertiLean.Source.Ownership.Invariant.PresentValue">CertiLean.Source.Ownership.Invariant.PresentValue</a> state value)
+  (persistent : later.Persistent value) :
+  <a href="../../../../../api/CertiLean/Source/Ownership/Invariant.html#d-CertiLean.Source.Ownership.Invariant.PresentValue">CertiLean.Source.Ownership.Invariant.PresentValue</a> later value</code></pre></article><article id="d-CertiLean.Runtime.MarkCell.persistent" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.MarkCell.persistent"><code>CertiLean.Runtime.MarkCell.persistent</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L83-L89">Source ↗</a></h2><div class="lean-doc"><p>After the step of the cold read of a value, the value is persistent.</p></div><pre class="type"><code>CertiLean.Runtime.MarkCell.persistent
+  {value : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (mark : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/MarkWalk.html#d-CertiLean.Runtime.MarkCell">CertiLean.Runtime.MarkCell</a> value state later) : later.Persistent value</code></pre></article><article id="d-CertiLean.Runtime.MarkCell.graph" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.MarkCell.graph"><code>CertiLean.Runtime.MarkCell.graph</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L91-L99">Source ↗</a></h2><div class="lean-doc"><p>The step of the cold read keeps a graph of constructors.</p></div><pre class="type"><code>CertiLean.Runtime.MarkCell.graph {base : Nat}
+  {value : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (mark : <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/MarkWalk.html#d-CertiLean.Runtime.MarkCell">CertiLean.Runtime.MarkCell</a> value state later)
+  (graph : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Source.html#d-CertiLean.EndToEnd.Closing.Pack.Graph">CertiLean.EndToEnd.Closing.Pack.Graph</a> base state) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Source.html#d-CertiLean.EndToEnd.Closing.Pack.Graph">CertiLean.EndToEnd.Closing.Pack.Graph</a> base later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown"><code>CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L101-L103">Source ↗</a></h2><div class="lean-doc"><p>Each entry of <code>words</code> is the tagged word that is the value of its name.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown (words : List (Lean.Name × Nat))
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords"><code>CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L105-L110">Source ↗</a></h2><div class="lean-doc"><p>The values <code>value</code> with the tagged words of <code>words</code> at their names.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords (words : List (Lean.Name × Nat))
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (name : Lean.Name) : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown.valuesWithWords_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown.valuesWithWords_eq"><code>CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown.valuesWithWords_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L112-L120">Source ↗</a></h2><div class="lean-doc"><p>Known words change no value.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown.valuesWithWords_eq
+  {words : List (Lean.Name × Nat)}
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (known : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown">CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown</a> words value) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords">CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords</a> words value = value</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.recordWord" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.recordWord"><code>CertiLean.CompCert.V318.Concrete.Runtime.recordWord</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L122-L127">Source ↗</a></h2><div class="lean-doc"><p>The known words after the initializer of the cell <code>name</code>: also <code>word?</code> when there is one.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.recordWord (name : Lean.Name)
+  (word? : Option Nat) (words : List (Lean.Name × Nat)) : List (Lean.Name × Nat)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellSource</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L129-L148">Source ↗</a></h2><div class="lean-doc"><p>**The source runs of the initializer of a cell**, after the cells <code>filled</code>. From every state
+where the statics and the filled cells can be read (<code>RootsReady</code>) and the values of the cells in
+<code>words</code> are these tagged words (<code>WordsKnown</code>), the body <code>code</code>, in the calls of the module <code>P</code> with
+their values, returns a value of the type of <code>cell</code>, which is the tagged word <code>word?</code> when there is
+one. After the return the counted objects are again constructors from <code>base</code> on, every uncounted
+object is still uncounted, and the source step of the cold read (<code>Runtime.MarkCell</code>) has a run. The
+run has no call of the tables of standard externs.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellSource
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) (base : Nat)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (words : List (Lean.Name × Nat))
+  (cell :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (word? : Option Nat) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellsSource</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L150-L161">Source ↗</a></h2><div class="lean-doc"><p>**Every initializer of a list has its source runs after the cells before it** (<code>CellSource</code>),
+when the cells <code>filled</code> come before the list and the words <code>words</code> of some of them are known. The
+module of each reads statics of <code>pointers</code> and cells that come before its own, and a <code>cases</code> of it
+reads every tag (<code>CellUnit.smallTags</code>), as in the runs of <code>CellSource</code>. Its word is known to the later
+ones when it returns a fixed one.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellsSource (base : Nat)
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)) :
+  List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) →
+    List (Lean.Name × Nat) → List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a> → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource.cons" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource.cons"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellsSource.cons</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L163-L175">Source ↗</a></h2><div class="lean-doc"><p>One more initializer in front of a list that has its source runs (<code>CellsSource</code>): the initializer
+of <code>unit</code>, whose module reads parts of the tables (<code>within</code>) and whose <code>cases</code> reads every tag
+(<code>plain</code>), runs after the cells <code>filled</code> (<code>source</code>), and the later ones run after it, knowing its word
+<code>word?</code> when there is one (<code>rest</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellsSource.cons {base : Nat}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {words : List (Lean.Name × Nat)}
+  {unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  {later : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>} (word? : Option Nat)
+  (plain : unit.smallTags = Bool.false)
+  (within : unit.pointers ⊆ pointers ∧ unit.cells ⊆ filled)
+  (source :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource">CertiLean.CompCert.V318.Concrete.Runtime.CellSource</a> unit.calls base unit.pointers
+      unit.cells words unit.cell unit.code word?)
+  (rest :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource">CertiLean.CompCert.V318.Concrete.Runtime.CellsSource</a> base pointers
+      (filled ++ [unit.cell])
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.recordWord">CertiLean.CompCert.V318.Concrete.Runtime.recordWord</a> unit.cell.fst word? words)
+      later) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource">CertiLean.CompCert.V318.Concrete.Runtime.CellsSource</a> base pointers filled words
+    (unit :: later)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.tablesStored_congr" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.tablesStored_congr"><code>CertiLean.EndToEnd.Closing.tablesStored_congr</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L177-L201">Source ↗</a></h2><div class="lean-doc"><p>The stored values of the two tables depend on the values only at the names of their entries.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.tablesStored_congr
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value other : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (statics :
+    ∀ (static : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      static ∈ pointers → other static.fst = value static.fst)
+  (filled :
+    ∀
+      (cell :
+        Lean.Name ×
+          Lean.Expr ×
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      cell ∈ cells → other cell.fst = value cell.fst) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells other =
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells value</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource.exists_run" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource.exists_run"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellsSource.exists_run</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L223-L323">Source ↗</a></h2><div class="lean-doc"><p>**The initializers of a list of once cells run in the source.** Let every initializer of <code>units</code>
+have its source runs after the cells before it (<code>CellsSource</code>), let the names of the cells be distinct
+from each other and from those of the statics, let the statics and the filled cells be readable at
+<code>state</code> (<code>RootsReady</code>), and let the known words be those of filled cells (<code>known</code>, <code>listed</code>). Then
+there are values, the given ones at the statics and at the filled cells, with which the initializers
+run one after another (<code>InitializersRun</code>), and at the last state the statics and all cells are
+readable, so every cell has a persistent value of its type.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellsSource.exists_run {base : Nat}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {words : List (Lean.Name × Nat)}
+  {units : List <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>}
+  (sources :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellsSource">CertiLean.CompCert.V318.Concrete.Runtime.CellsSource</a> base pointers filled words units)
+  (apart :
+    ∀ (static : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      static ∈ pointers →
+        ∀ (unit : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellUnit">CertiLean.CompCert.V318.Concrete.Runtime.CellUnit</a>),
+          unit ∈ units → static.fst ≠ unit.cell.fst)
+  (distinct :
+    (List.map (fun x =&gt; x.fst) (filled ++ List.map (fun x =&gt; x.cell) units)).Nodup)
+  {value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (roots :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady">CertiLean.CompCert.V318.Concrete.Runtime.RootsReady</a> base pointers filled value state)
+  (known : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown">CertiLean.CompCert.V318.Concrete.Runtime.WordsKnown</a> words value)
+  (listed :
+    ∀ (entry : Lean.Name × Nat),
+      entry ∈ words → ∃ cell, cell ∈ filled ∧ cell.fst = entry.fst) :
+  ∃ values final,
+    (∀ (static : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+        static ∈ pointers → values static.fst = value static.fst) ∧
+      (∀
+          (cell :
+            Lean.Name ×
+              Lean.Expr ×
+                <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> ×
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+          cell ∈ filled → values cell.fst = value cell.fst) ∧
+        <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InitializersRun">CertiLean.CompCert.V318.Concrete.Runtime.InitializersRun</a> values units state
+            final ∧
+          <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady">CertiLean.CompCert.V318.Concrete.Runtime.RootsReady</a> base pointers
+            (filled ++ List.map (fun x =&gt; x.cell) units) values final</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.returnsWord?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.returnsWord%3F"><code>CertiLean.CompCert.V318.Concrete.Runtime.returnsWord?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L325-L331">Source ↗</a></h2><div class="lean-doc"><p>The evaluation of a body succeeds, with the tagged word <code>word?</code> when there is one.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.returnsWord? (word? : Option Nat)
+  (out :
+    Option
+      (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> × <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)) :
+  Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_valueWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_valueWith"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_valueWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L333-L396">Source ↗</a></h2><div class="lean-doc"><p>**An initializer whose body evaluates to an object has its source runs** (<code>CellSource</code>), for
+every program. Let the evaluation <code>Pack.valueWith?</code> of the body succeed from every state and for
+every map of values with the known words (<code>checked</code>), with a handler <code>call value</code> that is sound for
+the calls of the module (<code>sound</code>), over roots <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> that are statics or filled cells of an object
+type (<code>listed</code>), and let the type of the cell be an object type.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_valueWith
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)} {base : Nat}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {words : List (Lean.Name × Nat)}
+  {cell :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {word? : Option Nat}
+  {scalars : Bool}
+  {call :
+    (Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Source.html#d-CertiLean.EndToEnd.Closing.Pack.Handler">CertiLean.EndToEnd.Closing.Pack.Handler</a>}
+  {<a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List Lean.Name}
+  (sound :
+    ∀ (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Source.html#d-CertiLean.EndToEnd.Closing.Pack.SoundWith">CertiLean.EndToEnd.Closing.Pack.SoundWith</a> scalars P
+        (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers filled value) <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> value
+        (call value))
+  (listed :
+    ∀ (name : Lean.Name),
+      name ∈ <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> →
+        (∃ static, static ∈ pointers ∧ static.fst = name) ∨
+          ∃ earlier,
+            earlier ∈ filled ∧
+              earlier.fst = name ∧
+                <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> earlier.snd.fst = Bool.true)
+  (object : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> cell.snd.fst = Bool.true)
+  (checked :
+    ∀ (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+      (state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.returnsWord%3F">CertiLean.CompCert.V318.Concrete.Runtime.returnsWord?</a> word?
+          (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Source.html#d-CertiLean.EndToEnd.Closing.Pack.valueWith%3F">CertiLean.EndToEnd.Closing.Pack.valueWith?</a> scalars
+            (call (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords">CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords</a> words value))
+            P
+            (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers filled
+              (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords">CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords</a> words value))
+            <a href="../../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords">CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords</a> words value)
+            (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) code) =
+        Bool.true) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource">CertiLean.CompCert.V318.Concrete.Runtime.CellSource</a> P base pointers filled words cell
+    code word?</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.objectRoots" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectRoots"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectRoots</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L398-L402">Source ↗</a></h2><div class="lean-doc"><p>The names of the closed terms with an object: the statics <code>pointers</code> and the cells of <code>filled</code>
+with an object type.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectRoots
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)) :
+  List Lean.Name</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.initializerRun?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.initializerRun%3F"><code>CertiLean.CompCert.V318.Concrete.Runtime.initializerRun?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L404-L415">Source ↗</a></h2><div class="lean-doc"><p>The evaluation of the body <code>code</code> of an initializer from the source state <code>state</code>
+(<code>Pack.valueWith?</code>): reads of the statics and cells <code>objectRoots pointers filled</code> give their values
+<code>value</code>, a call of a declaration of <code>P</code> evaluates its body, with at most <code>fuel</code> calls inside each
+other, and another call is one of a modeled extern on tagged words (<code>Pack.invokeWith</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.initializerRun?
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (fuel : Nat) (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) :
+  Option (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> × <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_initializerRun" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_initializerRun"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_initializerRun</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L417-L443">Source ↗</a></h2><div class="lean-doc"><p>**An initializer whose body evaluates to an object has its source runs**:
+<code>CellSource.of_valueWith</code> at the evaluation <code>initializerRun?</code>. For every module, table and body.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_initializerRun
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)} {base : Nat}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {words : List (Lean.Name × Nat)}
+  {cell :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {word? : Option Nat}
+  (fuel : Nat) (object : <a href="../../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> cell.snd.fst = Bool.true)
+  (checked :
+    ∀ (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+      (state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.returnsWord%3F">CertiLean.CompCert.V318.Concrete.Runtime.returnsWord?</a> word?
+          (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.initializerRun%3F">CertiLean.CompCert.V318.Concrete.Runtime.initializerRun?</a> P pointers filled fuel
+            code (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords">CertiLean.CompCert.V318.Concrete.Runtime.valuesWithWords</a> words value)
+            state) =
+        Bool.true) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource">CertiLean.CompCert.V318.Concrete.Runtime.CellSource</a> P base pointers filled words cell
+    code word?</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_persistent" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_persistent"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_persistent</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean#L445-L470">Source ↗</a></h2><div class="lean-doc"><p>**An initializer that returns a persistent value has its source runs** (<code>CellSource</code>): from
+every state where the roots can be read, its body returns a value of the type of the cell that is
+persistent already, and leaves the state as it was. So the marks of the cold read change nothing.
+A fixed scalar or tagged word is such a value, and so is the value of a static or of an earlier
+cell.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CellSource.of_persistent
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)} {base : Nat}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {filled :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {words : List (Lean.Name × Nat)}
+  {cell :
+    Lean.Name ×
+      Lean.Expr ×
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (runs :
+    ∀ (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+      (state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RootsReady">CertiLean.CompCert.V318.Concrete.Runtime.RootsReady</a> base pointers filled value
+          state →
+        ∃ result last,
+          <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+              (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Pack/Source.html#d-CertiLean.EndToEnd.Closing.Pack.machine">CertiLean.EndToEnd.Closing.Pack.machine</a> P
+                (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers filled value))
+              <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) code
+              (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result last) ∧
+            <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state last = state ∧
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> result
+                  cell.snd.fst ∧
+                state.Persistent result) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/CellRuns.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CellSource">CertiLean.CompCert.V318.Concrete.Runtime.CellSource</a> P base pointers filled words cell
+    code Option.none</code></pre></article><details class="api-generated"><summary>Generated declarations <code>1</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.returnsWord?.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.returnsWord%3F.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.returnsWord?.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Route/CellRuns.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.returnsWord?.match_1.congr_eq_3.{u_1}
+  (motive :
+    Option Nat →
+      Option
+          (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> ×
+            <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+        Sort u_1)
+  (word?✝ : Option Nat)
+  (out✝ :
+    Option
+      (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> × <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>))
+  (h_1 :
+    (val :
+        <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> × <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+      motive Option.none (Option.some val))
+  (h_2 :
+    (word : Nat) →
+      (fst : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+        (result : Nat) →
+          motive (Option.some word)
+            (Option.some (fst, <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> result)))
+  (h_3 :
+    (x : Option Nat) →
+      (x_1 :
+          Option
+            (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> ×
+              <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)) →
+        motive x x_1)
+  (x✝ : Option Nat)
+  (x✝¹ :
+    Option
+      (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> × <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>))
+  (heq_1 : word?✝ = x✝) (heq_2 : out✝ = x✝¹) :
+  (∀
+      (val :
+        <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> × <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>),
+      x✝ = Option.none → x✝¹ = Option.some val → False) →
+    (∀ (word : Nat) (fst : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : Nat),
+        x✝ = Option.some word →
+          x✝¹ = Option.some (fst, <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> result) → False) →
+      (match word?✝, out✝ with
+        | Option.none, Option.some val =&gt; h_1 val
+        | Option.some word, Option.some (fst, <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> result) =&gt;
+          h_2 word fst result
+        | x, x_1 =&gt; h_3 x x_1) ≍
+        h_3 x✝ x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

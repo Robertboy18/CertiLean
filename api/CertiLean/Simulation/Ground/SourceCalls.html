@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Ground.SourceCalls · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Ground.SourceCalls · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Ground.SourceCalls</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Ground.SourceCalls</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The ground table of a program in its closed source semantics</h3><p><code>groundTable declarations functions</code> (<code>Program.Ground.Source</code>) holds the ground value of every
+declaration of <code>declarations</code> with no parameter whose body <code>groundOf?</code> reads, with the calls
+answered by the declarations before it. In the closed source semantics of the program
+(<code>Source.closedCall</code>: a call of a name of the program runs the body of its declaration), these are
+the values that the declarations return:</p><p>* <code>groundTable_lookup</code>: an entry of the table is a declaration of the list with no parameter and a
+  body that <code>groundOf?</code> reads, from the empty locals, with the calls answered by entries of the
+  table.
+* <code>arraySteps_closedCall</code>: when the primitive steps have <code>ArraySteps</code> and no declaration with a
+  body is named <code>Array.mkEmpty</code>, <code>Array.emptyWithCapacity</code> or <code>Array.push</code>, the closed calls have
+  <code>ArraySteps</code>; <code>byteArrayMkSteps_closedCall</code>: when the primitive steps have <code>ByteArrayMkSteps</code>
+  and no declaration with a body is named <code>ByteArray.mk</code>, the closed calls have
+  <code>ByteArrayMkSteps</code>.
+* <code>groundCalls_closedCall</code>: when the names of the declarations are distinct and the primitive steps
+  answer no call with no argument of a name of the table, every closed call with no argument of a
+  name of the table returns its ground value, and every closed call of a function that builds a
+  <code>Name</code> on ground arguments returns the ground value of <code>nameCall?</code> (<code>GroundCallsIn</code> at the
+  table), for every runtime with the literal and box steps and the byte order of the 64-bit
+  little-endian runtime, whose primitive steps have <code>ArraySteps</code>, <code>ByteArrayMkSteps</code> and
+  <code>NameStepsIn</code> and no declaration with a body has the name of one of them;
+  <code>groundCalls_closedCall_names</code>: the same with <code>NameStepsIn</code> of the closed calls for
+  <code>NameStepsIn</code> of the primitive steps and no premise on the names of the functions that build a
+  <code>Name</code>, and
+  <code>nameStepsIn_closedCall_of_bodies</code>: the closed calls have <code>NameStepsIn</code> when the primitive steps
+  have it and every body named after a function that builds a <code>Name</code> returns its ground values
+  (<code>NameBodyIn</code>); <code>nameStepsIn_closedCall_of_notName</code>: the same when no declaration with a body is
+  named after such a function.
+* <code>nameBodyIn_of_stuck</code>: a body that is stuck (<code>stuckCode</code>) at names with no primitive step and no
+  declaration with a body has <code>NameBodyIn</code>; <code>nameBodyIn_of_chain</code>: the body of a function of
+  <code>mkStrNames</code> that is the chain of calls of <code>strOverride</code> of <code>nameChainCheck</code> has <code>NameBodyIn</code>
+  when the primitive steps have the steps of the <code>Array</code> calls and of <code>ByteArray.mk</code> and no
+  declaration with a body is named after an <code>Array</code> extern.
+* <code>groundTable_returns</code>: every run of the body of a declaration of the table in that closed
+  semantics returns a value that is its ground value; <code>groundTable_returns_names</code> under the
+  premises of <code>groundCalls_closedCall_names</code>.
+* <code>groundSource_of_lookup</code>: at the closed model of the program over the modeled externs, the
+  <code>Array</code> calls, the calls that build a <code>Name</code> and <code>ByteArray.mk</code> (<code>Primitives.closeCallsAt</code>,
+  <code>Primitives.withArrayCalls</code>, <code>Primitives.withNameCalls</code>, <code>Primitives.withByteArrayCalls</code>), where
+  the premises on
+  the runtime hold, every entry of the table has <code>GroundSource</code>; <code>groundSource_of_lookup_names</code>
+  with <code>NameStepsIn</code> of the closed calls for the premise on the names of the functions that build a
+  <code>Name</code>; <code>groundSource_of_check</code> with the premises on the names decided by <code>groundNamesCheck</code>:
+  the names are distinct, no name of the table is a modeled extern, no declaration with a body is
+  named after an <code>Array</code> extern, and each declaration with a body named after a function that
+  builds a <code>Name</code> has a body that <code>nameBodyCheck</code> accepts: stuck at names that <code>noStepCheck</code>
+  accepts, or the chain of <code>nameChainCheck</code> for a function of <code>mkStrNames</code>.</p><p>They hold for every program, declaration and state.</p></div><div class="api-edges"><details><summary>Imports <code>6</code></summary><ul><li><a href="../../../../api/CertiLean/EmitC/NumberTrie.html"><code>CertiLean.EmitC.NumberTrie</code></a></li><li><a href="../../../../api/CertiLean/Program/Ground/NameBodies.html"><code>CertiLean.Program.Ground.NameBodies</code></a></li><li><a href="../../../../api/CertiLean/Program/Ground/NameSource.html"><code>CertiLean.Program.Ground.NameSource</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html"><code>CertiLean.Simulation.Concrete.Call.Module</code></a></li><li><a href="../../../../api/CertiLean/Source/Extern.html"><code>CertiLean.Source.Extern</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>5</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Ground/Functions.html"><code>CertiLean.EndToEnd.Closing.Ground.Functions</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Route/SlotIndex.html"><code>CertiLean.EndToEnd.Closing.Route.SlotIndex</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Ground/Refines.html"><code>CertiLean.Simulation.Ground.Refines</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/CheckedTable/Check.html"><code>CertiLean.Tactic.Certify.CheckedTable.Check</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Ground.html"><code>CertiLean.Tactic.Certify.Ground</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.ToClight.groundTableStep_lookup">EmitC.ToClight.groundTableStep_lookup</a></li><li><a href="#d-CertiLean.EmitC.ToClight.groundTableStep_lookup_of_ne">EmitC.ToClight.groundTableStep_lookup_of_ne</a></li><li><a href="#d-CertiLean.EmitC.ToClight.foldl_groundTableStep_lookup_of_ne">EmitC.ToClight.foldl_groundTableStep_lookup_of_ne</a></li><li><a href="#d-CertiLean.EmitC.ToClight.foldl_groundTableStep_lookup">EmitC.ToClight.foldl_groundTableStep_lookup</a></li><li><a href="#d-CertiLean.EmitC.ToClight.groundTable_lookup">EmitC.ToClight.groundTable_lookup</a></li><li><a href="#d-CertiLean.EmitC.ToClight.arraySteps_closedCall">EmitC.ToClight.arraySteps_closedCall</a></li><li><a href="#d-CertiLean.EmitC.ToClight.byteArrayMkSteps_closedCall">EmitC.ToClight.byteArrayMkSteps_closedCall</a></li><li><a href="#d-CertiLean.EmitC.ToClight.not_arrayCall_nil">EmitC.ToClight.not_arrayCall_nil</a></li><li><a href="#d-CertiLean.EmitC.ToClight.NameBodyIn">EmitC.ToClight.NameBodyIn</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameStepsIn_closedCall_of_bodies">EmitC.ToClight.nameStepsIn_closedCall_of_bodies</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameStepsIn_closedCall_of_notName">EmitC.ToClight.nameStepsIn_closedCall_of_notName</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameBodyIn_of_stuck">EmitC.ToClight.nameBodyIn_of_stuck</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameBodyIn_of_chain">EmitC.ToClight.nameBodyIn_of_chain</a></li><li><a href="#d-CertiLean.EmitC.ToClight.groundCalls_closedCall_names">EmitC.ToClight.groundCalls_closedCall_names</a></li><li><a href="#d-CertiLean.EmitC.ToClight.groundCalls_closedCall">EmitC.ToClight.groundCalls_closedCall</a></li><li><a href="#d-CertiLean.EmitC.ToClight.groundTable_returns_names">EmitC.ToClight.groundTable_returns_names</a></li><li><a href="#d-CertiLean.EmitC.ToClight.groundTable_returns">EmitC.ToClight.groundTable_returns</a></li><li><a href="#d-CertiLean.EmitC.ToClight.FunctionsAgree">EmitC.ToClight.FunctionsAgree</a></li><li><a href="#d-CertiLean.EmitC.ToClight.groundPaps_closurePartialApply">EmitC.ToClight.groundPaps_closurePartialApply</a></li><li><a href="#d-CertiLean.EmitC.ToClight.GroundSource">EmitC.ToClight.GroundSource</a></li><li><a href="#d-CertiLean.EmitC.ToClight.closedCallAt_withByteArrayCalls">EmitC.ToClight.closedCallAt_withByteArrayCalls</a></li><li><a href="#d-CertiLean.EmitC.ToClight.GroundSource.withoutByteArrayCalls">EmitC.ToClight.GroundSource.withoutByteArrayCalls</a></li><li><a href="#d-CertiLean.EmitC.ToClight.groundSource_of_lookup_names">EmitC.ToClight.groundSource_of_lookup_names</a></li><li><a href="#d-CertiLean.EmitC.ToClight.groundSource_of_lookup">EmitC.ToClight.groundSource_of_lookup</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameReversedBytesEq">EmitC.ToClight.nameReversedBytesEq</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameReversedBytesEq_iff">EmitC.ToClight.nameReversedBytesEq_iff</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameReversedBytesDecEq">EmitC.ToClight.nameReversedBytesDecEq</a></li><li><a href="#d-CertiLean.EmitC.ToClight.namesNodupCheck">EmitC.ToClight.namesNodupCheck</a></li><li><a href="#d-CertiLean.EmitC.ToClight.namesNodupCheck_iff">EmitC.ToClight.namesNodupCheck_iff</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameLastHead%3F">EmitC.ToClight.nameLastHead?</a></li><li><a href="#d-CertiLean.EmitC.ToClight.primHeads">EmitC.ToClight.primHeads</a></li><li><a href="#d-CertiLean.EmitC.ToClight.primHeads_complete">EmitC.ToClight.primHeads_complete</a></li><li><a href="#d-CertiLean.EmitC.ToClight.notPrimCheck">EmitC.ToClight.notPrimCheck</a></li><li><a href="#d-CertiLean.EmitC.ToClight.notPrimCheck_iff">EmitC.ToClight.notPrimCheck_iff</a></li><li><a href="#d-CertiLean.EmitC.ToClight.noStepCheck">EmitC.ToClight.noStepCheck</a></li><li><a href="#d-CertiLean.EmitC.ToClight.noStepCheck_absent">EmitC.ToClight.noStepCheck_absent</a></li><li><a href="#d-CertiLean.EmitC.ToClight.nameBodyCheck">EmitC.ToClight.nameBodyCheck</a></li><li><a href="#d-CertiLean.EmitC.ToClight.groundNamesCheck">EmitC.ToClight.groundNamesCheck</a></li><li><a href="#d-CertiLean.EmitC.ToClight.groundSource_of_check">EmitC.ToClight.groundSource_of_check</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.ToClight.groundTableStep_lookup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundTableStep_lookup"><code>CertiLean.EmitC.ToClight.groundTableStep_lookup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L80-L105">Source ↗</a></h2><div class="lean-doc"><p><code>groundTableStep functions table declaration</code> answers a name as <code>table</code> does, or the name is
+that of <code>declaration</code>, which has no parameter and a body that <code>groundOf?</code> reads with the calls
+answered by <code>table</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundTableStep_lookup
+  {functions : Lean.Name → Option (String × Nat)}
+  {table : List (Lean.Name × <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>)}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {name : Lean.Name} {ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  (found :
+    List.lookup name
+        (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTableStep">CertiLean.EmitC.ToClight.groundTableStep</a> functions table declaration) =
+      Option.some ground) :
+  List.lookup name table = Option.some ground ∨
+    declaration.name = name ∧
+      declaration.params.isEmpty = Bool.true ∧
+        ∃ body,
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body ∧
+            <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundOf%3F">CertiLean.EmitC.ToClight.groundOf?</a> functions
+                (fun name =&gt; List.lookup name table) [] body =
+              Option.some ground</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundTableStep_lookup_of_ne" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundTableStep_lookup_of_ne"><code>CertiLean.EmitC.ToClight.groundTableStep_lookup_of_ne</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L107-L123">Source ↗</a></h2><div class="lean-doc"><p><code>groundTableStep functions table declaration</code> answers every name other than that of
+<code>declaration</code> as <code>table</code> does.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundTableStep_lookup_of_ne
+  {functions : Lean.Name → Option (String × Nat)}
+  {table : List (Lean.Name × <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>)}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {name : Lean.Name} (ne : declaration.name ≠ name) :
+  List.lookup name
+      (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTableStep">CertiLean.EmitC.ToClight.groundTableStep</a> functions table declaration) =
+    List.lookup name table</code></pre></article><article id="d-CertiLean.EmitC.ToClight.foldl_groundTableStep_lookup_of_ne" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.foldl_groundTableStep_lookup_of_ne"><code>CertiLean.EmitC.ToClight.foldl_groundTableStep_lookup_of_ne</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L125-L136">Source ↗</a></h2><div class="lean-doc"><p>The fold of <code>groundTableStep</code> over declarations none of which is named <code>name</code> answers <code>name</code>
+as its start does.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.foldl_groundTableStep_lookup_of_ne
+  {functions : Lean.Name → Option (String × Nat)}
+  {declarations : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {table : List (Lean.Name × <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>)} {name : Lean.Name}
+  (fresh :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ declarations → declaration.name ≠ name) :
+  List.lookup name
+      (List.foldl (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTableStep">CertiLean.EmitC.ToClight.groundTableStep</a> functions) table
+        declarations) =
+    List.lookup name table</code></pre></article><article id="d-CertiLean.EmitC.ToClight.foldl_groundTableStep_lookup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.foldl_groundTableStep_lookup"><code>CertiLean.EmitC.ToClight.foldl_groundTableStep_lookup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L138-L177">Source ↗</a></h2><div class="lean-doc"><p>An entry of the fold of <code>groundTableStep</code> over declarations with distinct names, from a table
+that answers none of their names, is an entry of that table or a declaration of the list with no
+parameter and a body that <code>groundOf?</code> reads, from the empty locals, with the calls answered by
+entries of the fold.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.foldl_groundTableStep_lookup
+  {functions : Lean.Name → Option (String × Nat)}
+  {declarations : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {table : List (Lean.Name × <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>)}
+  (namesNodup : (List.map (fun x =&gt; x.name) declarations).Nodup)
+  (fresh :
+    ∀ (name : Lean.Name) (ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>),
+      List.lookup name table = Option.some ground →
+        ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+          declaration ∈ declarations → declaration.name ≠ name)
+  {name : Lean.Name} {ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  (found :
+    List.lookup name
+        (List.foldl (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTableStep">CertiLean.EmitC.ToClight.groundTableStep</a> functions) table
+          declarations) =
+      Option.some ground) :
+  List.lookup name table = Option.some ground ∨
+    ∃ declaration,
+      declaration ∈ declarations ∧
+        declaration.name = name ∧
+          declaration.params.isEmpty = Bool.true ∧
+            ∃ body,
+              declaration.value = Lean.Compiler.LCNF.DeclValue.code body ∧
+                ∃ refs,
+                  (∀ (other : Lean.Name) (value : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>),
+                      refs other = Option.some value →
+                        List.lookup other
+                            (List.foldl
+                              (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTableStep">CertiLean.EmitC.ToClight.groundTableStep</a> functions) table
+                              declarations) =
+                          Option.some value) ∧
+                    <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundOf%3F">CertiLean.EmitC.ToClight.groundOf?</a> functions refs [] body =
+                      Option.some ground</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundTable_lookup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundTable_lookup"><code>CertiLean.EmitC.ToClight.groundTable_lookup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L179-L191">Source ↗</a></h2><div class="lean-doc"><p>An entry of <code>groundTable declarations functions</code>, for declarations with distinct names, is a
+declaration of <code>declarations</code> with no parameter and a body that <code>groundOf?</code> reads, from the empty
+locals, with the calls answered by entries of the table.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundTable_lookup
+  {functions : Lean.Name → Option (String × Nat)}
+  {declarations : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (namesNodup : (List.map (fun x =&gt; x.name) declarations).Nodup) {name : Lean.Name}
+  {ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  (found :
+    List.lookup name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> declarations functions) =
+      Option.some ground) :
+  ∃ declaration,
+    declaration ∈ declarations ∧
+      declaration.name = name ∧
+        declaration.params.isEmpty = Bool.true ∧
+          ∃ body,
+            declaration.value = Lean.Compiler.LCNF.DeclValue.code body ∧
+              ∃ refs,
+                (∀ (other : Lean.Name) (value : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>),
+                    refs other = Option.some value →
+                      List.lookup other
+                          (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> declarations functions) =
+                        Option.some value) ∧
+                  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundOf%3F">CertiLean.EmitC.ToClight.groundOf?</a> functions refs [] body =
+                    Option.some ground</code></pre></article><article id="d-CertiLean.EmitC.ToClight.arraySteps_closedCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.arraySteps_closedCall"><code>CertiLean.EmitC.ToClight.arraySteps_closedCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L193-L212">Source ↗</a></h2><div class="lean-doc"><p>Every relation <code>R</code> of calls that are closed calls of <code>P</code> over <code>prim</code> has <code>ArraySteps</code> when
+<code>prim</code> has them and no declaration of <code>P</code> with a body is named <code>Array.mkEmpty</code>,
+<code>Array.emptyWithCapacity</code> or <code>Array.push</code>: a closed call of such a name is a step of <code>prim</code>
+(<code>Source.closedCall_cases</code>).</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.arraySteps_closedCall {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {prim : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (arrays : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ArraySteps">CertiLean.EmitC.ToClight.ArraySteps</a> prim)
+  (notArray :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈
+                List.map <a href="../../../../api/CertiLean/Source/Claim/ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.name">CertiLean.Source.Model.ArrayOp.name</a>
+                  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundArrayOps">CertiLean.EmitC.ToClight.groundArrayOps</a>)
+  {R : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (sub :
+    ∀ (name : Lean.Name) (values : List (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state state&#x27; : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name values state state&#x27; result →
+        <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+          <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name values state state&#x27; result) :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ArraySteps">CertiLean.EmitC.ToClight.ArraySteps</a> R</code></pre></article><article id="d-CertiLean.EmitC.ToClight.byteArrayMkSteps_closedCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.byteArrayMkSteps_closedCall"><code>CertiLean.EmitC.ToClight.byteArrayMkSteps_closedCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L214-L231">Source ↗</a></h2><div class="lean-doc"><p>Every relation <code>R</code> of calls that are closed calls of <code>P</code> over <code>prim</code> has <code>ByteArrayMkSteps</code>
+when <code>prim</code> has them and no declaration of <code>P</code> with a body is named <code>ByteArray.mk</code>: a closed call
+of <code>ByteArray.mk</code> is a step of <code>prim</code> (<code>Source.closedCall_cases</code>).</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.byteArrayMkSteps_closedCall
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {prim : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (bytes : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ByteArrayMkSteps">CertiLean.EmitC.ToClight.ByteArrayMkSteps</a> prim)
+  (notMk :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            declaration.name ≠ `ByteArray.mk)
+  {R : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (sub :
+    ∀ (name : Lean.Name) (values : List (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state state&#x27; : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name values state state&#x27; result →
+        <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+          <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name values state state&#x27; result) :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ByteArrayMkSteps">CertiLean.EmitC.ToClight.ByteArrayMkSteps</a> R</code></pre></article><article id="d-CertiLean.EmitC.ToClight.not_arrayCall_nil" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.not_arrayCall_nil"><code>CertiLean.EmitC.ToClight.not_arrayCall_nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L233-L239">Source ↗</a></h2><div class="lean-doc"><p>No <code>Array</code> call of the table has no argument.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.not_arrayCall_nil {name : Lean.Name}
+  {state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  ¬CertiLean.Source.Model.ArrayOp.table.Call name [] state state&#x27; result</code></pre></article><article id="d-CertiLean.EmitC.ToClight.NameBodyIn" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.NameBodyIn"><code>CertiLean.EmitC.ToClight.NameBodyIn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L241-L273">Source ↗</a></h2><div class="lean-doc"><p><code>NameBodyIn functions P prim declaration body</code>: the runs of <code>body</code>, the body of <code>declaration</code>,
+return the ground values of <code>nameCall?</code> at the name of <code>declaration</code>. For every relation <code>R</code> of
+calls contained in the closed calls of <code>P</code> over <code>prim</code> and with <code>NameStepsIn</code>, every terminating
+run of <code>body</code> with the calls answered by <code>R</code>, entered from <code>state</code> with the parameters of
+<code>declaration</code> bound to <code>arguments</code>, where <code>nameCall? declaration.name grounds = some ground</code> and
+<code>arguments</code> are the ground values <code>grounds</code> in a heap that <code>state</code> contains and <code>state</code> lies below
+its next address, returns in the state left by <code>Source.Model.leave</code> the locals of <code>state</code>, every
+object of <code>state</code>, a heap below its next address, and a value that is <code>ground</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.NameBodyIn (functions : Lean.Name → Option (String × Nat))
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (prim : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameStepsIn_closedCall_of_bodies" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameStepsIn_closedCall_of_bodies"><code>CertiLean.EmitC.ToClight.nameStepsIn_closedCall_of_bodies</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L275-L309">Source ↗</a></h2><div class="lean-doc"><p>The name steps of the closed calls of <code>P</code> over <code>prim</code>, when <code>prim</code> has <code>NameStepsIn</code> and every
+body of <code>P</code> named after a function of <code>nameOpNames</code> has <code>NameBodyIn</code>: by induction over the closed
+calls, a call of a function that builds a <code>Name</code> is a step of <code>prim</code> or a run of such a body.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameStepsIn_closedCall_of_bodies
+  {functions : Lean.Name → Option (String × Nat)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {prim : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions prim)
+  (bodies :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameOpNames">CertiLean.EmitC.ToClight.nameOpNames</a> →
+              <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.NameBodyIn">CertiLean.EmitC.ToClight.NameBodyIn</a> functions P prim declaration body) :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+      <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>)</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameStepsIn_closedCall_of_notName" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameStepsIn_closedCall_of_notName"><code>CertiLean.EmitC.ToClight.nameStepsIn_closedCall_of_notName</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L311-L323">Source ↗</a></h2><div class="lean-doc"><p>The name steps of the closed calls of <code>P</code> over <code>prim</code>, when <code>prim</code> has <code>NameStepsIn</code> and no
+declaration of <code>P</code> with a body is named after a function of <code>nameOpNames</code>:
+<code>nameStepsIn_closedCall_of_bodies</code> with no such body.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameStepsIn_closedCall_of_notName
+  {functions : Lean.Name → Option (String × Nat)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {prim : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions prim)
+  (notName :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameOpNames">CertiLean.EmitC.ToClight.nameOpNames</a>) :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions
+    (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+      <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>)</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameBodyIn_of_stuck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameBodyIn_of_stuck"><code>CertiLean.EmitC.ToClight.nameBodyIn_of_stuck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L325-L344">Source ↗</a></h2><div class="lean-doc"><p>A body with <code>stuckCode stuck []</code> has <code>NameBodyIn</code> when no call of a function <code>f</code> with
+<code>stuck f</code> is a step of <code>prim</code> and no declaration of <code>P</code> with a body is named <code>f</code>: no closed call of
+such a function has a step (<code>Source.closedCall_cases</code>), so no run of the body returns
+(<code>stuckCode_not_returned</code>). It holds for every program, declaration and body.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameBodyIn_of_stuck
+  {functions : Lean.Name → Option (String × Nat)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {prim : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {stuck : Lean.Name → Bool}
+  (absent :
+    ∀ (name : Lean.Name),
+      stuck name = Bool.true →
+        (∀ (values : List (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+            (state state&#x27; : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+            (result : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+            ¬prim name values state state&#x27; result) ∧
+          ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+            declaration ∈ P →
+              ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+                declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+                  declaration.name ≠ name)
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (checked : <a href="../../../../api/CertiLean/Program/Ground/NameBodies.html#d-CertiLean.EmitC.ToClight.stuckCode">CertiLean.EmitC.ToClight.stuckCode</a> stuck [] body = Bool.true) :
+  <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.NameBodyIn">CertiLean.EmitC.ToClight.NameBodyIn</a> functions P prim declaration body</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameBodyIn_of_chain" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameBodyIn_of_chain"><code>CertiLean.EmitC.ToClight.nameBodyIn_of_chain</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L346-L393">Source ↗</a></h2><div class="lean-doc"><p>The body of a function of <code>mkStrNames</code> with <code>nameChainCheck</code> on the parameters of its
+declaration has <code>NameBodyIn</code>, for every runtime <code>primitives</code> whose literal and box steps and byte
+order are those of the 64-bit little-endian runtime, every relation <code>prim</code> with <code>ArraySteps</code> and
+<code>ByteArrayMkSteps</code> and every <code>P</code> with no declaration with a body named after an extern of
+<code>groundArrayNames</code>: from the bound parameters (<code>bindLocals_holds</code>), <code>groundOf?</code> reads the ground
+value of the call from the body (<code>groundOf?_nameChain</code>, <code>nameCall?_of_mkStr</code>), which every run of
+the body returns (<code>groundOf?_returns_withAllocated</code>, with the name steps of the calls). It holds
+for every program, declaration and body.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameBodyIn_of_chain
+  {functions : Lean.Name → Option (String × Nat)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {prim : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (literal :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  (boxing : <a href="../../../../api/CertiLean/Runtime/Box.html#d-CertiLean.Runtime.BoxingRefinement">CertiLean.Runtime.BoxingRefinement</a> primitives)
+  (byteOrder_eq : primitives.byteOrder = <a href="../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>)
+  (paps : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.GroundPaps">CertiLean.EmitC.ToClight.GroundPaps</a> functions primitives.partialApply)
+  (arrays : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ArraySteps">CertiLean.EmitC.ToClight.ArraySteps</a> prim)
+  (bytes : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ByteArrayMkSteps">CertiLean.EmitC.ToClight.ByteArrayMkSteps</a> prim)
+  (notArray :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundArrayNames">CertiLean.EmitC.ToClight.groundArrayNames</a>)
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (member : declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.mkStrNames">CertiLean.EmitC.ToClight.mkStrNames</a>)
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (checked :
+    <a href="../../../../api/CertiLean/Program/Ground/NameBodies.html#d-CertiLean.EmitC.ToClight.nameChainCheck">CertiLean.EmitC.ToClight.nameChainCheck</a> declaration.params.toList body = Bool.true) :
+  <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.NameBodyIn">CertiLean.EmitC.ToClight.NameBodyIn</a> functions P prim declaration body</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundCalls_closedCall_names" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundCalls_closedCall_names"><code>CertiLean.EmitC.ToClight.groundCalls_closedCall_names</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L395-L493">Source ↗</a></h2><div class="lean-doc"><p>**The ground values of the closed calls.** For every runtime <code>primitives</code> whose literal and box
+steps and byte order are those of the 64-bit little-endian runtime, every list <code>P</code> of declarations
+with distinct names, none with a body named <code>Array.mkEmpty</code>, <code>Array.emptyWithCapacity</code>,
+<code>Array.push</code> or <code>ByteArray.mk</code>, and every relation <code>prim</code> of primitive steps with <code>ArraySteps</code> and
+<code>ByteArrayMkSteps</code> that answers no call with no argument of a name of <code>groundTable P functions</code>,
+when the closed calls of <code>P</code> over <code>prim</code> (<code>Source.closedCall</code>, entered in the empty locals by
+<code>Source.Model.enter</code> and returned by <code>Source.Model.leave</code>) have <code>NameStepsIn</code>, they have
+<code>GroundCallsIn</code> at <code>groundTable P functions</code>: a call with no argument of a name of the table, or of
+a function that builds a <code>Name</code> on ground arguments, from a state whose heap lies below its next
+address, keeps the locals and every object of the heap, keeps the heap below the next address and
+returns a value that is its ground value. By induction over the closed calls: the body of the
+declaration of the name is read by <code>groundOf?</code> with the calls answered by entries of the table
+(<code>groundTable_lookup</code>), and <code>groundOf?_returns</code> gives its value; a call of a function that builds a
+<code>Name</code>, a step of <code>prim</code> or a run of a body of <code>P</code>, is a closed call, which <code>NameStepsIn</code> covers.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundCalls_closedCall_names
+  {functions : Lean.Name → Option (String × Nat)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {prim : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (literal :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  (boxing : <a href="../../../../api/CertiLean/Runtime/Box.html#d-CertiLean.Runtime.BoxingRefinement">CertiLean.Runtime.BoxingRefinement</a> primitives)
+  (byteOrder_eq : primitives.byteOrder = <a href="../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>)
+  (namesNodup : (List.map (fun x =&gt; x.name) P).Nodup)
+  (noPrim :
+    ∀ (name : Lean.Name) (ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>),
+      List.lookup name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions) =
+          Option.some ground →
+        ∀ (state state&#x27; : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+          (result : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+          ¬prim name [] state state&#x27; result)
+  (paps : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.GroundPaps">CertiLean.EmitC.ToClight.GroundPaps</a> functions primitives.partialApply)
+  (arrays : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ArraySteps">CertiLean.EmitC.ToClight.ArraySteps</a> prim)
+  (bytes : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ByteArrayMkSteps">CertiLean.EmitC.ToClight.ByteArrayMkSteps</a> prim)
+  (notArray :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundArrayNames">CertiLean.EmitC.ToClight.groundArrayNames</a>)
+  (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> :
+    <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+        <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>)) :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.GroundCallsIn">CertiLean.EmitC.ToClight.GroundCallsIn</a> functions
+    { byteOrder := primitives.byteOrder, literal := primitives.literal,
+      call :=
+        <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+          <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>,
+      partialApply := primitives.partialApply, applyClosure := primitives.applyClosure,
+      reset := primitives.reset, reuse := primitives.reuse, box := primitives.box,
+      unbox := primitives.unbox, decrement := primitives.decrement,
+      delete := primitives.delete, smallTags := primitives.smallTags }
+    fun name =&gt; List.lookup name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions)</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundCalls_closedCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundCalls_closedCall"><code>CertiLean.EmitC.ToClight.groundCalls_closedCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L495-L516">Source ↗</a></h2><div class="lean-doc"><p><code>groundCalls_closedCall_names</code> with the name steps of <code>nameStepsIn_closedCall_of_notName</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundCalls_closedCall
+  {functions : Lean.Name → Option (String × Nat)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {prim : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (literal :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  (boxing : <a href="../../../../api/CertiLean/Runtime/Box.html#d-CertiLean.Runtime.BoxingRefinement">CertiLean.Runtime.BoxingRefinement</a> primitives)
+  (byteOrder_eq : primitives.byteOrder = <a href="../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>)
+  (namesNodup : (List.map (fun x =&gt; x.name) P).Nodup)
+  (noPrim :
+    ∀ (name : Lean.Name) (ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>),
+      List.lookup name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions) =
+          Option.some ground →
+        ∀ (state state&#x27; : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+          (result : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+          ¬prim name [] state state&#x27; result)
+  (paps : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.GroundPaps">CertiLean.EmitC.ToClight.GroundPaps</a> functions primitives.partialApply)
+  (arrays : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ArraySteps">CertiLean.EmitC.ToClight.ArraySteps</a> prim)
+  (bytes : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ByteArrayMkSteps">CertiLean.EmitC.ToClight.ByteArrayMkSteps</a> prim)
+  (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions prim)
+  (notArray :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundArrayNames">CertiLean.EmitC.ToClight.groundArrayNames</a>)
+  (notName :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameOpNames">CertiLean.EmitC.ToClight.nameOpNames</a>) :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.GroundCallsIn">CertiLean.EmitC.ToClight.GroundCallsIn</a> functions
+    { byteOrder := primitives.byteOrder, literal := primitives.literal,
+      call :=
+        <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+          <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>,
+      partialApply := primitives.partialApply, applyClosure := primitives.applyClosure,
+      reset := primitives.reset, reuse := primitives.reuse, box := primitives.box,
+      unbox := primitives.unbox, decrement := primitives.decrement,
+      delete := primitives.delete, smallTags := primitives.smallTags }
+    fun name =&gt; List.lookup name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions)</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundTable_returns_names" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundTable_returns_names"><code>CertiLean.EmitC.ToClight.groundTable_returns_names</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L518-L580">Source ↗</a></h2><div class="lean-doc"><p>**The value of a ground declaration in the closed semantics.** Under the premises of
+<code>groundCalls_closedCall_names</code>, every run of the body of a declaration of <code>P</code> to which
+<code>groundTable P functions</code> gives the ground value <code>ground</code>, from a state whose heap lies below its
+next address, returns a value that is <code>ground</code> in its final heap, which keeps every object of the
+state and lies below its next address.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundTable_returns_names
+  {functions : Lean.Name → Option (String × Nat)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {prim : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (literal :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  (boxing : <a href="../../../../api/CertiLean/Runtime/Box.html#d-CertiLean.Runtime.BoxingRefinement">CertiLean.Runtime.BoxingRefinement</a> primitives)
+  (byteOrder_eq : primitives.byteOrder = <a href="../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>)
+  (namesNodup : (List.map (fun x =&gt; x.name) P).Nodup)
+  (noPrim :
+    ∀ (name : Lean.Name) (ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>),
+      List.lookup name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions) =
+          Option.some ground →
+        ∀ (state state&#x27; : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+          (result : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+          ¬prim name [] state state&#x27; result)
+  (paps : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.GroundPaps">CertiLean.EmitC.ToClight.GroundPaps</a> functions primitives.partialApply)
+  (arrays : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ArraySteps">CertiLean.EmitC.ToClight.ArraySteps</a> prim)
+  (bytes : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ByteArrayMkSteps">CertiLean.EmitC.ToClight.ByteArrayMkSteps</a> prim)
+  (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> :
+    <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+        <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>))
+  (notArray :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundArrayNames">CertiLean.EmitC.ToClight.groundArrayNames</a>)
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (member : declaration ∈ P)
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (value_eq : declaration.value = Lean.Compiler.LCNF.DeclValue.code body)
+  {ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  (found :
+    List.lookup declaration.name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions) =
+      Option.some ground)
+  {joins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-outcome">outcome</a> :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a>
+      (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        { byteOrder := primitives.byteOrder, literal := primitives.literal,
+          call :=
+            <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+              <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>,
+          partialApply := primitives.partialApply,
+          applyClosure := primitives.applyClosure, reset := primitives.reset,
+          reuse := primitives.reuse, box := primitives.box, unbox := primitives.unbox,
+          decrement := primitives.decrement, delete := primitives.delete,
+          smallTags := primitives.smallTags })}
+  (run :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        { byteOrder := primitives.byteOrder, literal := primitives.literal,
+          call :=
+            <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+              <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>,
+          partialApply := primitives.partialApply,
+          applyClosure := primitives.applyClosure, reset := primitives.reset,
+          reuse := primitives.reuse, box := primitives.box, unbox := primitives.unbox,
+          decrement := primitives.decrement, delete := primitives.delete,
+          smallTags := primitives.smallTags })
+      joins state body <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-outcome">outcome</a>)
+  (below : state.HeapBelowNext) :
+  ∃ value final,
+    <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-outcome">outcome</a> = <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> value final ∧
+      <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions final.heap value ground ∧
+        (∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+            state.heap address = Option.some object →
+              final.heap address = Option.some object) ∧
+          final.HeapBelowNext</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundTable_returns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundTable_returns"><code>CertiLean.EmitC.ToClight.groundTable_returns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L582-L618">Source ↗</a></h2><div class="lean-doc"><p><code>groundTable_returns_names</code> with the name steps of <code>nameStepsIn_closedCall_of_notName</code>: under
+the premises of <code>groundCalls_closedCall</code>, every run of the body of a declaration of the table
+returns its ground value.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundTable_returns
+  {functions : Lean.Name → Option (String × Nat)}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {prim : <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (literal :
+    <a href="../../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  (boxing : <a href="../../../../api/CertiLean/Runtime/Box.html#d-CertiLean.Runtime.BoxingRefinement">CertiLean.Runtime.BoxingRefinement</a> primitives)
+  (byteOrder_eq : primitives.byteOrder = <a href="../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>)
+  (namesNodup : (List.map (fun x =&gt; x.name) P).Nodup)
+  (noPrim :
+    ∀ (name : Lean.Name) (ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>),
+      List.lookup name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions) =
+          Option.some ground →
+        ∀ (state state&#x27; : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+          (result : (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+          ¬prim name [] state state&#x27; result)
+  (paps : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.GroundPaps">CertiLean.EmitC.ToClight.GroundPaps</a> functions primitives.partialApply)
+  (arrays : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ArraySteps">CertiLean.EmitC.ToClight.ArraySteps</a> prim)
+  (bytes : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.ByteArrayMkSteps">CertiLean.EmitC.ToClight.ByteArrayMkSteps</a> prim)
+  (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions prim)
+  (notArray :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundArrayNames">CertiLean.EmitC.ToClight.groundArrayNames</a>)
+  (notName :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameOpNames">CertiLean.EmitC.ToClight.nameOpNames</a>)
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (member : declaration ∈ P)
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (value_eq : declaration.value = Lean.Compiler.LCNF.DeclValue.code body)
+  {ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  (found :
+    List.lookup declaration.name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions) =
+      Option.some ground)
+  {joins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-outcome">outcome</a> :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a>
+      (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        { byteOrder := primitives.byteOrder, literal := primitives.literal,
+          call :=
+            <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+              <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>,
+          partialApply := primitives.partialApply,
+          applyClosure := primitives.applyClosure, reset := primitives.reset,
+          reuse := primitives.reuse, box := primitives.box, unbox := primitives.unbox,
+          decrement := primitives.decrement, delete := primitives.delete,
+          smallTags := primitives.smallTags })}
+  (run :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        { byteOrder := primitives.byteOrder, literal := primitives.literal,
+          call :=
+            <a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P prim <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+              <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>,
+          partialApply := primitives.partialApply,
+          applyClosure := primitives.applyClosure, reset := primitives.reset,
+          reuse := primitives.reuse, box := primitives.box, unbox := primitives.unbox,
+          decrement := primitives.decrement, delete := primitives.delete,
+          smallTags := primitives.smallTags })
+      joins state body <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-outcome">outcome</a>)
+  (below : state.HeapBelowNext) :
+  ∃ value final,
+    <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-outcome">outcome</a> = <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> value final ∧
+      <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions final.heap value ground ∧
+        (∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+            state.heap address = Option.some object →
+              final.heap address = Option.some object) ∧
+          final.HeapBelowNext</code></pre></article><article id="d-CertiLean.EmitC.ToClight.FunctionsAgree" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.FunctionsAgree"><code>CertiLean.EmitC.ToClight.FunctionsAgree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L620-L624">Source ↗</a></h2><div class="lean-doc"><p><code>FunctionsAgree functions globals</code>: <code>globals</code> gives every function to which <code>functions</code> gives a
+C name and an arity that arity.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.FunctionsAgree (functions : Lean.Name → Option (String × Nat))
+  (globals : <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>) : Prop</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundPaps_closurePartialApply" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundPaps_closurePartialApply"><code>CertiLean.EmitC.ToClight.groundPaps_closurePartialApply</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L626-L635">Source ↗</a></h2><div class="lean-doc"><p>The concrete partial application at <code>globals</code> has <code>GroundPaps</code> for <code>functions</code> when <code>globals</code>
+agrees with <code>functions</code>: it allocates the closure at the arity of <code>globals</code>
+(<code>closurePartialApply_iff</code>).</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundPaps_closurePartialApply
+  {functions : Lean.Name → Option (String × Nat)} {globals : <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  (agree : <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.FunctionsAgree">CertiLean.EmitC.ToClight.FunctionsAgree</a> functions globals) :
+  <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.GroundPaps">CertiLean.EmitC.ToClight.GroundPaps</a> functions
+    (<a href="../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.Runtime.closurePartialApply">CertiLean.Runtime.closurePartialApply</a> globals)</code></pre></article><article id="d-CertiLean.EmitC.ToClight.GroundSource" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.GroundSource"><code>CertiLean.EmitC.ToClight.GroundSource</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L637-L666">Source ↗</a></h2><div class="lean-doc"><p><code>GroundSource globals P name ground functions</code>: when <code>globals</code> gives every function to which
+<code>functions</code> gives a C name and an arity that arity (<code>FunctionsAgree functions globals</code>; <code>functions</code>
+maps the function of each closure of <code>ground</code> to its C name and arity, so for a closure value the
+guarantee holds only at globals that agree with those arities, and with the default
+<code>fun _ =&gt; none</code> the premise holds at every <code>globals</code>), a declaration of <code>P</code> named <code>name</code> has a
+body, and every run of that body in the closed model
+<code>Source.Model.prims.withArrayCalls.withNameCalls.withByteArrayCalls.closeCallsAt globals P</code> of <code>P</code>
+over the modeled externs, the <code>Array</code> calls, the calls that build a <code>Name</code> and <code>ByteArray.mk</code>, from
+a state whose heap lies below its
+next address, returns a value that is <code>ground</code> in its final heap, which keeps every object of the
+state and lies below its next address.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.GroundSource (globals : <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) (name : Lean.Name)
+  (ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>)
+  (functions : Lean.Name → Option (String × Nat) := fun x =&gt; Option.none) : Prop</code></pre></article><article id="d-CertiLean.EmitC.ToClight.closedCallAt_withByteArrayCalls" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.closedCallAt_withByteArrayCalls"><code>CertiLean.EmitC.ToClight.closedCallAt_withByteArrayCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L668-L680">Source ↗</a></h2><div class="lean-doc"><p>A closed call of <code>P</code> over the calls of <code>p</code> with the partial applications of <code>globals</code>
+(<code>p.closeCallsAt globals P</code>) is a closed call of <code>P</code> over the calls of <code>p.withByteArrayCalls</code>,
+which are those of <code>p</code> and the steps of <code>ByteArray.mk</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.closedCallAt_withByteArrayCalls
+  {p : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {globals : <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)} {f : Lean.Name}
+  {vs : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {s s&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {r : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (call :
+    (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P p)).call
+      f vs s s&#x27; r) :
+  (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P p.withByteArrayCalls)).call
+    f vs s s&#x27; r</code></pre></article><article id="d-CertiLean.EmitC.ToClight.GroundSource.withoutByteArrayCalls" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.GroundSource.withoutByteArrayCalls"><code>CertiLean.EmitC.ToClight.GroundSource.withoutByteArrayCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L682-L716">Source ↗</a></h2><div class="lean-doc"><p>**<code>GroundSource</code> without the step of <code>ByteArray.mk</code>.** `GroundSource globals P name ground
+functions` gives its guarantee also for every run in the closed model
+<code>Source.Model.prims.withArrayCalls.withNameCalls.closeCallsAt globals P</code> of <code>P</code> over the modeled
+externs, the <code>Array</code> calls and the calls that build a <code>Name</code>, with no step of <code>ByteArray.mk</code>: when
+<code>globals</code> agrees with <code>functions</code>, a declaration of <code>P</code> named <code>name</code> has a body, and every run of
+that body in that model, from a state whose heap lies below its next address, returns a value that
+is <code>ground</code> in its final heap, which keeps every object of the state and lies below its next
+address. Such a run is a run of the model of <code>GroundSource</code> with the same result
+(<code>Source.exec_mono</code>, <code>closedCallAt_withByteArrayCalls</code>).</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.GroundSource.withoutByteArrayCalls
+  {globals : <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)} {name : Lean.Name}
+  {ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  {functions : Lean.Name → Option (String × Nat)}
+  (source : <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.GroundSource">CertiLean.EmitC.ToClight.GroundSource</a> globals P name ground functions) :
+  <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.FunctionsAgree">CertiLean.EmitC.ToClight.FunctionsAgree</a> functions globals →
+    ∃ declaration,
+      declaration ∈ P ∧
+        declaration.name = name ∧
+          ∃ body,
+            declaration.value = Lean.Compiler.LCNF.DeclValue.code body ∧
+              ∀ {joins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {state : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+                {<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-outcome">outcome</a> :
+                  <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a>
+                    (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                      (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P
+                        CertiLean.Source.Model.prims.withArrayCalls.withNameCalls))},
+                <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+                    (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                      (<a href="../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P
+                        CertiLean.Source.Model.prims.withArrayCalls.withNameCalls))
+                    joins state body <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-outcome">outcome</a> →
+                  state.HeapBelowNext →
+                    ∃ value final,
+                      <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-outcome">outcome</a> = <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> value final ∧
+                        <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.SourceGround">CertiLean.EmitC.ToClight.SourceGround</a> functions final.heap value
+                            ground ∧
+                          (∀ (address : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>)
+                              (object : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+                              state.heap address = Option.some object →
+                                final.heap address = Option.some object) ∧
+                            final.HeapBelowNext</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundSource_of_lookup_names" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundSource_of_lookup_names"><code>CertiLean.EmitC.ToClight.groundSource_of_lookup_names</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L718-L760">Source ↗</a></h2><div class="lean-doc"><p>**The ground table in the closed model over the modeled externs, with the name steps of its
+closed calls.** When the names of <code>P</code> are distinct, no name of <code>groundTable P functions</code> is a
+modeled extern, no declaration of <code>P</code> with a body is named <code>Array.mkEmpty</code>,
+<code>Array.emptyWithCapacity</code>, <code>Array.push</code> or <code>ByteArray.mk</code>, and the closed calls of <code>P</code> over the
+modeled externs at <code>globals</code> have <code>NameStepsIn</code>, every entry <code>(name, ground)</code> of
+<code>groundTable P functions</code> has <code>GroundSource globals P name ground functions</code>:
+<code>groundTable_returns_names</code> at that closed model.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundSource_of_lookup_names
+  {functions : Lean.Name → Option (String × Nat)}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (namesNodup : (List.map (fun x =&gt; x.name) P).Nodup)
+  (notPrim :
+    ∀ (entry : Lean.Name × <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>),
+      entry ∈ <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions →
+        ¬entry.fst ∈ <a href="../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (notArray :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundArrayNames">CertiLean.EmitC.ToClight.groundArrayNames</a>)
+  {name : Lean.Name} {ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  (found :
+    List.lookup name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions) =
+      Option.some ground)
+  (globals : <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>)
+  (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> :
+    <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.NameStepsIn">CertiLean.EmitC.ToClight.NameStepsIn</a> functions
+      (<a href="../../../../api/CertiLean/Runtime/Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P
+        CertiLean.Source.Model.prims.withArrayCalls.withNameCalls.withByteArrayCalls.call
+        <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a>)) :
+  <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.GroundSource">CertiLean.EmitC.ToClight.GroundSource</a> globals P name ground functions</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundSource_of_lookup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundSource_of_lookup"><code>CertiLean.EmitC.ToClight.groundSource_of_lookup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L762-L785">Source ↗</a></h2><div class="lean-doc"><p>**The ground table in the closed model over the modeled externs.** When the names of <code>P</code> are
+distinct, no name of <code>groundTable P functions</code> is a modeled extern and no declaration of <code>P</code> with a
+body is named <code>Array.mkEmpty</code>, <code>Array.emptyWithCapacity</code>, <code>Array.push</code>, <code>ByteArray.mk</code> or after a
+function of <code>nameOpNames</code>, every entry <code>(name, ground)</code> of <code>groundTable P functions</code> has
+<code>GroundSource globals P name ground functions</code> for every <code>globals</code>:
+<code>groundSource_of_lookup_names</code> (<code>groundTable_returns_names</code>) at
+<code>Source.Model.prims.withArrayCalls.withNameCalls.withByteArrayCalls.closeCallsAt globals P</code>, whose
+literal and box steps and byte order are those of the 64-bit little-endian runtime, whose <code>Array</code>
+calls are their steps (<code>arraySteps_withByteArrayCalls_prims</code>), whose <code>ByteArray.mk</code> is its step
+(<code>byteArrayMkSteps_withByteArrayCalls_prims</code>) and whose calls that build a <code>Name</code> return their
+ground values (<code>nameStepsIn_withByteArrayCalls_prims</code>, then <code>nameStepsIn_closedCall_of_notName</code>).</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundSource_of_lookup
+  {functions : Lean.Name → Option (String × Nat)}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (namesNodup : (List.map (fun x =&gt; x.name) P).Nodup)
+  (notPrim :
+    ∀ (entry : Lean.Name × <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>),
+      entry ∈ <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions →
+        ¬entry.fst ∈ <a href="../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  (notArray :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundArrayNames">CertiLean.EmitC.ToClight.groundArrayNames</a>)
+  (notName :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            ¬declaration.name ∈ <a href="../../../../api/CertiLean/Program/Ground/Name.html#d-CertiLean.EmitC.ToClight.nameOpNames">CertiLean.EmitC.ToClight.nameOpNames</a>)
+  {name : Lean.Name} {ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  (found :
+    List.lookup name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions) =
+      Option.some ground)
+  (globals : <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>) :
+  <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.GroundSource">CertiLean.EmitC.ToClight.GroundSource</a> globals P name ground functions</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameReversedBytesEq" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameReversedBytesEq"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L792-L802">Source ↗</a></h2><div class="lean-doc"><p>The equality of two names, the string components compared by their UTF-8 bytes from the last
+byte (<code>Utf8.Name.bytesEq</code> compares them from the first byte). The names of the declarations of a
+recording share their prefix, so two different ones differ near the end.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq : Lean.Name → Lean.Name → Bool</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameReversedBytesEq_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameReversedBytesEq_iff"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L804-L808">Source ↗</a></h2><div class="lean-doc"><p><code>nameReversedBytesEq</code> decides the equality of names.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq_iff {left right : Lean.Name} :
+  <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.nameReversedBytesEq">CertiLean.EmitC.ToClight.nameReversedBytesEq</a> left right = Bool.true ↔ left = right</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameReversedBytesDecEq" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameReversedBytesDecEq"><code>CertiLean.EmitC.ToClight.nameReversedBytesDecEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L810-L813">Source ↗</a></h2><div class="lean-doc"><p>The decidable equality of names by <code>nameReversedBytesEq</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameReversedBytesDecEq : DecidableEq Lean.Name</code></pre></article><article id="d-CertiLean.EmitC.ToClight.namesNodupCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.namesNodupCheck"><code>CertiLean.EmitC.ToClight.namesNodupCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L815-L819">Source ↗</a></h2><div class="lean-doc"><p>Whether the names of <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names"><code>names</code></a> are distinct: at once when their numbers <code>Name.index</code> are distinct
+(<code>KeyTrie.nodupCheck</code>), by comparing every two names by <code>nameReversedBytesEq</code> otherwise.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.namesNodupCheck (<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List Lean.Name) : Bool</code></pre></article><article id="d-CertiLean.EmitC.ToClight.namesNodupCheck_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.namesNodupCheck_iff"><code>CertiLean.EmitC.ToClight.namesNodupCheck_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L821-L829">Source ↗</a></h2><div class="lean-doc"><p><code>namesNodupCheck</code> decides <code>List.Nodup</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.namesNodupCheck_iff {<a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> : List Lean.Name} :
+  <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.namesNodupCheck">CertiLean.EmitC.ToClight.namesNodupCheck</a> <a href="../../../../api/CertiLeanAsm/Witness/Native.html#d-names">names</a> = Bool.true ↔ names.Nodup</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameLastHead?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameLastHead%3F"><code>CertiLean.EmitC.ToClight.nameLastHead?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L831-L835">Source ↗</a></h2><div class="lean-doc"><p>The first UTF-8 byte of the last string component of a name, <code>none</code> when the last component is
+a number or there is none.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameLastHead? : Lean.Name → Option UInt8</code></pre></article><article id="d-CertiLean.EmitC.ToClight.primHeads" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.primHeads"><code>CertiLean.EmitC.ToClight.primHeads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L837-L840">Source ↗</a></h2><div class="lean-doc"><p>The values of <code>nameLastHead?</code> on the names of <code>Source.primNames</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.primHeads : List (Option UInt8)</code></pre></article><article id="d-CertiLean.EmitC.ToClight.primHeads_complete" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.primHeads_complete"><code>CertiLean.EmitC.ToClight.primHeads_complete</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L842-L844">Source ↗</a></h2><div class="lean-doc"><p>Every name of <code>Source.primNames</code> has its <code>nameLastHead?</code> in <code>primHeads</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.primHeads_complete (name : Lean.Name) :
+  name ∈ <a href="../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a> →
+    <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.nameLastHead%3F">CertiLean.EmitC.ToClight.nameLastHead?</a> name ∈ <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.primHeads">CertiLean.EmitC.ToClight.primHeads</a></code></pre></article><article id="d-CertiLean.EmitC.ToClight.notPrimCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.notPrimCheck"><code>CertiLean.EmitC.ToClight.notPrimCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L846-L849">Source ↗</a></h2><div class="lean-doc"><p>Whether <code>name</code> is no name of <code>Source.primNames</code>: at once when <code>nameLastHead? name</code> is not in
+<code>primHeads</code>, by comparing <code>name</code> with every name of <code>Source.primNames</code> otherwise.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.notPrimCheck (name : Lean.Name) : Bool</code></pre></article><article id="d-CertiLean.EmitC.ToClight.notPrimCheck_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.notPrimCheck_iff"><code>CertiLean.EmitC.ToClight.notPrimCheck_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L851-L862">Source ↗</a></h2><div class="lean-doc"><p><code>notPrimCheck</code> decides <code>name ∉ Source.primNames</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.notPrimCheck_iff {name : Lean.Name} :
+  <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.notPrimCheck">CertiLean.EmitC.ToClight.notPrimCheck</a> name = Bool.true ↔
+    ¬name ∈ <a href="../../../../api/CertiLean/Source/Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a></code></pre></article><article id="d-CertiLean.EmitC.ToClight.noStepCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.noStepCheck"><code>CertiLean.EmitC.ToClight.noStepCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L864-L875">Source ↗</a></h2><div class="lean-doc"><p>Whether no call of <code>name</code> has a step in the closed model of <code>P</code> over the modeled externs, the
+<code>Array</code> calls, the calls that build a <code>Name</code> and <code>ByteArray.mk</code>: <code>name</code> is no modeled extern
+(<code>notPrimCheck</code>), no name of the <code>Array</code> table or of <code>nameOpNames</code> and not <code>ByteArray.mk</code>, and no
+declaration of <code>P</code> with a body has it (<code>nameReversedBytesEq</code>).</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.noStepCheck
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (name : Lean.Name) : Bool</code></pre></article><article id="d-CertiLean.EmitC.ToClight.noStepCheck_absent" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.noStepCheck_absent"><code>CertiLean.EmitC.ToClight.noStepCheck_absent</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L877-L898">Source ↗</a></h2><div class="lean-doc"><p>A name with <code>noStepCheck P</code> has no step of
+<code>Source.Model.prims.withArrayCalls.withNameCalls.withByteArrayCalls</code> and no declaration of <code>P</code>
+with a body has it.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.noStepCheck_absent
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)} {name : Lean.Name}
+  (checked : <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.noStepCheck">CertiLean.EmitC.ToClight.noStepCheck</a> P name = Bool.true) :
+  (∀ (values : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state state&#x27; : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      ¬CertiLean.Source.Model.prims.withArrayCalls.withNameCalls.withByteArrayCalls.call
+          name values state state&#x27; result) ∧
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code body →
+            declaration.name ≠ name</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameBodyCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameBodyCheck"><code>CertiLean.EmitC.ToClight.nameBodyCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L900-L907">Source ↗</a></h2><div class="lean-doc"><p>Whether the body <code>body</code> of <code>declaration</code> returns the ground values of <code>nameCall?</code> at its name,
+by one of two reads: every path of <code>body</code> reaches a call of a function with <code>noStepCheck P</code>
+(<code>stuckCode</code>), or <code>declaration</code> is a function of <code>mkStrNames</code> whose body builds the name of its
+strings from the anonymous name (<code>nameChainCheck</code>).</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.nameBodyCheck
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundNamesCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundNamesCheck"><code>CertiLean.EmitC.ToClight.groundNamesCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L909-L925">Source ↗</a></h2><div class="lean-doc"><p>Whether the names of <code>P</code> are distinct, no name of <code>groundTable P functions</code> is a modeled extern,
+no declaration of <code>P</code> with a body is named after an extern of <code>groundArrayNames</code>, and the body of
+every declaration of <code>P</code> named after a function of <code>nameOpNames</code> passes <code>nameBodyCheck</code>, with the
+names compared by their UTF-8 bytes. It compares every two names of <code>P</code> from the last byte of each
+component (<code>namesNodupCheck</code>), every name of the table whose last component starts with a byte of
+<code>primHeads</code> with the names of <code>Source.primNames</code> (<code>notPrimCheck</code>), and the name of every
+declaration of <code>P</code> with a body with the four names of <code>groundArrayNames</code> and the ten of
+<code>nameOpNames</code> (<code>Utf8.Name.bytesDecEq</code>).</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundNamesCheck
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (functions : Lean.Name → Option (String × Nat) := fun x =&gt; Option.none) : Bool</code></pre></article><article id="d-CertiLean.EmitC.ToClight.groundSource_of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.groundSource_of_check"><code>CertiLean.EmitC.ToClight.groundSource_of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean#L929-L964">Source ↗</a></h2><div class="lean-doc"><p><code>groundSource_of_lookup_names</code> with its premises on the names decided by <code>groundNamesCheck</code>:
+for every <code>P</code> with <code>groundNamesCheck P functions = true</code>, every entry <code>(name, ground)</code> of
+<code>groundTable P functions</code> has <code>GroundSource globals P name ground functions</code> for every <code>globals</code>.
+The closed calls of <code>P</code> have the name steps (<code>nameStepsIn_closedCall_of_bodies</code>): the body of a
+declaration named after a function of <code>nameOpNames</code> has <code>NameBodyIn</code> by <code>nameBodyIn_of_stuck</code>
+(with <code>noStepCheck_absent</code>) or <code>nameBodyIn_of_chain</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.groundSource_of_check
+  {functions : Lean.Name → Option (String × Nat)}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)} {name : Lean.Name}
+  {ground : <a href="../../../../api/CertiLean/Program/Ground/Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  (check : <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.groundNamesCheck">CertiLean.EmitC.ToClight.groundNamesCheck</a> P functions = Bool.true)
+  (found :
+    List.lookup name (<a href="../../../../api/CertiLean/Program/Ground/Source.html#d-CertiLean.EmitC.ToClight.groundTable">CertiLean.EmitC.ToClight.groundTable</a> P functions) =
+      Option.some ground)
+  (globals : <a href="../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>) :
+  <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.GroundSource">CertiLean.EmitC.ToClight.GroundSource</a> globals P name ground functions</code></pre></article><details class="api-generated"><summary>Generated declarations <code>7</code></summary><article id="d-CertiLean.EmitC.ToClight.nameReversedBytesEq.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameReversedBytesEq.eq_def"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq.eq_def (x✝ x✝¹ : Lean.Name) :
+  <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.nameReversedBytesEq">CertiLean.EmitC.ToClight.nameReversedBytesEq</a> x✝ x✝¹ =
+    match x✝, x✝¹ with
+    | Lean.Name.anonymous, Lean.Name.anonymous =&gt; Bool.true
+    | left.str leftString, right.str rightString =&gt;
+      Decidable.decide
+          ((<a href="../../../../api/CertiLean/Base/Utf8.html#d-CertiLean.EmitC.Utf8.bytes">CertiLean.EmitC.Utf8.bytes</a> leftString).reverse =
+            (<a href="../../../../api/CertiLean/Base/Utf8.html#d-CertiLean.EmitC.Utf8.bytes">CertiLean.EmitC.Utf8.bytes</a> rightString).reverse) &amp;&amp;
+        <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.nameReversedBytesEq">CertiLean.EmitC.ToClight.nameReversedBytesEq</a> left right
+    | left.num leftNumber, right.num rightNumber =&gt;
+      Decidable.decide (leftNumber = rightNumber) &amp;&amp;
+        <a href="../../../../api/CertiLean/Simulation/Ground/SourceCalls.html#d-CertiLean.EmitC.ToClight.nameReversedBytesEq">CertiLean.EmitC.ToClight.nameReversedBytesEq</a> left right
+    | x, x_1 =&gt; Bool.false</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_1"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Name → Lean.Name → Sort u_1) (x✝ x✝¹ : Lean.Name)
+  (h_1 : Unit → motive Lean.Name.anonymous Lean.Name.anonymous)
+  (h_2 :
+    (left : Lean.Name) →
+      (leftString : String) →
+        (right : Lean.Name) →
+          (rightString : String) → motive (left.str leftString) (right.str rightString))
+  (h_3 :
+    (left : Lean.Name) →
+      (leftNumber : Nat) →
+        (right : Lean.Name) →
+          (rightNumber : Nat) → motive (left.num leftNumber) (right.num rightNumber))
+  (h_4 : (x x_1 : Lean.Name) → motive x x_1) (heq_1 : x✝ = Lean.Name.anonymous)
+  (heq_2 : x✝¹ = Lean.Name.anonymous) :
+  (match x✝, x✝¹ with
+    | Lean.Name.anonymous, Lean.Name.anonymous =&gt; h_1 ()
+    | left.str leftString, right.str rightString =&gt; h_2 left leftString right rightString
+    | left.num leftNumber, right.num rightNumber =&gt; h_3 left leftNumber right rightNumber
+    | x, x_1 =&gt; h_4 x x_1) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_2"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Name → Lean.Name → Sort u_1) (x✝ x✝¹ : Lean.Name)
+  (h_1 : Unit → motive Lean.Name.anonymous Lean.Name.anonymous)
+  (h_2 :
+    (left : Lean.Name) →
+      (leftString : String) →
+        (right : Lean.Name) →
+          (rightString : String) → motive (left.str leftString) (right.str rightString))
+  (h_3 :
+    (left : Lean.Name) →
+      (leftNumber : Nat) →
+        (right : Lean.Name) →
+          (rightNumber : Nat) → motive (left.num leftNumber) (right.num rightNumber))
+  (h_4 : (x x_1 : Lean.Name) → motive x x_1) (left : Lean.Name) (leftString : String)
+  (right : Lean.Name) (rightString : String) (heq_1 : x✝ = left.str leftString)
+  (heq_2 : x✝¹ = right.str rightString) :
+  (match x✝, x✝¹ with
+    | Lean.Name.anonymous, Lean.Name.anonymous =&gt; h_1 ()
+    | left.str leftString, right.str rightString =&gt; h_2 left leftString right rightString
+    | left.num leftNumber, right.num rightNumber =&gt; h_3 left leftNumber right rightNumber
+    | x, x_1 =&gt; h_4 x x_1) ≍
+    h_2 left leftString right rightString</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_3"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_3.{u_1}
+  (motive : Lean.Name → Lean.Name → Sort u_1) (x✝ x✝¹ : Lean.Name)
+  (h_1 : Unit → motive Lean.Name.anonymous Lean.Name.anonymous)
+  (h_2 :
+    (left : Lean.Name) →
+      (leftString : String) →
+        (right : Lean.Name) →
+          (rightString : String) → motive (left.str leftString) (right.str rightString))
+  (h_3 :
+    (left : Lean.Name) →
+      (leftNumber : Nat) →
+        (right : Lean.Name) →
+          (rightNumber : Nat) → motive (left.num leftNumber) (right.num rightNumber))
+  (h_4 : (x x_1 : Lean.Name) → motive x x_1) (left : Lean.Name) (leftNumber : Nat)
+  (right : Lean.Name) (rightNumber : Nat) (heq_1 : x✝ = left.num leftNumber)
+  (heq_2 : x✝¹ = right.num rightNumber) :
+  (match x✝, x✝¹ with
+    | Lean.Name.anonymous, Lean.Name.anonymous =&gt; h_1 ()
+    | left.str leftString, right.str rightString =&gt; h_2 left leftString right rightString
+    | left.num leftNumber, right.num rightNumber =&gt; h_3 left leftNumber right rightNumber
+    | x, x_1 =&gt; h_4 x x_1) ≍
+    h_3 left leftNumber right rightNumber</code></pre></article><article id="d-CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_4"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.nameReversedBytesEq.match_1.congr_eq_4.{u_1}
+  (motive : Lean.Name → Lean.Name → Sort u_1) (x✝ x✝¹ : Lean.Name)
+  (h_1 : Unit → motive Lean.Name.anonymous Lean.Name.anonymous)
+  (h_2 :
+    (left : Lean.Name) →
+      (leftString : String) →
+        (right : Lean.Name) →
+          (rightString : String) → motive (left.str leftString) (right.str rightString))
+  (h_3 :
+    (left : Lean.Name) →
+      (leftNumber : Nat) →
+        (right : Lean.Name) →
+          (rightNumber : Nat) → motive (left.num leftNumber) (right.num rightNumber))
+  (h_4 : (x x_1 : Lean.Name) → motive x x_1) (x✝² x✝³ : Lean.Name) (heq_1 : x✝ = x✝²)
+  (heq_2 : x✝¹ = x✝³) :
+  (x✝² = Lean.Name.anonymous → x✝³ = Lean.Name.anonymous → False) →
+    (∀ (left : Lean.Name) (leftString : String) (right : Lean.Name)
+        (rightString : String),
+        x✝² = left.str leftString → x✝³ = right.str rightString → False) →
+      (∀ (left : Lean.Name) (leftNumber : Nat) (right : Lean.Name) (rightNumber : Nat),
+          x✝² = left.num leftNumber → x✝³ = right.num rightNumber → False) →
+        (match x✝, x✝¹ with
+          | Lean.Name.anonymous, Lean.Name.anonymous =&gt; h_1 ()
+          | left.str leftString, right.str rightString =&gt;
+            h_2 left leftString right rightString
+          | left.num leftNumber, right.num rightNumber =&gt;
+            h_3 left leftNumber right rightNumber
+          | x, x_1 =&gt; h_4 x x_1) ≍
+          h_4 x✝² x✝³</code></pre></article><article id="d-CertiLean.EmitC.ToClight.noStepCheck.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.noStepCheck.match_1.congr_eq_1"><code>CertiLean.EmitC.ToClight.noStepCheck.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.noStepCheck.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.DeclValue.code code))
+  (h_2 :
+    (externAttrData : Lean.ExternAttrData) →
+      motive (Lean.Compiler.LCNF.DeclValue.extern externAttrData))
+  (code✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.DeclValue.code code✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.DeclValue.code code =&gt; h_1 code
+    | Lean.Compiler.LCNF.DeclValue.extern externAttrData =&gt; h_2 externAttrData) ≍
+    h_1 code✝</code></pre></article><article id="d-CertiLean.EmitC.ToClight.noStepCheck.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.noStepCheck.match_1.congr_eq_2"><code>CertiLean.EmitC.ToClight.noStepCheck.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Ground/SourceCalls.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ToClight.noStepCheck.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.DeclValue.code code))
+  (h_2 :
+    (externAttrData : Lean.ExternAttrData) →
+      motive (Lean.Compiler.LCNF.DeclValue.extern externAttrData))
+  (externAttrData✝ : Lean.ExternAttrData)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.DeclValue.extern externAttrData✝) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.DeclValue.code code =&gt; h_1 code
+    | Lean.Compiler.LCNF.DeclValue.extern externAttrData =&gt; h_2 externAttrData) ≍
+    h_2 externAttrData✝</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

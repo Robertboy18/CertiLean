@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Rows.Int.DivExact · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Rows.Int.DivExact · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Rows.Int.DivExact</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Rows.Int.DivExact</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3><code>lean_int_div_exact</code>: the call under the contract of <code>lean_int_big_div_exact</code></h3><p><code>lean_int_div_exact</code> (lean.h:2052-2074, behind the extern <code>Int.divExact</code>) is the text of
+<code>lean_int_div</code> (lean.h:2028-2050) with the slow path <code>lean_int_big_div_exact</code> (lean.h:1930) in
+place of <code>lean_int_big_div</code>. So its Clight1 function is <code>IntArithClight.Division.tdiv.function</code>
+at a <code>big</code> that names <code>lean_int_big_div_exact</code>, whose call is under the contract
+<code>Contract.IntDivExact.family</code>, whose domain holds the pairs <code>a</code>, <code>b</code> with <code>b ∣ a</code>.</p><p>* <code>intDivExact_callReturn</code>: in every program with the call targets of
+  <code>IntArithBig.division_small_callReturn</code> and <code>IntArithBig.division_overflow_callReturn</code> at
+  <code>.tdiv</code>, whose slow path is the external of the contract of <code>lean_int_big_div_exact</code>, at every
+  runtime that includes the adapted <code>lean_is_scalar</code> and the contracts of the registry rows that
+  name <code>Int.divExact</code> (<code>Contract.IntDivExact.callEntries</code>: those of <code>Contract.IntArith.family</code>
+  and of <code>Contract.IntDivExact.family</code>) at a ghost with the frame law, the call of the
+  function on every <code>x</code> and <code>y</code> that the ghost reads as <code>a</code> and <code>b</code> with <code>b ∣ a</code> returns a value
+  that the ghost reads in the final memory as <code>a / b</code>. On such pairs <code>a.tdiv b = a / b</code>
+  (<code>Int.tdiv_eq_ediv_of_dvd</code>). Two small arguments take the fast path, with a small result
+  (<code>IntArithBig.division_small_callReturn</code>) or as the quotient of <code>-2 ^ 31</code> by <code>-1</code>, which calls
+  <code>lean_big_int64_to_int</code> (<code>IntArithBig.division_overflow_callReturn</code>); every other pair calls
+  the slow path (<code>IntArithBig.heap_familyCallReturnInt</code> at the member <code>.intBigDivExact</code>).</p><p>* <code>lp64Big</code>, <code>lp64Function</code>: the identifier of <code>lean_int_big_div_exact</code> and the Clight1 function of
+  <code>lean_int_div_exact</code> at the LP64 identifiers of the <code>Int</code> arithmetic (<code>IntArithRun</code>).
+* <code>Slice</code>: the program facts of <code>lp64Function</code>, those of <code>IntArithRun.SliceCore</code> at <code>.tdiv</code> without
+  <code>lean_scalar_to_int64</code> and with the external of the contract of <code>lean_int_big_div_exact</code> as the
+  slow path.
+* <code>Slice.divExactReturns</code>: <code>intDivExact_callReturn</code> from the program facts, in every program with
+  the slice.
+* <code>definitions_lp64</code>: at <code>LP64ClightContext.context</code> the lowered definitions of
+  <code>lean_int_div_exact</code> (<code>DivExactClight.kindDefinitions</code> at <code>.int</code>) are the external of the
+  contract of <code>lean_int_big_div_exact</code> and <code>lp64Function</code>, the definitions of <code>Slice.bigMember</code>.
+* <code>divExactDefinitions_lp64</code>: at every unit whose exact quotients are <code>[.int]</code>, the lowering&#x27;s
+  <code>ToClight.divExactDefinitions</code> at <code>LP64ClightContext.context</code> ends with these definitions, after
+  the callees that no earlier part defines.</p><p>This covers all programs with these call targets (or this slice) and every pair with <code>b ∣ a</code>, not
+one example. On a pair with <code>¬ b ∣ a</code> nothing is stated.</p></div><div class="lean-doc"><h3>The LP64 slice</h3></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/IntDivExact.html"><code>CertiLean.Contract.IntDivExact</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithRoute.html"><code>CertiLean.Contract.Rows.Int.ArithRoute</code></a></li><li><a href="../../../../../api/CertiLean/Runtime/Header/Inline/DivExactDefinitions.html"><code>CertiLean.Runtime.Header.Inline.DivExactDefinitions</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/DivExactCalls.html"><code>CertiLean.Contract.Rows.DivExactCalls</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Inline/ExactDivision.html"><code>CertiLean.Contract.Rows.Inline.ExactDivision</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.intDivExact_callReturn">Tactic.Header.IntDivExact.intDivExact_callReturn</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.lp64Big">Tactic.Header.IntDivExact.lp64Big</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.lp64Function">Tactic.Header.IntDivExact.lp64Function</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.Slice">Tactic.Header.IntDivExact.Slice</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.mk">Tactic.Header.IntDivExact.Slice.mk</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.namesNodup">Tactic.Header.IntDivExact.Slice.namesNodup</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.isScalarMember">Tactic.Header.IntDivExact.Slice.isScalarMember</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.scalarToIntMember">Tactic.Header.IntDivExact.Slice.scalarToIntMember</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.unboxMember">Tactic.Header.IntDivExact.Slice.unboxMember</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.int64ToIntMember">Tactic.Header.IntDivExact.Slice.int64ToIntMember</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.boxMember">Tactic.Header.IntDivExact.Slice.boxMember</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.bigInt64ToIntMember">Tactic.Header.IntDivExact.Slice.bigInt64ToIntMember</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.bigMember">Tactic.Header.IntDivExact.Slice.bigMember</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.divExactReturns">Tactic.Header.IntDivExact.Slice.divExactReturns</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.definitions_lp64">Tactic.Header.IntDivExact.definitions_lp64</a></li><li><a href="#d-CertiLean.Tactic.Header.IntDivExact.divExactDefinitions_lp64">Tactic.Header.IntDivExact.divExactDefinitions_lp64</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Header.IntDivExact.intDivExact_callReturn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.intDivExact_callReturn"><code>CertiLean.Tactic.Header.IntDivExact.intDivExact_callReturn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L74-L148">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_int_div_exact</code> on every pair of <code>Int</code>s with <code>b ∣ a</code>, under the contracts.** Let the
+Clight1 function of <code>.tdiv</code> have the call targets of <code>IntArithBig.division_small_callReturn</code> and
+<code>IntArithBig.division_overflow_callReturn</code>, and let its <code>big</code> be the external of the contract of
+<code>lean_int_big_div_exact</code> (<code>Contract.IntDivExact.family</code>). At every runtime that includes the
+adapted <code>lean_is_scalar</code> and the contracts that the registry generates for <code>Int.divExact</code>
+(<code>Contract.IntDivExact.callEntries</code>) at a ghost with the frame law, the call from <code>memory</code>
+on every <code>x</code> and <code>y</code> that the ghost reads as <code>a</code> and <code>b</code> with <code>b ∣ a</code> in every memory that
+preserves the blocks of <code>memory</code>, where it also admits both families, returns a value that the
+ghost reads in the final memory as <code>a / b</code> (<code>CallReturnsInt</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.intDivExact_callReturn
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Identifiers">CertiLean.EmitC.IntArithClight.Identifiers</a>}
+  {d : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntDivDefinitions.html#d-CertiLean.EmitC.IntArithClight.DivisionIdentifiers">CertiLean.EmitC.IntArithClight.DivisionIdentifiers</a>}
+  {headerIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {big scalarUnbox scalarArgument scalarTemporary : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (boxIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>)
+  (names_nodup :
+    (ids.first ::
+        ids.second ::
+          List.map Prod.fst
+            (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntDivDefinitions.html#d-CertiLean.EmitC.IntArithClight.Division.variables">CertiLean.EmitC.IntArithClight.Division.variables</a> d
+              <a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntDivDefinitions.html#d-CertiLean.EmitC.IntArithClight.Division.tdiv">CertiLean.EmitC.IntArithClight.Division.tdiv</a>)).Nodup)
+  (isScalarTarget :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program
+      (CertiLean.EmitC.IntArithClight.Division.tdiv.function
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        d big)
+      ids.isScalar <a href="../../../../../api/CertiLean/Runtime/Header/IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a>
+      [<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds]
+      <a href="../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.uint8Type">CertiLean.EmitC.ScalarClight.uint8Type</a>
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (readerTarget :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (CertiLean.EmitC.IntArithClight.Division.tdiv.function
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        d big)
+      (CertiLean.EmitC.IntArithClight.Division.tdiv.reader ids d)
+      (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        scalarUnbox scalarArgument scalarTemporary
+        CertiLean.EmitC.IntArithClight.Division.tdiv.readType))
+  (unboxCall :
+    <a href="../../../../../api/CertiLean/Contract/Rows/UnboxCall.html#d-CertiLean.Tactic.Header.Unbox.UnboxCall">CertiLean.Tactic.Header.Unbox.UnboxCall</a> program runtime
+      (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        scalarUnbox scalarArgument scalarTemporary
+        CertiLean.EmitC.IntArithClight.Division.tdiv.readType)
+      scalarUnbox
+      (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds))
+  (int64ToIntTarget :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (CertiLean.EmitC.IntArithClight.Division.tdiv.function
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        d big)
+      ids.int64ToInt
+      (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids))
+  (boxTarget :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.box
+      (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+        <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))
+  (zeroBoxTarget :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (CertiLean.EmitC.IntArithClight.Division.tdiv.function
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        d big)
+      ids.box
+      (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+        <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))
+  (boxPointer :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> =
+      <a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+  (bigInt64ToIntTarget :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program
+      (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.bigInt64ToInt
+      (CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.family.entry
+          <a href="../../../../../api/CertiLean/Contract/IntArith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.Slow.int64ToInt">CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.Slow.int64ToInt</a>).external
+      [<a href="../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>]
+      (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (bigTarget :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program
+      (CertiLean.EmitC.IntArithClight.Division.tdiv.function
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        d big)
+      big
+      (CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.family.entry
+          <a href="../../../../../api/CertiLean/Contract/IntDivExact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.Slow.intBigDivExact">CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.Slow.intBigDivExact</a>).external
+      [<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds,
+        <a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds]
+      (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (isScalar :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (contracts :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      <a href="../../../../../api/CertiLean/Contract/IntDivExact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.callEntries">CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.callEntries</a> runtime
+      ghost)
+  (framed : ghost.Framed) {x y : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {a b : Int}
+  (dvd : b ∣ a) (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (reads :
+    ∀ (later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      memory.PreservesExistingBlocks later →
+        CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.family.Admits ghost
+            later ∧
+          CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.family.Admits
+              ghost later ∧
+            ghost.intOf later x = Option.some a ∧ ghost.intOf later y = Option.some b) :
+  <a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithBig.html#d-CertiLean.Tactic.Header.IntArithBig.CallReturnsInt">CertiLean.Tactic.Header.IntArithBig.CallReturnsInt</a> program runtime ghost
+    (CertiLean.EmitC.IntArithClight.Division.tdiv.function
+      (<a href="../../../../../api/CertiLean/Runtime/Header/Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids d
+      big)
+    [x, y] memory (a / b)</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.lp64Big" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.lp64Big"><code>CertiLean.Tactic.Header.IntDivExact.lp64Big</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L152-L155">Source ↗</a></h2><div class="lean-doc"><p>The identifier of <code>lean_int_big_div_exact</code>, the slow path of <code>lean_int_div_exact</code>, in
+<code>LP64ClightContext.context</code>: the symbol of the contract of <code>Contract.IntDivExact.family</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.lp64Big : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.lp64Function" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.lp64Function"><code>CertiLean.Tactic.Header.IntDivExact.lp64Function</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L157-L162">Source ↗</a></h2><div class="lean-doc"><p>The Clight1 function of <code>lean_int_div_exact</code> at the LP64 identifiers: the body of <code>.tdiv</code>
+(<code>IntArithClight.Division.tdiv.function</code>) at the identifiers of <code>IntArithRun.lp64Identifiers</code>
+and of <code>IntArithClight.divisionIdentifiersOf</code>, with the slow path at <code>lp64Big</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.lp64Function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.Slice" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.Slice"><code>CertiLean.Tactic.Header.IntDivExact.Slice</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L164-L202">Source ↗</a></h2><div class="lean-doc"><p>The program facts of <code>lp64Function</code>: distinct definition names; the adapted external
+<code>lean_is_scalar</code>; the lowered <code>lean_scalar_to_int</code> (<code>IntArithRun.lp64ScalarToIntFunction</code>); the
+header&#x27;s <code>lean_unbox</code>, the external of <code>Contract.unboxEntry</code> or the Clight1 body of the inline
+header (<code>NatArithRun.unboxDefinition</code>); the Clight1 <code>lean_int64_to_int</code>; the header&#x27;s <code>lean_box</code>
+(the Clight1 body over <code>NatArithRun.lp64InitializationIds</code>); the external <code>lean_big_int64_to_int</code>
+of the contract <code>Contract.IntArith.family.entry .int64ToInt</code>; and at <code>lp64Big</code> the external of
+the contract of <code>lean_int_big_div_exact</code> (<code>Contract.IntDivExact.family</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.Slice
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>) : Prop</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.Slice.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.mk"><code>CertiLean.Tactic.Header.IntDivExact.Slice.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L171">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.Slice.mk
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (isScalarMember :
+    (CertiLean.Tactic.Header.IntArithRun.lp64Identifiers.isScalar,
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="../../../../../api/CertiLean/Runtime/Header/IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalarFundef">CertiLean.EmitC.AdaptedHeader.isScalarFundef</a>
+            <a href="../../../../../api/CertiLean/Contract/Nat/Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a>)) ∈
+      program.input.definitions)
+  (scalarToIntMember :
+    ((<a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntDivDefinitions.html#d-CertiLean.EmitC.IntArithClight.divisionIdentifiersOf">CertiLean.EmitC.IntArithClight.divisionIdentifiersOf</a>
+            <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>).scalarToInt,
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            <a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithRoute.html#d-CertiLean.Tactic.Header.IntArithRun.lp64ScalarToIntFunction">CertiLean.Tactic.Header.IntArithRun.lp64ScalarToIntFunction</a>)) ∈
+      program.input.definitions)
+  (unboxMember :
+    ∃ inline,
+      (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a>
+            <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.unboxName">CertiLean.EmitC.NatCompareClight.unboxName</a>,
+          <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.unboxDefinition">CertiLean.Tactic.Header.NatArithRun.unboxDefinition</a> inline) ∈
+        program.input.definitions)
+  (int64ToIntMember :
+    (CertiLean.Tactic.Header.IntArithRun.lp64Identifiers.int64ToInt,
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+              <a href="../../../../../api/CertiLean/Contract/Nat/Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a>
+              <a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithRoute.html#d-CertiLean.Tactic.Header.IntArithRun.lp64Identifiers">CertiLean.Tactic.Header.IntArithRun.lp64Identifiers</a>))) ∈
+      program.input.definitions)
+  (boxMember :
+    (CertiLean.Tactic.Header.IntArithRun.lp64Identifiers.box,
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+              <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+              <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.lp64InitializationIds">CertiLean.Tactic.Header.NatArithRun.lp64InitializationIds</a>))) ∈
+      program.input.definitions)
+  (bigInt64ToIntMember :
+    (CertiLean.Tactic.Header.IntArithRun.lp64Identifiers.bigInt64ToInt,
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="../../../../../api/CertiLean/Runtime/Header/Basic.html#d-CertiLean.EmitC.RuntimeHeaderClight.externalFundef">CertiLean.EmitC.RuntimeHeaderClight.externalFundef</a>
+            <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+            (CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.family.entry
+                <a href="../../../../../api/CertiLean/Contract/IntArith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.Slow.int64ToInt">CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.Slow.int64ToInt</a>).spec)) ∈
+      program.input.definitions)
+  (bigMember :
+    (<a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.lp64Big">CertiLean.Tactic.Header.IntDivExact.lp64Big</a>,
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="../../../../../api/CertiLean/Runtime/Header/Basic.html#d-CertiLean.EmitC.RuntimeHeaderClight.externalFundef">CertiLean.EmitC.RuntimeHeaderClight.externalFundef</a>
+            <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+            (CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.family.entry
+                <a href="../../../../../api/CertiLean/Contract/IntDivExact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.Slow.intBigDivExact">CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.Slow.intBigDivExact</a>).spec)) ∈
+      program.input.definitions) :
+  <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.Slice">CertiLean.Tactic.Header.IntDivExact.Slice</a> program</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.Slice.namesNodup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.namesNodup"><code>CertiLean.Tactic.Header.IntDivExact.Slice.namesNodup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L172">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.Slice.namesNodup
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.Slice">CertiLean.Tactic.Header.IntDivExact.Slice</a> program) :
+  (List.map Prod.fst program.input.definitions).Nodup</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.Slice.isScalarMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.isScalarMember"><code>CertiLean.Tactic.Header.IntDivExact.Slice.isScalarMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L173">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.Slice.isScalarMember
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.Slice">CertiLean.Tactic.Header.IntDivExact.Slice</a> program) :
+  (CertiLean.Tactic.Header.IntArithRun.lp64Identifiers.isScalar,
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Header/IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalarFundef">CertiLean.EmitC.AdaptedHeader.isScalarFundef</a>
+          <a href="../../../../../api/CertiLean/Contract/Nat/Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a>)) ∈
+    program.input.definitions</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.Slice.scalarToIntMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.scalarToIntMember"><code>CertiLean.Tactic.Header.IntDivExact.Slice.scalarToIntMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L177">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.Slice.scalarToIntMember
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.Slice">CertiLean.Tactic.Header.IntDivExact.Slice</a> program) :
+  ((<a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntDivDefinitions.html#d-CertiLean.EmitC.IntArithClight.divisionIdentifiersOf">CertiLean.EmitC.IntArithClight.divisionIdentifiersOf</a>
+          <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>).scalarToInt,
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+          <a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithRoute.html#d-CertiLean.Tactic.Header.IntArithRun.lp64ScalarToIntFunction">CertiLean.Tactic.Header.IntArithRun.lp64ScalarToIntFunction</a>)) ∈
+    program.input.definitions</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.Slice.unboxMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.unboxMember"><code>CertiLean.Tactic.Header.IntDivExact.Slice.unboxMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L180">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.Slice.unboxMember
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.Slice">CertiLean.Tactic.Header.IntDivExact.Slice</a> program) :
+  ∃ inline,
+    (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a>
+          <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.unboxName">CertiLean.EmitC.NatCompareClight.unboxName</a>,
+        <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.unboxDefinition">CertiLean.Tactic.Header.NatArithRun.unboxDefinition</a> inline) ∈
+      program.input.definitions</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.Slice.int64ToIntMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.int64ToIntMember"><code>CertiLean.Tactic.Header.IntDivExact.Slice.int64ToIntMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L183">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.Slice.int64ToIntMember
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.Slice">CertiLean.Tactic.Header.IntDivExact.Slice</a> program) :
+  (CertiLean.Tactic.Header.IntArithRun.lp64Identifiers.int64ToInt,
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+          (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+            <a href="../../../../../api/CertiLean/Contract/Nat/Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a>
+            <a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithRoute.html#d-CertiLean.Tactic.Header.IntArithRun.lp64Identifiers">CertiLean.Tactic.Header.IntArithRun.lp64Identifiers</a>))) ∈
+    program.input.definitions</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.Slice.boxMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.boxMember"><code>CertiLean.Tactic.Header.IntDivExact.Slice.boxMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L188">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.Slice.boxMember
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.Slice">CertiLean.Tactic.Header.IntDivExact.Slice</a> program) :
+  (CertiLean.Tactic.Header.IntArithRun.lp64Identifiers.box,
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+          (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+            <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+            <a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.lp64InitializationIds">CertiLean.Tactic.Header.NatArithRun.lp64InitializationIds</a>))) ∈
+    program.input.definitions</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.Slice.bigInt64ToIntMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.bigInt64ToIntMember"><code>CertiLean.Tactic.Header.IntDivExact.Slice.bigInt64ToIntMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L193">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.Slice.bigInt64ToIntMember
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.Slice">CertiLean.Tactic.Header.IntDivExact.Slice</a> program) :
+  (CertiLean.Tactic.Header.IntArithRun.lp64Identifiers.bigInt64ToInt,
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Basic.html#d-CertiLean.EmitC.RuntimeHeaderClight.externalFundef">CertiLean.EmitC.RuntimeHeaderClight.externalFundef</a>
+          <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+          (CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.family.entry
+              <a href="../../../../../api/CertiLean/Contract/IntArith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.Slow.int64ToInt">CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.Slow.int64ToInt</a>).spec)) ∈
+    program.input.definitions</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.Slice.bigMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.bigMember"><code>CertiLean.Tactic.Header.IntDivExact.Slice.bigMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L198">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.Slice.bigMember
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (self : <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.Slice">CertiLean.Tactic.Header.IntDivExact.Slice</a> program) :
+  (<a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.lp64Big">CertiLean.Tactic.Header.IntDivExact.lp64Big</a>,
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Header/Basic.html#d-CertiLean.EmitC.RuntimeHeaderClight.externalFundef">CertiLean.EmitC.RuntimeHeaderClight.externalFundef</a>
+          <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+          (CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.family.entry
+              <a href="../../../../../api/CertiLean/Contract/IntDivExact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.Slow.intBigDivExact">CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.Slow.intBigDivExact</a>).spec)) ∈
+    program.input.definitions</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.Slice.divExactReturns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.Slice.divExactReturns"><code>CertiLean.Tactic.Header.IntDivExact.Slice.divExactReturns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L204-L235">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_int_div_exact</code> from the program facts.** In every program with the slice, at every
+runtime that includes the adapted <code>lean_is_scalar</code>, the contracts of the layer (the header&#x27;s
+<code>lean_unbox</code>) and the contracts that the registry generates for <code>Int.divExact</code>
+(<code>Contract.IntDivExact.callEntries</code>) at a ghost with the frame law, <code>lp64Function</code> returns
+<code>a / b</code> on every <code>x</code> and <code>y</code> that the ghost reads as <code>a</code> and <code>b</code> with <code>b ∣ a</code>:
+<code>intDivExact_callReturn</code> with the call of <code>lean_unbox</code> in the lowered <code>lean_scalar_to_int</code> that
+the slice defines (<code>NatArithRun.unboxCall_of_member</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.Slice.divExactReturns
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (slice : <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.Slice">CertiLean.Tactic.Header.IntDivExact.Slice</a> program)
+  (isScalar :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (layer : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  (contracts :
+    <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      <a href="../../../../../api/CertiLean/Contract/IntDivExact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.callEntries">CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.callEntries</a> runtime
+      ghost)
+  (framed : ghost.Framed) ⦃x y : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>⦄ ⦃a b : Int⦄
+  (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  b ∣ a →
+    (∀ (later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+        memory.PreservesExistingBlocks later →
+          CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.family.Admits ghost
+              later ∧
+            CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.family.Admits
+                ghost later ∧
+              ghost.intOf later x = Option.some a ∧ ghost.intOf later y = Option.some b) →
+      <a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithBig.html#d-CertiLean.Tactic.Header.IntArithBig.CallReturnsInt">CertiLean.Tactic.Header.IntArithBig.CallReturnsInt</a> program runtime ghost
+        <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.lp64Function">CertiLean.Tactic.Header.IntDivExact.lp64Function</a> [x, y] memory (a / b)</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.definitions_lp64" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.definitions_lp64"><code>CertiLean.Tactic.Header.IntDivExact.definitions_lp64</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L237-L249">Source ↗</a></h2><div class="lean-doc"><p>**The lowered definitions at LP64.** At <code>LP64ClightContext.context</code>,
+<code>DivExactClight.kindDefinitions</code> of <code>.int</code> is the external of the contract of
+<code>lean_int_big_div_exact</code> (<code>RuntimeHeaderClight.externalFundef</code> of the spec of
+<code>Contract.IntDivExact.family.entry .intBigDivExact</code>) at <code>lp64Big</code>, then <code>lp64Function</code> at the
+identifier of <code>lean_int_div_exact</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.definitions_lp64 :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DivExactDefinitions.html#d-CertiLean.EmitC.DivExactClight.kindDefinitions">CertiLean.EmitC.DivExactClight.kindDefinitions</a> <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+      <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DivExactDefinitions.html#d-CertiLean.EmitC.DivExactClight.Kind.int">CertiLean.EmitC.DivExactClight.Kind.int</a> =
+    Except.ok
+      [(<a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.lp64Big">CertiLean.Tactic.Header.IntDivExact.lp64Big</a>,
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+            (<a href="../../../../../api/CertiLean/Runtime/Header/Basic.html#d-CertiLean.EmitC.RuntimeHeaderClight.externalFundef">CertiLean.EmitC.RuntimeHeaderClight.externalFundef</a>
+              <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+              (CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.family.entry
+                  <a href="../../../../../api/CertiLean/Contract/IntDivExact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.Slow.intBigDivExact">CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.Slow.intBigDivExact</a>).spec)),
+        (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a>
+            CertiLean.EmitC.DivExactClight.Kind.int.symbol,
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+              <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.lp64Function">CertiLean.Tactic.Header.IntDivExact.lp64Function</a>))]</code></pre></article><article id="d-CertiLean.Tactic.Header.IntDivExact.divExactDefinitions_lp64" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntDivExact.divExactDefinitions_lp64"><code>CertiLean.Tactic.Header.IntDivExact.divExactDefinitions_lp64</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Contract/Rows/Int/DivExact.lean#L251-L291">Source ↗</a></h2><div class="lean-doc"><p>**The lowering of <code>lean_int_div_exact</code> at LP64.** At every unit whose exact quotients
+(<code>ToClight.divExactBodies</code>) are <code>[.int]</code>, <code>ToClight.divExactDefinitions</code> at
+<code>LP64ClightContext.context</code> is, under the three flags of <code>ToClight.divExactFlags</code>, the adapted
+<code>lean_is_scalar</code>, the external <code>lean_big_int64_to_int</code> with the Clight1 <code>lean_int64_to_int</code>, and
+the Clight1 <code>lean_scalar_to_int</code> (<code>IntArithRun.lp64ScalarToIntFunction</code>), each only when its flag
+holds (no earlier part of the header definitions defines it), then the definitions of
+<code>definitions_lp64</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntDivExact.divExactDefinitions_lp64
+  {items : List <a href="../../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.ExternalItem">CertiLean.EmitC.Surface.ExternalItem</a>}
+  (selected :
+    <a href="../../../../../api/CertiLean/ToClight/Function.html#d-CertiLean.EmitC.ToClight.divExactBodies">CertiLean.EmitC.ToClight.divExactBodies</a> items =
+      [<a href="../../../../../api/CertiLean/Runtime/Header/Inline/DivExactDefinitions.html#d-CertiLean.EmitC.DivExactClight.Kind.int">CertiLean.EmitC.DivExactClight.Kind.int</a>]) :
+  <a href="../../../../../api/CertiLean/ToClight/Function.html#d-CertiLean.EmitC.ToClight.divExactDefinitions">CertiLean.EmitC.ToClight.divExactDefinitions</a> <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+      items =
+    Except.ok
+      ((((if (<a href="../../../../../api/CertiLean/ToClight/Function.html#d-CertiLean.EmitC.ToClight.divExactFlags">CertiLean.EmitC.ToClight.divExactFlags</a> items).fst = Bool.true then
+              [(CertiLean.Tactic.Header.IntArithRun.lp64Identifiers.isScalar,
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+                    (<a href="../../../../../api/CertiLean/Runtime/Header/IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalarFundef">CertiLean.EmitC.AdaptedHeader.isScalarFundef</a>
+                      (<a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a>
+                        CertiLean.EmitC.LP64ClightContext.context.leanObjectType)))]
+            else []) ++
+            if (<a href="../../../../../api/CertiLean/ToClight/Function.html#d-CertiLean.EmitC.ToClight.divExactFlags">CertiLean.EmitC.ToClight.divExactFlags</a> items).snd.fst = Bool.true then
+              [(CertiLean.Tactic.Header.IntArithRun.lp64Identifiers.bigInt64ToInt,
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+                    (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+                      (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.bigExternal">CertiLean.EmitC.IntArithClight.bigExternal</a>
+                        <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+                        <a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.bigInt64ToIntName">CertiLean.EmitC.IntArithClight.bigInt64ToIntName</a>
+                        [<a href="../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>])
+                      [<a href="../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>]
+                      (<a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a>
+                        CertiLean.EmitC.LP64ClightContext.context.leanObjectType)
+                      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)),
+                (CertiLean.Tactic.Header.IntArithRun.lp64Identifiers.int64ToInt,
+                  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+                    (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+                      (<a href="../../../../../api/CertiLean/Runtime/Header/Inline/IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+                        (<a href="../../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a>
+                          CertiLean.EmitC.LP64ClightContext.context.leanObjectType)
+                        <a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithRoute.html#d-CertiLean.Tactic.Header.IntArithRun.lp64Identifiers">CertiLean.Tactic.Header.IntArithRun.lp64Identifiers</a>)))]
+            else []) ++
+          if (<a href="../../../../../api/CertiLean/ToClight/Function.html#d-CertiLean.EmitC.ToClight.divExactFlags">CertiLean.EmitC.ToClight.divExactFlags</a> items).snd.snd = Bool.true then
+            [(<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a>
+                  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.scalarToIntName">CertiLean.EmitC.NatCompareClight.scalarToIntName</a>,
+                <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+                  (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+                    <a href="../../../../../api/CertiLean/Contract/Rows/Int/ArithRoute.html#d-CertiLean.Tactic.Header.IntArithRun.lp64ScalarToIntFunction">CertiLean.Tactic.Header.IntArithRun.lp64ScalarToIntFunction</a>))]
+          else []) ++
+        [(<a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.lp64Big">CertiLean.Tactic.Header.IntDivExact.lp64Big</a>,
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+              (<a href="../../../../../api/CertiLean/Runtime/Header/Basic.html#d-CertiLean.EmitC.RuntimeHeaderClight.externalFundef">CertiLean.EmitC.RuntimeHeaderClight.externalFundef</a>
+                <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+                (CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.family.entry
+                    <a href="../../../../../api/CertiLean/Contract/IntDivExact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.Slow.intBigDivExact">CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact.Slow.intBigDivExact</a>).spec)),
+          (<a href="../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a>
+              CertiLean.EmitC.DivExactClight.Kind.int.symbol,
+            <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+                <a href="../../../../../api/CertiLean/Contract/Rows/Int/DivExact.html#d-CertiLean.Tactic.Header.IntDivExact.lp64Function">CertiLean.Tactic.Header.IntDivExact.lp64Function</a>))])</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

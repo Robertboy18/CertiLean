@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Closure.HeapPlaced · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Closure.HeapPlaced · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Closure.HeapPlaced</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Closure.HeapPlaced</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The caller conditions of the closure claims at memories with placed closures</h3><p><code>ClosureHeapInitial</code> (<code>EndToEnd/Closing/Closure/OwnedInitial.lean</code>) shows that the caller conditions
+of the <code>…RefinesAt</code> claims of the closure route (the counts <code>WithCounts 0</code> and
+<code>EmbeddedClosureHeapRelation</code>) hold at the initial memory, for a source heap with no object. This
+module shows that they keep holding along the emitted code that builds closure arguments and along
+the certified calls, for every program:</p><p>* <code>ClosureCallerReady projectionIds code allocation state memory reserved</code>: the caller conditions
+  at a world, a source state and a memory (<code>AllocationStateRelation</code> at the reserved blocks
+  <code>reserved</code>, none by default, the counts at headroom 0 and the closure heap relation);
+  <code>ClosureCallerReady.mono</code>: they hold at every smaller reserved set;
+* <code>ClosureCallerReady.of_staticWorld</code>: they hold at the initial world of every program with string
+  and constructor statics (<code>GroundValueInitialWorld</code> at any table), with the pointer blocks of the
+  statics reserved; <code>ClosureCallerReady.of_world</code>: at the initial world with no statics, with no
+  reserved block;
+* <code>ClosureCallerReady.place</code>: the emitted <code>lean_alloc_closure(f, arity, n)</code> and the <code>n</code> calls
+  <code>lean_closure_set</code> of a partial application keep them, for every closure (every function block,
+  arity and list of fixed object arguments related to their targets), and the returned pointer
+  represents the new closure object, at every reserved set of valid blocks;
+* <code>ClosureCallerReady.allocateConstructor</code>: a constructor allocation keeps them, once the later
+  source state is related to the later memory (as the constructor step of the generated code
+  gives);
+* <code>ClosureCallerReady.construct</code>: the emitted <code>lean_alloc_ctor</code> and the <code>lean_ctor_set</code> stores of
+  a constructor keep them, for every constructor within the runtime limits and every list of
+  object fields related to their targets, and the returned pointer represents the new object, at
+  every reserved set of valid blocks;
+* <code>ClosureCallerReady.setScalar</code>: a store into the scalar area of a constructor object
+  (<code>ScalarFieldStore</code>, the step of the setters of the scalar and <code>size_t</code> fields) keeps them, at
+  every reserved set;
+* <code>ClosureEntryReached</code> and <code>ClosureEntryReached.ready</code>: every memory reached from the initial
+  memory by emitted closure placements and constructor objects, with any values set in their scalar
+  fields, meets them;
+* <code>ClosureCallerReady.call</code>: every <code>ClightCallRunAt</code> at these conditions (the conclusion of each
+  closure claim) runs from every memory that meets them and returns to a memory that meets them;
+* <code>ClosureReachedRun</code> and <code>ClosureReachedRun.of_callRun</code>: such a run steps from every memory
+  reached from the initial memory by closure placements and constructor objects, with no premise
+  on that memory, and
+  <code>ModuleEntryClosureOwnedRefinesAt.reached</code> gives it for every closure-owned claim, at the
+  actual arguments, source state and entry call of the claim;
+* <code>ClosureHeapPlaced program runtime projectionIds code function arity</code> and
+  <code>ClosureHeapPlaced.of_world</code>: the memory after one emitted closure allocation with no fixed
+  argument from the initial memory, the case of a single closure-valued argument.</p><p>So every memory reached from the initial memory by closure placements, emitted constructor objects,
+related constructor allocations and calls of certified closure functions meets the caller
+conditions, and a certified closure call runs from it. Memories reached through other emitted code
+(calls of functions with no closure claim, other heap updates) are not covered here, so the closure
+claims keep <code>CountsReady</code> and <code>EmbeddedClosureHeapRelation</code> as premises at the memory of a caller.</p></div><div class="api-edges"><details><summary>Imports <code>8</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/OwnedCallsAt.html"><code>CertiLean.EndToEnd.Closing.Closure.OwnedCallsAt</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/Initial.html"><code>CertiLean.EndToEnd.Closing.Counted.Initial</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/Counts.html"><code>CertiLean.Simulation.Concrete.Closure.Counts</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/Initialization.html"><code>CertiLean.Simulation.Concrete.Closure.Initialization</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/Return.html"><code>CertiLean.Simulation.Concrete.Closure.Return</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Ctor/StoreFields.html"><code>CertiLean.Simulation.Concrete.Ctor.StoreFields</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/ScalarFieldStore.html"><code>CertiLean.Simulation.Concrete.Heap.ScalarFieldStore</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>4</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/Reached.html"><code>CertiLean.EndToEnd.Closing.Closure.Reached</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/StaticReached.html"><code>CertiLean.EndToEnd.Closing.Closure.StaticReached</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/Reached.html"><code>CertiLean.EndToEnd.Closing.Counted.Reached</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Static/World.html"><code>CertiLean.EndToEnd.Closing.Static.World</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.ClosureCallerReady">EndToEnd.ClosureCallerReady</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureCallerReady.withDigits">EndToEnd.ClosureCallerReady.withDigits</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureCallerReady.mono">EndToEnd.ClosureCallerReady.mono</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureCallerReady.of_staticWorld">EndToEnd.ClosureCallerReady.of_staticWorld</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureCallerReady.of_world">EndToEnd.ClosureCallerReady.of_world</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureCallerReady.closureBlock">EndToEnd.ClosureCallerReady.closureBlock</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureCallerReady.place">EndToEnd.ClosureCallerReady.place</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureCallerReady.allocateConstructor">EndToEnd.ClosureCallerReady.allocateConstructor</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureCallerReady.construct">EndToEnd.ClosureCallerReady.construct</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureCallerReady.setScalar">EndToEnd.ClosureCallerReady.setScalar</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached">EndToEnd.ClosureEntryReached</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.initial">EndToEnd.ClosureEntryReached.initial</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.place">EndToEnd.ClosureEntryReached.place</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.construct">EndToEnd.ClosureEntryReached.construct</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.setScalar">EndToEnd.ClosureEntryReached.setScalar</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.withDigits">EndToEnd.ClosureEntryReached.withDigits</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.ready">EndToEnd.ClosureEntryReached.ready</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureCallerReady.call">EndToEnd.ClosureCallerReady.call</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureReachedRun">EndToEnd.ClosureReachedRun</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureReachedRun.of_callRun">EndToEnd.ClosureReachedRun.of_callRun</a></li><li><a href="#d-CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.reached">EndToEnd.ModuleEntryClosureOwnedRefinesAt.reached</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureHeapPlaced">EndToEnd.ClosureHeapPlaced</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureHeapPlaced.of_world">EndToEnd.ClosureHeapPlaced.of_world</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.below.construct">EndToEnd.ClosureEntryReached.below.construct</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.below.initial">EndToEnd.ClosureEntryReached.below.initial</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.below.place">EndToEnd.ClosureEntryReached.below.place</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.below.setScalar">EndToEnd.ClosureEntryReached.below.setScalar</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.ClosureCallerReady" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureCallerReady"><code>CertiLean.EndToEnd.ClosureCallerReady</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L80-L93">Source ↗</a></h2><div class="lean-doc"><p><code>ClosureCallerReady projectionIds code allocation state memory reserved</code>: the source state <code>state</code>
+is in <code>AllocationStateRelation</code> at <code>projectionIds</code> with the world <code>allocation</code> and <code>memory</code>, at the
+reserved blocks <code>reserved</code> (by default none), and meets the invariant of the closure claims: the
+counts at headroom 0 and every closure object of its heap related to its block at the code map
+<code>code</code> (<code>WithCounts 0 …</code> of <code>EmbeddedClosureHeapRelation</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureCallerReady
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop := fun x =&gt; False) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureCallerReady.withDigits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureCallerReady.withDigits"><code>CertiLean.EndToEnd.ClosureCallerReady.withDigits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L95-L102">Source ↗</a></h2><div class="lean-doc"><p>The caller conditions do not read the table of digits of the world.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureCallerReady.withDigits
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  (ready :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation state memory
+      reserved)
+  (digits : <a href="../../../../../api/CertiLean/Runtime/Concrete/Digits.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DigitTable">CertiLean.CompCert.V318.Concrete.Runtime.DigitTable</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code (allocation.withDigits digits)
+    state memory reserved</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureCallerReady.mono" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureCallerReady.mono"><code>CertiLean.EndToEnd.ClosureCallerReady.mono</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L104-L115">Source ↗</a></h2><div class="lean-doc"><p>The caller conditions at the reserved blocks <code>reserved</code> hold at every smaller set <code>smaller</code>:
+the reserved set enters them only through <code>AllocationStateRelation.avoidsReserved</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureCallerReady.mono
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {reserved smaller : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  (ready :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation state memory
+      reserved)
+  (within :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>), smaller block → reserved block) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation state memory smaller</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureCallerReady.of_staticWorld" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureCallerReady.of_staticWorld"><code>CertiLean.EndToEnd.ClosureCallerReady.of_staticWorld</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L117-L142">Source ↗</a></h2><div class="lean-doc"><p>**The caller conditions at the initial world with statics.** The initial world of a program
+with string and constructor statics (<code>GroundValueInitialWorld</code> at any declarations, table and
+strings) relates its source state to its memory at the pointer blocks of the statics
+(<code>GroundValueInitialWorld.allocationStateRelation_ids</code>), has the counts
+(<code>GroundValueInitialWorld.countsReady</code>), and no object of its heap is a closure: each is a ground
+string or a constructor object (<code>GroundValueInitialWorld.payload_ne</code>). This holds at every
+projection identifiers and code map.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureCallerReady.of_staticWorld
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {declarations : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {strings : List (Lean.Name × String)}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {objects :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (world :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/ArrayGroundValues.html#d-CertiLean.EndToEnd.GroundValueInitialWorld">CertiLean.EndToEnd.GroundValueInitialWorld</a> program declarations pointers strings
+      memory address allocation objects)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation
+    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf</a>
+      allocation.sourceNext objects)
+    memory
+    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock</a> program.input
+      { pointers := pointers, address := address })</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureCallerReady.of_world" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureCallerReady.of_world"><code>CertiLean.EndToEnd.ClosureCallerReady.of_world</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L144-L155">Source ↗</a></h2><div class="lean-doc"><p>**The caller conditions at the initial world.** The initial world of a program with no
+statics (<code>GroundValueInitialWorld … [] [] []</code>) meets them with no reserved block, at every
+projection identifiers and code map (<code>ClosureCallerReady.of_staticWorld</code>,
+<code>ClosureCallerReady.mono</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureCallerReady.of_world
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {objects :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (world :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/ArrayGroundValues.html#d-CertiLean.EndToEnd.GroundValueInitialWorld">CertiLean.EndToEnd.GroundValueInitialWorld</a> program [] [] [] memory address allocation
+      objects)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation
+    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf</a>
+      allocation.sourceNext objects)
+    memory</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureCallerReady.closureBlock" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureCallerReady.closureBlock"><code>CertiLean.EndToEnd.ClosureCallerReady.closureBlock</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L157-L214">Source ↗</a></h2><div class="lean-doc"><p>**A fresh closure block keeps the caller conditions.** From a world, source state and memory
+that meet <code>ClosureCallerReady</code>, a final memory that preserves every block of <code>memory</code>, has the
+frontier <code>positiveSucc memory.nextBlock</code> and holds at the fresh block <code>memory.nextBlock</code> the block
+of <code>HeapObject.initialClosure function arity fixedArgs</code> (<code>ClosureBlockRelation</code>), for every list
+of fixed object arguments below the arity, meets <code>ClosureCallerReady</code> with the source state of
+<code>state.allocateClosure function arity fixedArgs</code> in the extended world, and the pointer to the
+block represents the new closure. The state relation and the closure heap relation come from
+<code>ClosureRuntimeLayer.stateRelation_of_closureBlock</code>; the new object&#x27;s count word from its closure
+block (<code>ClosureBlockRelation.rcRead</code>), every other object&#x27;s from <code>CountsReady.preserveTarget</code>. The
+reserved blocks <code>reserved</code> (none by default) are kept when they are valid blocks of <code>memory</code>
+(<code>reservedValid</code>): the fresh block is beyond them
+(<code>AllocationStateRelation.avoidsReserved_of_extends</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureCallerReady.closureBlock
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory finalMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {function : Lean.Name} {arity : Nat}
+  {fixedArgs : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (ready :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation state memory
+      reserved)
+  (numFixedFit : fixedArgs.length &lt; arity)
+  (objects : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.allObjectValues">CertiLean.Runtime.allObjectValues</a> fixedArgs)
+  (fresh :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation">CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation</a> allocation.embedding
+      code (<a href="../../../../../api/CertiLean/Runtime/Closure.html#d-CertiLean.Runtime.HeapObject.initialClosure">CertiLean.Runtime.HeapObject.initialClosure</a> function arity fixedArgs).header
+      function arity fixedArgs finalMemory memory.nextBlock)
+  (preservation : memory.PreservesExistingBlocks finalMemory)
+  (frontier :
+    finalMemory.nextBlock =
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.FrontendHelpers.positiveSucc">CertiLean.CompCert.V318.FrontendHelpers.positiveSucc</a> memory.nextBlock)
+  (reservedValid :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block := by
+    exact fun _ =&gt; False.elim) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation.extend
+      (state.allocateClosure function arity fixedArgs).fst finalMemory reserved ∧
+    allocation.extend.ValueRelation (state.allocateClosure function arity fixedArgs).snd
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> memory.nextBlock
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureCallerReady.place" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureCallerReady.place"><code>CertiLean.EndToEnd.ClosureCallerReady.place</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L216-L259">Source ↗</a></h2><div class="lean-doc"><p>**A placed closure keeps the caller conditions.** In every runtime that includes the closure
+layer (<code>includes</code>), from a world, source state and memory that meet <code>ClosureCallerReady</code>, the
+emitted <code>lean_alloc_closure(code function, arity, fixedArgs.length)</code> followed by the
+<code>lean_closure_set</code> calls of the targets of the fixed arguments (<code>SetterCalls</code>) runs as external
+calls, for every function that <code>code</code> points to a block (<code>codePointer</code>), every arity below
+<code>2 ^ 16</code> above the number of fixed arguments, and every list of fixed object arguments related to
+their targets (<code>related</code>, <code>objects</code>). The final memory meets <code>ClosureCallerReady</code> with the source
+state of <code>state.allocateClosure function arity fixedArgs</code> in the extended world, preserves every
+block of <code>memory</code>, and the returned pointer represents the new closure
+(<code>ClosureRuntimeLayer.Includes.initialization</code>, <code>ClosureCallerReady.closureBlock</code>), at the reserved
+blocks <code>reserved</code> of <code>ready</code> (none by default) when they are valid blocks of <code>memory</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureCallerReady.place
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (includes :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Closure.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Includes</a> runtime)
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {function : Lean.Name}
+  {arity : Nat} {fixedArgs : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {targets : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {functionBlock : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {functionOffset : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>}
+  (ready :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation state memory
+      reserved)
+  (arityFit : arity &lt; 2 ^ 16) (numFixedFit : fixedArgs.length &lt; arity)
+  (codePointer :
+    code function =
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> functionBlock functionOffset)
+  (lengths : targets.length = fixedArgs.length)
+  (related :
+    ∀ (index : Nat) (sourceValue : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+      (targetValue : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      fixedArgs[index]? = Option.some sourceValue →
+        targets[index]? = Option.some targetValue →
+          allocation.ValueRelation sourceValue targetValue)
+  (objects : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.allObjectValues">CertiLean.Runtime.allObjectValues</a> fixedArgs)
+  (reservedValid :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block := by
+    exact fun _ =&gt; False.elim) :
+  ∃ allocatedMemory finalMemory,
+    runtime.externalCall
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Closure.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.allocationExternal">CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.allocationExternal</a>
+          <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+        [code function,
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Abi.html#d-CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue">CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue</a> arity,
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Abi.html#d-CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue">CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue</a>
+            fixedArgs.length]
+        memory runtime.emptyTrace
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> memory.nextBlock
+          <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+        allocatedMemory ∧
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/Initialization.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.SetterCalls">CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.SetterCalls</a> runtime
+          memory.nextBlock 0 targets allocatedMemory finalMemory ∧
+        <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation.extend
+            (state.allocateClosure function arity fixedArgs).fst finalMemory reserved ∧
+          memory.PreservesExistingBlocks finalMemory ∧
+            allocation.extend.ValueRelation
+              (state.allocateClosure function arity fixedArgs).snd
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> memory.nextBlock
+                <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureCallerReady.allocateConstructor" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureCallerReady.allocateConstructor"><code>CertiLean.EndToEnd.ClosureCallerReady.allocateConstructor</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L261-L295">Source ↗</a></h2><div class="lean-doc"><p>**A constructor allocation keeps the caller conditions.** From a world, source state and
+memory that meet <code>ClosureCallerReady</code>, a step that allocates the constructor object
+<code>HeapObject.initialConstructor info fields</code> and writes a source local, into a world that extends
+the earlier one (<code>extension</code>) and a memory that keeps the frontier and the block of every
+allocated source address (<code>frames</code>), meets <code>ClosureCallerReady</code> again as soon as the later source
+state is in <code>AllocationStateRelation</code> with the later world and memory at some reserved set
+(<code>laterRelation</code>, which the constructor step of the generated code gives). The new object&#x27;s
+count word and writable <code>m_rc</code> field come from <code>laterRelation</code>
+(<code>CountsReady.allocate_of_relation</code>, count <code>1</code>, which needs no headroom); the closure blocks of
+the earlier objects are kept and the new object is no closure
+(<code>EmbeddedClosureHeapRelation.allocateConstructor_of_frames</code>). This holds for every constructor,
+field list and local.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureCallerReady.allocateConstructor
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation laterAllocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {info : Lean.Compiler.LCNF.CtorInfo} {fields : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {fvarId : Lean.FVarId} {value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (ready :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation state memory)
+  (extension : allocation.Extends laterAllocation)
+  (frames :
+    ∀ ⦃address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>⦄
+      ⦃object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>⦄,
+      state.heap address = Option.some object →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a>
+          (fun x =&gt; x = allocation.embedding.toBlock address) memory laterMemory)
+  (laterRelation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved laterAllocation
+      ((state.allocateConstructor info fields).fst.write fvarId value) laterMemory) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code laterAllocation
+    ((state.allocateConstructor info fields).fst.write fvarId value) laterMemory</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureCallerReady.construct" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureCallerReady.construct"><code>CertiLean.EndToEnd.ClosureCallerReady.construct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L297-L379">Source ↗</a></h2><div class="lean-doc"><p>**A constructed object keeps the caller conditions.** From a world, source state and memory
+that meet <code>ClosureCallerReady</code>, the emitted <code>lean_alloc_ctor(info.cidx, info.size, …)</code>
+(<code>ConstructorAllocationMemory</code>) followed by the <code>lean_ctor_set</code> stores of the targets of the
+fields (<code>storeObjectFields</code>), for every constructor within the runtime limits (<code>readiness</code>),
+every list of object fields of its arity related to their targets (<code>related</code>, <code>objects</code>), gives a
+memory that meets <code>ClosureCallerReady</code> with the source state of
+<code>state.allocateConstructor info fields</code> in the extended world, and the pointer to the fresh block
+represents the new object. The state relation comes from the pending constructor
+(<code>PendingConstructorRelationCore.ofAllocation</code>, <code>storeFields</code>, <code>stateRelation_and_valueRelation</code>)
+at no caller local; the counts from <code>CountsReady.allocate_of_relation</code> (count <code>1</code>); the closure
+blocks of the earlier objects are kept and the new object is no closure
+(<code>EmbeddedClosureHeapRelation.allocateConstructor_of_frames</code>). The reserved blocks <code>reserved</code> of
+<code>ready</code> (none by default) are kept when they are valid blocks of <code>memory</code> (<code>reservedValid</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureCallerReady.construct
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory allocatedMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {fields : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {targets : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (ready :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation state memory
+      reserved)
+  (readiness : <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.CtorReady">CertiLean.CtorReady</a> <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> info)
+  (arity : fields.length = info.size) (lengths : targets.length = fields.length)
+  (related :
+    ∀ (index : Nat) (sourceValue : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+      (targetValue : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      fields[index]? = Option.some sourceValue →
+        targets[index]? = Option.some targetValue →
+          allocation.ValueRelation sourceValue targetValue)
+  (objects : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.allObjectValues">CertiLean.Runtime.allObjectValues</a> fields)
+  (allocated :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory">CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory</a> memory
+      allocatedMemory info.cidx info.size info.usize info.ssize)
+  (reservedValid :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block := by
+    exact fun _ =&gt; False.elim) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation.extend
+      (state.allocateConstructor info fields).fst
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.storeObjectFields">CertiLean.CompCert.V318.Concrete.Runtime.storeObjectFields</a> memory.nextBlock 0
+        targets allocatedMemory)
+      reserved ∧
+    allocation.extend.ValueRelation (state.allocateConstructor info fields).snd
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> memory.nextBlock
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureCallerReady.setScalar" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureCallerReady.setScalar"><code>CertiLean.EndToEnd.ClosureCallerReady.setScalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L381-L392">Source ↗</a></h2><div class="lean-doc"><p>**A store into the scalar area of a constructor object keeps the caller conditions**, at the
+same world and the same reserved blocks: the object keeps its header and its object fields
+(<code>ScalarFieldStore.relation</code>), no count changes (<code>ScalarFieldStore.counts</code>), and the store is in the
+block of no closure (<code>EmbeddedClosureHeapRelation.keepsReplaceStore</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureCallerReady.setScalar
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (ready :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation state memory
+      reserved)
+  (step :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/ScalarFieldStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarFieldStore">CertiLean.CompCert.V318.Concrete.Runtime.ScalarFieldStore</a> allocation state memory
+      later laterMemory) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation later laterMemory
+    reserved</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached"><code>CertiLean.EndToEnd.ClosureEntryReached</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L394-L463">Source ↗</a></h2><div class="lean-doc"><p><code>ClosureEntryReached program code allocation state memory</code>: the world, the source state and the
+memory are reached from the initial memory of <code>program</code> by emitted closure placements and
+constructor objects, whose scalar fields may be set to any values. The initial world of no statics
+(<code>GroundValueInitialWorld … [] [] []</code>) at the initial memory is reached (<code>initial</code>); from a reached
+world, source state and memory, the memory of the emitted `lean_alloc_closure(code function, arity,
+n)<code> (</code>closureAllocationMemory<code>) and of the </code>n` stores of the fixed-argument targets
+(<code>closureSetMemory</code>), for a function that <code>code</code> points to a block, an arity below <code>2 ^ 16</code> above
+<code>n</code> and fixed object arguments related to their targets, is reached with the source state of
+<code>state.allocateClosure function arity fixedArgs</code> in the extended world (<code>place</code>); from a reached
+world, source state and memory, the memory of the emitted <code>lean_alloc_ctor(info.cidx, info.size, …)</code>
+(<code>ConstructorAllocationMemory</code>) and of the stores of the field targets (<code>storeObjectFields</code>), for a
+constructor within the runtime limits and object fields of its arity related to their targets, is
+reached with the source state of <code>state.allocateConstructor info fields</code> in the extended world
+(<code>construct</code>), whose <code>size_t</code> fields and scalar bytes are zero; from a reached world, source state
+and memory, one store into the scalar area of a constructor object is reached, with any values of
+its scalar fields in the source state (<code>setScalar</code>, <code>ScalarFieldStore</code>). This is a restricted class
+of construction histories, not every memory an execution reaches: it has no reference-count
+increment, no call of other emitted code and no big-number, string or array allocation.
+<code>lean_alloc_ctor</code> leaves a scalar area of 8 bytes and more undefined, and the steps do not say that
+a scalar area is written or that it holds the values of the source object: a claim about a body that
+reads scalar fields asks for that beside (<code>ScalarHeapReady</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+    <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.initial" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.initial"><code>CertiLean.EndToEnd.ClosureEntryReached.initial</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L419-L424">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.initial
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {objects :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (initialized :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> program.input =
+      Option.some memory)
+  (world :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/ArrayGroundValues.html#d-CertiLean.EndToEnd.GroundValueInitialWorld">CertiLean.EndToEnd.GroundValueInitialWorld</a> program [] [] [] memory address allocation
+      objects) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation
+    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf</a>
+      allocation.sourceNext objects)
+    memory</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.place" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.place"><code>CertiLean.EndToEnd.ClosureEntryReached.place</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L425-L442">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.place
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory allocatedMemory finalMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {function : Lean.Name} {arity : Nat}
+  {fixedArgs : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {targets : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {functionBlock : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {functionOffset : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>}
+  (reached : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (arityFit : arity &lt; 2 ^ 16) (numFixedFit : fixedArgs.length &lt; arity)
+  (codePointer :
+    code function =
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> functionBlock functionOffset)
+  (lengths : targets.length = fixedArgs.length)
+  (related :
+    ∀ (index : Nat) (sourceValue : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+      (targetValue : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      fixedArgs[index]? = Option.some sourceValue →
+        targets[index]? = Option.some targetValue →
+          allocation.ValueRelation sourceValue targetValue)
+  (objects : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.allObjectValues">CertiLean.Runtime.allObjectValues</a> fixedArgs)
+  (allocated :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Closure.html#d-CertiLean.CompCert.V318.Concrete.Runtime.closureAllocationMemory">CertiLean.CompCert.V318.Concrete.Runtime.closureAllocationMemory</a> memory
+        (code function) arity fixedArgs.length =
+      Option.some allocatedMemory)
+  (set :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.closureSetMemory">CertiLean.CompCert.V318.Concrete.Runtime.closureSetMemory</a> memory.nextBlock 0 targets
+        allocatedMemory =
+      Option.some finalMemory) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation.extend
+    (state.allocateClosure function arity fixedArgs).fst finalMemory</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.construct" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.construct"><code>CertiLean.EndToEnd.ClosureEntryReached.construct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L443-L458">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.construct
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory allocatedMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {fields : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {targets : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (reached : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (readiness : <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.CtorReady">CertiLean.CtorReady</a> <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> info)
+  (arity : fields.length = info.size) (lengths : targets.length = fields.length)
+  (related :
+    ∀ (index : Nat) (sourceValue : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+      (targetValue : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      fields[index]? = Option.some sourceValue →
+        targets[index]? = Option.some targetValue →
+          allocation.ValueRelation sourceValue targetValue)
+  (objects : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.allObjectValues">CertiLean.Runtime.allObjectValues</a> fields)
+  (allocated :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory">CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory</a> memory
+      allocatedMemory info.cidx info.size info.usize info.ssize) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation.extend
+    (state.allocateConstructor info fields).fst
+    (<a href="../../../../../api/CertiLean/Simulation/Concrete/HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.storeObjectFields">CertiLean.CompCert.V318.Concrete.Runtime.storeObjectFields</a> memory.nextBlock 0 targets
+      allocatedMemory)</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.setScalar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.setScalar"><code>CertiLean.EndToEnd.ClosureEntryReached.setScalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L459-L463">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.setScalar
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (reached : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (step :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/ScalarFieldStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarFieldStore">CertiLean.CompCert.V318.Concrete.Runtime.ScalarFieldStore</a> allocation state memory
+      later laterMemory) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation later laterMemory</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.withDigits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.withDigits"><code>CertiLean.EndToEnd.ClosureEntryReached.withDigits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L465-L480">Source ↗</a></h2><div class="lean-doc"><p>A memory is reached at every table of digits: the steps keep the table of the initial world.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.withDigits
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (reached : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (digits : <a href="../../../../../api/CertiLean/Runtime/Concrete/Digits.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DigitTable">CertiLean.CompCert.V318.Concrete.Runtime.DigitTable</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code (allocation.withDigits digits) state
+    memory</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.ready" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.ready"><code>CertiLean.EndToEnd.ClosureEntryReached.ready</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L482-L503">Source ↗</a></h2><div class="lean-doc"><p>**Every reached memory meets the caller conditions.** Every world, source state and memory
+reached from the initial memory by emitted closure placements and constructor objects
+(<code>ClosureEntryReached</code>) meet <code>ClosureCallerReady</code> at every projection identifiers, for every
+program and code map: by induction, the initial world by <code>ClosureCallerReady.of_world</code>, each
+placement by <code>ClosureRuntimeLayer.closureInitialization_memory</code> and
+<code>ClosureCallerReady.closureBlock</code>, each constructor object by <code>ClosureCallerReady.construct</code>, each
+store of a scalar field by <code>ClosureCallerReady.setScalar</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.ready
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (reached : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation state memory</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureCallerReady.call" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureCallerReady.call"><code>CertiLean.EndToEnd.ClosureCallerReady.call</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L505-L545">Source ↗</a></h2><div class="lean-doc"><p>**A certified closure call keeps the caller conditions.** A <code>ClightCallRunAt</code> at the invariant
+of the closure claims (<code>WithCounts 0 …</code> of <code>EmbeddedClosureHeapRelation</code>, the conclusion of each
+closure claim) runs from every world, source state and memory that meet <code>ClosureCallerReady</code>, with
+arguments related and cast to the parameter types, at every caller frame: the Clight call steps
+back to the caller with a result value related to the source result, in an extended world whose
+final memory meets <code>ClosureCallerReady</code> again.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureCallerReady.call
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {resultTyped : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {argumentValues : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (run :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+      (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+        fun allocation sourceState memory =&gt;
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a>
+          allocation.embedding code sourceState.heap memory)
+      program runtime projectionIds function resultTyped arguments state finalState
+      result)
+  (ready :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code allocation state memory)
+  (argumentsRelated : allocation.ArgumentsRelation arguments argumentValues)
+  (casted :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted">CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted</a> program runtime memory
+      (List.map Prod.snd function.parameters) argumentValues)
+  (caller : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (callerLocals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (callerTemps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (continuation :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (temporary : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) :
+  ∃ resultValue finalMemory finalAllocation traces,
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function) argumentValues
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.call">CertiLean.CompCert.V318.ClightSemantics.Continuation.call</a>
+            (Option.some temporary) caller callerLocals callerTemps continuation)
+          memory)
+        traces
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+          <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> continuation callerLocals
+          (callerTemps.set temporary resultValue) finalMemory) ∧
+      allocation.Extends finalAllocation ∧
+        <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureCallerReady">CertiLean.EndToEnd.ClosureCallerReady</a> projectionIds code finalAllocation
+            finalState finalMemory ∧
+          finalAllocation.ValueRelation result resultValue ∧ resultTyped result</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureReachedRun" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureReachedRun"><code>CertiLean.EndToEnd.ClosureReachedRun</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L547-L581">Source ↗</a></h2><div class="lean-doc"><p>`ClosureReachedRun program runtime projectionIds code function resultTyped arguments state
+finalState result<code>: from every world and memory reached with the source state </code>state` from the
+initial memory of <code>program</code> by emitted closure placements and constructor objects
+(<code>ClosureEntryReached</code>), with argument values related to <code>arguments</code> in that world and cast to the
+parameter types of <code>function</code>, the Clight call of <code>function</code> steps from every caller frame back to
+the caller, with a result value
+related to <code>result</code>, in an extended world whose final memory meets <code>ClosureCallerReady</code> at
+<code>finalState</code>, and <code>resultTyped result</code> holds. It has no premise about the caller&#x27;s memory: the
+counts and the closure heap relation hold at every reached memory (<code>ClosureEntryReached.ready</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureReachedRun
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (resultTyped : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop)
+  (arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureReachedRun.of_callRun" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureReachedRun.of_callRun"><code>CertiLean.EndToEnd.ClosureReachedRun.of_callRun</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L583-L603">Source ↗</a></h2><div class="lean-doc"><p>**Every closure call run runs from every reached memory.** A <code>ClightCallRunAt</code> at the invariant
+of the closure claims (<code>WithCounts 0 …</code> of <code>EmbeddedClosureHeapRelation</code>, the conclusion of each
+closure claim at its source premises: <code>ModuleEntryClosureCountedRefinesAt</code>,
+<code>ModuleEntryClosureOwnedRefinesAt</code> and <code>ModuleEntryClosureSpinesRefinesTo</code>) gives
+<code>ClosureReachedRun</code>: at a reached world, source state and memory the caller
+conditions hold (<code>ClosureEntryReached.ready</code>), so the run is <code>ClosureCallerReady.call</code>. For every
+program, runtime, projection identifiers, code map and function.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureReachedRun.of_callRun
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {resultTyped : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (run :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+      (<a href="../../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+        fun allocation sourceState memory =&gt;
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a>
+          allocation.embedding code sourceState.heap memory)
+      program runtime projectionIds function resultTyped arguments state finalState
+      result) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureReachedRun">CertiLean.EndToEnd.ClosureReachedRun</a> program runtime projectionIds code function
+    resultTyped arguments state finalState result</code></pre></article><article id="d-CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.reached" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.reached"><code>CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.reached</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L605-L646">Source ↗</a></h2><div class="lean-doc"><p>**The closure-owned claim runs from every reached memory.** A <code>ModuleEntryClosureOwnedRefinesAt</code>
+claim of a function, with the source premises of the claim at a source state <code>state</code>, gives
+<code>ClosureReachedRun</code> at <code>state</code>: from every world and memory reached with <code>state</code> from the initial
+memory of <code>program</code> by emitted closure placements and constructor objects, with the arguments
+related in that world and cast to the parameter types, the Clight call runs back to the caller. The
+counts and the closure heap relation at the caller&#x27;s memory are not premises here
+(<code>ClosureReachedRun.of_callRun</code>). For every program, runtime, code map and function.</p></div><pre class="type"><code>CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.reached
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {globals : <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {keep tagged shared : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure → Bool}
+  {room : Nat} {closures : Bool}
+  {applyClosure :
+    <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+      List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  (refines :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/OwnedCallsAt.html#d-CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt">CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt</a> program runtime projectionIds
+      globals P function declaration body code keep tagged shared room closures
+      applyClosure)
+  {arguments : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state entryState bodyState : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (argumentsReady :
+    <a href="../../../../../api/CertiLean/Runtime/RefCount/ReleaseReady.html#d-CertiLean.Runtime.ArgumentsReady">CertiLean.Runtime.ArgumentsReady</a>
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/OwnedBody.html#d-CertiLean.CompCert.V318.Concrete.Runtime.keptArguments">CertiLean.CompCert.V318.Concrete.Runtime.keptArguments</a> keep
+        declaration.params.toList arguments)
+      state closures)
+  (fit : <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> room state)
+  (discriminants :
+    ∀ (value : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/OwnedBody.html#d-CertiLean.CompCert.V318.Concrete.Runtime.keptArguments">CertiLean.CompCert.V318.Concrete.Runtime.keptArguments</a> tagged
+            declaration.params.toList arguments →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Cases/ObjTag.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagDiscriminant">CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagDiscriminant</a> state value)
+  (sharedValues :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/Shared.html#d-CertiLean.Runtime.SharedValues">CertiLean.Runtime.SharedValues</a>
+      (<a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/OwnedBody.html#d-CertiLean.CompCert.V318.Concrete.Runtime.keptArguments">CertiLean.CompCert.V318.Concrete.Runtime.keptArguments</a> shared
+        declaration.params.toList arguments)
+      state)
+  (typed :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a> declaration.params.toList
+      arguments)
+  (bound :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+        (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+          (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P
+            (CertiLean.Source.Model.prims.withApplyClosure applyClosure)))
+        declaration.params.toList arguments (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState)
+  (execution :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P
+          (CertiLean.Source.Model.prims.withApplyClosure applyClosure)))
+      <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState body
+      (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState)) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureReachedRun">CertiLean.EndToEnd.ClosureReachedRun</a> program runtime projectionIds code function
+    (fun x =&gt;
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x declaration.type)
+    (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a> declaration.params.toList
+      arguments)
+    state (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) result</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureHeapPlaced" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureHeapPlaced"><code>CertiLean.EndToEnd.ClosureHeapPlaced</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L648-L675">Source ↗</a></h2><div class="lean-doc"><p><code>ClosureHeapPlaced program runtime projectionIds code function arity</code>: the program has an initial
+memory <code>memory</code> from which the external call <code>lean_alloc_closure(code function, arity, 0)</code> of
+<code>runtime</code> returns the pointer to the block <code>memory.nextBlock</code> in a memory <code>placed</code>, with a world
+<code>allocation</code> at the frontier of <code>placed</code>, a reserved set of valid blocks, and a source state in
+<code>AllocationStateRelation</code> at <code>projectionIds</code> with them that has the counts at headroom 0, relates
+every closure object of its heap to its block at <code>code</code> (<code>WithCounts 0 …</code> of
+<code>EmbeddedClosureHeapRelation</code>) and holds the closure object
+<code>HeapObject.initialClosure function arity []</code> at an address that the world relates to the
+returned pointer.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureHeapPlaced
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) (function : Lean.Name)
+  (arity : Nat) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureHeapPlaced.of_world" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureHeapPlaced.of_world"><code>CertiLean.EndToEnd.ClosureHeapPlaced.of_world</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean#L677-L701">Source ↗</a></h2><div class="lean-doc"><p>**The caller conditions hold at a memory with a placed closure.** A program with an initial
+world of no statics (<code>GroundValueInitialWorld … [] [] []</code>) has <code>ClosureHeapPlaced</code> in every runtime
+that includes the closure layer (<code>includes</code>), at every projection identifiers, every code map that
+points <code>function</code> to a block (<code>codePointer</code>) and every arity from 1 (<code>positive</code>) to <code>2 ^ 16 - 1</code>
+(<code>arityFit</code>): the caller conditions at the initial world (<code>ClosureCallerReady.of_world</code>) and
+the placement of the closure at no fixed argument (<code>ClosureCallerReady.place</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureHeapPlaced.of_world
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (includes :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/Closure.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Includes</a> runtime)
+  (found :
+    ∃ memory,
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> program.input =
+          Option.some memory ∧
+        ∃ address allocation objects,
+          <a href="../../../../../api/CertiLean/EndToEnd/Closing/ArrayGroundValues.html#d-CertiLean.EndToEnd.GroundValueInitialWorld">CertiLean.EndToEnd.GroundValueInitialWorld</a> program [] [] [] memory address
+            allocation objects)
+  (projectionIds : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {function : Lean.Name}
+  {arity : Nat} {functionBlock : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {functionOffset : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>}
+  (codePointer :
+    code function =
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> functionBlock functionOffset)
+  (positive : 0 &lt; arity) (arityFit : arity &lt; 2 ^ 16) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureHeapPlaced">CertiLean.EndToEnd.ClosureHeapPlaced</a> program runtime projectionIds code function arity</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.below.construct" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.below.construct"><code>CertiLean.EndToEnd.ClosureEntryReached.below.construct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.below.construct
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {motive :
+    (a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>) →
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+        (a_2 : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) →
+          <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code a a_1 a_2 → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory allocatedMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {fields : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {targets : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (reached : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (readiness : <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.CtorReady">CertiLean.CtorReady</a> <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> info)
+  (arity : fields.length = info.size) (lengths : targets.length = fields.length)
+  (related :
+    ∀ (index : Nat) (sourceValue : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+      (targetValue : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      fields[index]? = Option.some sourceValue →
+        targets[index]? = Option.some targetValue →
+          allocation.ValueRelation sourceValue targetValue)
+  (objects : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.allObjectValues">CertiLean.Runtime.allObjectValues</a> fields)
+  (allocated :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory">CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory</a> memory
+      allocatedMemory info.cidx info.size info.usize info.ssize) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached.below">CertiLean.EndToEnd.ClosureEntryReached.below</a> reached →
+    ∀ (reached_ih : motive allocation state memory reached),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached.below">CertiLean.EndToEnd.ClosureEntryReached.below</a> ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.below.initial" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.below.initial"><code>CertiLean.EndToEnd.ClosureEntryReached.below.initial</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.below.initial
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {motive :
+    (a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>) →
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+        (a_2 : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) →
+          <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code a a_1 a_2 → Prop}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {objects :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (initialized :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> program.input =
+      Option.some memory)
+  (world :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/ArrayGroundValues.html#d-CertiLean.EndToEnd.GroundValueInitialWorld">CertiLean.EndToEnd.GroundValueInitialWorld</a> program [] [] [] memory address allocation
+      objects) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached.below">CertiLean.EndToEnd.ClosureEntryReached.below</a> ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.below.place" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.below.place"><code>CertiLean.EndToEnd.ClosureEntryReached.below.place</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.below.place
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {motive :
+    (a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>) →
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+        (a_2 : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) →
+          <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code a a_1 a_2 → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory allocatedMemory finalMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {function : Lean.Name} {arity : Nat}
+  {fixedArgs : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {targets : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {functionBlock : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {functionOffset : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>}
+  (reached : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (arityFit : arity &lt; 2 ^ 16) (numFixedFit : fixedArgs.length &lt; arity)
+  (codePointer :
+    code function =
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> functionBlock functionOffset)
+  (lengths : targets.length = fixedArgs.length)
+  (related :
+    ∀ (index : Nat) (sourceValue : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+      (targetValue : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      fixedArgs[index]? = Option.some sourceValue →
+        targets[index]? = Option.some targetValue →
+          allocation.ValueRelation sourceValue targetValue)
+  (objects : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.allObjectValues">CertiLean.Runtime.allObjectValues</a> fixedArgs)
+  (allocated :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Closure.html#d-CertiLean.CompCert.V318.Concrete.Runtime.closureAllocationMemory">CertiLean.CompCert.V318.Concrete.Runtime.closureAllocationMemory</a> memory
+        (code function) arity fixedArgs.length =
+      Option.some allocatedMemory)
+  (set :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.closureSetMemory">CertiLean.CompCert.V318.Concrete.Runtime.closureSetMemory</a> memory.nextBlock 0 targets
+        allocatedMemory =
+      Option.some finalMemory) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached.below">CertiLean.EndToEnd.ClosureEntryReached.below</a> reached →
+    ∀ (reached_ih : motive allocation state memory reached),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached.below">CertiLean.EndToEnd.ClosureEntryReached.below</a> ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.below.setScalar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.below.setScalar"><code>CertiLean.EndToEnd.ClosureEntryReached.below.setScalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.below.setScalar
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {motive :
+    (a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>) →
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+        (a_2 : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) →
+          <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code a a_1 a_2 → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (reached : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (step :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/ScalarFieldStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarFieldStore">CertiLean.CompCert.V318.Concrete.Runtime.ScalarFieldStore</a> allocation state memory
+      later laterMemory) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached.below">CertiLean.EndToEnd.ClosureEntryReached.below</a> reached →
+    ∀ (reached_ih : motive allocation state memory reached),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached.below">CertiLean.EndToEnd.ClosureEntryReached.below</a> ⋯</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CertiLean.EndToEnd.ClosureEntryReached.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.below"><code>CertiLean.EndToEnd.ClosureEntryReached.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.below
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {motive :
+    (a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>) →
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+        (a_2 : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) →
+          <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code a a_1 a_2 → Prop}
+  {a✝ : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {a✝¹ : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {a✝² : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (t : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code a✝ a✝¹ a✝²) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.brecOn"><code>CertiLean.EndToEnd.ClosureEntryReached.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.brecOn
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {motive :
+    (a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>) →
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+        (a_2 : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) →
+          <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code a a_1 a_2 → Prop}
+  {a✝ : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {a✝¹ : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {a✝² : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (t : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code a✝ a✝¹ a✝²)
+  (F_1 :
+    ∀ (a : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (a_1 : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (a_2 : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (t : <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code a a_1 a_2),
+      <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached.below">CertiLean.EndToEnd.ClosureEntryReached.below</a> t → motive a a_1 a_2 t) :
+  motive a✝ a✝¹ a✝² t</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

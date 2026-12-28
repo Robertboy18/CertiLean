@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.CompCert.V318.Semantics.Unrebase · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.CompCert.V318.Semantics.Unrebase · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.CompCert">CertiLean.CompCert</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Unrebase.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.CompCert.V318.Semantics.Unrebase</code></h1>
+<div class="api-import"><code>import CertiLean.CompCert.V318.Semantics.Unrebase</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Executions from a rebased state</h3><p><code>Step.rebase</code> moves a Clight step onto a call continuation <code>base</code>. This module proves the converse:
+a step from a state rebased onto a call continuation <code>base</code>, other than the return of a state that
+returns to <code>stop</code>, is the rebase of a step from the state itself (<code>Step.unrebase</code>). An execution
+from a rebased state is therefore the rebase of an execution from the state, or an execution from
+the state that returns to <code>stop</code> followed by an execution from its return to <code>base</code>
+(<code>Steps.unrebase</code>).</p><p><code>Steps.returning_of_callReturn</code> uses this for a caller frame over <code>stop</code>: a call that runs from the
+caller frame <code>.call (some temporary) caller locals temps .stop</code> to that caller executing <code>skip</code>
+with a value in <code>temporary</code> is a call with the continuation <code>stop</code> that returns that value in the
+same memory.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Deterministic.html"><code>CertiLean.CompCert.V318.Semantics.Deterministic</code></a></li><li><a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Rebase.html"><code>CertiLean.CompCert.V318.Semantics.Rebase</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>7</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Replay/Step.html"><code>CertiLean.Contract.Replay.Step</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/Completed.html"><code>CertiLean.EndToEnd.Closing.Closure.Completed</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Init/Assign.html"><code>CertiLean.EndToEnd.Closing.Init.Assign</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/CalleeRuns.html"><code>CertiLean.Simulation.Concrete.Closure.CalleeRuns</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Run.html"><code>CertiLean.Simulation.Concrete.Heap.Call.Run</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/UnsignedToNat.html"><code>CertiLean.Simulation.Concrete.UnsignedToNat</code></a></li><li><a href="../../../../../api/CertiLean/Source/Claim/ClosedCall.html"><code>CertiLean.Source.Claim.ClosedCall</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.isCall_of_rebase">CompCert.V318.ClightSemantics.Continuation.isCall_of_rebase</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.Step.unrebase">CompCert.V318.ClightSemantics.Step.unrebase</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.Steps.unrebase">CompCert.V318.ClightSemantics.Steps.unrebase</a></li><li><a href="#d-CertiLean.CompCert.V318.ClightSemantics.Steps.returning_of_callReturn">CompCert.V318.ClightSemantics.Steps.returning_of_callReturn</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.ClightSemantics.Continuation.isCall_of_rebase" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.isCall_of_rebase"><code>CertiLean.CompCert.V318.ClightSemantics.Continuation.isCall_of_rebase</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Unrebase.lean#L36-L39">Source ↗</a></h2><div class="lean-doc"><p>A continuation whose rebase is a call continuation is a call continuation.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.Continuation.isCall_of_rebase
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {continuation base : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  (call : (continuation.rebase base).IsCall) : continuation.IsCall</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.Step.unrebase" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.Step.unrebase"><code>CertiLean.CompCert.V318.ClightSemantics.Step.unrebase</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Unrebase.lean#L41-L145">Source ↗</a></h2><div class="lean-doc"><p>**A step from a rebased state is a rebased step.** For a call continuation <code>base</code>, a step from
+<code>source.rebase base</code>, where <code>source</code> does not return to <code>stop</code>, is the rebase of a step from
+<code>source</code> with the same trace.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.Step.unrebase
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model} (call : base.IsCall)
+  {source target : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model}
+  {trace : model.Trace}
+  (notReturned :
+    ∀ (value : model.Value) (memory : model.Memory),
+      source ≠
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> value
+          <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory)
+  (step :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.Step">CertiLean.CompCert.V318.ClightSemantics.Step</a> model functionEntry (source.rebase base)
+      trace target) :
+  ∃ target&#x27;,
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.Step">CertiLean.CompCert.V318.ClightSemantics.Step</a> model functionEntry source trace
+        target&#x27; ∧
+      target = target&#x27;.rebase base</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.Steps.unrebase" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.Steps.unrebase"><code>CertiLean.CompCert.V318.ClightSemantics.Steps.unrebase</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Unrebase.lean#L147-L180">Source ↗</a></h2><div class="lean-doc"><p>**An execution from a rebased state.** For a call continuation <code>base</code>, an execution from
+<code>source.rebase base</code> is the rebase of an execution from <code>source</code> with the same traces, or it
+splits into an execution from <code>source</code> that returns a value to <code>stop</code> and an execution from the
+return of that value to <code>base</code> in the same memory.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.Steps.unrebase
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {base : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model} (call : base.IsCall)
+  {source target : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a> model}
+  {traces : List model.Trace}
+  (steps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a> model functionEntry (source.rebase base)
+      traces target) :
+  (∃ target&#x27;,
+      <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a> model functionEntry source traces
+          target&#x27; ∧
+        target = target&#x27;.rebase base) ∨
+    ∃ value memory before after,
+      traces = before ++ after ∧
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a> model functionEntry source before
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> value
+              <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory) ∧
+          <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a> model functionEntry
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> value base memory)
+            after target</code></pre></article><article id="d-CertiLean.CompCert.V318.ClightSemantics.Steps.returning_of_callReturn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.ClightSemantics.Steps.returning_of_callReturn"><code>CertiLean.CompCert.V318.ClightSemantics.Steps.returning_of_callReturn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/CompCert/V318/Semantics/Unrebase.lean#L182-L224">Source ↗</a></h2><div class="lean-doc"><p>**A call to a caller frame over <code>stop</code> is a call to <code>stop</code>.** A call of <code>function</code> from the
+caller frame <code>.call (some temporary) caller locals temps .stop</code> that runs to the caller executing
+<code>skip</code> with <code>value</code> in <code>temporary</code> and the memory <code>finalMemory</code> is, with the continuation <code>stop</code>, a
+call that returns <code>value</code> to <code>stop</code> in <code>finalMemory</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.ClightSemantics.Steps.returning_of_callReturn
+  {model : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {arguments : List model.Value}
+  {memory finalMemory : model.Memory} {temporary : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {caller : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {locals : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {temps : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {traces : List model.Trace} {value : model.Value}
+  (steps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a> model functionEntry
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a> function arguments
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.call">CertiLean.CompCert.V318.ClightSemantics.Continuation.call</a> (Option.some temporary)
+          caller locals temps <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a>)
+        memory)
+      traces
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+        <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a>
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> locals
+        (temps.set temporary value) finalMemory)) :
+  ∃ before,
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a> model functionEntry
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a> function arguments
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> memory)
+      before
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> value
+        <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> finalMemory)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

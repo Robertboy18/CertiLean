@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Closure.Counts · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Closure.Counts · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Closure.Counts</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Closure.Counts</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Closure blocks under count writes, frees, and the increments and release of a shared application</h3><p>The closure heap relation <code>EmbeddedClosureHeapRelation</code> (every source closure object is related
+to its block, <code>Runtime/Concrete/ClosureBlock.lean</code>) next to the count steps of the counted
+simulation, and the count effects of the two saturating cases of <code>lean_apply_n</code>. Every result
+holds for every program, every world and every closure, of every arity.</p><p>* <code>ClosureBlockRelation.withReferences</code>, <code>ClosureBlockRelation.storeCount</code>: a closure block with
+  another count encoded at byte 0, already there or stored there;
+* <code>EmbeddedClosureHeapRelation.increment</code>, <code>.decrement</code>, <code>.release</code>: the closure heap relation
+  after a source increment, a non-final source decrement or an erasure of a heap object of any
+  kind, paired with its count write or the free of a range of its block;
+* <code>EmbeddedClosureHeapRelation.keepsIncrementZero</code>, <code>.keepsDecrement</code>, <code>.keepsRelease</code>,
+  <code>.keepsErase</code>, <code>.keepsFree</code>, <code>.keepsPreserveTarget</code>, <code>.keepsReplaceStore</code>: the closure heap
+  relation is an entry premise kept by each of these pairs, by the erasure of a heap object alone,
+  by the free of a block of no live object, by target-only activity that preserves every existing
+  block and by the replacement of a heap object by a constructor object paired with a store into
+  its block (<code>KeepsIncrementZero</code>, <code>KeepsDecrement</code>, <code>KeepsRelease</code>, <code>KeepsErase</code>, <code>KeepsFree</code>,
+  <code>KeepsPreserveTarget</code>, <code>KeepsReplaceStore</code>);
+* <code>ApplyOneExclusiveRelease.release</code>: the free of the closure block in the exclusive case,
+  against the source erasure of the closure object;
+* <code>exists_fixedIncrements</code>: the <code>lean_inc</code> of each fixed argument in the shared case
+  (<code>FixedIncrements</code>), against the source increments <code>Increments</code> of the fixed arguments.
+* <code>exists_nonfinalRelease</code>: the <code>lean_dec_ref</code> of a heap object of any kind whose count is not
+  final, against the source release <code>ReferenceDecrement</code>; the shared case of <code>lean_apply_n</code>
+  makes it on the closure before the call.</p><p>Compiler IR → C refinement.</p></div><div class="api-edges"><details><summary>Imports <code>6</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Data/Release.html"><code>CertiLean.Simulation.Concrete.Data.Release</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Tracked.html"><code>CertiLean.Simulation.Concrete.Heap.Tracked</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html"><code>CertiLean.Simulation.Concrete.Layers.ClosureApplication</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/CountedIncrement.html"><code>CertiLean.Simulation.Concrete.Layers.CountedIncrement</code></a></li><li><a href="../../../../../api/CertiLean/Source/ClosureApplication/Shared.html"><code>CertiLean.Source.ClosureApplication.Shared</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>7</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithClosure.html"><code>CertiLean.Contract.Rows.Nat.ArithClosure</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html"><code>CertiLean.EndToEnd.Closing.Closure.HeapPlaced</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Contract/ReleasedTie.html"><code>CertiLean.EndToEnd.Contract.ReleasedTie</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/MarkWalk.html"><code>CertiLean.Simulation.Concrete.Body.MarkWalk</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/Application.html"><code>CertiLean.Simulation.Concrete.Closure.Application</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Data/DropPass.html"><code>CertiLean.Simulation.Concrete.Data.DropPass</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.withReferences">CompCert.V318.Concrete.Runtime.ClosureBlockRelation.withReferences</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.storeCount">CompCert.V318.Concrete.Runtime.ClosureBlockRelation.storeCount</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.countWritable">CompCert.V318.Concrete.Runtime.ClosureBlockRelation.countWritable</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.increment">CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.increment</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.decrement">CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.decrement</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.release">CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.release</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.countsReady">CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.countsReady</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsIncrementZero">CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsIncrementZero</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsDecrement">CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsDecrement</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsRelease">CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsRelease</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsErase">CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsErase</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsFree">CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsFree</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsPreserveTarget">CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsPreserveTarget</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsReplaceStore">CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsReplaceStore</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease.release">CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease.release</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.exists_nonfinalRelease">CompCert.V318.Concrete.Runtime.exists_nonfinalRelease</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.exists_fixedIncrements">CompCert.V318.Concrete.Runtime.exists_fixedIncrements</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.withReferences" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.withReferences"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.withReferences</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L62-L83">Source ↗</a></h2><div class="lean-doc"><p>A related closure block whose word at byte 0 is <code>rc</code> represents the same closure with every
+count <code>references</code> that <code>rc</code> encodes.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.withReferences
+  {sourceNext : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {targetNext : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {embedding :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding">CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding</a> sourceNext targetNext}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {header : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Header">CertiLean.Runtime.Header</a>} {function : Lean.Name} {arity : Nat}
+  {fixedArgs : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (relation :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation">CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation</a> embedding code header
+      function arity fixedArgs memory block)
+  {references : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>} {rc : Int32}
+  (read :
+    memory.load <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> block 0 =
+      Option.some (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> rc.toUInt32))
+  (encodes : references.Encodes rc) :
+  <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation">CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation</a> embedding code
+    { references := references, tag := header.tag, other := header.other } function arity
+    fixedArgs memory block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.storeCount" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.storeCount"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.storeCount</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L85-L123">Source ↗</a></h2><div class="lean-doc"><p>Storing the encoding <code>rc</code> of a count <code>references</code> at byte 0 of a related closure block gives
+a block that represents the same closure with count <code>references</code>: every other field lies at byte
+4 or above, or at byte <code>-8</code>, the store keeps every permission, and it needs a heap block.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.storeCount
+  {sourceNext : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {targetNext : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {embedding :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding">CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding</a> sourceNext targetNext}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {header : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Header">CertiLean.Runtime.Header</a>} {function : Lean.Name} {arity : Nat}
+  {fixedArgs : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (relation :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation">CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation</a> embedding code header
+      function arity fixedArgs memory block)
+  {references : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>} {rc : Int32}
+  {stored : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (storedEquation :
+    memory.store <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> block 0
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> rc.toUInt32) =
+      Option.some stored)
+  (encodes : references.Encodes rc) :
+  <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation">CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation</a> embedding code
+    { references := references, tag := header.tag, other := header.other } function arity
+    fixedArgs stored block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.countWritable" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.countWritable"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.countWritable</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L125-L148">Source ↗</a></h2><div class="lean-doc"><p>The count word of the block of a counted closure is a writable 32-bit location: bytes 0 to 3 lie
+in the freeable range of the block, and a freeable byte is writable.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.countWritable
+  {sourceNext : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {targetNext : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {embedding :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding">CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding</a> sourceNext targetNext}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {header : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Header">CertiLean.Runtime.Header</a>} {function : Lean.Name} {arity : Nat}
+  {fixedArgs : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (relation :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation">CertiLean.CompCert.V318.Concrete.Runtime.ClosureBlockRelation</a> embedding code header
+      function arity fixedArgs memory block)
+  (counted : header.references ≠ <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a>) :
+  memory.validAccess <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> block 0
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+    Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.increment" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.increment"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.increment</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L169-L208">Source ↗</a></h2><div class="lean-doc"><p>The closure heap relation survives the pair of a source increment by <code>n ≤ LEAN_RC_INC_MAX</code> of the
+heap object at <code>address</code>, of any kind, and its target count write
+<code>RefCountRuntimeLayer.IncrementMemory</code> at the object&#x27;s block: the write stores the encoding of the
+incremented count (<code>RefCount.Encodes.incRefN</code>) or leaves memory unchanged when the count does not
+move, and every other object&#x27;s block differs from the written one.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.increment
+  {sourceNext : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {targetNext : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {embedding :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding">CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding</a> sourceNext targetNext}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {heap : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>}
+  {memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {n : USize}
+  (relation :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a> embedding code
+      heap memory)
+  (heapBelow :
+    ∀ (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      heap address = Option.some object → address &lt; sourceNext)
+  (lookup : heap address = Option.some object)
+  (small : n ≤ <a href="../../../../../api/CertiLean/Runtime/RefCount/Machine.html#d-CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX">CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX</a>)
+  (effect :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.IncrementMemory</a> memory
+      (embedding.toBlock address) n laterMemory) :
+  <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a> embedding code
+    (heap.insert address
+      (object.withReferences (object.header.references.increment n.toNat)))
+    laterMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.decrement" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.decrement"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.decrement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L210-L243">Source ↗</a></h2><div class="lean-doc"><p>The closure heap relation survives the pair of a non-final source decrement of the heap object at
+<code>address</code>, of any kind, to <code>references</code> and its target count write <code>DecrementMemory</code> at the
+object&#x27;s block: the stored word encodes <code>references</code>
+(<code>RefCount.Encodes.decrementNonfinal_of_decRef</code>), and every other object&#x27;s block differs from the
+written one.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.decrement
+  {sourceNext : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {targetNext : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {embedding :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding">CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding</a> sourceNext targetNext}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {heap : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>}
+  {memory laterMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {references : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>}
+  (relation :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a> embedding code
+      heap memory)
+  (heapBelow :
+    ∀ (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      heap address = Option.some object → address &lt; sourceNext)
+  (lookup : heap address = Option.some object)
+  (decremented : object.header.references.decrementNonfinal = Option.some references)
+  (effect :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecrementMemory">CertiLean.CompCert.V318.Concrete.Runtime.DecrementMemory</a> memory
+      (embedding.toBlock address) laterMemory) :
+  <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a> embedding code
+    (heap.insert address (object.withReferences references)) laterMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.release" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.release"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.release</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L245-L266">Source ↗</a></h2><div class="lean-doc"><p>The closure heap relation survives the pair of the source erasure of the heap object at
+<code>address</code>, of any kind, and the free of any range of its block: every remaining object&#x27;s block
+differs from the freed one.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.release
+  {sourceNext : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {targetNext : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {embedding :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding">CertiLean.CompCert.V318.Concrete.Runtime.BlockEmbedding</a> sourceNext targetNext}
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {heap : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>} {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {freed : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {low high : Int}
+  (relation :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a> embedding code
+      heap memory)
+  (heapBelow :
+    ∀ (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      heap address = Option.some object → address &lt; sourceNext)
+  (lookup : heap address = Option.some object)
+  (freedEquation : memory.free (embedding.toBlock address) low high = Option.some freed) :
+  <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a> embedding code
+    (heap.erase address) freed</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.countsReady" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.countsReady"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.countsReady</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L268-L283">Source ↗</a></h2><div class="lean-doc"><p><code>CountsReady 0</code> of a source state whose heap holds closures only, from the closure heap
+relation, for every such state: every closure block holds the encoding of its count at byte 0
+(<code>ClosureBlockRelation.rcRead</code>), an encoded count has room for no increment
+(<code>RefCount.Encodes.incrementFits_zero</code>), and the count word of a counted closure is writable
+(<code>ClosureBlockRelation.countWritable</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.countsReady
+  {code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (relation :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a>
+      allocation.embedding code source.heap memory)
+  (closuresOnly :
+    ∀ (address : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      source.heap address = Option.some object →
+        ∃ function arity fixedArgs,
+          object.payload = <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> 0 allocation source memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsIncrementZero" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsIncrementZero"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsIncrementZero</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L285-L299">Source ↗</a></h2><div class="lean-doc"><p>The closure heap relation is an entry premise kept by the pair of a source increment by
+<code>n ≤ LEAN_RC_INC_MAX</code> and its target effect <code>IncrementTarget</code>, for every code map.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsIncrementZero
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Tracked.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero">CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero</a>
+    fun allocation source memory =&gt;
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a>
+      allocation.embedding code source.heap memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsDecrement" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsDecrement"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsDecrement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L301-L310">Source ↗</a></h2><div class="lean-doc"><p>The closure heap relation is an entry premise kept by the pair of a non-final source decrement
+of a heap object and its target count write <code>DecrementMemory</code>, for every code map.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsDecrement
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement">CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement</a> fun allocation source memory =&gt;
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a>
+      allocation.embedding code source.heap memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsRelease" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsRelease"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsRelease</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L312-L319">Source ↗</a></h2><div class="lean-doc"><p>The closure heap relation is an entry premise kept by the pair of the source erasure of a heap
+object and the free of a range of its block, for every code map.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsRelease
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease">CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease</a> fun allocation source memory =&gt;
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a>
+      allocation.embedding code source.heap memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsErase" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsErase"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsErase</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L321-L334">Source ↗</a></h2><div class="lean-doc"><p>The closure heap relation is an entry premise kept by the source erasure of a heap object with
+no target write, for every code map: every closure of the erased heap is one of the source heap,
+related in the same memory.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsErase
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsErase">CertiLean.CompCert.V318.Concrete.Runtime.KeepsErase</a> fun allocation source memory =&gt;
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a>
+      allocation.embedding code source.heap memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsFree"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L336-L345">Source ↗</a></h2><div class="lean-doc"><p>The closure heap relation is an entry premise kept by the free of a range of a block that
+holds no live object, for every code map: every closure&#x27;s block differs from the freed one.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsFree
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsFree">CertiLean.CompCert.V318.Concrete.Runtime.KeepsFree</a> fun allocation source memory =&gt;
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a>
+      allocation.embedding code source.heap memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsPreserveTarget" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsPreserveTarget"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsPreserveTarget</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L347-L354">Source ↗</a></h2><div class="lean-doc"><p>The closure heap relation is an entry premise kept by target-only activity that preserves
+every existing block, for a world that extends the earlier one, for every code map.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsPreserveTarget
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget">CertiLean.CompCert.V318.Concrete.Runtime.KeepsPreserveTarget</a>
+    fun allocation source memory =&gt;
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a>
+      allocation.embedding code source.heap memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsReplaceStore" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsReplaceStore"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsReplaceStore</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L356-L380">Source ↗</a></h2><div class="lean-doc"><p>The closure heap relation is an entry premise kept by the replacement of a heap object by a
+constructor object paired with a store into that object&#x27;s block, for every code map: the
+replacement is no closure, and every closure&#x27;s block differs from the stored one.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsReplaceStore
+  (code : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsReplaceStore">CertiLean.CompCert.V318.Concrete.Runtime.KeepsReplaceStore</a>
+    fun allocation source memory =&gt;
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation</a>
+      allocation.embedding code source.heap memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease.release" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease.release"><code>CertiLean.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease.release</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L384-L408">Source ↗</a></h2><div class="lean-doc"><p>**The free of the exclusive case of <code>lean_apply_n</code> against the source erasure of the closure
+(compiler IR → C refinement).** When the world-indexed state relation holds in <code>memory</code>, the closure
+value is the pointer to the block of the heap object at <code>address</code>, and <code>lean_free_object</code> frees
+that block (<code>ApplyOneExclusiveRelease</code>), the relation holds of the source state with the object
+erased in <code>callMemory</code>, and so does every entry premise kept by <code>KeepsRelease</code>. This holds for
+every <code>n</code> and every closure.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease.release
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory callMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation source memory)
+  (lookup : source.heap address = Option.some object)
+  (freeing :
+    <a href="../../../../../api/CertiLean/Runtime/Concrete/ClosureApply.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease">CertiLean.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a>
+        (allocation.embedding.toBlock address)
+        <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+      memory callMemory) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved allocation
+      (source.eraseObject address) callMemory ∧
+    ∀
+      (premise :
+        <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+          <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop),
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ColdRelease.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease">CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease</a> premise →
+        premise allocation source memory →
+          premise allocation (source.eraseObject address) callMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.exists_nonfinalRelease" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.exists_nonfinalRelease"><code>CertiLean.CompCert.V318.Concrete.Runtime.exists_nonfinalRelease</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L443-L504">Source ↗</a></h2><div class="lean-doc"><p>**The non-final <code>lean_dec_ref</code> of a heap object against the source release (compiler IR → C refinement).**
+Let the object at <code>address</code>, of any kind, have a count that is not final, and let the
+world-indexed state relation and <code>CountsReady headroom</code> hold in <code>memory</code>. Then the source release
+<code>ReferenceDecrement (.heap address) 1 check false none source later</code>, which the shared case of
+<code>lean_apply_n</code> makes on the closure before the call, is matched by <code>lean_dec_ref</code> on the
+object&#x27;s block (<code>DecRefRuntimeLayer.Release</code>). The C side reaches <code>laterMemory</code> by one of:</p><p>* the store of the decremented count word (<code>DecrementMemory</code>);
+* no write, for an uncounted or a stuck count, whose release keeps the source state
+  (<code>SynchronousRelease.eq_of_decrementNonfinal_self</code>).</p><p>In <code>laterMemory</code>:</p><p>* the relation and <code>CountsReady headroom</code> hold of <code>later</code>;
+* every block set the world avoids is preserved;
+* every entry premise kept by <code>KeepsDecrement</code> holds.</p><p>This holds for every program, every state and every count other than a final one.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.exists_nonfinalRelease
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop} {headroom : Nat}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source later : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {object : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {check : Bool}
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation source memory)
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation source
+      memory)
+  (lookup : source.heap address = Option.some object)
+  (notFinal : ¬object.header.references.Final)
+  (release :
+    <a href="../../../../../api/CertiLean/Runtime/Release.html#d-CertiLean.Runtime.ReferenceDecrement">CertiLean.Runtime.ReferenceDecrement</a> (<a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) 1 check
+      Bool.false Option.none source later) :
+  ∃ laterMemory,
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRefRuntimeLayer.Release">CertiLean.CompCert.V318.Concrete.Runtime.DecRefRuntimeLayer.Release</a> memory
+        (allocation.embedding.toBlock address) laterMemory ∧
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+          allocation later laterMemory ∧
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation later
+            laterMemory ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a> reserved
+              memory laterMemory ∧
+            ∀
+              (premise :
+                <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+                  <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+                    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop),
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement">CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement</a> premise →
+                premise allocation source memory → premise allocation later laterMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.exists_fixedIncrements" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.exists_fixedIncrements"><code>CertiLean.CompCert.V318.Concrete.Runtime.exists_fixedIncrements</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Simulation/Concrete/Closure/Counts.lean#L506-L575">Source ↗</a></h2><div class="lean-doc"><p>**The <code>lean_inc</code> of the fixed arguments of a shared application against the source increments
+(compiler IR → C refinement).** For every list of fixed arguments <code>fixedArgs</code> with the source increments
+<code>Increments fixedArgs source incremented</code>, related C values <code>fixed</code>, the world-indexed state
+relation and <code>CountsReady 0</code> in <code>memory</code>: the increments of <code>fixed</code> in order
+(<code>ClosureApplicationRuntimeLayer.FixedIncrements</code>) reach a memory <code>callMemory</code> where the relation
+and <code>CountsReady 0</code> hold of <code>incremented</code>, every block set the world avoids is preserved, and every
+entry premise kept by <code>KeepsIncrementZero</code> holds.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.exists_fixedIncrements
+  {ids : <a href="../../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {fixedArgs : List <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {fixed : List <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {source incremented : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (relation :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation source memory)
+  (counts :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> 0 allocation source memory)
+  (increments : <a href="../../../../../api/CertiLean/Source/Ownership/Reuse.html#d-CertiLean.Runtime.Increments">CertiLean.Runtime.Increments</a> fixedArgs source incremented)
+  (related : allocation.ArgumentsRelation fixedArgs fixed) :
+  ∃ callMemory,
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements</a>
+        memory fixed callMemory ∧
+      <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+          allocation incremented callMemory ∧
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> 0 allocation incremented
+            callMemory ∧
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a> reserved
+              memory callMemory ∧
+            ∀
+              (premise :
+                <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+                  <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+                    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop),
+              <a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Tracked.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero">CertiLean.CompCert.V318.Concrete.Runtime.KeepsIncrementZero</a> premise →
+                premise allocation source memory →
+                  premise allocation incremented callMemory</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

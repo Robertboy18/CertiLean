@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLeanExamples.PairWith.ApplyTo · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLeanExamples.PairWith.ApplyTo · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/reference.css">
+<script defer src="../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../index.html">Overview</a><a href="../../../start.html">Get started</a><a href="../../../how.html">How it works</a><a href="../../../progress.html">Coverage</a><a href="../../../assembly.html">Assembly</a><a href="../../../compare.html">Comparison</a><a href="../../../roadmap.html">Roadmap</a><a href="../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLeanExamples">CertiLeanExamples</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLeanExamples.PairWith.ApplyTo</code></h1>
+<div class="api-import"><code>import CertiLeanExamples.PairWith.ApplyTo</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The closed run of <code>applyTo</code></h3><p><code>applyTo f y := f y</code> of <code>EndToEnd.PairWith</code> is emitted as <code>x = lean_apply_1(f, y); return x;</code>. Its
+lowered Clight function <code>applyToLowered.function</code> is <code>applyToFunction</code> (<code>applyToLowered_function</code>,
+by the kernel): two object-pointer parameters, one object-pointer local for the result, one
+temporary for the result of the call, and the body
+<code>L: { { skip; t = lean_apply_1(f, y); } x = t; } { skip; return x; }</code>.</p><p>In the concrete model over <code>applyDispatcher</code>, whose <code>lean_apply_1</code> runs the exclusive saturating
+case of a closure over the dispatcher runtime (<code>ClosureApplicationRuntimeLayer</code>), the function
+runs to completion on a closure block that is exclusive and saturated by the argument:</p><p>* <code>applyTo_steps</code>: from the calling state on a closure block valid in the calling memory and an
+  argument, the entry gives a memory at the call of <code>lean_apply_1</code> that preserves every block of
+  the calling memory; for the free of the closure block there, followed by every silent run of the
+  closure&#x27;s function under the stop continuation that leaves the fresh local blocks of <code>applyTo</code>
+  unchanged, <code>applyTo</code> returns the callee&#x27;s result to every continuation with only empty traces, in
+  a memory that agrees with the callee&#x27;s final memory on every block valid in the calling memory and
+  on every block not valid at the call.
+* <code>closure_applyTo</code>: on the closure <code>pap pair x</code> that <code>pairWith</code> allocates and sets
+  (<code>closure_applyOneCall</code>), from every memory that agrees with the memory after the setter on the
+  closure block, the hypotheses of <code>applyTo_steps</code> hold: the free of the closure succeeds, and
+  <code>pair</code>&#x27;s own run (<code>pair_steps</code>) from the memory after it is the callee&#x27;s run, so <code>applyTo</code> returns
+  the pointer to <code>pair</code>&#x27;s fresh constructor object, whose fields are <code>x</code> and the argument in the
+  final memory.</p><p>The frame lemmas used on the way are general:</p><p>* <code>Memory.LocalAllocationInvariant.ofAgreesAt_of_le</code> (of <code>Simulation/Concrete/Data/Release</code>):
+  the local allocation invariant survives a memory change that does not lower the frontier and
+  leaves every local block unchanged;
+* <code>closureArgumentLoads_congr</code>, <code>ApplyExclusiveCall.of_agreesAt</code>: the exclusive saturating case
+  of <code>lean_apply_1</code> survives a memory change that leaves the closure block unchanged.</p></div><div class="lean-doc"><h3>The lowered function</h3></div><div class="lean-doc"><h3>The run</h3></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../api/CertiLeanExamples/PairWith/Pair.html"><code>CertiLeanExamples.PairWith.Pair</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../api/CertiLeanExamples.html"><code>CertiLeanExamples</code></a></li><li><a href="../../../api/CertiLeanExamples/PairWith/Steps.html"><code>CertiLeanExamples.PairWith.Steps</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.closureArgumentLoads_congr">CompCert.V318.Concrete.Runtime.closureArgumentLoads_congr</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall.of_agreesAt">CompCert.V318.Concrete.Runtime.ApplyExclusiveCall.of_agreesAt</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyToClosureParameter">EndToEnd.PairWith.applyToClosureParameter</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyToArgumentParameter">EndToEnd.PairWith.applyToArgumentParameter</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyToResultLocal">EndToEnd.PairWith.applyToResultLocal</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyToTemporary">EndToEnd.PairWith.applyToTemporary</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyToLabel">EndToEnd.PairWith.applyToLabel</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyOneIdentifier">EndToEnd.PairWith.applyOneIdentifier</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyToFunction">EndToEnd.PairWith.applyToFunction</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyToLowered_function">EndToEnd.PairWith.applyToLowered_function</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyToFunction_namesNodup">EndToEnd.PairWith.applyToFunction_namesNodup</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyOneIdentifier_not_mem">EndToEnd.PairWith.applyOneIdentifier_not_mem</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyOneIdentifier_eq">EndToEnd.PairWith.applyOneIdentifier_eq</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.applyTo_steps">EndToEnd.PairWith.applyTo_steps</a></li><li><a href="#d-CertiLean.EndToEnd.PairWith.closure_applyTo">EndToEnd.PairWith.closure_applyTo</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.closureArgumentLoads_congr" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.closureArgumentLoads_congr"><code>CertiLean.CompCert.V318.Concrete.Runtime.closureArgumentLoads_congr</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L50-L59">Source ↗</a></h2><div class="lean-doc"><p>The loads of the fixed arguments of a closure block are the same in two memories that agree on
+the block.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.closureArgumentLoads_congr
+  {memory later : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (agreement : memory.AgreesAt later block) (index count : Nat) :
+  <a href="../../../api/CertiLean/Runtime/Concrete/ClosureApply.html#d-CertiLean.CompCert.V318.Concrete.Runtime.closureArgumentLoads">CertiLean.CompCert.V318.Concrete.Runtime.closureArgumentLoads</a> memory block index count =
+    <a href="../../../api/CertiLean/Runtime/Concrete/ClosureApply.html#d-CertiLean.CompCert.V318.Concrete.Runtime.closureArgumentLoads">CertiLean.CompCert.V318.Concrete.Runtime.closureArgumentLoads</a> later block index count</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall.of_agreesAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall.of_agreesAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall.of_agreesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L61-L78">Source ↗</a></h2><div class="lean-doc"><p>The exclusive saturating case of <code>lean_apply_n</code> on a closure block, at every fixed arity, holds
+in every memory that agrees with <code>memory</code> on the block.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall.of_agreesAt
+  {memory later : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {applied : List <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {callee : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {arguments : List <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {fixedCount : Nat}
+  (call :
+    <a href="../../../api/CertiLean/Runtime/Concrete/ClosureApply.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall">CertiLean.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall</a> memory
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+        <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+      applied callee arguments fixedCount)
+  (agreement : memory.AgreesAt later block) :
+  <a href="../../../api/CertiLean/Runtime/Concrete/ClosureApply.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall">CertiLean.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall</a> later
+    (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+      <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+    applied callee arguments fixedCount</code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyToClosureParameter" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyToClosureParameter"><code>CertiLean.EndToEnd.PairWith.applyToClosureParameter</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L94-L98">Source ↗</a></h2><div class="lean-doc"><p>The identifier of the first parameter of <code>applyTo</code>&#x27;s C function, the closure.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyToClosureParameter : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyToArgumentParameter" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyToArgumentParameter"><code>CertiLean.EndToEnd.PairWith.applyToArgumentParameter</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L100-L104">Source ↗</a></h2><div class="lean-doc"><p>The identifier of the second parameter of <code>applyTo</code>&#x27;s C function, the argument.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyToArgumentParameter :
+  <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyToResultLocal" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyToResultLocal"><code>CertiLean.EndToEnd.PairWith.applyToResultLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L106-L110">Source ↗</a></h2><div class="lean-doc"><p>The identifier of the local of <code>applyTo</code>&#x27;s C function that holds the result.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyToResultLocal : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyToTemporary" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyToTemporary"><code>CertiLean.EndToEnd.PairWith.applyToTemporary</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L112-L116">Source ↗</a></h2><div class="lean-doc"><p>The identifier of the temporary of <code>applyTo</code>&#x27;s C function that receives the call&#x27;s result.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyToTemporary : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyToLabel" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyToLabel"><code>CertiLean.EndToEnd.PairWith.applyToLabel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L118-L122">Source ↗</a></h2><div class="lean-doc"><p>The label of the body of <code>applyTo</code>&#x27;s C function.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyToLabel : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyOneIdentifier" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyOneIdentifier"><code>CertiLean.EndToEnd.PairWith.applyOneIdentifier</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L124-L127">Source ↗</a></h2><div class="lean-doc"><p>The CompCert identifier of <code>lean_apply_1</code> in the LP64 context.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyOneIdentifier : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyToFunction" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyToFunction"><code>CertiLean.EndToEnd.PairWith.applyToFunction</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L129-L162">Source ↗</a></h2><div class="lean-doc"><p><code>applyTo</code>&#x27;s C function: <code>lean_object * applyTo(lean_object * f, lean_object * y)</code> with the local
+<code>x</code> and the temporary <code>t</code>, whose body is
+<code>L: { { skip; t = lean_apply_1(f, y); } x = t; } { skip; return x; }</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyToFunction : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyToLowered_function" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyToLowered_function"><code>CertiLean.EndToEnd.PairWith.applyToLowered_function</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L164-L166">Source ↗</a></h2><div class="lean-doc"><p>The lowering of <code>applyTo</code> is <code>applyToFunction</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyToLowered_function :
+  CertiLean.EndToEnd.PairWith.applyToLowered.function =
+    <a href="../../../api/CertiLeanExamples/PairWith/ApplyTo.html#d-CertiLean.EndToEnd.PairWith.applyToFunction">CertiLean.EndToEnd.PairWith.applyToFunction</a></code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyToFunction_namesNodup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyToFunction_namesNodup"><code>CertiLean.EndToEnd.PairWith.applyToFunction_namesNodup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L168-L171">Source ↗</a></h2><div class="lean-doc"><p>The parameters and the local of <code>applyToFunction</code> have distinct identifiers.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyToFunction_namesNodup :
+  (List.map Prod.fst
+      (CertiLean.EndToEnd.PairWith.applyToFunction.parameters ++
+        CertiLean.EndToEnd.PairWith.applyToFunction.variables)).Nodup</code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyOneIdentifier_not_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyOneIdentifier_not_mem"><code>CertiLean.EndToEnd.PairWith.applyOneIdentifier_not_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L173-L176">Source ↗</a></h2><div class="lean-doc"><p><code>lean_apply_1</code> is neither a parameter nor the local of <code>applyToFunction</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyOneIdentifier_not_mem :
+  ¬<a href="../../../api/CertiLeanExamples/PairWith/ApplyTo.html#d-CertiLean.EndToEnd.PairWith.applyOneIdentifier">CertiLean.EndToEnd.PairWith.applyOneIdentifier</a> ∈
+      List.map Prod.fst
+        (CertiLean.EndToEnd.PairWith.applyToFunction.parameters ++
+          CertiLean.EndToEnd.PairWith.applyToFunction.variables)</code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyOneIdentifier_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyOneIdentifier_eq"><code>CertiLean.EndToEnd.PairWith.applyOneIdentifier_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L178-L190">Source ↗</a></h2><div class="lean-doc"><p>Every certificate of <code>lean_apply_1</code> in the header of <code>pairWith</code>&#x27;s program names it by
+<code>applyOneIdentifier</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyOneIdentifier_eq
+  (certificate :
+    <a href="../../../api/CertiLean/Runtime/Header/Extern.html#d-CertiLean.EmitC.ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate">CertiLean.EmitC.ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate</a>
+      <a href="../../../api/CertiLean/EndToEnd/Target.html#d-CertiLean.EndToEnd.clightContext">CertiLean.EndToEnd.clightContext</a> CertiLean.EndToEnd.Config.lp64Facts.header
+      <a href="../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.applyOneArity">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.applyOneArity</a>) :
+  certificate.identifier = <a href="../../../api/CertiLeanExamples/PairWith/ApplyTo.html#d-CertiLean.EndToEnd.PairWith.applyOneIdentifier">CertiLean.EndToEnd.PairWith.applyOneIdentifier</a></code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.applyTo_steps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.applyTo_steps"><code>CertiLean.EndToEnd.PairWith.applyTo_steps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L194-L409">Source ↗</a></h2><div class="lean-doc"><p>The run of <code>applyTo</code>&#x27;s C function in the concrete model over <code>applyDispatcher</code>, on the closure
+block <code>block</code>, valid in the calling memory <code>memory</code>, and the argument <code>argument</code>, an object-pointer
+value (<code>CastedValue</code>), when <code>lean_apply_1(block, argument)</code> is the exclusive saturating case
+(<code>ApplyExclusiveCall</code>) whose callee <code>callee</code> is the internal function <code>function</code> of
+<code>checked</code> of the type through which <code>lean_apply_1</code> calls it.</p><p>The entry gives a memory <code>callMemory</code>, the memory of the call of <code>lean_apply_1</code>, that preserves
+every block of <code>memory</code>. Then for the free of the closure block that takes <code>callMemory</code> to
+<code>freedMemory</code>, and for every run of <code>function</code> in the model over <code>dispatcher checked</code> from its
+calling state on <code>calleeArguments</code> in <code>freedMemory</code> under the stop continuation to the returning
+state with the object-pointer value <code>result</code> in <code>returnMemory</code> with only empty traces, that does
+not lower the frontier and leaves every block that is valid in <code>callMemory</code> and not in <code>memory</code>
+(the parameters and the local of <code>applyTo</code>) unchanged, there is a memory <code>finalMemory</code> with the
+frontier of <code>returnMemory</code> that agrees with <code>returnMemory</code> on every block valid in <code>memory</code> and on
+every block not valid in <code>callMemory</code>, such that from the calling state of <code>applyToLowered.function</code>
+on the closure and <code>argument</code> in <code>memory</code>, under any continuation, the function returns <code>result</code> in
+<code>finalMemory</code> with only empty traces.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.applyTo_steps
+  (memory : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  {block : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} (valid : memory.validBlock block)
+  {argument callee : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {calleeArguments : List <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {fixedCount : Nat}
+  (argumentCasted :
+    <a href="../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+        <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>)
+      (<a href="../../../api/CertiLean/Runtime/Header/Inline/BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="../../../api/CertiLean/EndToEnd/Target.html#d-CertiLean.EndToEnd.clightContext">CertiLean.EndToEnd.clightContext</a>)
+      argument)
+  (call :
+    <a href="../../../api/CertiLean/Runtime/Concrete/ClosureApply.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall">CertiLean.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall</a> memory
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+        <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+      [argument] callee calleeArguments fixedCount)
+  {function : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (calleeLookup :
+    (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+            (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a>
+              <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>)).findFunction
+        callee =
+      Option.some (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function))
+  (calleeType :
+    <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.functionType">CertiLean.CompCert.V318.ClightSemantics.functionType</a> function =
+      <a href="../../../api/CertiLean/Simulation/Concrete/Layers/ClosureApplication.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType">CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType</a>
+        (fixedCount + 1)) :
+  ∃ callMemory,
+    memory.PreservesExistingBlocks callMemory ∧
+      ∀
+        {calleeTraces :
+          List
+            (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a>
+                  <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>)).Trace}
+        {result : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+        {freedMemory returnMemory : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+        <a href="../../../api/CertiLean/Runtime/Concrete/ClosureApply.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease">CertiLean.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease</a>
+            (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+              <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+            callMemory freedMemory →
+          <a href="../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+              (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>))
+              (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1</a>
+                (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                  <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                  (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>))
+                (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.allocator">CertiLean.CompCert.V318.Concrete.allocator</a>
+                  <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                  (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>)))
+              (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+                (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function) calleeArguments
+                <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> freedMemory)
+              calleeTraces
+              (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> result
+                <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> returnMemory) →
+            (∀
+                (calleeTrace :
+                  (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                      <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                      (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a>
+                        <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>)).Trace),
+                calleeTrace ∈ calleeTraces →
+                  calleeTrace =
+                    (<a href="../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a>
+                        <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>).emptyTrace) →
+              <a href="../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+                  (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                    <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                    <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>)
+                  (<a href="../../../api/CertiLean/Runtime/Header/Inline/BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+                    <a href="../../../api/CertiLean/EndToEnd/Target.html#d-CertiLean.EndToEnd.clightContext">CertiLean.EndToEnd.clightContext</a>)
+                  result →
+                <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> freedMemory.nextBlock ≤
+                    <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> returnMemory.nextBlock →
+                  (∀ (fresh : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                      ¬memory.validBlock fresh →
+                        callMemory.validBlock fresh →
+                          freedMemory.AgreesAt returnMemory fresh) →
+                    ∃ finalMemory,
+                      (∀ (existing : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                          memory.validBlock existing →
+                            returnMemory.AgreesAt finalMemory existing) ∧
+                        (∀ (fresh : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                            ¬callMemory.validBlock fresh →
+                              returnMemory.AgreesAt finalMemory fresh) ∧
+                          finalMemory.nextBlock = returnMemory.nextBlock ∧
+                            ∀
+                              (continuation :
+                                <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+                                  (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                                    <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                                    <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>)),
+                              ∃ traces,
+                                <a href="../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+                                    (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                                      <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                                      <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>)
+                                    (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1</a>
+                                      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                                        <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                                        <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>)
+                                      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.allocator">CertiLean.CompCert.V318.Concrete.allocator</a>
+                                        <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                                        <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>))
+                                    (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+                                      (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+                                        CertiLean.EndToEnd.PairWith.applyToLowered.function)
+                                      [<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a>
+                                          block
+                                          <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+                                        argument]
+                                      continuation memory)
+                                    traces
+                                    (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a>
+                                      result continuation.callContinuation finalMemory) ∧
+                                  ∀
+                                    (trace :
+                                      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                                          <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                                          <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>).Trace),
+                                    trace ∈ traces →
+                                      trace =
+                                        CertiLean.EndToEnd.PairWith.applyDispatcher.emptyTrace</code></pre></article><article id="d-CertiLean.EndToEnd.PairWith.closure_applyTo" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.PairWith.closure_applyTo"><code>CertiLean.EndToEnd.PairWith.closure_applyTo</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLeanExamples/PairWith/ApplyTo.lean#L411-L504">Source ↗</a></h2><div class="lean-doc"><p><code>applyTo</code> on the closure <code>pap pair x</code> of <code>pairWith</code>, for <code>x = .tagged payload</code> below the
+small-natural bound and an argument <code>argument</code> that is a pointer or a 64-bit word, from every
+memory <code>memory</code>, in the concrete model over <code>applyDispatcher</code>: <code>lean_alloc_closure(pair, 2, 1)</code>
+gives the closure block <code>memory.nextBlock</code> in <code>allocatedMemory</code> (<code>closureAllocationMemory</code>) and
+<code>lean_closure_set(p, 0, x)</code> stores <code>x</code> in <code>closureMemory</code> (<code>closureSetMemory</code>,
+<code>closure_applyOneCall</code>). Then from every memory <code>callerMemory</code> in which the closure block is valid
+and agrees with <code>closureMemory</code>: the entry of <code>applyTo</code> gives a memory <code>callMemory</code> that preserves
+every block of <code>callerMemory</code>; the free of the closure block takes <code>callMemory</code> to <code>freedMemory</code>;
+<code>pair</code>&#x27;s run on <code>[lean_box(payload), argument]</code> (<code>pair_steps</code>) returns from there, in a memory
+<code>returnMemory</code> that preserves every block of <code>freedMemory</code>, a pointer to a block <code>pairBlock</code> that
+is not valid in <code>callerMemory</code>; and there is a memory <code>finalMemory</code> with the frontier of
+<code>returnMemory</code> that agrees with <code>returnMemory</code> on every block valid in <code>callerMemory</code>, in which
+fields 0 and 1 of the object at <code>pairBlock</code> are <code>lean_box(payload)</code> and <code>argument</code>, such that
+<code>applyTo</code> on the closure and <code>argument</code> from <code>callerMemory</code> returns <code>.pointer pairBlock 0</code> in
+<code>finalMemory</code> to every continuation with only empty traces.</p></div><pre class="type"><code>CertiLean.EndToEnd.PairWith.closure_applyTo
+  (memory : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) {payload : Nat}
+  (fits : payload &lt; <a href="../../../api/CertiLean/Runtime/Literal.html#d-CertiLean.Runtime.smallNatBound">CertiLean.Runtime.smallNatBound</a> <a href="../../../api/CertiLean/Impure/Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  {argument : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (argumentShape :
+    (∃ block offset,
+        argument = <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset) ∨
+      ∃ bits, argument = <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> bits) :
+  ∃ allocatedMemory closureMemory,
+    <a href="../../../api/CertiLean/Runtime/Concrete/Closure.html#d-CertiLean.CompCert.V318.Concrete.Runtime.closureAllocationMemory">CertiLean.CompCert.V318.Concrete.Runtime.closureAllocationMemory</a> memory
+          (<a href="../../../api/CertiLeanExamples/PairWith/PapLet.html#d-CertiLean.EndToEnd.PairWith.pairCode">CertiLean.EndToEnd.PairWith.pairCode</a>
+            <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a> `<a href="../../../api/CertiLeanExamples/PairWith/Source.html#d-CertiLean.EndToEnd.PairWith.pair">CertiLean.EndToEnd.PairWith.pair</a>)
+          2 1 =
+        Option.some allocatedMemory ∧
+      <a href="../../../api/CertiLean/Runtime/Concrete/ClosureBlock.html#d-CertiLean.CompCert.V318.Concrete.Runtime.closureSetMemory">CertiLean.CompCert.V318.Concrete.Runtime.closureSetMemory</a> memory.nextBlock 0
+            [<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                (<a href="../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> payload)]
+            allocatedMemory =
+          Option.some closureMemory ∧
+        ∀ (callerMemory : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+          closureMemory.AgreesAt callerMemory memory.nextBlock →
+            callerMemory.validBlock memory.nextBlock →
+              ∃ callMemory freedMemory returnMemory finalMemory pairBlock,
+                ¬callerMemory.validBlock pairBlock ∧
+                  <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.dereference">CertiLean.CompCert.V318.Concrete.Memory.dereference</a>
+                      (<a href="../../../api/CertiLean/Runtime/Header/Inline/BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+                        <a href="../../../api/CertiLean/EndToEnd/Target.html#d-CertiLean.EndToEnd.clightContext">CertiLean.EndToEnd.clightContext</a>)
+                      finalMemory pairBlock
+                      (<a href="../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset</a>
+                        0)
+                      <a href="../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.full">CertiLean.CompCert.V318.Concrete.Bitfield.full</a>
+                      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                        (<a href="../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> payload)) ∧
+                    <a href="../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.dereference">CertiLean.CompCert.V318.Concrete.Memory.dereference</a>
+                        (<a href="../../../api/CertiLean/Runtime/Header/Inline/BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+                          <a href="../../../api/CertiLean/EndToEnd/Target.html#d-CertiLean.EndToEnd.clightContext">CertiLean.EndToEnd.clightContext</a>)
+                        finalMemory pairBlock
+                        (<a href="../../../api/CertiLean/Runtime/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset</a>
+                          1)
+                        <a href="../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.full">CertiLean.CompCert.V318.Concrete.Bitfield.full</a> argument ∧
+                      callerMemory.PreservesExistingBlocks callMemory ∧
+                        <a href="../../../api/CertiLean/Runtime/Concrete/ClosureApply.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease">CertiLean.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease</a>
+                            (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a>
+                              memory.nextBlock
+                              <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+                            callMemory freedMemory ∧
+                          freedMemory.PreservesExistingBlocks returnMemory ∧
+                            (∀ (existing : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                                callerMemory.validBlock existing →
+                                  returnMemory.AgreesAt finalMemory existing) ∧
+                              finalMemory.nextBlock = returnMemory.nextBlock ∧
+                                ∀
+                                  (continuation :
+                                    <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+                                      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                                        <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                                        <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>)),
+                                  ∃ traces,
+                                    <a href="../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+                                        (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                                          <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                                          <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>)
+                                        (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1</a>
+                                          (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                                            <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                                            <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>)
+                                          (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.allocator">CertiLean.CompCert.V318.Concrete.allocator</a>
+                                            <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                                            <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>))
+                                        (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+                                          (<a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+                                            CertiLean.EndToEnd.PairWith.applyToLowered.function)
+                                          [<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a>
+                                              memory.nextBlock
+                                              <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+                                            argument]
+                                          continuation callerMemory)
+                                        traces
+                                        (<a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a>
+                                          (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a>
+                                            pairBlock
+                                            <a href="../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+                                          continuation.callContinuation finalMemory) ∧
+                                      ∀
+                                        (trace :
+                                          (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a>
+                                              <a href="../../../api/CertiLeanExamples/PairWith/Certificate.html#d-CertiLean.EndToEnd.PairWith.checked">CertiLean.EndToEnd.PairWith.checked</a>
+                                              <a href="../../../api/CertiLeanExamples/PairWith/Application.html#d-CertiLean.EndToEnd.PairWith.applyDispatcher">CertiLean.EndToEnd.PairWith.applyDispatcher</a>).Trace),
+                                        trace ∈ traces →
+                                          trace =
+                                            CertiLean.EndToEnd.PairWith.applyDispatcher.emptyTrace</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

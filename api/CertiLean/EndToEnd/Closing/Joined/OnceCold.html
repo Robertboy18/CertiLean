@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Joined.OnceCold · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Joined.OnceCold · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Joined/OnceCold.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Joined.OnceCold</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Joined.OnceCold</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Bodies with join points and calls after scalar once reads from cold or warm cells</h3><p>The join route with once reads (<code>Closing.Input.CalleeEntryReady.joinOncesRefine</code>) states its claim
+from the caller worlds whose once cells are warm. A read of a cold cell runs the initializer and
+writes the slot and the cell, so the blocks of the caller that the body keeps are those outside
+them. This module states the claim from cold or warm cells for a body whose once reads come first
+after its leading join declarations: `input.code = joins.foldr .jp (ScalarColdRead.chain reads
+next)<code>, with join declarations </code>joins<code> and a body </code>next` of join points, steps and calls and no
+once read.</p><p>* <code>Closing.Input.CalleeEntryReady.joinOncesColdRefine</code>: for an input whose <code>CalleeEntryReady</code>
+  holds, header links, a profile at the runtime with the cold paths of the once reads, a call
+  table, the body facts of the join route with once reads, join declarations <code>joins</code> and scalar
+  once reads <code>reads</code> of distinct cells at the head of the body and a body <code>next</code> after them such
+  that <code>JoinBodyReady.check</code> accepts the joins before <code>next</code> with the steps and the calls of the
+  call table, the Clight function <code>input.function</code> refines the
+  body over the slots and cells of the reads from every caller world in which they are cold or
+  warm (<code>OnceColdCallRefines</code>).
+* <code>Closing.Input.CalleeEntryReady.joinOncesColdRefine_profile</code>: the same at a profile at the header
+  of the input, with the header certificates from the profile (the form certify uses).</p><p>The reads are <code>ScalarColdRead.located</code> from the frame of the blocks they keep
+(<code>ScalarColdRead.keptBlocks</code>) to that of the caller under the join environment of <code>joins</code>, the
+joins are <code>LocatedRecursiveWith.joinPoints</code> before them, and the call is
+<code>CalleeEntryReady.joinStepsCallReturn</code> with that head. Compiler IR → C refinement under the premises
+<code>OnceStatics.ColdOrWarm</code> of the caller world and <code>OnceInitRefines</code> of each initializer, for every
+declaration, profile, call table, list of leading joins, list of reads and value of the cells of
+its IR types.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Joined/Once.html"><code>CertiLean.EndToEnd.Closing.Joined.Once</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Decision.html"><code>CertiLean.Tactic.Certify.Decision</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine">EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine_profile">EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine_profile</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Joined/OnceCold.lean#L61-L195">Source ↗</a></h2><div class="lean-doc"><p>**A body with join points and calls after scalar once reads refines under its closed calls from
+every caller world whose cells are cold or warm (compiler IR → C refinement under the premises
+<code>OnceStatics.ColdOrWarm</code> of the caller world and <code>OnceInitRefines</code> of each initializer).**</p><p>For an input whose <code>CalleeEntryReady</code> holds, a list <code>links</code> of extern names with Clight functions
+(<code>Header.ExternLink</code>), a profile <code>profile</code> at the runtime with the cold paths
+<code>onceColdDispatcher input.program</code> with the top-half primitives with the partial applications at
+the arities of the declaration, and a call table <code>module</code> over the lookup of <code>links</code>: if the body
+has the facts <code>JoinStepsBody</code> with the <code>let</code>s of <code>joinOnceCheck profile module</code> and the arities
+<code>lineArity input.directContext</code>, it is <code>joins.foldr .jp (ScalarColdRead.chain reads next)</code> for
+join declarations <code>joins</code> and scalar once reads <code>reads</code> (<code>ScalarColdRead</code>) pairwise of distinct
+cells (<code>ScalarColdRead.Apart</code>), none of whose names is a name of <code>links</code> (<code>unlinked</code>), the joins
+before the body <code>next</code> after the reads, <code>joins.foldr .jp next</code>, pass <code>JoinBodyReady.check</code> with
+no leaf and the <code>let</code>s of <code>JoinLetStep.check</code> and <code>joinCallCheck profile module</code>
+(<code>nextChecked</code>), and the header of the input has the certificates of the specialized boxing
+helpers (<code>scalarBoxHeader</code>) and of <code>lean_ctor_set</code> (<code>setterHeader</code>), then for all source values
+<code>value</code> whose value at the name of each read has the IR type of its <code>let</code> and whose initializer
+returns a word related to it (<code>OnceInitRefines</code>), the Clight function <code>input.function</code> refines the
+body over the table of the slots and cells of the reads whose stored values are <code>value</code>, from
+every cold or warm caller world (<code>OnceColdCallRefines</code>). The calls of <code>next</code> step by
+<code>JoinCallStep.stepRecursive</code> at the frame of the blocks the reads keep, whose closed calls refine
+over the lookup of <code>links</code> (<code>CalleeEntryReady.callsRefine_warmLinks</code>); the reads are
+<code>ScalarColdRead.located</code> at the caller&#x27;s frame under the join environment of <code>joins</code>, which
+<code>LocatedRecursiveWith.joinPoints</code> declares; the call is <code>CalleeEntryReady.joinStepsCallReturn</code>
+at the blocks <code>ScalarColdRead.keptBlocks</code>, which contain <code>OnceStatics.OutsideCells</code> of the table.
+A once read inside a join point, after a <code>let</code> or after a call has no claim here.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {links : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)}
+  (linked :
+    ∀ (link : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {runtimeHeader : <a href="../../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  (profile :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> input.program
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.onceColdDispatcher">CertiLean.EndToEnd.onceColdDispatcher</a> input.program)
+      <a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> runtimeHeader
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration])))
+  (module :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> input.program fun name =&gt;
+      List.lookup name links)
+  (body :
+    input.JoinStepsBody (input.joinOnceCheck profile module)
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.Closing.lineArity">CertiLean.EndToEnd.Closing.lineArity</a> input.directContext))
+  {joins : List (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure)}
+  {reads : List input.ScalarColdRead}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (shape :
+    input.code =
+      List.foldr Lean.Compiler.LCNF.Code.jp
+        (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.Closing.Input.ScalarColdRead.chain">CertiLean.EndToEnd.Closing.Input.ScalarColdRead.chain</a> reads next) joins)
+  (apart : List.Pairwise <a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.Closing.Input.ScalarColdRead.Apart">CertiLean.EndToEnd.Closing.Input.ScalarColdRead.Apart</a> reads)
+  (unlinked : (reads.all fun read =&gt; (List.lookup read.name links).isNone) = Bool.true)
+  (nextChecked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.check</a> input.directContext
+        input.declaration.type (fun x =&gt; Bool.false)
+        (fun declaration =&gt;
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Steps.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinLetStep.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinLetStep.check</a> declaration ||
+            input.joinCallCheck profile module declaration)
+        [] (List.foldr Lean.Compiler.LCNF.Code.jp next joins) =
+      Bool.true)
+  (scalarBoxHeader :
+    (type : <a href="../../../../../api/CertiLean/EmitC/Types.html#d-CertiLean.EmitC.Correspondence.ScalarBoxingType">CertiLean.EmitC.Correspondence.ScalarBoxingType</a>) →
+      <a href="../../../../../api/CertiLean/Runtime/Header/Clight1.html#d-CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate</a>
+        <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> input.header type)
+  (setterHeader :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Clight1.html#d-CertiLean.EmitC.Clight1.ObjectSet.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ObjectSet.HeaderBoundaryCertificate</a>
+      <a href="../../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> input.header)
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (valueTyped :
+    ∀ (read : input.ScalarColdRead),
+      read ∈ reads →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> (value read.name)
+          read.declaration.type)
+  (initRefines :
+    ∀ (read : input.ScalarColdRead),
+      read ∈ reads →
+        <a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.OnceInitRefines">CertiLean.EndToEnd.OnceInitRefines</a> input.program read.initFunction
+          (value read.name)) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.OnceColdCallRefines">CertiLean.EndToEnd.OnceColdCallRefines</a> input.program
+    { cells := List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.Closing.Input.ScalarColdRead.entry">CertiLean.EndToEnd.Closing.Input.ScalarColdRead.entry</a> reads,
+      value := value }
+    input.function input.declaration input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine_profile" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine_profile"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine_profile</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/EndToEnd/Closing/Joined/OnceCold.lean#L197-L228">Source ↗</a></h2><div class="lean-doc"><p><code>CalleeEntryReady.joinOncesColdRefine</code> at a profile at the header of the input, with the
+header certificates of the specialized boxing helpers and of <code>lean_ctor_set</code> from the profile: the
+form certify uses, whose kernel decides that the profile has both.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinOncesColdRefine_profile
+  {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {links : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)}
+  (linked :
+    ∀ (link : Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/Call/ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  (profile :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> input.program
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.onceColdDispatcher">CertiLean.EndToEnd.onceColdDispatcher</a> input.program)
+      <a href="../../../../../api/CertiLean/Simulation/Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> input.header
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="../../../../../api/CertiLean/Runtime/PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration])))
+  (module :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> input.program fun name =&gt;
+      List.lookup name links)
+  (body :
+    input.JoinStepsBody (input.joinOnceCheck profile module)
+      (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Object.html#d-CertiLean.EndToEnd.Closing.lineArity">CertiLean.EndToEnd.Closing.lineArity</a> input.directContext))
+  (boxes : profile.scalarBoxHeader.isSome = Bool.true)
+  (setter : profile.setterHeader.isSome = Bool.true)
+  {joins : List (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure)}
+  {reads : List input.ScalarColdRead}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (shape :
+    input.code =
+      List.foldr Lean.Compiler.LCNF.Code.jp
+        (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.Closing.Input.ScalarColdRead.chain">CertiLean.EndToEnd.Closing.Input.ScalarColdRead.chain</a> reads next) joins)
+  (apart : List.Pairwise <a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.Closing.Input.ScalarColdRead.Apart">CertiLean.EndToEnd.Closing.Input.ScalarColdRead.Apart</a> reads)
+  (unlinked : (reads.all fun read =&gt; (List.lookup read.name links).isNone) = Bool.true)
+  (nextChecked :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.check</a> input.directContext
+        input.declaration.type (fun x =&gt; Bool.false)
+        (fun declaration =&gt;
+          <a href="../../../../../api/CertiLean/Simulation/Concrete/Jump/Steps.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinLetStep.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinLetStep.check</a> declaration ||
+            input.joinCallCheck profile module declaration)
+        [] (List.foldr Lean.Compiler.LCNF.Code.jp next joins) =
+      Bool.true)
+  (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (valueTyped :
+    ∀ (read : input.ScalarColdRead),
+      read ∈ reads →
+        <a href="../../../../../api/CertiLean/Simulation/Concrete/State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> (value read.name)
+          read.declaration.type)
+  (initRefines :
+    ∀ (read : input.ScalarColdRead),
+      read ∈ reads →
+        <a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.OnceInitRefines">CertiLean.EndToEnd.OnceInitRefines</a> input.program read.initFunction
+          (value read.name)) :
+  <a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.OnceColdCallRefines">CertiLean.EndToEnd.OnceColdCallRefines</a> input.program
+    { cells := List.map <a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/Cold.html#d-CertiLean.EndToEnd.Closing.Input.ScalarColdRead.entry">CertiLean.EndToEnd.Closing.Input.ScalarColdRead.entry</a> reads,
+      value := value }
+    input.function input.declaration input.code</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

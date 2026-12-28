@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Runtime.Header.Inline.FrameOwned · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Runtime.Header.Inline.FrameOwned · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Runtime">CertiLean.Runtime</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Runtime.Header.Inline.FrameOwned</code></h1>
+<div class="api-import"><code>import CertiLean.Runtime.Header.Inline.FrameOwned</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Frame memories that own blocks</h3><p><code>FrameMemory</code> (<code>Runtime.Header.Inline.CallSite</code>) asks the memory of a frame to preserve every
+block of the memory before the entry. A frame that writes into a block it was handed, or frees
+it, keeps that preservation only outside the blocks it owns. This module states the preservation
+outside a set <code>owned</code> of blocks and the frame memory that owns <code>owned</code>.</p><p>* <code>Memory.State.PreservesBlocksOutside owned earlier later</code>: the frontier does not move back, and
+  every block valid in <code>earlier</code> and outside <code>owned</code> agrees in <code>later</code>; it composes (<code>trans</code>),
+  follows from <code>PreservesExistingBlocks</code> (<code>PreservesExistingBlocks.outside</code>), gives it back when
+  <code>owned</code> has no valid block (<code>preservesExistingBlocks</code>), and survives a store, an assignment and
+  a <code>free</code> of a block that is fresh or owned and the free of fresh locals.
+* <code>GlobalRead program runtime x t u</code>: the global <code>x</code> read at the type <code>t</code> is <code>u</code> in every memory
+  (a function designator, such as the code pointer <code>(void*)f</code> of a <code>lean_alloc_closure</code>).
+* <code>OwnedFrameMemory program runtime locals owned initialMemory memory var</code>: <code>FrameMemory</code> with
+  the preservation outside <code>owned</code> and no local block in <code>owned</code> (<code>FrameMemory.toOwned</code>), whose
+  reader may also read globals that no local shadows (<code>withGlobals</code>), with the reads of its
+  variables (<code>evalVar</code>, <code>preserved</code>) and its assignments (<code>assignBy</code>, with the reader after an
+  assignment <code>reads_assignBy</code>).</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Runtime/Header/Inline/CallSite.html"><code>CertiLean.Runtime.Header.Inline.CallSite</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Runtime/Header/Inline/CallSiteFrom.html"><code>CertiLean.Runtime.Header.Inline.CallSiteFrom</code></a></li><li><a href="../../../../../api/CertiLean/Runtime/Header/Inline/CodePointer.html"><code>CertiLean.Runtime.Header.Inline.CodePointer</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mk">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.frontierMonotone">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.frontierMonotone</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.agrees">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.agrees</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesExistingBlocks.outside">CompCert.V318.Concrete.Memory.State.PreservesExistingBlocks.outside</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.refl">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.refl</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.validBlock">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.validBlock</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.trans">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.trans</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mono">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mono</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.preservesExistingBlocks">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.preservesExistingBlocks</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.ofAgreesAtOther">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.ofAgreesAtOther</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.store">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.store</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.assignLocation">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.assignLocation</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mallocFree">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mallocFree</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.freeList">CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.freeList</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant.ofPreservesBlocksOutside">CompCert.V318.Concrete.Memory.LocalAllocationInvariant.ofPreservesBlocksOutside</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.GlobalRead">Runtime.Header.Inline.GlobalRead</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">Runtime.Header.Inline.OwnedFrameMemory</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.mk">Runtime.Header.Inline.OwnedFrameMemory.mk</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.allocated">Runtime.Header.Inline.OwnedFrameMemory.allocated</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.localsOutside">Runtime.Header.Inline.OwnedFrameMemory.localsOutside</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.preserves">Runtime.Header.Inline.OwnedFrameMemory.preserves</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.reads">Runtime.Header.Inline.OwnedFrameMemory.reads</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.FrameMemory.toOwned">Runtime.Header.Inline.FrameMemory.toOwned</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.reads_assignBy">Runtime.Header.Inline.reads_assignBy</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.withGlobals">Runtime.Header.Inline.OwnedFrameMemory.withGlobals</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.evalVar">Runtime.Header.Inline.OwnedFrameMemory.evalVar</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.preserved">Runtime.Header.Inline.OwnedFrameMemory.preserved</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.assignBy">Runtime.Header.Inline.OwnedFrameMemory.assignBy</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L40-L45">Source ↗</a></h2><div class="lean-doc"><p>A later memory preserves every block of an earlier memory outside the set <code>owned</code>: the
+allocation frontier does not move back, and every block valid in <code>earlier</code> and not in <code>owned</code>
+agrees in <code>later</code>. At the empty set it is <code>PreservesExistingBlocks</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside
+  (owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (earlier later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mk"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L43">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mk
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {earlier later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (frontierMonotone :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> earlier.nextBlock ≤
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> later.nextBlock)
+  (agrees :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      earlier.validBlock block → ¬owned block → earlier.AgreesAt later block) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.frontierMonotone" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.frontierMonotone"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.frontierMonotone</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L44">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.frontierMonotone
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {earlier later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (self :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+      later) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> earlier.nextBlock ≤
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> later.nextBlock</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.agrees" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.agrees"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.agrees</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L45">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.agrees
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {earlier later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (self :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+      later)
+  (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) :
+  earlier.validBlock block → ¬owned block → earlier.AgreesAt later block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesExistingBlocks.outside" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesExistingBlocks.outside"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesExistingBlocks.outside</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L47-L51">Source ↗</a></h2><div class="lean-doc"><p>Preservation of every existing block is preservation outside every set.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesExistingBlocks.outside
+  {earlier later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (preservation : earlier.PreservesExistingBlocks later)
+  (owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.refl" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.refl"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.refl</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L57-L60">Source ↗</a></h2><div class="lean-doc"><p>Every memory preserves its own blocks outside every set.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.refl
+  (owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned memory memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.validBlock" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.validBlock"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.validBlock</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L62-L68">Source ↗</a></h2><div class="lean-doc"><p>A block valid in the earlier memory is valid in the later one.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.validBlock
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {earlier later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (preservation :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+      later)
+  {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} (valid : earlier.validBlock block) :
+  later.validBlock block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.trans" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.trans"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.trans</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L70-L78">Source ↗</a></h2><div class="lean-doc"><p>Preservation outside a set composes.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.trans
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {first second third : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (firstSecond :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned first
+      second)
+  (secondThird :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned second
+      third) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned first third</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mono" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mono"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mono</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L80-L88">Source ↗</a></h2><div class="lean-doc"><p>Preservation outside <code>owned</code> is preservation outside every set that contains the valid blocks
+of <code>owned</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mono
+  {owned owned&#x27; : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {earlier later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (preservation :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+      later)
+  (sub :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      earlier.validBlock block → owned block → owned&#x27; block) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned&#x27; earlier
+    later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.preservesExistingBlocks" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.preservesExistingBlocks"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.preservesExistingBlocks</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L90-L97">Source ↗</a></h2><div class="lean-doc"><p>When no block valid in the earlier memory is in <code>owned</code>, preservation outside <code>owned</code> is
+preservation of every existing block.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.preservesExistingBlocks
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {earlier later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (preservation :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+      later)
+  (none :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      earlier.validBlock block → ¬owned block) :
+  earlier.PreservesExistingBlocks later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.ofAgreesAtOther" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.ofAgreesAtOther"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.ofAgreesAtOther</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L99-L114">Source ↗</a></h2><div class="lean-doc"><p>A step from <code>memory</code> to <code>later</code> that keeps the frontier and changes only the block <code>changed</code>,
+fresh for the earlier memory or owned, keeps the preservation outside <code>owned</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.ofAgreesAtOther
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {earlier memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {changed : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (preservation :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+      memory)
+  (exempt : ¬earlier.validBlock changed ∨ owned changed)
+  (frontier :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> memory.nextBlock ≤
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> later.nextBlock)
+  (agrees :
+    ∀ (block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      block ≠ changed → memory.AgreesAt later block) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.store" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.store"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.store</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L116-L126">Source ↗</a></h2><div class="lean-doc"><p>A typed store into a block that is fresh for the earlier memory or owned keeps the
+preservation outside <code>owned</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.store
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {earlier memory stored : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {chunk : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk">CertiLean.CompCert.V318.Clight.MemoryChunk</a>}
+  {storedBlock : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {offset : Int}
+  {value : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (preservation :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+      memory)
+  (exempt : ¬earlier.validBlock storedBlock ∨ owned storedBlock)
+  (storedEquation : memory.store chunk storedBlock offset value = Option.some stored) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+    stored</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.assignLocation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.assignLocation"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.assignLocation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L128-L141">Source ↗</a></h2><div class="lean-doc"><p>A Clight assignment into a block that is fresh for the earlier memory or owned keeps the
+preservation outside <code>owned</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.assignLocation
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {composites : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>}
+  {earlier memory assignedMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {type : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {assignedBlock : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {offset : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>}
+  {bitfield : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield">CertiLean.CompCert.V318.Concrete.Bitfield</a>}
+  {value : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (preservation :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+      memory)
+  (exempt : ¬earlier.validBlock assignedBlock ∨ owned assignedBlock)
+  (assignment :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.assignLocation">CertiLean.CompCert.V318.Concrete.Memory.assignLocation</a> composites type memory
+        assignedBlock offset bitfield value =
+      Option.some assignedMemory) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+    assignedMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mallocFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mallocFree"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mallocFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L143-L152">Source ↗</a></h2><div class="lean-doc"><p>The <code>free</code> of a <code>malloc</code> block (<code>State.mallocFree</code>) that is fresh for the earlier memory or
+owned keeps the preservation outside <code>owned</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.mallocFree
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {earlier memory freed : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {freedBlock : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (preservation :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+      memory)
+  (exempt : ¬earlier.validBlock freedBlock ∨ owned freedBlock)
+  (freeing : memory.mallocFree freedBlock = Option.some freed) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier freed</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.freeList" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.freeList"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.freeList</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L154-L170">Source ↗</a></h2><div class="lean-doc"><p>Freeing a list of blocks fresh for the earlier memory keeps the preservation outside
+<code>owned</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside.freeList
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {earlier memory freed : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {ranges : List (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> × Int × Int)}
+  (preservation :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier
+      memory)
+  (rangesFresh :
+    ∀ (range : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> × Int × Int),
+      range ∈ ranges → ¬earlier.validBlock range.fst)
+  (freedEquation : memory.freeList ranges = Option.some freed) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned earlier freed</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant.ofPreservesBlocksOutside" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant.ofPreservesBlocksOutside"><code>CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant.ofPreservesBlocksOutside</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L174-L202">Source ↗</a></h2><div class="lean-doc"><p>Preserving every block outside a set that holds no local block transfers the local-allocation
+invariant to the later memory.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant.ofPreservesBlocksOutside
+  {composites : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironmentData">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironmentData</a>
+      <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {memory later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (invariant :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Locals.html#d-CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant">CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant</a> composites locals
+      memory)
+  (preservation :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned memory
+      later)
+  (localsOutside :
+    ∀ {identifier : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+      {block : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+      {type : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>},
+      locals.lookup identifier = Option.some (block, type) → ¬owned block) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Locals.html#d-CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant">CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant</a> composites locals later</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.GlobalRead" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.GlobalRead"><code>CertiLean.Runtime.Header.Inline.GlobalRead</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L214-L221">Source ↗</a></h2><div class="lean-doc"><p>The global <code>x</code> of <code>clightModel program runtime</code> read at the type <code>t</code> is <code>u</code> in every memory:
+<code>x</code> is a symbol of the global environment whose block, read at <code>t</code>, gives <code>u</code> whatever the memory
+holds, as a function designator does (read at a function type, the pointer to its block).</p></div><pre class="type"><code>CertiLean.Runtime.Header.Inline.GlobalRead
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) (t : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (u : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) : Prop</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L223-L239">Source ↗</a></h2><div class="lean-doc"><p>The memory <code>memory</code> of a frame of <code>clightModel program runtime</code> with the locals <code>locals</code>,
+entered from <code>initialMemory</code>, that owns the blocks of <code>owned</code>: the locals are allocated in it, no
+local block is in <code>owned</code>, it preserves the blocks of <code>initialMemory</code> outside <code>owned</code>, and every
+value <code>u</code> that <code>var</code> reads at <code>x</code> and <code>t</code> is held by the local <code>x</code> of type <code>t</code> (<code>FrameMemory</code>
+with the preservation outside <code>owned</code>) or, when <code>x</code> is no local, is the global <code>x</code> read at <code>t</code>
+(<code>GlobalRead</code>).</p></div><pre class="type"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory
+  (program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (initialMemory memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) :
+  Prop</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.mk"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L229">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.mk
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initialMemory memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (allocated :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Locals.html#d-CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant">CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant</a> program.composites
+      locals memory)
+  (localsOutside :
+    ∀ {x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+      {block : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Block}
+      {t : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>},
+      locals.lookup x = Option.some (block, t) → ¬owned block)
+  (preserves :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned
+      initialMemory memory)
+  (reads :
+    ∀ {x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+      {t : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+      {u : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value},
+      var x t = Option.some u →
+        (∃ block,
+            locals.lookup x = Option.some (block, t) ∧
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).dereference t
+                memory block
+                (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).zeroOffset
+                (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                    runtime).fullBitfield
+                u) ∨
+          locals.lookup x = Option.none ∧
+            <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.GlobalRead">CertiLean.Runtime.Header.Inline.GlobalRead</a> program runtime x t u) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+    initialMemory memory var</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.allocated" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.allocated"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.allocated</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L233">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.allocated
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initialMemory memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (self :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+      initialMemory memory var) :
+  <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Locals.html#d-CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant">CertiLean.CompCert.V318.Concrete.Memory.LocalAllocationInvariant</a> program.composites
+    locals memory</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.localsOutside" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.localsOutside"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.localsOutside</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L234">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.localsOutside
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initialMemory memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (self :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+      initialMemory memory var)
+  {x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {block : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Block}
+  {t : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>} :
+  locals.lookup x = Option.some (block, t) → ¬owned block</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.preserves" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.preserves"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.preserves</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L235">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.preserves
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initialMemory memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (self :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+      initialMemory memory var) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned initialMemory
+    memory</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.reads" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.reads"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.reads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L236">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.reads
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initialMemory memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (self :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+      initialMemory memory var)
+  {x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} {t : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {u : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value} :
+  var x t = Option.some u →
+    (∃ block,
+        locals.lookup x = Option.some (block, t) ∧
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).dereference t
+            memory block
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).zeroOffset
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).fullBitfield
+            u) ∨
+      locals.lookup x = Option.none ∧
+        <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.GlobalRead">CertiLean.Runtime.Header.Inline.GlobalRead</a> program runtime x t u</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.FrameMemory.toOwned" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.FrameMemory.toOwned"><code>CertiLean.Runtime.Header.Inline.FrameMemory.toOwned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L241-L252">Source ↗</a></h2><div class="lean-doc"><p>A frame memory whose locals are outside <code>owned</code> owns <code>owned</code>.</p></div><pre class="type"><code>CertiLean.Runtime.Header.Inline.FrameMemory.toOwned
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {initialMemory memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (frame :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/CallSite.html#d-CertiLean.Runtime.Header.Inline.FrameMemory">CertiLean.Runtime.Header.Inline.FrameMemory</a> program runtime locals initialMemory
+      memory var)
+  (owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (localsOutside :
+    ∀ {x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+      {block : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Block}
+      {t : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>},
+      locals.lookup x = Option.some (block, t) → ¬owned block) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+    initialMemory memory var</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.reads_assignBy" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.reads_assignBy"><code>CertiLean.Runtime.Header.Inline.reads_assignBy</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L254-L294">Source ↗</a></h2><div class="lean-doc"><p>**The reader after an assignment, at a comparison of types.** Let <code>typeBEq</code> hold only of equal
+types, and the local <code>x</code> of <code>locals</code> have the block <code>block</code> and the by-value type <code>t</code>, and no
+other local have the block <code>block</code> (<code>distinct</code>). When every value that <code>var</code> reads in <code>memory</code> is
+held by its local, every value that the reader with <code>v</code> at <code>x</code> and every type <code>s</code> with
+<code>typeBEq t s</code>, nothing at <code>x</code> and another type, and <code>var</code> at another variable reads in the memory
+<code>assigned</code> of the assignment of <code>v</code> casted to <code>t</code> to <code>x</code> is held by its local (the reads of
+<code>FrameMemory.assignBy</code>, there with the blocks of the Clight1 entry).</p></div><pre class="type"><code>CertiLean.Runtime.Header.Inline.reads_assignBy
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {memory assigned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {typeBEq :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Bool}
+  (sound :
+    ∀ {t s : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}, typeBEq t s = Bool.true → t = s)
+  {x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} {t : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {block : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Block}
+  {v : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (lookup : locals.lookup x = Option.some (block, t))
+  (distinct :
+    ∀ {y : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+      {s : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+      {other : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Block},
+      locals.lookup y = Option.some (other, s) → y ≠ x → block ≠ other)
+  (byValue : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.ByValueType">CertiLean.CompCert.V318.ClightSemantics.ByValueType</a> t)
+  (casted :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) t v)
+  (assignment :
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).assign t memory block
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).zeroOffset
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).fullBitfield v
+      assigned)
+  (reads :
+    ∀ {y : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+      {s : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+      {u : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value},
+      var y s = Option.some u →
+        ∃ other,
+          locals.lookup y = Option.some (other, s) ∧
+            (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).dereference s
+              memory other
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).zeroOffset
+              (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).fullBitfield
+              u)
+  {y : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} {s : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {u : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value} :
+  (if y = x then if typeBEq t s = Bool.true then Option.some v else Option.none
+      else var y s) =
+      Option.some u →
+    ∃ other,
+      locals.lookup y = Option.some (other, s) ∧
+        (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).dereference s
+          assigned other
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).zeroOffset
+          (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).fullBitfield u</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.withGlobals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.withGlobals"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.withGlobals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L303-L313">Source ↗</a></h2><div class="lean-doc"><p>A frame memory for <code>var</code> is a frame memory for every reader that reads what <code>var</code> reads or a
+global that no local shadows (<code>GlobalRead</code>).</p></div><pre class="type"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.withGlobals
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initialMemory memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (frame :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+      initialMemory memory var)
+  {var&#x27; :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (reads :
+    ∀ {x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+      {t : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+      {u : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value},
+      var&#x27; x t = Option.some u →
+        var x t = Option.some u ∨
+          locals.lookup x = Option.none ∧
+            <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.GlobalRead">CertiLean.Runtime.Header.Inline.GlobalRead</a> program runtime x t u) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+    initialMemory memory var&#x27;</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.evalVar" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.evalVar"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.evalVar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L315-L322">Source ↗</a></h2><div class="lean-doc"><p>A value that <code>var</code> reads is the value of the variable in <code>EvalExpr</code>.</p></div><pre class="type"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.evalVar
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initialMemory memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (frame :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+      initialMemory memory var)
+  (temps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) (t : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (u : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) :
+  var x t = Option.some u →
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExpr">CertiLean.CompCert.V318.ClightSemantics.EvalExpr</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) locals temps memory
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.variable">CertiLean.CompCert.V318.Clight.Expr.variable</a> x t) u</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.preserved" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.preserved"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.preserved</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L324-L342">Source ↗</a></h2><div class="lean-doc"><p>A later memory that preserves the blocks of a frame memory outside <code>owned</code> is a frame memory
+with the same reader (for example after a call that mutates or frees an owned block).</p></div><pre class="type"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.preserved
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initialMemory memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (frame :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+      initialMemory memory var)
+  {later : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (preservation :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a> owned memory
+      later) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+    initialMemory later var</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.assignBy" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory.assignBy"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.assignBy</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/CertiLean/Runtime/Header/Inline/FrameOwned.lean#L344-L381">Source ↗</a></h2><div class="lean-doc"><p>**Assignment of a variable, at a comparison of types** (<code>FrameMemory.assignBy</code> for a frame
+memory that owns <code>owned</code>): the local blocks are fresh for the entry memory, so its blocks outside
+<code>owned</code> are preserved, and distinct locals have distinct blocks.</p></div><pre class="type"><code>CertiLean.Runtime.Header.Inline.OwnedFrameMemory.assignBy
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {owned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {initialMemory memory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {var :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {typeBEq :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> → Bool}
+  (sound :
+    ∀ {t s : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}, typeBEq t s = Bool.true → t = s)
+  {function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {arguments : List (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {entryTemps :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {bodyMemory : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (entry :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.allocator">CertiLean.CompCert.V318.Concrete.allocator</a> program runtime) function arguments
+      initialMemory locals entryTemps bodyMemory)
+  (frame :
+    <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+      initialMemory memory var)
+  {x : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} {t : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {block : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Block}
+  {v : (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (lookup : locals.lookup x = Option.some (block, t))
+  (byValue : <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.ByValueType">CertiLean.CompCert.V318.ClightSemantics.ByValueType</a> t)
+  (casted :
+    <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) t v)
+  {assigned : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (assignment :
+    (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).assign t memory block
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).zeroOffset
+      (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).fullBitfield v
+      assigned) :
+  <a href="../../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.Runtime.Header.Inline.OwnedFrameMemory">CertiLean.Runtime.Header.Inline.OwnedFrameMemory</a> program runtime locals owned
+    initialMemory assigned fun y s =&gt;
+    if y = x then if typeBEq t s = Bool.true then Option.some v else Option.none
+    else var y s</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/f76aedc71af68b2a6637a568402ba8e8b5ad282f"><code>f76aedc71af6</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/f76aedc71af68b2a6637a568402ba8e8b5ad282f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>
