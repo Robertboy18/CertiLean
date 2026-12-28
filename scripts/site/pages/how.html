@@ -5,13 +5,14 @@
 <h2>What happens to a list when Lean is done with it?</h2>
 <p>Suppose we map a function over a list. In Lean we can reason about the result as a fresh list. In the compiled program, if nobody else needs the old list, Lean may reuse its storage. That’s a great optimization. But what if another part of the program still uses the original list?</p>
 <p>This is why the certificates talk about memory as well as return values. We keep Lean’s compiler and check individual compilations, an approach called <em>translation validation</em>. How much we learn about an optimization depends on where the proof starts.</p>
-<h2>What happens when you write <code>certilean f</code>?</h2>
+<h2>What happens when you write <code>#certilean f</code>?</h2>
 <ol>
 <li><strong>Record the compiler’s last intermediate program.</strong> Lean calls it impure LCNF. Memory operations and reference counts are explicit here.</li>
 <li><strong>Check the emitted text.</strong> CertiLean reconstructs the C with an emitter the kernel can evaluate. The tool compares the result with the text Lean’s emitter produced.</li>
 <li><strong>Give the C a precise meaning.</strong> CertiLean lowers the supported C to Clight, the subset of C used here to reason about execution.</li>
 <li><strong>Prove the claim.</strong> Lean checks the generated theorem. You can inspect its inputs, conclusions and assumptions, or ask <code>certify</code> which step still needs a proof.</li>
 </ol>
+<p>Infoview gives each level its own line. A missing theorem means this run did not establish that claim. A level marked <code>not run</code> needs a separate check. Axioms are logical dependencies. To see what a caller must supply, inspect the hypotheses of the named theorem.</p>
 <h2 id="proof-scope"><span id="three-claim-levels"></span>What does a certificate prove?</h2>
 <p>Look at the theorem name and the inputs it covers. A single function can have several theorems.</p>
 <dl class="levels">

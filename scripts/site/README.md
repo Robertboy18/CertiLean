@@ -3,6 +3,14 @@
 These scripts build [the site](https://robertboy18.github.io/CertiLean/) (the `gh-pages` branch) from a census of
 Init and Std. Set `CENSUS_COMMIT` to the public revision measured by the census. The output is static HTML and inline SVG, with Python 3 and its standard library only.
 
+### Published files
+
+The top-level HTML files are the main guides. The generated API mirrors Lean namespaces
+under `api/`. Reports live under `coverage/` and the alphabetical index under `names/`.
+For example, `CertiLean.Tactic.Axioms` maps to `api/CertiLean/Tactic/Axioms.html`.
+The downloads keep their original URLs. GitHub Pages serves `404.html` for old flat links.
+With JavaScript enabled, it sends readers to the matching page and preserves the fragment.
+
 ### Refresh the figures
 
 The homepage and the README use the same inputs. From the repository root, refresh the
@@ -69,7 +77,7 @@ modules in the census. An empty field means none. The site lists the names of th
 | --- | --- |
 | `module` | the module the name is counted in |
 | `name` | the name |
-| `dec19` | its category on December 19: `green`, `conditional`, `red`, `noSource`, `missing` or `unreported` |
+| `dec19` | baseline category used for regression checks only, `green`, `conditional`, `red`, `noSource`, `missing` or `unreported` |
 | `now` | its category: `green`, `initializers` (certified if the initializers of its once cells terminate), `assumed` (green under stated assumptions), `conditional`, `red`, `never` (can never be proved), `missing` (not in its module's report) or `unreported` |
 | `level3` | `1` for a Lean source → C theorem (Level 2 on the site). This TSV field keeps its original name for compatibility |
 | `nolevel3` | `partial`, `opaque` or `unsafe` for a green or assumed name without a usable source equation for Lean source → C |

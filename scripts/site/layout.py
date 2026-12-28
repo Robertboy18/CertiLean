@@ -5,6 +5,7 @@ from functools import lru_cache
 import hashlib
 from html import escape
 from pathlib import Path
+import re
 
 from model import COLUMNS, COLUMN_TITLES, fmt
 
@@ -17,6 +18,32 @@ DESCRIPTION = ("Check the C that Lean emits for your functions, use the resultin
                "and try kernel-checked proofs for goals that use native_decide.")
 
 
+def module_file(name):
+    """Mirror Lean namespaces in the directory tree, retaining explicit file extensions."""
+    if not re.fullmatch(r"[\w-]+(?:\.[\w-]+)*", name):
+        raise ValueError(f"invalid module path: {name}")
+    return name.replace(".", "/") + ".html"
+
+
+def report_page(group):
+    return "coverage/" + module_file(group)
+
+
+def write_page(out, name, data):
+    page = out / name
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_bytes(data)
+
+
+def relative_links(page, html):
+    """Templates use site-relative paths. Keep local fragments and external URLs intact."""
+    if "/" not in page:
+        return html
+    root = "../" * page.count("/")
+    return re.sub(r'(<(?:a|link|script|img)\s[^<>]*?\b(?:href|src)=")(?![a-zA-Z][\w+.-]*:|[/#])',
+                  lambda m: m[1] + root, html)
+
+
 def esc(text):
     return escape(str(text), quote=True)
 
@@ -27,7 +54,7 @@ GRAPH_PAGES = {"progress.html", "graph.html"}
 @lru_cache(maxsize=None)
 def script_tag(name):
     """Only these local assets may run, and only with the digest of the reviewed file."""
-    if name not in ("search", "graph"):
+    if name not in ("search", "graph", "moved"):
         raise ValueError(name)
     path = f"assets/{name}.js"
     digest = base64.b64encode(hashlib.sha384((HERE / path).read_bytes()).digest()).decode()
@@ -35,6 +62,8 @@ def script_tag(name):
 
 
 def scripts(page):
+    if page == "404.html":
+        return ("moved",)
     return ("search", "graph") if page in GRAPH_PAGES else ("search",)
 
 
@@ -85,7 +114,7 @@ class Site:
     def page(self, name, title, body, wide=False):
         links = NAV + ((("api.html", "API"),) if self.api else ())
         here = name if name in dict(links) else "progress.html"
-        if name.startswith("api-"):
+        if name.startswith("api/"):
             here = "api.html"
         if name == "search.html":
             here = name
@@ -106,7 +135,7 @@ class Site:
                       for href, label in links)
         full = "CertiLean" if name == "index.html" else f"{title} · CertiLean"
         mark = (HERE / "assets" / "mark.svg").read_text().split(">", 1)[1].rsplit("</svg>", 1)[0]
-        return f"""<!doctype html>
+        html = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -134,3 +163,4 @@ Documentation revision <a href="{REPO}/commit/{self.commit}"><code>{self.commit[
 </body>
 </html>
 """
+        return relative_links(name, html)

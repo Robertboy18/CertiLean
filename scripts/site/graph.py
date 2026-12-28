@@ -11,6 +11,7 @@ from html import escape
 import json
 import math
 
+from layout import report_page
 from model import COLUMNS, COLUMN_TITLES
 
 WIDTH, NODE_H, LAYER_GAP, GAP, TRUNK, MARGIN = 5, 56, 106, 15, 5, 18
@@ -255,7 +256,7 @@ def node_svg(census, lay, group):
     isolated = ' stroke-dasharray="5 3"' if group in lay.rest else ""
     name = escape(group)
     title = f"{name}: {total:,} names, {escape(', '.join(said))}"
-    return (f'<a href="progress-{name}.html" data-group="{name}"><title>{title}</title>'
+    return (f'<a href="{report_page(group)}" data-group="{name}"><title>{title}</title>'
             f'<rect x="{x:.1f}" y="{y:.1f}" width="{width:.1f}" height="{NODE_H}" rx="6" fill="#fff" '
             f'stroke="#92a8b0"{isolated}/>{"".join(bars)}'
             f'<text x="{x + 10:.1f}" y="{y + 20:.1f}" font-size="14" font-weight="700" fill="#183137">'
@@ -305,7 +306,7 @@ def index(census, arrows):
         by_group[g].append((h, n))
 
     def link(g):
-        return f'<a href="progress-{escape(g)}.html">{escape(g)}</a>'
+        return f'<a href="{report_page(g)}">{escape(g)}</a>'
 
     rows = []
     for g in sorted(census.groups):

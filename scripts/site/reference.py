@@ -7,7 +7,7 @@ import json
 import re
 from urllib.parse import quote
 
-from layout import esc
+from layout import esc, module_file, write_page
 from model import SHORT
 
 WORD = re.compile(r"(?<![\w.])[\w][\w'!?]*(?:\.[\w][\w'!?]*)*")
@@ -15,7 +15,8 @@ KINDS = ("theorem", "def", "inductive", "structure", "constructor", "field", "cl
          "instance", "opaque", "axiom", "quot")
 GUIDES = [
     ("Get started with a Lean project", "start.html", "lake import setup"),
-    ("certilean", "start.html#project", "record a function and prove its C correct"),
+    ("#certilean", "start.html#function", "Infoview proof levels axioms blockers"),
+    ("certilean", "start.html#function", "certify a Lean function"),
     ("certified_decide", "index.html#applications", "replace native_decide on a closed proposition"),
     ("certified_decide +fast", "index.html#applications", "direct and symbolic evaluation"),
     ("certified_run", "start.html#retry", "apply a return value certificate"),
@@ -32,7 +33,7 @@ GUIDES = [
 
 
 def module_page(name):
-    return f"api-{name}.html"
+    return "api/" + module_file(name)
 
 
 def anchor(name):
@@ -209,7 +210,7 @@ Each module links to its direct imports and to the other modules here that impor
         def emit(page, title, body):
             html = site.page(page, title, body, True).encode()
             hashes[page] = hashlib.sha256(html).hexdigest()
-            (out / page).write_bytes(html)
+            write_page(out, page, html)
         emit("api.html", "Lean API", self.directory())
         edges = ["module\timports"]
         for m in sorted(self.modules):
@@ -220,7 +221,7 @@ Each module links to its direct imports and to the other modules here that impor
 
 
 def search_page(has_api, letters):
-    links = " ".join(f'<a href="names-{esc(l)}.html">{esc(l)}</a>' for l in letters)
+    links = " ".join(f'<a href="names/{esc(l)}.html">{esc(l)}</a>' for l in letters)
     api = '<a href="api.html">Browse all Lean modules</a> or ' if has_api else ""
     return f"""<h1 class="page-title">Search CertiLean</h1>
 <p class="page-sub">Find a theorem, a module, a guide or an Init or Std function.</p>

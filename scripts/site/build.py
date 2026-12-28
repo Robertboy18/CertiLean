@@ -24,14 +24,14 @@ import api
 import reference
 import figures
 import graph
+import layout
 import snapshot
 from layout import HERE, REPO, Site, esc
 from markdown import Renderer
-from model import (CATEGORIES, COLUMNS, COLUMN_TITLES, DEC19_LABELS, LONG, NEVER, NO_LEVEL3, SHORT, WHY, Census,
+from model import (CATEGORIES, COLUMNS, COLUMN_TITLES, LONG, NEVER, NO_LEVEL3, SHORT, WHY, Census,
                    area, document, lean_version, premise_name, read_rows, source_facts)
 
-MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-          "November", "December")
+
 # The order of the names of a module on its group page: what is left first.
 ORDER = ("red", "conditional", "initializers", "assumed", "green", "missing", "unreported")
 # What the claim for closures of certified functions still asks, by the column `callbacks`.
@@ -45,12 +45,6 @@ FIGURES = {"docs/figures/rocq-vs-lean.png": "figures/rocq-vs-lean.json",
 
 def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
-
-
-def day(date):
-    """2026-12-20 as December 20, 2026."""
-    y, m, d = (int(p) for p in date.split("-"))
-    return f"{MONTHS[m - 1]} {d}, {y}"
 
 
 def cap(text):
@@ -113,7 +107,7 @@ class Build:
         return self.site.tree(path)
 
     def group_page(self, group):
-        return f"progress-{group}.html"
+        return layout.report_page(group)
 
     def name_link(self, name):
         r = self.names[name]
@@ -129,7 +123,7 @@ class Build:
             raise ValueError(f"expected one README example named {name}")
         code = esc(blocks[0])
         if name.endswith(".lean"):
-            code = re.sub(r"^(import|open|theorem|def|example|certilean|certilean_everywhere|#eval|#check|#print axioms)\b",
+            code = re.sub(r"^(import|open|theorem|def|example|certilean|certilean_everywhere|#certilean|#eval|#check|#print axioms)\b",
                           r'<span class="kw">\1</span>', code, flags=re.M)
             code = re.sub(r"^([ \t]*--[^\n]*)$", r'<span class="cm">\1</span>', code, flags=re.M)
             code = re.sub(r"\b(0x[A-F0-9]+|[0-9]+)\b", r'<span class="nu">\1</span>', code)
@@ -227,8 +221,7 @@ class Build:
         return f'<a href="{REPO}/commit/{self.census_commit}"><code>{self.census_commit[:7]}</code></a>'
 
     def template(self, name, title, wide=False, extra=None):
-        blocks = {"date": esc(day(self.census_date)), "census": self.census_link(),
-                  "lean": esc(self.lean), **(extra or {})}
+        blocks = {"lean": esc(self.lean), **(extra or {})}
         self.add(name, title, self.fill((HERE / "pages" / name).read_text(), blocks), wide)
 
     def roadmap(self):
@@ -256,7 +249,7 @@ class Build:
         group = "the functions we checked" if complete else f"the {n('names')} functions in our census"
         chart = snapshot.figure(self.census.facts.__getitem__, self.census.area_modules, self.census_commit)
         parts = ['<h1 class="page-title">Coverage of Lean’s core and standard libraries</h1>',
-                 f'<p class="page-sub">Lean {esc(self.lean)} · {self.census_link()} · {esc(day(self.census_date))}</p>',
+                 f'<p class="page-sub">Latest census · Lean {esc(self.lean)} · {self.census_link()}</p>',
                  '<p>We check a fixed list of functions in <code>Init</code> (core) and <code>Std</code> (standard library). '
                  'The compiler and elaborator in <code>Lean</code>, the Lake build tool and third-party libraries are outside this count.</p>',
                  '<dl class="levels">',
@@ -275,7 +268,7 @@ class Build:
                  '<p>We count each function once. Dark green shows the Level 2 subset of Level 1. '
                  'Assembly proofs are separate.</p>', self.plot("coverage", chart),
                  '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
-                 '<p><a href="names-A.html">Find a function</a> · <a href="source.html">See Level 2 functions</a> · '
+                 '<p><a href="names/A.html">Find a function</a> · <a href="source.html">See Level 2 functions</a> · '
                  '<a href="#areas">Browse by area</a> · '
                  '<a href="#graph">See dependencies</a> · <a href="census.tsv">Download the census</a></p>',
                  '<h2 id="categories">Reading the results</h2>', self.categories_table(), self.green_conditions(),
@@ -283,7 +276,6 @@ class Build:
                  f"Another <a href=\"never.html\">{n('never')} names have no declaration or no code of their own</a>.</p>"]
         parts += self.assumptions_section()
         parts += self.source_section()
-        parts += self.changes_section()
         parts += self.areas_section()
         parts += self.graph_section(out)
         if self.census.facts["red"]:
@@ -340,29 +332,6 @@ class Build:
                          f'<span class="cnt">{self.site.num(f"a:{a}:green_source")}</span></h2>'
                          f'<ul class="fns">{links}</ul>')
         self.add("source.html", "Lean source → C proofs", "\n".join(parts), wide=True)
-
-    def changes_section(self):
-        c, n = self.census, self.site.num
-        assumed = (f" and {n('gained:assumed')} green under stated assumptions"
-                   if self.site.facts["gained:assumed"] else "")
-        out = ['<h2 id="changes">Since December 19</h2>',
-               f"<p>The census of December 19 had {n('dec19:green')} green names. Since then {n('gained')} names "
-               f"became green{assumed}. In all, {n('changed')} names changed category "
-               f'(<a href="changes.html">by name</a>).</p>']
-        if c.regressions:
-            items = "".join(f'<li class="{r.now}"><a href="{self.name_link(r.name)}"><code>{esc(r.name)}</code></a> '
-                            f'<span class="why">now {esc(self.label(r.now))}</span></li>' for r in c.regressions)
-            out.append(f"<p>{n('regressions')} names that were green on December 19 are not green now:</p>"
-                       f'<ul class="fns">{items}</ul>')
-        else:
-            out.append(f"<p>Every function that was green on December 19 stayed green ({n('regressions')} regressions).</p>")
-        rows = "".join(f"<tr><td>{esc(DEC19_LABELS[old].format(lean=self.lean))}</td>"
-                       f"<td>{esc(DEC19_LABELS.get(now, now).format(lean=self.lean))}</td>"
-                       f'<td class="num">{n(f"t:{old}:{now}")}</td></tr>'
-                       for (old, now), _ in sorted(c.transitions.items(), key=lambda kv: (-kv[1], kv[0])))
-        out.append('<table class="t"><thead><tr><th>December 19</th><th>Now</th><th>Names</th></tr></thead>'
-                   f"<tbody>{rows}</tbody></table>")
-        return out
 
     def areas_section(self):
         c = self.census
@@ -454,8 +423,6 @@ class Build:
             said.append(f"no Lean source → C proof for {esc(NO_LEVEL3[r.nolevel3])}")
         if r.memory:
             said.append("memory premises")
-        if r.dec19 != r.now:
-            said.append(f"December 19: {esc(DEC19_LABELS[r.dec19].format(lean=self.lean))}")
         return "; ".join(s for s in said if s)
 
     def entry(self, r):
@@ -474,7 +441,7 @@ class Build:
                      f'<div class="overall">{self.site.bar(prefix, big=True)}'
                      f'<p class="overall-n">{self.site.pct(prefix + "green", prefix + "names")} green · '
                      f"{self.site.num(prefix + 'names')} names · {self.site.num(prefix + 'modules')} "
-                     f"module{'s' if len(modules) > 1 else ''} · {esc(day(self.census_date))}</p>{self.site.legend()}</div>",
+                     f"module{'s' if len(modules) > 1 else ''} · {self.census_link()}</p>{self.site.legend()}</div>",
                      "<p>Select a module to see each function’s result. "
                      '<a href="progress.html#categories">Read the verdicts</a>.</p>',
                      f'<div class="scroll"><table class="t">{self.counts_head("Module")}<tbody>'
@@ -518,21 +485,6 @@ class Build:
                      f'<ul class="fns">{items}</ul>')
         self.add("never.html", "Excluded names", "\n".join(parts), wide=True)
 
-    def changes(self):
-        c, n = self.census, self.site.num
-        parts = ['<p class="crumb"><a href="progress.html">Coverage</a></p>',
-                 '<h1 class="page-title">Since December 19</h1>',
-                 f'<p class="page-sub">The {n("changed")} names whose category changed between the census of '
-                 f"December 19 and the census of {esc(day(self.census_date))}.</p>"]
-        for (old, now), _ in sorted(c.transitions.items(), key=lambda kv: (-kv[1], kv[0])):
-            rows = sorted((r for r in c.rows if r.dec19 == old and r.now == now), key=lambda r: r.name)
-            items = "".join(f'<li class="{r.now}"><a href="{self.name_link(r.name)}"><code>{esc(r.name)}</code></a>'
-                            "</li>" for r in rows)
-            parts.append(f'<h2 id="{old}-{now}">{esc(DEC19_LABELS[old].format(lean=self.lean))} → '
-                         f'{esc(DEC19_LABELS.get(now, now).format(lean=self.lean))} '
-                         f'<span class="cnt">{n(f"t:{old}:{now}")}</span></h2><ul class="fns">{items}</ul>')
-        self.add("changes.html", "Since December 19", "\n".join(parts), wide=True)
-
     def index_of_names(self):
         by_letter = defaultdict(list)
         for r in self.census.all:
@@ -542,7 +494,7 @@ class Build:
             raise ValueError("no name under A, which progress.html links to")
         for l in letters:
             here = {x: ' class="here"' if x == l else "" for x in letters}
-            nav = " ".join(f'<a href="names-{x}.html"{here[x]}>{x}</a>' for x in letters)
+            nav = " ".join(f'<a href="names/{x}.html"{here[x]}>{x}</a>' for x in letters)
             rows = sorted(by_letter[l], key=lambda r: (bare(r.name).lower(), r.name))
             items = "".join(f'<li class="{r.now}"><a href="{self.name_link(r.name)}"><code>{esc(r.name)}</code></a> '
                             f'<span class="why">{esc(self.label(r.now))}</span></li>' for r in rows)
@@ -551,7 +503,7 @@ class Build:
                     '<p class="page-sub">Each name in the census, by its first letter after <code>Std.</code> and '
                     "<code>_private</code> prefixes.</p>"
                     f'<p class="letters">{nav}</p><ul class="fns">{items}</ul>')
-            self.add(f"names-{l}.html", f"Names: {l}", body, wide=True)
+            self.add(f"names/{l}.html", f"Names: {l}", body, wide=True)
 
     def copy_fonts(self, to):
         refs = [self.fonts] if self.fonts else ["origin/gh-pages", "public/gh-pages"]
@@ -583,7 +535,6 @@ class Build:
         self.source_proofs()
         self.groups()
         self.never()
-        self.changes()
         self.index_of_names()
         extra = {}
         if self.reference:
@@ -592,8 +543,12 @@ class Build:
             letters = sorted({letter(r.name) for r in self.census.all})
             self.add("search.html", "Search", reference.search_page(self.site.api, letters), wide=True)
             extra["search"] = reference.write_json(out / "search.json", reference.search_data(self, self.reference))
+            self.add("404.html", "Page not found",
+                     '<h1 class="page-title">Page not found</h1>'
+                     '<p>Browse the <a href="progress.html">latest coverage</a> or '
+                     '<a href="search.html">search for a function or module</a>.</p>')
         for name, html in self.pages.items():
-            (out / name).write_text(html, encoding="utf-8")
+            layout.write_page(out, name, html.encode("utf-8"))
         shutil.copytree(HERE / "assets", out / "assets", dirs_exist_ok=True,
                         ignore=None if self.site.interactive else shutil.ignore_patterns("*.js"))
         self.copy_fonts(out / "assets" / "fonts")
@@ -619,7 +574,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     out = Build(args.repo, args.tsv, args.census_commit, args.commit, args.fonts,
                 api_dir=args.api, interactive=args.interactive).build(args.out)
-    print(f"wrote {len(list(out.glob('*.html')))} pages to {out}", file=sys.stderr)
+    print(f"wrote {len(list(out.rglob('*.html')))} pages to {out}", file=sys.stderr)
 
 
 if __name__ == "__main__":

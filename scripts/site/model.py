@@ -50,11 +50,6 @@ COLUMNS = (("green", ("green",)), ("initializers", ("initializers",)),
 COLUMN_TITLES = {"green": "Green", "initializers": "Initializers", "assumed": "Green under assumptions",
                  "conditional": "Conditional", "red": "Red",
                  "unmeasured": "Not measured"}
-# The December 19 categories (census-match.py maps done, premise and left to green, conditional and red).
-DEC19 = ("green", "conditional", "red", "noSource", "missing", "unreported")
-DEC19_LABELS = {"green": "green", "conditional": "conditional", "red": "red", "noSource": "no source module",
-                "missing": "not in its module's report", "unreported": "not measured",
-                "assumed": "green under assumptions"}
 NO_LEVEL3 = {"partial": "a partial definition", "opaque": "an opaque definition", "unsafe": "an unsafe definition"}
 FIELDS = ("module", "name", "dec19", "now", "level3", "nolevel3", "memory", "assumptions", "premises",
           "blockers", "calls", "reason")
@@ -217,18 +212,12 @@ class Census:
             self._put(f"assumption:{a}", assumed[a])
             self._put(f"assumption:{a}:other", stated[a])
         self._put("assumptions", len(self.assumptions))
-        before = Counter(r.dec19 for r in rows)
-        for c in DEC19:
-            self._put(f"dec19:{c}", before[c])
+        # Keep the baseline for regression checks without publishing historical verdicts.
         self.regressions = [r for r in rows if r.dec19 == "green" and r.now != "green"]
         self._put("regressions", len(self.regressions))
-        self.transitions = Counter((r.dec19, r.now) for r in rows if r.dec19 != r.now)
-        for (old, now), n in self.transitions.items():
-            self._put(f"t:{old}:{now}", n)
-        self._put("changed", sum(self.transitions.values()))
-        self._put("gained", sum(n for (old, now), n in self.transitions.items() if now == "green"))
-        self._put("gained:assumed", sum(n for (old, now), n in self.transitions.items()
-                                        if now == "assumed" and old != "green"))
+        for verdict in ("green", "assumed"):
+            key = "gained" if verdict == "green" else "gained:assumed"
+            self._put(key, sum(r.now == verdict and r.dec19 != "green" and r.dec19 != verdict for r in rows))
         for scope, members in (("m", {m: [m] for m in self.by_module}), ("g", self.groups),
                                ("a", self.area_modules)):
             for key, modules in members.items():

@@ -1,62 +1,56 @@
 ---
 name: certilean
-description: Use CertiLean to prove that the C code Lean's compiler emits for a Lean function matches Lean's own intermediate code (impure LCNF), and for some functions that it computes the definition, down to x86-64 assembly; and to extend what CertiLean covers in a general, reusable way. Load when asked to certify a Lean function or module (`certilean`, `lake exe certify`), to prove a decidable goal from certified code instead of `native_decide` (`certified_decide`), to find out why a function isn't certified, or to work on CertiLean itself (a roadmap item, a blocker class, a pinned rejection in `tests/`).
+description: Certify a Lean function or Lake module with CertiLean, inspect the generated C proof and its assumptions, or explain a blocker. Use for certilean, lake exe certify, certified_decide, or extending CertiLean's coverage.
 ---
 
-# CertiLean for coding agents
+# Certify Lean code
 
-CertiLean answers one question per function: **does the C that Lean's compiler emits do what Lean's compiler says it
-does?** Compiler IR → C: the C, read as CompCert Clight, matches the function's impure LCNF. Lean source → C: it computes the Lean
-definition itself. The `packages/Asm/` package carries certified programs down to x86-64 assembly through CompCert4Lean.
-Every theorem is checked by Lean's kernel. The library and plain `certified_decide` use only `propext`,
-`Classical.choice` and `Quot.sound`. A proof by the opt-in `certified_decide +native` of the `Asm` package has one more
-axiom, `<root>.native.observed`, about its own run.
+Start with the user's actual definition and fully qualified name. Preserve its body, input domain and imports. A successful check on a copy, a simplified function or one input does not certify the original.
 
-The rules for changes are in [AGENTS.md](../../../AGENTS.md); read it first. This skill is the workflow.
+## In a Lean project
 
-## Set up (once)
+1. Read the project's instructions, `lean-toolchain`, Lake file and manifest. Reuse a pinned CertiLean dependency. This revision uses Lean 4.37.0. If the toolchains differ, report the mismatch before attempting a migration.
+2. If adding CertiLean is in scope and it is absent, add one dependency to the existing Lake file. For `lakefile.toml` use
 
-```bash
-lake build                       # the library and CertiLeanExamples (Lean 4.37.0 via elan, no Mathlib)
-lake test                        # the regression tests
-lake exe certify <Module>        # a verdict for every function of a module of this package
-```
+   ```toml
+   [[require]]
+   name = "certiLean"
+   git = "https://github.com/Robertboy18/CertiLean.git"
+   rev = "main"
+   ```
 
-The package (`packages/Asm/`) also needs CompCert4Lean: [packages/Asm/README.md](../../../packages/Asm/README.md) and
-[packages/Asm/PORTING.md](../../../packages/Asm/PORTING.md).
+   For `lakefile.lean` use `require certiLean from git "https://github.com/Robertboy18/CertiLean.git" @ "main"`. Run `lake update certiLean` only for a new dependency. Keep the resolved revision in the manifest.
+3. For a function such as `Shop.advance` defined in `Shop.lean`, run `lake build Shop @certiLean/CertiLean` from the project root. Create a fresh check file outside the project's library targets, for example `CheckShop.lean` at the root. Substitute the actual module and function.
 
-## Certify a function
+   ```lean
+   import CertiLean
+   import Shop
 
-In a module of this package (`tests/CertiLeanTest/...` is the usual place; running certify on a module of another
-Lake package is still an open roadmap item):
+   #certilean Shop.advance
+   ```
 
-```lean
-import CertiLean
+4. Run `lake env lean CheckShop.lean`. For a definition in the current file, place `import CertiLean` with its imports and `certilean` after the definition. For imported code the recording needs matching source and compiled artifacts. Rebuild stale modules. Preserve any refusal and its exact diagnostic.
 
-def addOne (x : UInt32) : UInt32 := x + 1
+## Read the result
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean addOne
-```
+Read the single message in Infoview or the terminal. Quote the actual theorem names. Hover for the types or inspect the returned declarations in Lean when necessary. Never infer a theorem name from a successful exit code.
 
-The theorems land under `addOne.certified` (`refines` for compiler IR → C, `total` for Lean source → C when it gets there). For a
-closed decidable goal, `by certified_decide` first looks for a proof in Lean (kernel evaluation, symbolic evaluation,
-rewriting) and then for one from the certified C of `decide p`; `(share := 0)` skips the first part. For the C code
-it tries Clight replay first when the root and a separate callee both allocate closures.
-Otherwise it starts with the ordinary total-correctness routes. Replay checks the linked
-program under a modeled runtime from the entry memory specified in both theorems.
-See [decision procedures](../../../docs/COVERAGE.md#decision-procedures) for the precise scope.
+- Level 1 · Optimized Lean → C means the modeled C can match each terminating run of the optimized function under the theorem's conditions. This starts after optimization.
+- A computation or return theorem describes values at the indicated call boundary. Check its hypotheses.
+- Level 2 · Lean source → C requires a total correctness theorem. A direct proof can skip a separate Level 1 theorem. State its input domain, runtime and memory conditions. Keep it separate from any proof that the Lean algorithm meets a specification.
+- Level 3 · Assembly requires a separate entry, translation and compilation proof. No binary guarantee follows from the command.
 
-**Reading a verdict.** `lake exe certify --json --blockers <Module>` gives every function a status, its `premises`
-(assumptions about the entry state, such as `CountsReady entry`, that the claim still carries), its `level1Scope`
-and `level3Scope`, and for a function it doesn't certify, a phase and a reason: `R` (record: no compiled code here,
-`extern`, `implemented_by`), `S` (selection: the body is outside the supported fragment), `G` (residual: the checker
-leaves a hole at a node), `V`, `K`, `I`, `A` and the others. Each blocker names its node (`dec x (not persistent)`,
-`jump to ...`, a call) and a class (`rc`, `jp`, `externCall`, `closedRead`, `cases`, `closureApplication`, `pap`,
-`selfCall`, `otherModuleCall`, ...). `--strict` exits with 1 when anything isn't certified.
+For a whole module, run `lake exe certify --json --blockers Shop` in the package root. The checker searches the working directory, `tests/` and the toolchain sources. Match each requested name in `functions`. Inspect `status`, `reported`, `theorems`, `total`, `premises`, `assumptions`, `axioms` and any blockers. Flag missing names. The JSON field `level3Scope` describes the **source-to-C** total theorem, not assembly.
+
+Return the exact command, checked revision, function names, guarantees, conditions and axioms. For failures include the phase, reason and all reported blockers. Distinguish an unattempted check from a rejection. Keep the original statement. Never close a gap with a new axiom, `sorry`, `native_decide` or extra trust. The normal audit allows only `propext`, `Classical.choice` and `Quot.sound`.
+
+## Closed decisions
+
+Use `by certified_decide` on the original goal. It can finish in Lean before checking compiled code. For a proof through the C model use `by certified_decide (share := 0)`. Keep the proof and inspect its axioms. Avoid the optional native execution mode, which trusts an observed result.
 
 ## Extend CertiLean
+
+Only when working in the CertiLean repository, read [AGENTS.md](../../../AGENTS.md) first.
 
 1. **Pick by impact, not by function.** Run certify with `--blockers` on the modules you care about and count, over
    all their not-certified functions, which construct blocks most often, and which premises the certified ones
@@ -79,5 +73,5 @@ leaves a hole at a node), `V`, `K`, `I`, `A` and the others. Each blocker names 
    you touched `packages/Asm/`. Report as [AGENTS.md](../../../AGENTS.md) says, with the counts your change moved: the
    functions certified, the premises discharged, and the inventory line of `Coverage/Inventory.lean`.
 
-If you get stuck on a construct, leave the open goal, say what's missing in one paragraph, and open an issue. That's
+If you get stuck on a construct, leave the open goal, say what's missing in one paragraph, and suggest a minimal reproducer. That's
 far more useful than a weaker statement under the old name :)

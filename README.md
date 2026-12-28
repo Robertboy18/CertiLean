@@ -2,12 +2,46 @@
 
 [Website](https://robertboy18.github.io/CertiLean/) · [Use it in your project](#use-certilean-in-your-project) · [Bubble sort](#what-does-certilean-add-to-bubble-sort) · [HTTP retry rule](#carry-a-retry-rule-from-lean-to-c) · [FloatLib](#a-floatlib-example) · [Lean API](https://robertboy18.github.io/CertiLean/api.html) · [Search](https://robertboy18.github.io/CertiLean/search.html) · [Call graph](https://robertboy18.github.io/CertiLean/graph.html) · [Contribute](CONTRIBUTING.md)
 
-**Our goal is to certify any Lean program, from the source you write to the machine code that runs.**
+**Does the C that Lean generates still do what your Lean code says?**
+CertiLean checks the compiler’s output one function at a time. Lean’s kernel checks
+the proofs. Our goal is to cover any Lean program from source to machine code.
 
-You can prove a sorting algorithm correct in Lean. Then Lean optimizes it, changes how it
-uses memory and emits C. Does that C still do what you proved? CertiLean checks the output
-of Lean’s own compiler, one function at a time. You get a theorem that Lean’s kernel checks
-and that you can use in another proof.
+- **Verify the compiler’s output.** For every function in our [census of Lean’s core and standard libraries](https://robertboy18.github.io/CertiLean/progress.html), we proved that modeled C can match optimized Lean under each theorem’s conditions.
+- **Check your code with `#certilean f`.** Get kernel-checked theorems, their scope and the axioms used in one Infoview message.
+- **Replace `native_decide` where supported.** `certified_decide` proves the proposition without trusting a native answer. All six [Comparator checkers](audit/comparator/README.md) accepted the exported proofs in both tested modes.
+- **Carry Lean proofs through compilation.** A [source-to-C proof](#what-does-certilean-add-to-bubble-sort) lets you transfer properties like sortedness to the compiled program.
+- **Follow selected calls to [x86-64 assembly](#lean-source--assembly).** CompCert4Lean connects checked C programs to modeled assembly. Automating this for arbitrary programs is a goal.
+
+## Check your own function
+
+[Add CertiLean to your project](#use-certilean-in-your-project). Put `import CertiLean`
+with your imports. After your definition, write one command with its name.
+
+```lean
+#certilean f
+```
+
+Put your cursor on the command in Lean’s Infoview. You’ll see the guarantees proved,
+the theorem names and the axioms they use. Hover over a theorem to inspect its type and
+conditions. If certification fails, the error tells you where it stopped.
+
+- **Level 1 · Optimized Lean → C** means the modeled C can match each terminating run of the optimized function.
+- **Level 2 · Lean source → C** means the modeled C terminates and returns the Lean result on the inputs the theorem covers.
+- **Level 3 · Lean source → assembly** says `not run` here. It needs a separate entry point and a compilation proof.
+- **Axioms** lists the logical dependencies of the proofs. The theorem can still require conditions on memory, callbacks or the runtime.
+
+A direct Level 2 proof can skip a separate Level 1 theorem. If the checker stops,
+read the phase and reason first. For local compiler bodies, the command also lists
+the operations the module checker could not handle. A failure before recording a
+body can leave no operations to list.
+
+`#eval` runs an example. `#certilean` checks the compilation without asking for sample inputs.
+You can use the generated theorems directly in later proofs. [See a real Infoview report](#certify-a-lean-function). To check an existing file without editing it, import its
+module and CertiLean in a new file and write `#certilean MyNamespace.f`.
+
+**Using Claude Code or Codex?** Point it at the [CertiLean skill](.claude/skills/certilean/SKILL.md)
+and ask “Certify my function in this project. Show me the checked theorems, their
+conditions and the axioms used. Keep my implementation unchanged.”
 
 <!-- census -->
 
@@ -21,7 +55,37 @@ and that you can use in another proof.
 
 <!-- /census -->
 
-### Which parts of Lean did we check?
+## Use CertiLean in your project
+
+The core library uses **Lean 4.37.0** and has no Mathlib dependency. In a Lake project on
+that toolchain, add this to `lakefile.toml`.
+
+<!-- example lakefile.toml -->
+```toml
+[[require]]
+name = "certiLean"
+git = "https://github.com/Robertboy18/CertiLean.git"
+rev = "main"
+```
+
+<details>
+<summary>Using <code>lakefile.lean</code> instead?</summary>
+
+Add this alongside your other `require` declarations.
+
+<!-- example lakefile.lean -->
+```lean
+require certiLean from git
+  "https://github.com/Robertboy18/CertiLean.git" @ "main"
+```
+
+</details>
+
+Run `lake update certiLean` once, then `lake build @certiLean/CertiLean`. Keep
+`lake-manifest.json` to pin the resolved revision. Open your file in Lean or run
+`lake env lean YourFile.lean` at the project root.
+
+## Which parts of Lean did we check?
 
 | Library or tool | What it contains | Coverage |
 | --- | --- | --- |
@@ -79,33 +143,7 @@ proof. Now the sorting guarantee follows in one line.
 of a function with a total correctness certificate. [Run the example](#run-bubble-sort)
 or see [the comparison all the way to x86-64](#down-to-assembly).
 
-## Use CertiLean in your project
-
-The core library uses **Lean 4.37.0** and has no Mathlib dependency. In a Lake project on
-that toolchain, add this to `lakefile.toml`.
-
-<!-- example lakefile.toml -->
-```toml
-[[require]]
-name = "certiLean"
-git = "https://github.com/Robertboy18/CertiLean.git"
-rev = "main"
-```
-
-<details>
-<summary>Using <code>lakefile.lean</code> instead?</summary>
-
-Add this alongside your other `require` declarations.
-
-<!-- example lakefile.lean -->
-```lean
-require certiLean from git
-  "https://github.com/Robertboy18/CertiLean.git" @ "main"
-```
-
-</details>
-
-### Run bubble sort
+## Run bubble sort
 
 Save this as `RunSort.lean` at the root of your project. It imports the verified example.
 
@@ -170,28 +208,21 @@ def bubbleSort (xs : List UInt32) : List UInt32 :=
 
 <!-- example check-sort.lean -->
 ```lean
--- Check the generated C for the comparison, one pass and the full loop.
-certilean outOfOrder
-certilean bubblePass
-certilean bubbleSort
-
--- Level 1 covers the two loops after optimization.
-#check bubbleSort.certified.refines
-#check bubblePass.certified.refines
-
--- Level 2 goes back to the Lean definition for every pair of inputs.
-#check outOfOrder.certified.total
+-- Each command checks one definition and displays the result.
+#certilean outOfOrder
+#certilean bubblePass
+#certilean bubbleSort
 ```
 
-Look for `HeaderRouteModuleCallRefines` on the loops and `TotalCorrect` on the comparison.
+Look for **Optimized Lean → C** on the loops and **Lean source → C** on the comparison.
 A Level 1 proof can already cover recursive calls, allocation, reuse and reference counts.
 The Level 2 theorem for `outOfOrder` also rules out a mistake in an earlier optimization.
 To get the same guarantee for the full sort, we also prove how the
 [generated loops](CertiLeanExamples/BubbleSort/Body.lean) read, share and update cells.
 The [general list lemmas](CertiLean/EndToEnd/Claim/TaggedList/Sweep.lean) then cover
-the recursion for all input lengths. These proofs supply the part of Level 2 that `certilean bubbleSort` leaves open.
+the recursion for all input lengths. These proofs supply the part of Level 2 that `#certilean bubbleSort` leaves open.
 
-Try `certilean f` after a definition of your own. If the command stops, it tells you
+Try `#certilean f` after a definition of your own. If the command stops, it tells you
 where and why. [Reading a verdict](docs/COVERAGE.md#reading-a-verdict) explains the input
 and runtime conditions.
 
@@ -218,7 +249,7 @@ goal is about the Lean comparison, so we can use the hypothesis `h`.
 
 [`Returns`](CertiLean/EndToEnd/Returns.lean) gives a returning execution.
 [`TotalCorrect`](CertiLean/Source/Claim.lean) covers every execution from a represented
-input. To see which axioms Lean used, add `#print axioms outOfOrder.certified.total`.
+input. The last line of the report lists the axioms used across the checked claims.
 
 ### Carry a retry rule from Lean to C
 
@@ -241,7 +272,7 @@ Now append a proof about the C call. Run `lake env lean Retry.lean`.
 
 <!-- example retryC.lean -->
 ```lean
-certilean retryable
+#certilean retryable
 
 open CertiLean.EndToEnd
 
@@ -279,7 +310,7 @@ open CertiLean.EndToEnd
 def toggleTwice (flags mask : UInt32) : UInt32 :=
   (flags ^^^ mask) ^^^ mask
 
-certilean toggleTwice
+#certilean toggleTwice
 
 /-- The C call restores every word for every choice of flags. -/
 theorem toggleTwiceC (flags mask : UInt32) :
@@ -379,6 +410,8 @@ another operation.
 
 ## Certify a Lean function
 
+The short form `#certilean f` displays the evidence. The lower-level command `certilean f` creates the same declarations with a brief audit message. Use one form per function.
+
 Want to try CertiLean without changing a project? With [elan](https://github.com/leanprover/elan) installed, run
 
 ```sh
@@ -397,13 +430,22 @@ def addOne (x : UInt32) : UInt32 := x + 1
 
 example : addOne 4294967295 = 0 := by decide
 
-certilean addOne
-#check addOne.certified.total
-#print axioms addOne.certified.total
+#certilean addOne
 ```
 
 Run `lake env lean First.lean`. The line with `by decide` checks one input in Lean.
-The command `certilean addOne` asks for a proof about the compiled function.
+The command `#certilean addOne` gives this report in Infoview.
+
+<!-- example Infoview.txt -->
+```text
+addOne · under the conditions of each theorem
+Level 1 · Optimized Lean → C   no separate refinement theorem
+Level 2 · Lean source → C   proved by addOne.certified.total
+Level 3 · Lean source → assembly   not run (requires a separate compilation proof)
+C computation   addOne.certified.computes
+Return   addOne.certified.returns
+Axioms   propext, Classical.choice, Quot.sound
+```
 
 If you [look at the C](https://robertboy18.github.io/CertiLean/#example), the addition
 has become a call to `lean_uint32_add` in `lean.h`. The theorem `addOne.certified.total`
@@ -454,7 +496,7 @@ flowchart TD
     F -. Level 3 .-> A
 ```
 
-`certilean f` records the compiler’s impure LCNF for `f` and reconstructs the C
+`#certilean f` records the compiler’s impure LCNF for `f` and reconstructs the C
 with an emitter the kernel can evaluate. The tool compares the two texts exactly.
 We then lower the supported C to **Clight**, the subset of C we use to reason about
 execution. Lean checks the resulting theorems under `f.certified`. If a step fails,
@@ -487,12 +529,12 @@ Green means at least Level 1. The [coverage chart](https://robertboy18.github.io
 shows where the proof also covers the original Lean definition. Assembly proofs apply to
 specific entry points and have separate compilation checks.
 
-Compare [`Char.isDigit`](https://robertboy18.github.io/CertiLean/progress-Init.Data.Char.html#Char.isDigit)
-with [`Array.allDiff`](https://robertboy18.github.io/CertiLean/progress-Init.Data.Array.html#Array.allDiff).
+Compare [`Char.isDigit`](https://robertboy18.github.io/CertiLean/coverage/Init/Data/Char.html#Char.isDigit)
+with [`Array.allDiff`](https://robertboy18.github.io/CertiLean/coverage/Init/Data/Array.html#Array.allDiff).
 For the character test, look for the result about the Lean definition. For the array function,
 check what the caller must guarantee about memory and callbacks.
 
-[All verdicts and exclusions](docs/COVERAGE.md) · [Find a function](https://robertboy18.github.io/CertiLean/names-A.html) · [Download the census](https://robertboy18.github.io/CertiLean/census.tsv)
+[All verdicts and exclusions](docs/COVERAGE.md) · [Find a function](https://robertboy18.github.io/CertiLean/names/A.html) · [Download the census](https://robertboy18.github.io/CertiLean/census.tsv)
 
 <details>
 <summary>How do conditions affect the result?</summary>
@@ -505,8 +547,7 @@ program, and the calls must meet their runtime, memory and argument conditions.
 
 For many functions on big numbers, arrays or strings the model permits every result allowed
 by a runtime contract. Applying that proof to an [installed runtime](docs/TRUST.md#applying-a-claim-to-the-installed-runtime)
-takes more work. An [earlier count](docs/COVERAGE.md#a-correction) also needed a correction
-for functions whose proof covered memory just after initialization.
+requires checking that the runtime implements that contract.
 
 </details>
 

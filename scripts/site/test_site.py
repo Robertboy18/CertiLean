@@ -127,7 +127,8 @@ class Synthetic(unittest.TestCase):
         cls.tsv = cls.tmp / "census.tsv"
         write_tsv(cls.tsv, ROWS)
         cls.site = build_site(cls.tsv, "HEAD", cls.tmp / "site")
-        cls.pages = {p.name: p.read_text(encoding="utf-8") for p in cls.site.glob("*.html")}
+        cls.pages = {p.relative_to(cls.site).as_posix(): p.read_text(encoding="utf-8")
+                     for p in cls.site.rglob("*.html")}
 
     @classmethod
     def tearDownClass(cls):
@@ -153,7 +154,7 @@ class Synthetic(unittest.TestCase):
                 for number in re.findall(rf"Level (\d+) · {label}", html):
                     self.assertEqual(number, str(i), name)
             self.assertNotRegex(html, r"(?i)>(?:level[ -]\(?[123]\)?)</", name)
-        self.assertIn(scopes[1], self.pages["progress-Init.Data.Array.html"])
+        self.assertIn(scopes[1], self.pages["coverage/Init/Data/Array.html"])
 
     def test_green_and_assumed_apart(self):
         for page in ("index.html", "how.html"):
@@ -182,7 +183,7 @@ class Synthetic(unittest.TestCase):
         for key, count in (("green", 4), ("given", 1), ("initializers", 1)):
             self.assertIn(f'<data value="{count}" data-k="{key}">', html)
         self.assertIn("1 initializers", (site / "progress.html").read_text())
-        self.assertIn("Once.value", (site / "progress-Init.Core.html").read_text())
+        self.assertIn("Once.value", (site / "coverage/Init/Core.html").read_text())
         flags[1] = ""
         write()
         self.assertEqual(Census(read_rows(tsv)).facts["given"], "unknown")
@@ -242,9 +243,9 @@ class Synthetic(unittest.TestCase):
         html = (site / "progress.html").read_text()
         for key, count in (("given", 5), ("given:worlds", 5), ("given:certified", 2), ("given:program", 1)):
             self.assertIn(f'<data value="{count}" data-k="{key}">', html)
-        core = (site / "progress-Init.Core.html").read_text()
+        core = (site / "coverage/Init/Core.html").read_text()
         for text in build.SECOND_CLAIM.values():
-            self.assertIn(text, core + (site / "progress-Init.Data.Array.html").read_text())
+            self.assertIn(text, core + (site / "coverage/Init/Data/Array.html").read_text())
         kinds["Array.all"] = ""
         write()
         self.assertEqual(Census(read_rows(tsv)).facts["given:certified"], "unknown")
@@ -263,7 +264,7 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(self.fact("progress.html", "assumption:NoOverflow:other"), "1")
         self.assertEqual(self.fact("progress.html", "assumption:ExternSpec lean_array_fget"), "1")
         self.assertEqual(self.fact("progress.html", "assumption:ExternSpec lean_array_fget:other"), "0")
-        self.assertIn("assumes <code>NoOverflow</code>", self.pages["progress-Init.Data.Array.html"])
+        self.assertIn("assumes <code>NoOverflow</code>", self.pages["coverage/Init/Data/Array.html"])
 
     def test_columns(self):
         self.assertEqual(self.fact("progress.html", "conditional"), "2")
@@ -274,7 +275,7 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(self.fact("progress.html", "level3"), "3")
         self.assertEqual(self.fact("progress.html", "nolevel3"), "1")
         self.assertEqual(self.fact("progress.html", "memory"), "2")
-        self.assertEqual(self.fact("progress-Init.Core.html", "g:Init.Core:names"), "6")
+        self.assertEqual(self.fact("coverage/Init/Core.html", "g:Init.Core:names"), "6")
 
     def test_source_index(self):
         self.assertEqual(self.fact("progress.html", "green_source"), "3")
@@ -293,13 +294,16 @@ class Synthetic(unittest.TestCase):
 
     def test_readme_examples(self):
         home, start = [re.sub(r"<[^>]*>", "", self.pages[page]) for page in ("index.html", "start.html")]
-        for text in ("Before CertiLean", "With CertiLean", "certilean bubbleSort",
-                     "#check bubbleSort_correct", "#check bubbleSortC", "#check sortedPermutationC"):
+        for text in ("Before CertiLean", "With CertiLean", "#certilean bubbleSort",
+                     "Comparator", "certified_decide", "#certilean addOne"):
             self.assertIn(text, home)
-        for text in ("certilean bubbleSort", "#check bubbleSort.certified.refines",
-                     "#check outOfOrder.certified.total", "#check bubbleSortC", "#check sortedPermutationC"):
+        for text in ("#certilean bubbleSort", "#certilean bubblePass", "#certilean outOfOrder",
+                     "#check bubbleSortC", "#check sortedPermutationC", "outOfOrder.certified.total"):
             self.assertIn(text, start)
         for page in (home, start):
+            self.assertIn("#certilean f", page)
+            self.assertIn("Infoview", page)
+            self.assertIn("axioms", page)
             self.assertIn("[1, 2, 2, 4, 7]", page)
         self.assertIn("lists of any length", home)
         self.assertIn("every pair", self.pages["assembly.html"])
@@ -326,14 +330,18 @@ class Synthetic(unittest.TestCase):
                 snapshot.replace_section(broken, "new")
 
     def test_regressions(self):
-        page = self.pages["progress.html"]
-        self.assertEqual(self.fact("progress.html", "regressions"), "2")
-        self.assertEqual(self.fact("progress.html", "gained"), "1")
-        self.assertEqual(self.fact("progress.html", "gained:assumed"), "2")
-        regressions = page[page.index('id="changes"'):page.index('id="areas"')]
+        census = Census(read_rows(self.tsv))
+        self.assertEqual(census.facts["regressions"], 2)
+        self.assertEqual(census.facts["gained"], 1)
+        self.assertEqual(census.facts["gained:assumed"], 2)
+        regressions = {r.name for r in census.regressions}
+        self.assertNotIn("changes.html", self.pages)
+        for html in self.pages.values():
+            self.assertNotIn("December 19", html)
+            self.assertNotIn('id="changes"', html)
         for name in ("Array.push", "Nat.add", "Std.Old.thing", "_private.Init.Core.0.secret"):
             self.assertEqual(name in regressions, name in ("Array.push", "Nat.add"), name)
-        self.assertIn("Prod.map", self.pages["progress-Init.Core.html"])
+        self.assertIn("Prod.map", self.pages["coverage/Init/Core.html"])
 
     def test_never(self):
         page = self.pages["never.html"]
@@ -351,19 +359,19 @@ class Synthetic(unittest.TestCase):
             self.assertNotIn(name, page, "not measured and red can still be proved")
         self.assertNotIn("Float.old", self.pages["progress.html"])
         for name, html in self.pages.items():
-            if name.startswith("progress-"):
+            if name.startswith("coverage/"):
                 self.assertNotRegex(html, "Nat.oldName|Array.size_push|Float.old", name)
-        self.assertNotIn("progress-Std.Old.html", self.pages)
-        self.assertIn('href="never.html#Std.Old.thing"', self.pages["names-O.html"])
+        self.assertNotIn("coverage/Std/Old.html", self.pages)
+        self.assertIn('href="../never.html#Std.Old.thing"', self.pages["names/O.html"])
 
     def test_pages(self):
         expected = {"index.html", "how.html", "assembly.html", "compare.html", "progress.html", "roadmap.html",
-                    "start.html", "never.html", "changes.html", "progress-Init.Core.html",
-                    "progress-Init.Data.Array.html", "progress-Std.Data.HashMap.html"}
+                    "start.html", "never.html", "coverage/Init/Core.html",
+                    "coverage/Init/Data/Array.html", "coverage/Std/Data/HashMap.html"}
         self.assertLessEqual(expected, set(self.pages))
-        self.assertEqual({p for p in self.pages if p.startswith("names-")},
-                         {"names-A.html", "names-F.html", "names-H.html", "names-I.html", "names-N.html",
-                          "names-O.html", "names-P.html", "names-S.html", "names-T.html"})
+        self.assertEqual({p for p in self.pages if p.startswith("names/")},
+                         {"names/A.html", "names/F.html", "names/H.html", "names/I.html", "names/N.html",
+                          "names/O.html", "names/P.html", "names/S.html", "names/T.html"})
         self.assertFalse(list(self.site.rglob("*.js")))
         for name, html in self.pages.items():
             self.assertNotIn("<script", html.lower(), name)
@@ -430,7 +438,7 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(arrows, [])
         self.assertEqual(rest, sorted(census.groups))
         for g in rest:
-            self.assertIn(f'<a href="progress-{g}.html" data-group="{g}">', svg)
+            self.assertIn(f'<a href="coverage/{g.replace(".", "/")}.html" data-group="{g}">', svg)
         site = build_site(table, "HEAD", self.tmp / "no-calls")
         self.assertEqual(check.Checker(site, table, REPO).run(), [])
 
@@ -464,16 +472,23 @@ class Interactive(unittest.TestCase):
         self.assertEqual(len(index["coverage"]), len(ROWS))
         self.assertEqual(len(index["declarations"]), 2)
         self.assertEqual(len(index["modules"]), 2)
-        html = (self.site / "api-CertiLean.html").read_text()
+        html = (self.site / "api/CertiLean.html").read_text()
         self.assertIn("&lt;script&gt;", html)
-        self.assertIn('href="api-CertiLean.Tactic.Axioms.html#d-b"', html)
+        self.assertIn('href="../api/CertiLean/Tactic/Axioms.html#d-b"', html)
         self.assertIn("CertiLean.lean#L1-L2", html)
+        deep = (self.site / "api/CertiLean/Tactic/Axioms.html").read_text()
+        self.assertIn('href="../../../api.html"', deep)
+        self.assertIn('src="../../../assets/search.js"', deep)
+        self.assertIn('href="#d-b"', deep)
+        self.assertIn('src="assets/moved.js"', (self.site / "404.html").read_text())
+        self.assertFalse(any(p.name.startswith(("api-", "progress-", "names-"))
+                             for p in self.site.glob("*.html")))
 
     def test_tampering(self):
         start = self.site / "start.html"
         start.write_text(start.read_text().replace('id="retry"', 'id="missing"'))
         self.assertIn("bad guide link for certified_run", "\n".join(self.check()))
-        for name in ("assets/search.js", "search.json", "api-CertiLean.html"):
+        for name in ("assets/search.js", "search.json", "api/CertiLean.html"):
             with (self.site / name).open("a") as f:
                 f.write(" ")
         graph = self.site / "graph.html"
@@ -543,7 +558,7 @@ class Broken(unittest.TestCase):
         self.assertFinds("index.html", 'href="progress.html"', 'href="progres.html"', "progres.html")
 
     def test_anchor(self):
-        self.assertFinds("changes.html", "#Nat.add\"", "#Nat.ad\"", "Nat.ad")
+        self.assertFinds("names/N.html", "#Nat.add\"", "#Nat.ad\"", "Nat.ad")
 
     def test_script(self):
         self.assertFinds("how.html", "</main>", "<script></script></main>", "script")

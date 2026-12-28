@@ -3,15 +3,22 @@
 <p class="byline">Robert Joseph George · Caltech</p>
 <h1 id="title">CertiLean</h1>
 <p class="sub">Verifying Lean’s compiler in Lean</p>
-<p>You proved your program correct in Lean. Does the C that Lean generates still do what you proved?</p>
-<p id="kernels">CertiLean checks the C emitted by Lean’s own compiler, one function at a time. Lean’s kernel checks each proof. Our goal is to certify any Lean program from source to machine code.</p>
+<p>Does the C that Lean emits still do what your function says?</p>
+<p id="kernels">Add <code>import CertiLean</code> to your imports. After your function, write one command with its name.</p>
+<div class="code"><pre><code><span class="kw">#certilean</span> f</code></pre></div>
+<p>Lean checks the proofs. Infoview shows what they guarantee, their theorem names and the axioms they use. Hover over a theorem to read its conditions.</p>
 <div class="buttons"><a class="btn primary" href="start.html">Try it in your project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/">GitHub</a></div>
 </div>
 <aside class="coverage-lead" aria-label="Coverage of Lean’s core and standard libraries">
 <p>Level 1 · Optimized Lean → C</p>
 <div class="share">{{pct:green/names}} verified</div>
-<p>We check whether the generated C matches optimized Lean across a fixed set of functions in Lean’s core and standard libraries. Each proof states its conditions.</p>
-<p>For a <a href="source.html">subset of functions</a>, the proof goes back to the original Lean definition. Selected calls reach <a href="assembly.html">x86-64 assembly</a>.</p>
+<p>Every function in our core and standard library census has a proof under its stated conditions.</p>
+<ul class="features">
+<li><a href="start.html#function"><code>#certilean</code></a> checks your function and reports its proofs.</li>
+<li><a href="#what-does-certified_decide-prove"><code>certified_decide</code></a> proves supported goals without trusting native execution. All six <a href="{{blob:audit/comparator/README.md}}">Comparator checkers</a> accepted our exported proofs.</li>
+<li><a href="source.html">Source-to-C proofs</a> carry properties of Lean functions to C.</li>
+<li><a href="assembly.html">x86-64 proofs</a> cover selected calls. Our goal is to extend them to arbitrary programs.</li>
+</ul>
 <a href="progress.html">See coverage by proof level →</a>
 </aside>
 </section>
@@ -28,21 +35,19 @@
 <article>
 <h3>Before CertiLean</h3>
 <p class="scope">We proved the Lean function correct</p>
-<div class="code"><pre><code><span class="kw">#eval</span> bubbleSort [4, 2, 7, 2, 1]
-<span class="kw">#check</span> bubbleSort_correct</code></pre></div>
+<div class="code"><pre><code><span class="kw">#eval</span> bubbleSort [4, 2, 7, 2, 1]</code></pre></div>
 <p>Run the function and you get the list above. Our <a href="{{blob:CertiLeanExamples/BubbleSort.lean}}">Lean proof</a> covers every list of <code>UInt32</code> values. The result is in order and each value appears just as often as it did in the input.</p>
 <p>That proof ends at the definition. Can the compiler reuse list cells without losing a value?</p>
 </article>
 <article>
 <h3>With CertiLean</h3>
 <p class="scope">We proved the generated C correct too</p>
-<div class="code"><pre><code><span class="kw">#check</span> bubbleSortC
-<span class="kw">#check</span> sortedPermutationC</code></pre></div>
-<p>Lean checks how the compiled loops read, copy and reuse cells. We prove that the generated C terminates and returns exactly the list that the Lean function computes.</p>
+<div class="code"><pre><code><span class="kw">#certilean</span> bubbleSort</code></pre></div>
+<p>The command checks the optimized loop against C. With separate proofs about how the loops read, copy and reuse cells, we prove that the generated C terminates and returns exactly the list that the Lean function computes.</p>
 <p>Now we can <a href="{{blob:CertiLeanExamples/BubbleSort/Correctness.lean}}">apply the sorting proof to C</a>. The output is in order, and both copies of <code>2</code> are there.</p>
 </article>
 </div>
-<p class="takeaway"><strong>One proof covers lists of any length.</strong> The command <code>certilean bubbleSort</code> checks the optimized loop against C. We connect the loop to the Lean definition with <a href="{{blob:CertiLean/EndToEnd/Claim/TaggedList/Sweep.lean}}">general proofs about list traversal</a>. This last step is what lets us carry the sorting guarantee through compilation.</p>
+<p class="takeaway"><strong>One proof covers lists of any length.</strong> We connect the loop to the Lean definition with <a href="{{blob:CertiLean/EndToEnd/Claim/TaggedList/Sweep.lean}}">general proofs about list traversal</a>. This last step is what lets us carry the sorting guarantee through compilation.</p>
 <p class="sample-links"><a href="start.html#sort">Run bubble sort</a> · <a href="start.html#use-proof">Use a certificate in a proof</a> · <a href="start.html#retry">HTTP retries</a> · <a href="start.html#float">FloatLib</a></p>
 </section>
 
@@ -74,10 +79,8 @@
 
 <span class="kw">def</span> addOne (x : UInt32) : UInt32 := x + <span class="nu">1</span>
 
-certilean addOne
-#check addOne.certified.total</code></pre></div>
-<p class="say"><code>certilean addOne
-#check addOne.certified.total</code> generates a theorem about the compiled function. See the <a href="{{blob:tests/CertiLeanTest/Certify/Calls.lean}}">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
+#certilean addOne</code></pre></div>
+<p class="say"><code>#certilean addOne</code> generates a theorem about the compiled function. See the <a href="{{blob:tests/CertiLeanTest/Certify/Calls.lean}}">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
   <span class="kw">let</span> _x.1 := <span class="nu">1</span>;
   <span class="kw">let</span> _x.2 := UInt32.add x _x.1;
   <span class="kw">return</span> _x.2</code></pre></div><p class="say">Impure LCNF is the last intermediate form before C. Here it makes the call to <code>UInt32.add</code> explicit.</p></div><div class="panel p3"><div class="code"><pre><code><span class="kw">LEAN_EXPORT</span> <span class="kw">uint32_t</span> l_addOne(<span class="kw">uint32_t</span> v_x_1_){
@@ -134,13 +137,7 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 
 <h2>Where does this lead?</h2>
 <p>Today we check individual compilations. The <a href="roadmap.html">long-term goal</a> is a theorem about Lean’s production compiler for every program in a specified language, including the ones nobody has written yet.</p>
-<details id="history"><summary>A little history of compiler verification and proof checking</summary>
-<ol class="history">
-<li><time>1998</time><div><a href="https://weizmann.esploro.exlibrisgroup.com/esploro/outputs/conferenceProceeding/Translation-validation/993262143603596">Translation validation</a> asks whether a particular compilation preserved the meaning of its input. Pnueli, Siegel and Singerman’s idea lets us keep using an evolving compiler and check each new output.</div></li>
-<li><time>2006</time><div>In his <a href="https://xavierleroy.org/bibrefs/Leroy-compcert-06.html">work on CompCert</a>, Xavier Leroy showed how to prove a compiler back end correct for every program it successfully translates. CertiLean draws on both approaches.</div></li>
-<li><time>2021</time><div>The title of <a href="https://lean-lang.org/papers/lean4.pdf">The Lean 4 Theorem Prover and Programming Language</a> says a lot. The language you use to prove a theorem is also a language you can use to write the application.</div></li>
-<li><time>2024</time><div><a href="https://deepmind.google/blog/ai-solves-imo-problems-at-silver-medal-level/">AlphaProof</a> used Lean to solve Olympiad problems. The same year, Mario Carneiro described <a href="https://arxiv.org/abs/2403.14064">Lean4Lean</a>, an independent typechecker written in Lean. Proof search and proof checking can happen in completely different systems.</div></li>
-<li><strong>Today</strong><div><a href="compare.html">LeanExe</a> compiles a first-order subset of Lean to WebAssembly with correctness proofs. Our goal is to verify the compiler that ships with Lean. We’re starting with the C it emits and working back toward the source.</div></li>
-</ol>
+<details id="history"><summary>Further reading</summary>
+<p>Two ideas behind CertiLean are <a href="https://weizmann.esploro.exlibrisgroup.com/esploro/outputs/conferenceProceeding/Translation-validation/993262143603596">translation validation</a> and <a href="https://xavierleroy.org/bibrefs/Leroy-compcert-06.html">CompCert’s verified back end</a>. See <a href="compare.html">how their guarantees differ</a>.</p>
 </details>
 </div>

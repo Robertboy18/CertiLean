@@ -34,7 +34,7 @@ tree. It does not establish a Level 3 proof for every input to those functions.
 
 ![Green claims, with Lean source proofs shown separately within each area](figures/coverage.svg)
 
-[Browse Lean source → C proofs](https://robertboy18.github.io/CertiLean/source.html) · [Look up any name](https://robertboy18.github.io/CertiLean/names-A.html) · [Recount the table](#recount-the-published-results)
+[Browse Lean source → C proofs](https://robertboy18.github.io/CertiLean/source.html) · [Look up any name](https://robertboy18.github.io/CertiLean/names/A.html) · [Recount the table](#recount-the-published-results)
 
 A green verdict describes the principal claim under its stated conditions. A **compiler IR → C**
 proof starts after optimization. A **Lean source → C** proof also relates the result to the Lean
@@ -52,41 +52,13 @@ condition in its premises or a caller-supplied closure marked `reported` in
 another theorem. Counting every theorem together would overstate what those five
 principal claims require.
 
-### A correction
+### Which memory states does a proof cover?
 
-For the [snapshot at `50dd543de2`](https://github.com/Robertboy18/CertiLean/commit/50dd543de2cf340fd535b349b015c86b933276e5)
-we had reports for 693 modules with source files. Three more modules on the list had no
-source in Lean 4.37.0. We rechecked 259 functions after the report began listing every
-hypothesis of a claim. They covered every kind of claim in the table, and 18 moved from
-conditional to green. We later corrected 48 rows in that snapshot.
-
-The original tally had 9,859 green and 478 conditional functions. Moving 48 from green
-to conditional gave 9,811 and 526. All 48 take an array or a string, directly or in a
-field. Their code, or the code of a constant they read, can write bytes in place.
-The theorem without premises starts just after initialization, before the caller
-has made any such object. The theorem for every caller has premises. That report
-did not distinguish the two theorems. The correction changed only the count.
-
-We identified the argument types for 9,800 of the original 9,859 green functions.
-Of these, 2,973 took an array, a string, a thunk, a reference or a task. For 408
-the report showed no theorem for every memory. We rechecked 143 of those 408
-with a later `certify`. We found the 48 conditional results above and 95 green.
-The other 265 kept their original verdicts in this snapshot. Their call graphs
-never reached such a write, in which case `certify` adds a theorem covering every
-array and string of the caller. A random sample of 27 with that property was
-among the 95 green results. We did not measure the remaining 265 again for this correction.
-
-The reports for another 878 green functions taking objects such as lists also lacked
-a theorem for every memory. We rechecked 40 at random. All 40 stayed green.
-Some claims exclude values holding an array or a string of the caller. The report names
-this domain ([`reachedValues`](TRUST.md#premises)). The rest of the 878 and the 59
-functions whose argument types we could not identify kept their original green
-verdicts without a recheck in that correction.
-
-The snapshot at `50dd543de2` predates the checks for [conditions on closures](TRUST.md#conditions-on-closures).
-An earlier census found 281 functions with a closure argument whose first claim had an unreported
-condition. Of those, 127 appear in that snapshot as green with the callback condition. The current checker
-names the conditions on shared values and branch inputs. The figures always refer to the measured revision.
+A theorem about memory just after initialization may exclude objects that a caller has
+already allocated. For arrays and strings, check the [argument domain](TRUST.md#premises)
+and the conditions on in-place writes before applying the theorem to a call.
+The [archived correction](https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/docs/COVERAGE.md#a-correction)
+explains why this distinction matters.
 
 ## Can never be proved
 

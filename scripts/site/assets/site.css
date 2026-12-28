@@ -38,6 +38,11 @@ main { max-width: 780px; margin: 0 auto; padding: 8px 24px 64px; overflow-wrap: 
 .hero .sub { font-size: 23px; color: var(--accent-strong); margin: 10px 0 18px; font-weight: 600; line-height: 1.4; }
 .byline, .source-note { font-size: 14px; color: var(--muted); }
 .byline { margin-bottom: 9px; }
+.hero > * { min-width: 0; }
+.features { padding-left: 1.2em; margin: 1em 0; }
+.features li { margin: .55em 0; }
+.features li::marker { color: #a1f0d3; }
+.features code { background: transparent; padding: 0; }
 .hero .buttons { margin-top: 22px; }
 .sample-links { font-size: 15px; margin: 14px 0 0; color: var(--muted); }
 .coverage-lead {
@@ -302,17 +307,6 @@ h2 code, h3 code { font-size: 0.85em; }
 h2 .cnt { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 6px; }
 .letters a.here { font-weight: 700; color: var(--ink); text-decoration: none; }
 table.areas td:last-child { font-size: 13px; }
-
-.history { list-style: none; padding: 0; }
-.history li { display: grid; grid-template-columns: 4em 1fr; margin: 0; }
-.history li > :first-child { color: var(--accent-strong); font-weight: 650; }
-.history li div { position: relative; border-left: 2px solid var(--rule); padding: 0 0 22px 22px; }
-.history li div::before { content: ""; position: absolute; left: -6px; top: .53em; width: 10px; height: 10px; background: var(--accent); border-radius: 50%; }
-.history li:last-child div { border-color: transparent; padding-bottom: 0; }
-@media (max-width: 520px) {
-  .history li { grid-template-columns: 3.5em 1fr; }
-  .history li div { padding-left: 14px; }
-}
 
 .pipeline { margin: 1.6em 0; }
 .pipeline h3 { margin: 0 0 4px; font-size: 18px; }

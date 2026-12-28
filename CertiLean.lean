@@ -328,6 +328,7 @@ public import CertiLean.Tactic.Certify.Scalar.PushEndpoint
 public import CertiLean.Tactic.Certify.Streams.Programs
 public import CertiLean.Tactic.Certify.String.Release
 public import CertiLean.Tactic.Certify.Tagged.Call
+public import CertiLean.Tactic.Certify.Info
 public import CertiLean.Tactic.Certify.WholeModule
 public import CertiLean.Tactic.CodeReady
 public import CertiLean.Tactic.Coverage

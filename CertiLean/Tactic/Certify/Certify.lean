@@ -156,8 +156,14 @@ syntax (name := certifyCertiLean) "certilean " ident
 Use a separate file for the default result since both forms populate `f.certified`. -/
 syntax (name := certifyForRefinement) "certilean " ident &" for_refinement" : command
 
+/-- The public claims checked together by both forms of the command. -/
+private def certificateNames (c : Certified) : Array Name :=
+  #[c.refines] ++ c.returns?.toArray ++ c.total?.toArray ++
+    c.returnsAtCalls?.toArray ++ c.returnsValue?.toArray
+
 /-- Elaborate and audit the command, returning the same certificate for reporting. -/
-def certifyCommand (stx : Syntax) (linkLimit? : Option Nat := none) : CommandElabM Certified := do
+def certifyAudited (stx : Syntax) (linkLimit? : Option Nat := none) :
+    CommandElabM (Certified × Array Name) := do
   let (stx, refinementOnly) ← match stx with
     | `(certilean $id for_refinement) => pure ((← `(certilean $id)).raw, true)
     | _ => pure (stx, false)
@@ -209,12 +215,17 @@ def certifyCommand (stx : Syntax) (linkLimit? : Option Nat := none) : CommandEla
           if total > kernelBudget && !imported then
             logWarning m!"certilean: budget: the kernel used {total} heartbeats on {f} \
               (over {kernelBudget}): {steps}"
-          Axioms.assertAxioms
-            (#[certified.refines] ++ certified.returns?.toArray ++ certified.total?.toArray ++
-              certified.returnsAtCalls?.toArray ++ certified.returnsValue?.toArray)
-            Axioms.defaultAllowed
-          return certified
+          let names := certificateNames certified
+          let (bad, used) ← liftCoreM (Axioms.audit names Axioms.defaultAllowed)
+          unless bad.isEmpty do Axioms.assertAxioms names Axioms.defaultAllowed
+          return (certified, used)
   | _ => throwUnsupportedSyntax
+
+/-- The brief audit used by the declaration command and existing callers. -/
+def certifyCommand (stx : Syntax) (linkLimit? : Option Nat := none) : CommandElabM Certified := do
+  let (certified, _) ← certifyAudited stx linkLimit?
+  logInfo m!"#assert_axioms: checked {(certificateNames certified).size}, all within {Axioms.defaultAllowed}"
+  return certified
 
 /-- Elaborates `certilean f`: runs `certifyCommand` on the command and discards the certificate it returns. -/
 @[command_elab certifyCertiLean, command_elab certifyForRefinement] def elabCertifyCertiLean :

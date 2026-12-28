@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanTest.Certify.Verdict
+import CertiLean.Tactic.Certify.Info
 
 /-!
 # Tests for the call route of `certilean`
@@ -334,3 +335,23 @@ run_meta withLocalDeclD `x (mkConst ``UInt32) fun x => do
 end LongComparison
 
 end CertiLeanTest.Certify.Calls
+
+-- The interactive command displays the actual claims and axioms in one message.
+-- Check the command independently of the pinned output above.
+namespace Info
+
+def increment (x : UInt32) : UInt32 := x + 2
+
+/--
+info: Info.increment · under the conditions of each theorem
+Level 1 · Optimized Lean → C   no separate refinement theorem
+Level 2 · Lean source → C   proved by increment.certified.total
+Level 3 · Lean source → assembly   not run (requires a separate compilation proof)
+C computation   increment.certified.computes
+Return   increment.certified.returns
+Axioms   propext, Classical.choice, Quot.sound
+-/
+#guard_msgs (drop warning, all) in
+#certilean increment
+
+end Info

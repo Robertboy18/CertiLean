@@ -46,8 +46,8 @@ CATEGORIES = ("green", "initializers", "assumed", "conditional", "red", "missing
 NEVER = ("never",)
 # The numbers a page may state in its own words: versions, dates, the claim levels and the examples of the text.
 FIXED = {
-    "*": {"1", "2", "3", "19", "2026", "2.0"},
-    "index.html": {"63", "4", "1998", "2006", "2021", "2024"},
+    "*": {"1", "2", "3", "2.0"},
+    "index.html": {"63", "4"},
     "how.html": {"3.18"},
     "assembly.html": {"0", "4", "7", "32", "64", "4.35", "4.36"},
     "start.html": {"3.0", "4", "7"},
@@ -222,12 +222,6 @@ class Recount:
         if m:
             red = [r for r in rows if r["now"] == "red"]
             return sum(r["blockers"] == [m[1]] if m[2] == "only" else m[1] in r["blockers"] for r in red)
-        m = re.fullmatch(r"t:([^:]+):([^:]+)", key)
-        if m:
-            return sum(r["dec19"] == m[1] and r["now"] == m[2] for r in rows)
-        m = re.fullmatch(r"dec19:(\w+)", key)
-        if m:
-            return sum(r["dec19"] == m[1] for r in rows)
         m = re.fullmatch(r"nolevel3:(\w+)", key)
         if m:
             return sum(r["nolevel3"] == m[1] for r in rows)
@@ -255,10 +249,6 @@ class Recount:
         simple = {
             "nolevel3": lambda: sum(bool(r["nolevel3"]) for r in rows),
             "memory": lambda: sum(r["memory"] == "1" for r in rows),
-            "regressions": lambda: sum(r["dec19"] == "green" and r["now"] != "green" for r in rows),
-            "changed": lambda: sum(r["dec19"] != r["now"] for r in rows),
-            "gained": lambda: sum(r["now"] == "green" and r["dec19"] != "green" for r in rows),
-            "gained:assumed": lambda: sum(r["now"] == "assumed" and r["dec19"] != "green" for r in rows),
             "red:oneclass": lambda: sum(len(r["blockers"]) == 1 for r in red),
             "red:noclass": lambda: sum(not r["blockers"] for r in red),
             "premised": lambda: sum(bool(r["premises"]) for r in conditional),
@@ -283,7 +273,7 @@ class Checker:
         self.commit = self.manifest["commit"]
         self.rows = read_tsv(tsv)
         self.problems = []
-        self.pages = {p.name: parse(p) for p in sorted(self.site.glob("*.html"))}
+        self.pages = {p.relative_to(self.site).as_posix(): parse(p) for p in sorted(self.site.rglob("*.html"))}
         self.objects = {}
 
     def problem(self, where, text):
@@ -309,14 +299,15 @@ class Checker:
 
     def links(self):
         interactive = "search" in self.manifest
-        approved = {"graph.js", "search.js"} if interactive else set()
+        approved = {"graph.js", "search.js", "moved.js"} if interactive else set()
         for p in script_files(self.site.rglob("*")):
             if (p.parent != self.site / "assets" or p.name not in approved or p.is_symlink()
                     or p.read_bytes() != (HERE / "assets" / p.name).read_bytes()):
                 self.problem(p, "unexpected or modified JavaScript file")
         repo_links = []
         for name, page in self.pages.items():
-            expected = [layout.script_tag(n) for n in layout.scripts(name)] if interactive else []
+            expected = [layout.script_tag(n).replace('src="assets/', 'src="' + '../' * name.count('/') + 'assets/')
+                        for n in layout.scripts(name)] if interactive else []
             if page.scripts != expected:
                 self.problem(name, "unexpected script element or script integrity value")
             for problem in page.problems:
@@ -355,7 +346,10 @@ class Checker:
         if re.match(r"[a-z]+:", link) or link.startswith("//"):
             return
         target, _, anchor = link.partition("#")
-        file = name if not target else posixpath.normpath(target)
+        file = name if not target else posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
+        if file.startswith(("../", "/")) or file == "..":
+            self.problem(name, f"link outside the site: {link}")
+            return
         path = self.site / file
         if not path.exists():
             self.problem(name, f"missing {link}")
@@ -369,9 +363,9 @@ class Checker:
         """The modules each group page lists, and the check that every module is listed once."""
         groups = {}
         for name, page in self.pages.items():
-            m = re.fullmatch(r"progress-(.+)\.html", name)
+            m = re.fullmatch(r"coverage/(.+)\.html", name)
             if m:
-                groups[m[1]] = sorted(i[len("module-"):] for i in page.ids if i.startswith("module-"))
+                groups[m[1].replace("/", ".")] = sorted(i[len("module-"):] for i in page.ids if i.startswith("module-"))
         where = Counter(m for ms in groups.values() for m in ms)
         listed = {r["module"] for r in self.rows if r["now"] not in NEVER}
         for m in sorted(listed):
@@ -428,7 +422,7 @@ class Checker:
             return
         expected = Counter(r["name"] for r in self.rows if r["now"] == "green" and r["level3"] == "1")
         found = Counter(unquote(link.partition("#")[2]) for link in self.pages[page].links
-                        if link.startswith("progress-") and "#" in link)
+                        if link.startswith("coverage/") and "#" in link)
         if found != expected:
             self.problem(page, "source index differs from the census")
 
@@ -482,7 +476,7 @@ class Checker:
                     self.problem("graph.html", "module list differs from the census")
                 seen = Counter()
                 for m, g, targets in data:
-                    report = self.pages[f"progress-{g}.html"]
+                    report = self.pages[layout.report_page(g)]
                     if "module-" + m not in report.ids:
                         self.problem("graph.html", f"missing module anchor for {m}")
                     for j, n, k in targets:
@@ -503,7 +497,7 @@ class Checker:
             self.problem("graph.tsv", "the directed call counts differ from the census")
 
         def link(g):
-            return f'<a href="progress-{escape(g)}.html">{escape(g)}</a>'
+            return f'<a href="{layout.report_page(g)}">{escape(g)}</a>'
 
         lines = []
         for g in sorted(count.groups):
@@ -550,7 +544,7 @@ class Checker:
                 if a.findtext(ns + "title") != f"{g}: {total:,} names, {said}":
                     self.problem(page, f"wrong category counts in graph title for {g}")
                 labels = [text.text for text in a.findall(ns + "text")]
-                if labels != [g, f"{green:,} / {total:,} green"] or a.get("href") != f"progress-{g}.html":
+                if labels != [g, f"{green:,} / {total:,} green"] or a.get("href") != layout.report_page(g):
                     self.problem(page, f"wrong graph label or link for {g}")
                 try:
                     box, *bars = a.findall(ns + "rect")
@@ -601,7 +595,7 @@ class Checker:
         for name, page in self.pages.items():
             # The whole generated reference, including numeric literals in Lean docstrings,
             # is checked against the export manifest by indexes().
-            if "reference" in self.manifest and (name == "api.html" or name.startswith("api-")):
+            if "reference" in self.manifest and (name == "api.html" or name.startswith("api/")):
                 continue
             allowed = common | FIXED.get(name, set())
             for doc in DOCUMENTS.get(name, []):
@@ -624,7 +618,7 @@ class Checker:
                 self.problem(filename, "index differs from its recorded digest")
                 continue
             data = json.loads(path.read_text())
-            modules = {name[4:-5] for name in self.pages if name.startswith("api-")}
+            modules = {name[4:-5].replace("/", ".") for name in self.pages if name.startswith("api/")}
             if key == "reference":
                 expected = {"api.html"} | {reference.module_page(m) for m in modules}
                 if set(data) != expected:
@@ -648,7 +642,7 @@ class Checker:
             for name, _, module, href in data["coverage"]:
                 page, sep, fragment = href.partition("#")
                 if (not sep or fragment != name or page not in self.pages or name not in self.pages[page].ids
-                        or not (page.startswith("progress-") or page == "never.html")):
+                        or not (page.startswith("coverage/") or page == "never.html")):
                     self.problem(filename, f"bad coverage link for {module} / {name}")
             for title, href, _ in data["guides"]:
                 page, sep, fragment = href.partition("#")
