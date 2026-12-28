@@ -10,11 +10,13 @@ public meta import CertiLean.EmitC.Calls
 
 public import CertiLean.Base.Heartbeats.Basic
 public import CertiLean.Tactic.Certify.Byte.IndexRoute
+public import CertiLean.Tactic.Certify.Cached.Generate
 public import CertiLean.Tactic.Certify.Closure.Forward
 public import CertiLean.Tactic.Certify.Closure.Paths
 public import CertiLean.Tactic.Certify.Counted.ClosedTerms
 public import CertiLean.Tactic.Certify.Counted.Images
 public import CertiLean.Tactic.Certify.Counted.Route
+public meta import CertiLean.Tactic.Certify.CheckedTable.Dispatch
 public import CertiLean.Tactic.Certify.Counted.Source
 public import CertiLean.Tactic.Certify.Covered.Keep
 public import CertiLean.Tactic.Certify.GroundVerdict
@@ -326,12 +328,18 @@ that release owned objects of any kind `ReleasedModuleCallRefines` and
 `HeaderLinearModuleCallRefines`, `HeaderRouteModuleCallRefines`, `HeaderRouteTablesModuleCallRefines`,
 `HeaderRouteBuiltModuleCallRefines` and `HeaderRouteClosuresModuleCallRefines`. For claims
 after initialization, `afterCellsEntry?` checks the continuation and `mapsNonvoid` the argument map.
+The debug claims use `GraphCalls` and `RouteWarmModuleCallRefinesAt`, both with `nonvoidEntries`.
 Claims that relate the argument values of the C function to the arguments of all of the
 parameters are vacuous at a void parameter. The emitter omits that parameter
 (`emitDefinitionParameters`), so no argument values can meet the premise.
 -/
 def nonvoidClaims : List Name :=
-  [``HeaderLinearModuleCallRefines, ``HeaderRouteModuleCallRefines, ``HeaderRouteTablesModuleCallRefines,
+  [``GraphRuns, ``StaticGraphRuns, ``CompCert.V318.Concrete.Runtime.StdStream.Runs,
+    ``CompCert.V318.Concrete.Runtime.StdStream.ProgramRuns,
+    ``CompCert.V318.Concrete.Runtime.Debug.ProgramRuns,
+    ``CompCert.V318.Concrete.Runtime.Debug.ThunkRuns,
+    ``CompCert.V318.Concrete.Runtime.Debug.Header.Runs,
+    ``HeaderLinearModuleCallRefines, ``HeaderRouteModuleCallRefines, ``HeaderRouteTablesModuleCallRefines,
     ``HeaderRouteBuiltModuleCallRefines, ``HeaderRouteClosuresModuleCallRefines,
     ``ReleasedModuleCallRefines, ``HeaderReleasedModuleCallRefines,
     ``ModuleCallRefinesAt, ``ModuleCallRefines, ``CallRefines, ``EntryCountedRefines,
@@ -405,7 +413,7 @@ partial def claimHead (type : Expr) : Option Name :=
 /-- The claims after the stores of once cells and static objects that state the map from the source
 arguments to those of the C function, each with the position of this map among its arguments. -/
 private def argumentMaps : List (Name × Nat) :=
-  [(``CountedClosedCellRuns, 4), (``CountedNestedCellRuns, 6)]
+  [(``CountedStaticReachedRunsAt, 5), (``CountedClosedCellRuns, 4), (``CountedNestedCellRuns, 6)]
 
 /-- Whether the claim `head arguments` states that the C function takes the arguments of the
 parameters that are not void (`argumentMaps`). At another map it says nothing about them. -/
@@ -456,6 +464,11 @@ inductive Verdict.Last.Stage where
 function reads. -/
 def filledClaims : List Name :=
   [`refines_initial_cells, `refines_initial_closed, `refines_initial_nested]
+
+register_option certified.deferCached : Bool := {
+  defValue := false
+  descr := "defer proofs about the source value of a cached getter until after file selection"
+}
 
 register_option certified.cellsHeartbeats : Nat := {
   defValue := 4000000
@@ -620,7 +633,8 @@ private def countedClaims? (entry decided : Before Term.SavedState) (f ns : Name
       if available name && !decided.env.contains name && !shared.contains name && !(starts && name == cells) then
         noteStopped name (unrequestedReason (if fill then some (`again ++ old) else none))
   let secondary := [built, ns ++ `refines_built_cells, ns ++ `refines_trees,
-      ns ++ `refines_initial_cells_lp64].filter fun name =>
+      ns ++ `refines_initial_cells_lp64, ns ++ `refines_graph_lp64,
+      ns ++ `refines_word_cells, ns ++ `refines_word_graph].filter fun name =>
     available name && !decided.env.contains name
   let wanted := names.map (·.1) ++ secondary
   let preferred (name : Name) :=
@@ -825,7 +839,7 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   let old : DecisionM Certified := do
     if closeResidual?.isNone then
       Verdict.Last.seeUnless (some seen) .counted fun _ =>
-        CountedRoute.untaken? f recording memberRoots
+        TableRoute.untaken? f recording memberRoots
     let ground ← if memberRoots.isEmpty then groundVerdict? f recording else pure none
     if let some (.ok certified) := ground then return certified
     -- The other routes; a rejection of theirs in S ends with the reason of the ground route.
@@ -884,7 +898,7 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
         let pass : TermElabM (Except Rejection Certified) :=
           attemptOr (withTheReader Core.Context (skipHeartbeats skipped)
               (if last == .counted then do
-                voidParameterCheck f recording (← CountedRoute.build f recording roots)
+                voidParameterCheck f recording (← TableRoute.build f recording roots)
               else routes (some last)).run) fun error =>
             .error <$> Rejection.ofError "X (runtime exception)" error
         match ← (liftM pass : DecisionM (Except Rejection Certified)) with
@@ -926,7 +940,9 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   if result.total?.isSome then return result
   let result ← retainTotal spec f recording result
   if result.total?.isSome then return result
-  directCallTotal spec f recording result
+  let result ← directCallTotal spec f recording result
+  if result.total?.isSome || certified.deferCached.get (← getOptions) then return result
+  CachedRoute.total spec f recording result
 
 /-- The original entry point, with no explicitly requested members. -/
 def certifyRecorded (f : Name) (recording : Recording) (counts : List (Option Nat))
@@ -963,19 +979,27 @@ module there. Its joint member checks are `entries_ready` and `bodies_ready`, `i
 check of the setters and the deletions of a module that applies closures, its table checks are
 `table_functions` and `externs_ready`, `body_ready_everywhere` has the body of a module that applies closures in every
 program that contains the program of the certificate, and `initializer_runs` is the shared proof of
-the initialization sequence.
+the initialization sequence. A source proof for a nullary object getter records the checked
+`cached_read` and the initializer replay `cached_replay`. Its `cached_readback` supplies the
+entry placement for `total` and the value returned to every compatible caller for `total_warm`.
+The linked initializer checks under `stored` establish `total_after_cells`, the same getter
+started in the very memory reached by the calls and stores.
 -/
 def certificateSuffixes : List Name :=
   [`record, `evaluation, `evaluation_eq, `valid, `sections, `sections_eq, `sections_render,
     `checks, `input, `ready, `program, `function, `params, `declaration, `code, `parameter,
     `links, `statics, `holes, `residual, `body_ready, `body_at_ghost, `body_ready_everywhere, `forward, `refines,
-    `returns, `computes, `total,
+    `returns, `computes, `total, `total_warm, `total_after_cells,
+    `cached_read, `cached_replay, `cached_readback,
     `released, `released_ready, `entries_ready, `bodies_ready, `in_place, `table_functions, `externs_ready, `linked, `member,
     `refines_reached, `refines_reached_complete, `refines_any_memory, `refines_digits,
     `line_ready, `plain_ready, `shape_ready,
     `refines_built, `refines_built_cells,
     `refines_trees, `refines_fresh, `refines_placed,
-    `refines_initial_cells, `refines_initial_cells_lp64, `refines_initial_cells_reached,
+    `refines_initial_cells, `refines_initial_cells_lp64, `refines_graph_lp64, `refines_initial_cells_reached,
+    `refines_word_cells, `refines_word_graph, `word_plan, `initializer_words, `refines_address_graph,
+    `refines_defined_graph, `refines_supplied_graph, `refines_persistent_graph,
+    `refines_supplied_persistent_graph, `refines_stderr,
     `static_plan, `static_checks, `refines_initial_statics,
     `refines_caller, `typed_reached, `typed_layout, `refines_initial_closed_reached,
     `refines_initial_closures, `refines_initial_closures_reached,
@@ -1019,7 +1043,7 @@ for the claims over all worlds (`worlds`), which `certilean_everywhere f` adds t
 ground batch (`batch`) are those of several functions. -/
 def certificateParts : List Name :=
   [`callee, `init, `initAt, `nested, `arrayInit, `literal, `initializer, `pack, `chain, `cases, `again,
-    `unlinked, `localWorld, `worlds]
+    `stored, `unlinked, `localWorld, `worlds]
 
 /--
 The function `f` when `name`, without a private prefix, is named like a constant that

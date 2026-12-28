@@ -757,6 +757,29 @@ theorem RouteCalleeReady.tablesCallee (ready : input.RouteCalleeReady) {members 
   ⟨ready.callee program runtime, rfl, rfl, lookup, ⟨input, mem, rfl⟩,
     (of_staticTableCheck staticChecked).2, (of_onceCellsCheck cellsChecked).2, bodyReady⟩
 
+/-- To use a different primitive relation, check the same domain separation as
+the portable route and give the simulation of every mapped call. No change
+to the body, closure or cell rules follows from changing that relation. -/
+structure PrimitiveCalls (p : CertiLean.Runtime.Primitives) (valid : type_of% RouteFunctions) :
+    Prop where
+  named : ∀ ⦃f xs s t v⦄, p.call f xs s t v → f ∈ Source.primNames
+  outside : ∀ {need externs program base ids P functions},
+    valid need externs program base ids P functions →
+      externs = true → ∀ name ∈ CertiLean.Runtime.Primitives.tableNames, functions name = none
+  runs : ∀ {need externs program base ids P functions},
+    valid need externs program base ids P functions →
+    (∀ d ∈ P, d.name ∉ Source.primNames) →
+    ∀ (codes : Name → Value) (entry : BlockAllocation) (heap : CertiLean.Runtime.Heap),
+      CallsRefineAt (WithCounts 0 (RouteTie need codes (RouteStrings program)
+        (MpzGhost.withMalloc entry heap).headed entry)) program
+        (base (MpzGhost.withMalloc entry heap).headed) ids P functions p.call
+
+/-- The usual map already certifies every ordinary primitive at each entry. -/
+theorem PrimitiveCalls.portable : PrimitiveCalls Source.Model.prims RouteFunctions where
+  named _ _ _ _ _ h := Source.Model.Prim.mem_primNames h
+  outside m := m.outside
+  runs m _ := m.refines
+
 /--
 **The members of a module on the counted route refine from warm callers, at one code map.** For
 every code map `codes` of the closures, every base runtime `base` with the adapted `lean_is_scalar`
@@ -779,7 +802,9 @@ at the arities `globals` of the partial applications. With bodies that build or 
 root frame of `warm` (`closureNodes`). It is `RouteBodyReady.moduleCallRunOn` with the calls of the
 modeled externs of `map`. It holds for every program.
 -/
-theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : GlobalInfo}
+theorem routeWarmModuleCallRefinesAtFrom
+    (p : CertiLean.Runtime.Primitives) (valid : type_of% RouteFunctions)
+    (primary : PrimitiveCalls p valid) {codes : Name → Value} {globals : GlobalInfo}
     {members : List Input} {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     {projectionIds : ProjectionHeaderClight.Identifiers} {need : RouteConfig}
@@ -796,7 +821,7 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
     (inPlace : CertiLean.Runtime.declsInPlaceWith fieldReads (members.map Input.declaration) = true)
     {functions : Name → Option Clight.Function}
     (map :
-      RouteFunctions need externs.on input.program base projectionIds (members.map Input.declaration)
+      valid need externs.on input.program base projectionIds (members.map Input.declaration)
         functions)
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} (value : Name → SourceValue)
@@ -818,7 +843,7 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
       CertiLean.Runtime.Value → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
         CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (keepsInPlace :
-      (((Source.Model.routePrims externs smallTags).withWarmCells stored).withApplyClosure
+      ((((p.withSmallTags smallTags).withTablesIf externs).withWarmCells stored).withApplyClosure
         applyClosure).KeepsInPlace)
     {closures : Bool} {checked : List (Decl .impure)}
     (callees :
@@ -834,7 +859,7 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
             RouteBodyReady input.programCertificate input.program
               (base (MpzGhost.withMalloc entry entryHeap).headed)
               projectionIds (members.map Input.declaration)
-              ((((Source.Model.primsAt smallTags).withWarmCells stored).withApplyClosure
+              ((((p.withSmallTags smallTags).withWarmCells stored).withApplyClosure
                 applyClosure).withPartialApply globals)
               functions callee pointers cells true (joinsOf d) need.drops need.tags
               need.scalars closures excluded checked JoinEnv.empty callee.code)
@@ -861,7 +886,7 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
     {code : Code .impure} (isCode : declaration.value = .code code) {function : Clight.Function}
     (mapped : functions declaration.name = some function) :
     RouteWarmModuleCallRefinesAt codes globals need base
-      (((Source.Model.routePrims externs smallTags).withWarmCells stored).withApplyClosure
+      ((((p.withSmallTags smallTags).withTablesIf externs).withWarmCells stored).withApplyClosure
         applyClosure) warm input.program projectionIds (members.map Input.declaration) function
       declaration code := by
   intro entry entryHeap arguments state entryState result bodyState typed bound execution
@@ -881,17 +906,17 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
     | some _ => exact absurd (found.symm.trans (unmapped name (by rw [read]; rfl))) nofun
   have prims : ∀ ⦃name arguments state finalState result⦄ ⦃function : Clight.Function⦄,
       functions name = some function →
-        ((Source.Model.routePrims externs smallTags).withWarmCells stored).call name arguments state
+        (((p.withSmallTags smallTags).withTablesIf externs).withWarmCells stored).call name arguments state
             finalState result →
-          Source.Model.prims.call name arguments state finalState result := by
+          p.call name arguments state finalState result := by
     intro name arguments state finalState result function found call
     rw [CertiLean.Runtime.Primitives.withWarmCells_call_other (other found)] at call
     cases externs with
     | none => exact call
     | tables =>
       exact CertiLean.Runtime.Primitives.call_of_notMem_tableNames
-        (fun listed => nomatch found.symm.trans (map.outside rfl _ listed)) call
-  refine RouteBodyReady.moduleCallRunOnFor (fun n d => directEntry n d = true)
+        (fun listed => nomatch found.symm.trans (primary.outside map rfl _ listed)) call
+  refine RouteBodyReady.moduleCallRunFrom p.call primary.named (fun n d => directEntry n d = true)
     (@directEntry_wide) (gives := externs.gives)
     (certified := input.programCertificate)
     (RouteTie.step (projectionIds := projectionIds) framed.headed)
@@ -899,18 +924,18 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
     (fun on _ _ _ held => held.others on) (fun on _ _ _ held => held.scalarHeap on) rfl
     (fun _ found _ other named => Source.eq_of_mem_of_name_eq names found other named)
     (primitives :=
-      ((Source.Model.primsAt smallTags).withWarmCells stored).withApplyClosure applyClosure)
+      ((p.withSmallTags smallTags).withWarmCells stored).withApplyClosure applyClosure)
     value transport mono valueTyped cellsWarm (joins := joinsOf) (callees entry entryHeap)
     (fun on => closureNodes on entry entryHeap)
     (joinEntries.ready entries recorded)
     inPlace declarationsNotExtern undeclared
-    (calls := ((Source.Model.routePrims externs smallTags).withWarmCells stored).call)
+    (calls := (((p.withSmallTags smallTags).withTablesIf externs).withWarmCells stored).call)
     (fun _ _ _ _ _ call => withTables_of_withWarmCells call)
     (keepsInPlace.withPartialApply _) prims
     (fun name _ _ _ _ _ found call =>
       (CertiLean.Runtime.Primitives.withWarmCells_call_other
-        (primitives := Source.Model.primsAt smallTags) (other found)).symm ▸ prims found call)
-    (map.refines codes entry entryHeap)
+        (primitives := p.withSmallTags smallTags) (other found)).symm ▸ prims found call)
+    (primary.runs map declarationsNotExtern codes entry entryHeap)
     (fun R closedR directContext caller sameTable => by
       cases externs with
       | none => exact TablesRefineAt.of_closedCall (fun _ _ _ _ _ call => call) closedR
@@ -926,6 +951,27 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
     (fun entry found _ _ _ _ call =>
       CertiLean.Runtime.Primitives.withWarmCells_call_eq (storedCell entry found) call)
     member isCode mapped arguments state entryState result bodyState typed bound execution
+
+/-- Share the two parameterized proofs, keeping the public names for
+the ordinary primitive families in their specializations. The kernel
+checks that the folded type accepts the unchanged proof. -/
+local elab "portable_type% " t:term : term => do
+  let ty ← Lean.Elab.Term.elabType t
+  return ty.replace fun e =>
+    match e with
+    | .app (.app (.const ``CertiLean.Runtime.Primitives.withTablesIf _) externs)
+        (.app (.app (.const ``CertiLean.Runtime.Primitives.withSmallTags _)
+          (.const ``Source.Model.prims _)) small) =>
+        some (mkApp2 (mkConst ``Source.Model.routePrims) externs small)
+    | .app (.app (.const ``CertiLean.Runtime.Primitives.withSmallTags _)
+        (.const ``Source.Model.prims _)) small =>
+        some (mkApp (mkConst ``Source.Model.primsAt) small)
+    | _ => none
+
+/-- The warm caller theorem with the standard Lean primitives. -/
+theorem routeWarmModuleCallRefinesAtWith :
+    portable_type% type_of% (@routeWarmModuleCallRefinesAtFrom fieldReads input Source.Model.prims RouteFunctions PrimitiveCalls.portable) :=
+  @routeWarmModuleCallRefinesAtFrom fieldReads input Source.Model.prims RouteFunctions PrimitiveCalls.portable
 
 /--
 **The members of a module on the counted route refine from warm callers.** It is
@@ -1072,7 +1118,9 @@ each cell the function of every declaration refines its body from the callers wi
 placed and the cells filled, over the applications `applyClosure` of closures and at the arities
 `globals` of the partial applications. It holds for every program.
 -/
-theorem routeTablesModuleCallRefinesAtWith {codes : Name → Value} {globals : GlobalInfo}
+theorem routeTablesModuleCallRefinesAtFrom
+    (p : CertiLean.Runtime.Primitives) (valid : type_of% RouteFunctions)
+    (primary : PrimitiveCalls p valid) {codes : Name → Value} {globals : GlobalInfo}
     {members : List Input} {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     {projectionIds : ProjectionHeaderClight.Identifiers} {need : RouteConfig}
@@ -1089,7 +1137,7 @@ theorem routeTablesModuleCallRefinesAtWith {codes : Name → Value} {globals : G
     (inPlace : CertiLean.Runtime.declsInPlaceWith fieldReads (members.map Input.declaration) = true)
     {functions : Name → Option Clight.Function}
     (map :
-      RouteFunctions need externs.on input.program base projectionIds (members.map Input.declaration)
+      valid need externs.on input.program base projectionIds (members.map Input.declaration)
         functions)
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
@@ -1103,7 +1151,7 @@ theorem routeTablesModuleCallRefinesAtWith {codes : Name → Value} {globals : G
       CertiLean.Runtime.Value → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
         CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (keepsInPlace :
-      (((Source.Model.routePrims externs smallTags).withWarmCells
+      ((((p.withSmallTags smallTags).withTablesIf externs).withWarmCells
         (tablesStored pointers cells value)).withApplyClosure applyClosure).KeepsInPlace)
     {closures : Bool} {checked : List (Decl .impure)}
     (callees :
@@ -1123,7 +1171,7 @@ theorem routeTablesModuleCallRefinesAtWith {codes : Name → Value} {globals : G
             RouteBodyReady input.programCertificate input.program
               (base (MpzGhost.withMalloc entry entryHeap).headed)
               projectionIds (members.map Input.declaration)
-              ((Source.Model.primsAt smallTags).withPartialApply globals)
+              ((p.withSmallTags smallTags).withPartialApply globals)
               functions callee pointers cells true (joinsOf d) need.drops need.tags need.scalars
               closures excluded checked JoinEnv.empty callee.code)
     (closureNodes :
@@ -1149,7 +1197,7 @@ theorem routeTablesModuleCallRefinesAtWith {codes : Name → Value} {globals : G
     {code : Code .impure} (isCode : declaration.value = .code code) {function : Clight.Function}
     (mapped : functions declaration.name = some function) :
     RouteWarmModuleCallRefinesAt codes globals need base
-      (((Source.Model.routePrims externs smallTags).withWarmCells
+      ((((p.withSmallTags smallTags).withTablesIf externs).withWarmCells
         (tablesStored pointers cells value)).withApplyClosure applyClosure)
       (TablesWarm members input.program.input pointers cells value) input.program projectionIds
       (members.map Input.declaration) function declaration code := by
@@ -1157,7 +1205,7 @@ theorem routeTablesModuleCallRefinesAtWith {codes : Name → Value} {globals : G
       ∀ name, (tablesStored pointers cells value name).isSome = true → functions name = none :=
     fun _ found => have ⟨_, stored⟩ := Option.isSome_iff_exists.mp found
       of_tablesUnmapped unmapped stored
-  exact routeWarmModuleCallRefinesAtWith isScalar tables notExtern nodups recorded entries inPlace map
+  exact routeWarmModuleCallRefinesAtFrom p valid primary isScalar tables notExtern nodups recorded entries inPlace map
     value (fun _ found => tablesStored_of_static found) (fun _ found => tablesStored_of_cell found)
     unmapped (tablesWarm_transport members _ pointers cells value)
     (tablesWarm_mono members _ pointers cells value) valueTyped (fun _ _ _ holds => holds.2)
@@ -1178,6 +1226,11 @@ theorem routeTablesModuleCallRefinesAtWith {codes : Name → Value} {globals : G
         · exact staticExterns pointer pointerMember info cName required
         · exact cellExterns cellEntry cellMember info cName required)
     closureNodes member isCode mapped
+
+/-- The initialized tables theorem with the standard Lean primitives. -/
+theorem routeTablesModuleCallRefinesAtWith :
+    portable_type% type_of% (@routeTablesModuleCallRefinesAtFrom fieldReads input Source.Model.prims RouteFunctions PrimitiveCalls.portable) :=
+  @routeTablesModuleCallRefinesAtFrom fieldReads input Source.Model.prims RouteFunctions PrimitiveCalls.portable
 
 /--
 **The members of a module on the counted route refine over their closed terms.** It is

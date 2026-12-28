@@ -21,7 +21,7 @@ def main (args : List String) : IO UInt32 := do
   | none =>
       IO.eprintln "usage: lake exe certify [--json] [--statements] [--strict] [--allow-axiom <name>]... \
         [--timings] [--world] [--members] [--ground] [--ground-batch <n>] [--blockers] \
-        [--auxiliaries] [--functions FILE | --shard I/N] [--publication-budget <n>] \
+        [--auxiliaries] [--large-recordings] [--functions FILE | --shard I/N] [--publication-budget <n>] \
         [--linked-heartbeats <n>] [--cells-heartbeats <n>] [--kernel-heartbeats <n>] \
         [--package <Package>] <Module>"
       return 2

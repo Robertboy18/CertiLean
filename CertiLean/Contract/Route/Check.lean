@@ -493,18 +493,38 @@ private theorem readyOfFill {x info suffix mask code env}
   | scalar fit aligned _ ih => exact .scalarSet includes setters little fit aligned ih
   | usize fit _ ih => exact .usizeSet includes setters fit ih
 
-/-- `plainCheck` is sound: a node that passes it is a node of the route when the code after it is
-certified. -/
-theorem plainCheck_sound {env : JoinEnv} {code rest : Code .impure}
+variable {other : CertiLean.Runtime.Primitives}
+
+/-- A checker for single nodes can also justify those nodes with a different
+call relation. The ordinary route checks one node followed by `stop`. -/
+def Validates (certified : Program.Certificate moduleName declarationNames output resolved
+    runtimeBoundary LP64ClightContext.context runtimeHeader main)
+    (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (module : BodyModule program functions) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime) (tails drops : Bool) (other : CertiLean.Runtime.Primitives) :
+    Prop :=
+  ∀ ⦃node code⦄, rest? code = some stop → nodeCheck profile module P callee drops node code = true →
+    CalleeBodyReadyWith certified program runtime projectionIds P other functions callee
+      true module.statics module.cells tails drops code
+
+/-- The ordinary body validator proves exactly the node judgments it checks. -/
+theorem validates : Validates certified profile module P callee tails drops primitives :=
+  fun _ _ _ valid => BodyModule.validateAtWith_sound valid
+
+/-- Replacing calls and closure applications leaves the other operations
+of the primitive model unchanged. -/
+theorem plainCheck_sound_for (same : other =
+    { primitives with call := other.call, applyClosure := other.applyClosure }) {env : JoinEnv} {code rest : Code .impure}
     (valid : plainCheck profile callee drops scalars closures code = true)
     (after : rest? code = some rest)
     (ready :
-      RouteBodyReady certified program runtime projectionIds P primitives functions callee
+      RouteBodyReady certified program runtime projectionIds P other functions callee
         module.statics module.cells tails joins drops tags scalars closures excluded checked env
         rest) :
-    RouteBodyReady certified program runtime projectionIds P primitives functions callee
+    RouteBodyReady certified program runtime projectionIds P other functions callee
       module.statics module.cells tails joins drops tags scalars closures excluded checked env
       code := by
+  rw [same] at ready ⊢
   unfold plainCheck at valid
   split at valid
   · obtain rfl := Option.some.inj after
@@ -516,8 +536,8 @@ theorem plainCheck_sound {env : JoinEnv} {code rest : Code .impure}
       obtain ⟨⟨header⟩, _⟩ := Option.isSome_iff_exists.mp header
       obtain ⟨⟨boxing⟩, _⟩ := Option.isSome_iff_exists.mp boxing
       obtain ⟨⟨littleEndian⟩, _⟩ := Option.isSome_iff_exists.mp order
-      exact .box includes (fun type => Classical.choice (header type)) boxing littleEndian shape
-        ready
+      exact .box includes (fun type => Classical.choice (header type))
+        ⟨boxing.box, boxing.unbox⟩ littleEndian shape ready
     · rename_i shape
       simp only [Bool.and_eq_true] at valid
       obtain ⟨⟨⟨projection, emitted⟩, boxing⟩, scalar⟩ := valid
@@ -527,14 +547,14 @@ theorem plainCheck_sound {env : JoinEnv} {code rest : Code .impure}
       rw [Bool.or_eq_true] at scalar
       rcases scalar with tagged | heap
       · obtain ⟨_, _, ⟨scalar⟩⟩ := ScalarUnbox.nonempty_of_check tagged
-        exact .unbox projectionIds_eq certificate boxing scalar shape ready
+        exact .unbox projectionIds_eq certificate ⟨boxing.box, boxing.unbox⟩ scalar shape ready
       · simp only [objectUnboxType, Bool.and_eq_true, Bool.not_eq_true'] at heap
         obtain ⟨⟨⟨⟨supported, object⟩, on⟩, order⟩, helpers⟩ := heap
         obtain ⟨type, typed⟩ := Correspondence.ScalarBoxingType.of_boxingScalarType supported
         obtain ⟨⟨little⟩, _⟩ := Option.isSome_iff_exists.mp order
         obtain ⟨⟨members, _, includes⟩, _⟩ := Option.isSome_iff_exists.mp helpers
-        exact .unboxObject on projectionIds_eq certificate members includes boxing little
-          (typed.symm ▸ object) shape typed.symm ready
+        exact .unboxObject on projectionIds_eq certificate members includes
+          ⟨boxing.box, boxing.unbox⟩ little (typed.symm ▸ object) shape typed.symm ready
     · rename_i shape
       simp only [readCheck, Bool.and_eq_true, decide_eq_true_eq] at valid
       obtain ⟨⟨⟨⟨on, ⟨⟨projection, emitted⟩, composites⟩, getters⟩, order⟩, fit⟩, typed⟩ := valid
@@ -576,14 +596,14 @@ theorem plainCheck_sound {env : JoinEnv} {code rest : Code .impure}
     exact .persistentInc ready
   · obtain rfl := Option.some.inj after
     obtain ⟨⟨refinement⟩, _⟩ := Option.isSome_iff_exists.mp valid
-    exact .persistentDec refinement ready
+    exact .persistentDec ⟨refinement.decrement, refinement.delete⟩ ready
   · obtain rfl := Option.some.inj after
     simp only [Bool.and_eq_true, knownCheck, decide_eq_true_eq] at valid
     obtain ⟨on, ⟨⟨counts, header⟩, decrement⟩, fit⟩ := valid
     obtain ⟨⟨includes, _⟩, _⟩ := Option.isSome_iff_exists.mp counts
     obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp header
     obtain ⟨⟨refinement⟩, _⟩ := Option.isSome_iff_exists.mp decrement
-    exact .decKnown on includes header refinement fit ready
+    exact .decKnown on includes header ⟨refinement.decrement, refinement.delete⟩ fit ready
   · obtain rfl := Option.some.inj after
     rw [Bool.and_eq_true] at valid
     obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp valid.1
@@ -606,19 +626,44 @@ theorem plainCheck_sound {env : JoinEnv} {code rest : Code .impure}
     obtain ⟨⟨includes, _⟩, _⟩ := Option.isSome_iff_exists.mp valid.1.1
     obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp valid.1.2
     obtain ⟨⟨refinement⟩, _⟩ := Option.isSome_iff_exists.mp valid.2
-    exact .delete includes header refinement ready
+    exact .delete includes header ⟨refinement.decrement, refinement.delete⟩ ready
   · cases valid
+
+/-- `plainCheck` is sound: a node that passes it is a node of the route when the code after it is
+certified. -/
+theorem plainCheck_sound {env : JoinEnv} {code rest : Code .impure}
+    (valid : plainCheck profile callee drops scalars closures code = true)
+    (after : rest? code = some rest)
+    (ready :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee
+        module.statics module.cells tails joins drops tags scalars closures excluded checked env
+        rest) :
+    RouteBodyReady certified program runtime projectionIds P primitives functions callee
+      module.statics module.cells tails joins drops tags scalars closures excluded checked env
+      code :=
+  plainCheck_sound_for rfl valid after ready
+
+/-- The facts used to unpack constructor fields also survive a change to the calls. -/
+private theorem unpacking_for (same : other =
+    { primitives with call := other.call, applyClosure := other.applyClosure })
+    (allowed : unpacking profile = true) :
+    FillSupport program runtime projectionIds runtimeHeader other := by
+  rw [same]
+  have h := unpacking_sound allowed
+  exact ⟨h.projection, h.emitted, ⟨h.boxing.box, h.boxing.unbox⟩, h.counts, h.decHeader,
+    ⟨h.decrement.decrement, h.decrement.delete⟩⟩
 
 mutual
 
-/-- **The check of the counted route is sound.** A body `code` that passes `RouteWitness.check`
-under the join declarations `env` is `RouteBodyReady` under their join environment, at the closed
-terms of the call table `module`, for every program, module `P` and callee. -/
-theorem check_sound :
+/-- A checked body is valid at another call relation when the isolated nodes
+of the body validator have proofs there. -/
+theorem check_sound_for (same : other =
+    { primitives with call := other.call, applyClosure := other.applyClosure })
+    (nodes : Validates certified profile module P callee tails drops other) :
     ∀ (witness : RouteWitness) (env : List (FunDecl .impure)) (code : Code .impure),
       witness.check profile module P callee tails joins drops tags scalars closures excluded checked
           env code = true →
-        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+        RouteBodyReady certified program runtime projectionIds P other functions callee
           module.statics module.cells tails joins drops tags scalars closures excluded checked
           (JoinEnv.ofList env) code
   | .leaf, env, code, valid => by
@@ -658,14 +703,15 @@ theorem check_sound :
                 simp only [smallCheck, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at wide ⊢
                 omega
               have path := scanFill?_sound _ _ _ _ _ _ found
-              have later := check_sound next env tail recursive
+              have later := check_sound_for same nodes next env tail recursive
               cases allowed : unpacking profile with
               | false =>
                 rw [allowed] at path
-                exact .filled ctor header layer setters little shape reference path.consecutive later
+                exact .filled ctor header layer setters (by rw [same]; exact little) shape reference path.consecutive later
               | true =>
                 rw [allowed] at path
-                exact .unpacked ctor header layer setters little (unpacking_sound allowed)
+                exact .unpacked ctor header layer setters (by rw [same]; exact little)
+                  (unpacking_for same allowed)
                   shape reference path later
           · cases found
         · cases valid
@@ -675,7 +721,7 @@ theorem check_sound :
       split at valid
       · rename_i declaration rest
         simp only [Bool.and_eq_true] at valid
-        have nextReady := check_sound next env rest valid.2
+        have nextReady := check_sound_for same nodes next env rest valid.2
         rcases Bool.or_eq_true_iff.mp valid.1.1 with standard | present
         case inr =>
           unfold memberCheck at present
@@ -691,8 +737,7 @@ theorem check_sound :
               exact header
             · exact absurd (List.all_eq_true.mp variables _ erased) Bool.false_ne_true
           · cases present
-        have ready := BodyModule.validateAtWith_sound (certified := certified) (tails := tails)
-          standard
+        have ready := nodes rfl standard
         have taken := valid.1.2
         unfold letCheck at taken
         split at taken
@@ -704,26 +749,26 @@ theorem check_sound :
           exact .letStep ready taken.1.1.1 taken.1.1.2 taken.1.2
             (fun on => smallCheck_sound (by simpa [on] using taken.2)) nextReady
       · simp only [Bool.and_eq_true] at valid
-        exact .inc (BodyModule.validateAtWith_sound valid.1) (check_sound next env _ valid.2)
+        exact .inc (nodes rfl valid.1) (check_sound_for same nodes next env _ valid.2)
       · simp only [Bool.and_eq_true] at valid
-        exact .dec valid.1.1 (BodyModule.validateAtWith_sound valid.1.2)
-          (check_sound next env _ valid.2)
+        exact .dec valid.1.1 (nodes rfl valid.1.2)
+          (check_sound_for same nodes next env _ valid.2)
       · simp only [Bool.and_eq_true] at valid
-        exact .objectSet (BodyModule.validateAtWith_sound valid.1) (check_sound next env _ valid.2)
+        exact .objectSet (nodes rfl valid.1) (check_sound_for same nodes next env _ valid.2)
       · cases valid
   | .plain next, env, code, valid => by
       unfold check at valid
       split at valid
       · rename_i rest after
         rw [Bool.and_eq_true] at valid
-        exact plainCheck_sound valid.1 after (check_sound next env rest valid.2)
+        exact plainCheck_sound_for same valid.1 after (check_sound_for same nodes next env rest valid.2)
       · cases valid
   | .join body next, env, code, valid => by
       cases code with
       | jp declaration rest =>
           simp only [check, Bool.and_eq_true, Option.isNone_iff_eq_none] at valid
-          exact .jp valid.1.1.1 valid.1.1.2 (check_sound body env _ valid.1.2)
-            (check_sound next (declaration :: env) rest valid.2)
+          exact .jp valid.1.1.1 valid.1.1.2 (check_sound_for same nodes body env _ valid.1.2)
+            (check_sound_for same nodes next (declaration :: env) rest valid.2)
       | _ => simp [check] at valid
   | .fillJoin again next, env, code, valid => by
       unfold check at valid
@@ -744,13 +789,14 @@ theorem check_sound :
       obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp includes
       obtain ⟨setters, _⟩ := Option.isSome_iff_exists.mp setters
       obtain ⟨⟨little⟩, _⟩ := Option.isSome_iff_exists.mp little
-      have final := check_sound next env _ right
+      have final := check_sound_for same nodes next env _ right
       have fill := joinFill?_sound found
-      refine .fillJoin on free lookup route box ctor header includes setters little fill ?_
-        (check_sound again (decl :: env) _ left) final
+      refine .fillJoin on free lookup route box ctor header includes setters
+        (by rw [same]; exact little) fill ?_
+        (check_sound_for same nodes again (decl :: env) _ left) final
       generalize fresh.getCode = code at fill
       obtain ⟨_, _, _, chain⟩ := fill
-      exact readyOfFill includes setters little chain final
+      exact readyOfFill includes setters (by rw [same]; exact little) chain final
   | .jump, env, code, valid => by
       cases code with
       | jmp target arguments =>
@@ -764,7 +810,7 @@ theorem check_sound :
       split at valid
       · rename_i typeName resultType discriminant alternatives
         simp only [Bool.and_eq_true] at valid
-        have armsReady := checkArms_sound arms env alternatives valid.2
+        have armsReady := checkArms_sound_for same nodes arms env alternatives valid.2
         have taken := valid.1
         unfold casesCheck at taken
         split at taken
@@ -779,19 +825,22 @@ theorem check_sound :
             refine .objectCases on layer lookup objectType (bounded.imp_right fun small => ?_)
               armsReady
             obtain ⟨⟨small⟩, _⟩ := Option.isSome_iff_exists.mp small
+            rw [same]
             exact small
         · cases taken
       · cases valid
   termination_by structural witness => witness
 
-/-- `check_sound` for every arm of a `cases`. -/
-theorem checkArms_sound :
+/-- `check_sound_for` for every arm of a `cases`. -/
+theorem checkArms_sound_for (same : other =
+    { primitives with call := other.call, applyClosure := other.applyClosure })
+    (nodes : Validates certified profile module P callee tails drops other) :
     ∀ (arms : List RouteWitness) (env : List (FunDecl .impure))
       (alternatives : List (Alt .impure)),
       checkArms profile module P callee tails joins drops tags scalars closures excluded checked
           arms env alternatives = true →
         ∀ alternative ∈ alternatives,
-          RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          RouteBodyReady certified program runtime projectionIds P other functions callee
             module.statics module.cells tails joins drops tags scalars closures excluded checked
             (JoinEnv.ofList env) alternative.getCode
   | [], _, alternatives, valid => by
@@ -805,11 +854,35 @@ theorem checkArms_sound :
           simp only [checkArms, Bool.and_eq_true] at valid
           intro alternative member
           rcases List.mem_cons.mp member with rfl | member
-          · exact check_sound arm env _ valid.1
-          · exact checkArms_sound arms env tail valid.2 alternative member
+          · exact check_sound_for same nodes arm env _ valid.1
+          · exact checkArms_sound_for same nodes arms env tail valid.2 alternative member
   termination_by structural arms => arms
 
 end
+
+/-- **The check of the counted route is sound.** A body `code` that passes `RouteWitness.check`
+under the join declarations `env` is `RouteBodyReady` under their join environment, at the closed
+terms of the call table `module`, for every program, module `P` and callee. -/
+theorem check_sound :
+    ∀ (witness : RouteWitness) (env : List (FunDecl .impure)) (code : Code .impure),
+      witness.check profile module P callee tails joins drops tags scalars closures excluded checked
+          env code = true →
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          module.statics module.cells tails joins drops tags scalars closures excluded checked
+          (JoinEnv.ofList env) code :=
+  check_sound_for rfl validates
+
+/-- `check_sound` for every arm of a `cases`. -/
+theorem checkArms_sound :
+    ∀ (arms : List RouteWitness) (env : List (FunDecl .impure))
+      (alternatives : List (Alt .impure)),
+      checkArms profile module P callee tails joins drops tags scalars closures excluded checked
+          arms env alternatives = true →
+        ∀ alternative ∈ alternatives,
+          RouteBodyReady certified program runtime projectionIds P primitives functions callee
+            module.statics module.cells tails joins drops tags scalars closures excluded checked
+            (JoinEnv.ofList env) alternative.getCode :=
+  checkArms_sound_for rfl validates
 
 end RouteWitness
 

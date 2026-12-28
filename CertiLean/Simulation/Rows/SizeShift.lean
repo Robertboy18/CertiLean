@@ -211,6 +211,34 @@ theorem binary_mod_sizeBits (b : UInt64) (memory : (clightModel program runtime)
       (some (Value.long (b % 64)) : Option (clightModel program runtime).Value) := by
   simp only [header_simp, ite_false, toBitVec_bits_eq_zero.2, Option.map_some]
   rfl
+/-- Evaluate the actual LP64 shift expression on arbitrary target words.
+The target's `sizeof(size_t)` determines the modulus, including on other hosts. -/
+private theorem sizeShift_words_exec (distinct : first ≠ second) (operation : Clight.BinaryOperation)
+    (a b v : UInt64)
+    (hv : ∀ memory, (clightModel program runtime).binary operation (Value.long a)
+      ScalarClight.uint64Type (Value.long (b % 64)) ScalarClight.uint64Type memory =
+        (some (Value.long v) : Option (clightModel program runtime).Value)) :
+    ∀ memory temps, execStmt? (clightModel program runtime)
+      (parameterValue? (UIntHeaderClight.sizeShift operation first second).parameters
+        [Value.long a, Value.long b])
+      (UIntHeaderClight.sizeShift operation first second).returnType memory
+      (UIntHeaderClight.sizeShift operation first second).body temps =
+        some (.returned (Value.long v)) := by
+  intro memory temps
+  simp only [UIntHeaderClight.sizeShift, UIntHeaderClight.binaryFunction, UIntHeaderClight.sizeBits,
+    UIntHeaderClight.Width.usize, UIntHeaderClight.Width.uint64, execStmt?,
+    evalExpr?, Clight.Expr.typeOf]
+  rw [parameterValue?_first (V := (clightModel program runtime).Value) _ rfl
+      (Value.long a) (Value.long b),
+    parameterValue?_second (V := (clightModel program runtime).Value) distinct _ rfl
+      (Value.long a) (Value.long b),
+    show (clightModel program runtime).sizeValue
+        ((clightModel program runtime).sizeOf ScalarClight.uint64Type) = Value.long 8 from
+      SizeShift.sizeOf_long program.composites .unsigned Clight.noAttr,
+    show (clightModel program runtime).intValue 8 = Value.int 8 from rfl]
+  simp only [binary_mul_sizeBits, binary_mod_sizeBits, hv]
+  rw [Option.bind_some (α := (clightModel program runtime).Value) (Value.long v)]
+  rfl
 
 /-- The run of the body `return a1 OP (a2 % (sizeof(size_t) * 8));` of `lean_usize_shift_left` and
 `lean_usize_shift_right` (`UIntHeaderClight.sizeShift`) on the `size_t` words of `a` and `b`, one
@@ -227,22 +255,22 @@ theorem sizeShift_exec (distinct : first ≠ second) (operation : Clight.BinaryO
         [UIntType.value .usize a, UIntType.value .usize b])
       (UIntHeaderClight.sizeShift operation first second).returnType memory
       (UIntHeaderClight.sizeShift operation first second).body temps =
-        some (.returned (Value.long v)) := by
-  intro memory temps
-  simp only [UIntHeaderClight.sizeShift, UIntHeaderClight.binaryFunction, UIntHeaderClight.sizeBits,
-    UIntType.value, UIntHeaderClight.Width.usize, UIntHeaderClight.Width.uint64, execStmt?,
-    evalExpr?, Clight.Expr.typeOf]
-  rw [parameterValue?_first (V := (clightModel program runtime).Value) _ rfl
-      (Value.long a.toUInt64) (Value.long b.toUInt64),
-    parameterValue?_second (V := (clightModel program runtime).Value) distinct _ rfl
-      (Value.long a.toUInt64) (Value.long b.toUInt64),
-    show (clightModel program runtime).sizeValue
-        ((clightModel program runtime).sizeOf ScalarClight.uint64Type) = Value.long 8 from
-      SizeShift.sizeOf_long program.composites .unsigned Clight.noAttr,
-    show (clightModel program runtime).intValue 8 = Value.int 8 from rfl]
-  simp only [binary_mul_sizeBits, binary_mod_sizeBits, hv]
-  rw [Option.bind_some (α := (clightModel program runtime).Value) (Value.long v)]
-  rfl
+        some (.returned (Value.long v)) :=
+  sizeShift_words_exec distinct operation a.toUInt64 b.toUInt64 v hv
+
+/-- The target machine shifts every pair of 64-bit words using the low six
+bits of the second one. The supplied binary-operation law chooses the direction. -/
+theorem computes_sizeShift_words (distinct : first ≠ second) (operation : Clight.BinaryOperation)
+    (a b v : UInt64)
+    (hv : ∀ memory, (clightModel program runtime).binary operation (Value.long a)
+      ScalarClight.uint64Type (Value.long (b % 64)) ScalarClight.uint64Type memory =
+        (some (Value.long v) : Option (clightModel program runtime).Value)) :
+    Computes program runtime (UIntHeaderClight.sizeShift operation first second)
+      [Value.long a, Value.long b] (Value.long v) := by
+  refine computes_of_execStmt? (by simp [header_simp, distinct, UIntHeaderClight.sizeShift])
+    (byValueType_of_all rfl) rfl ?_ (sizeShift_words_exec distinct operation a b v hv)
+  simp only [ParametersCasted, header_simp, UIntHeaderClight.sizeShift]
+  and_intros <;> first | trivial | exact UIntWidth.uint64.castedValue _
 
 /-- `lean_usize_shift_left` on `a` and `b` returns `USize.shiftLeft a b`, when
 `System.Platform.numBits = 64`: the body `return a << (b % (sizeof(size_t) * 8));` of `size_t`
@@ -252,16 +280,11 @@ theorem computes_sizeShiftLeft (numBits : System.Platform.numBits = 64)
     Computes program runtime (UIntHeaderClight.sizeShiftLeft first second)
       [UIntType.value .usize a, UIntType.value .usize b]
       (UIntType.value .usize (USize.shiftLeft a b)) := by
-  refine computes_of_execStmt? (by simp [header_simp, distinct, UIntHeaderClight.sizeShiftLeft,
-    UIntHeaderClight.sizeShift]) (byValueType_of_all rfl) rfl ?_ ?_
-  · simp only [ParametersCasted, header_simp, UIntHeaderClight.sizeShiftLeft,
-      UIntHeaderClight.sizeShift]
-    and_intros <;> first | trivial | exact UIntWidth.uint64.castedValue _
-  · rw [show UIntType.value .usize (USize.shiftLeft a b) =
-        Value.long (a.toUInt64 <<< b.toUInt64) from
-      congrArg Value.long (USize.toUInt64_shiftLeft_of_numBits numBits a b)]
-    exact sizeShift_exec distinct .shiftLeft a b _
-      (binary_shiftLeft_uint64Type a.toUInt64 b.toUInt64)
+  rw [show UIntType.value .usize (USize.shiftLeft a b) =
+      Value.long (a.toUInt64 <<< b.toUInt64) from
+    congrArg Value.long (USize.toUInt64_shiftLeft_of_numBits numBits a b)]
+  exact computes_sizeShift_words distinct .shiftLeft a.toUInt64 b.toUInt64 _
+    (binary_shiftLeft_uint64Type a.toUInt64 b.toUInt64)
 
 /-- `lean_usize_shift_right` on `a` and `b` returns `USize.shiftRight a b`, when
 `System.Platform.numBits = 64`: the body `return a >> (b % (sizeof(size_t) * 8));` of `size_t`
@@ -271,16 +294,11 @@ theorem computes_sizeShiftRight (numBits : System.Platform.numBits = 64)
     Computes program runtime (UIntHeaderClight.sizeShiftRight first second)
       [UIntType.value .usize a, UIntType.value .usize b]
       (UIntType.value .usize (USize.shiftRight a b)) := by
-  refine computes_of_execStmt? (by simp [header_simp, distinct, UIntHeaderClight.sizeShiftRight,
-    UIntHeaderClight.sizeShift]) (byValueType_of_all rfl) rfl ?_ ?_
-  · simp only [ParametersCasted, header_simp, UIntHeaderClight.sizeShiftRight,
-      UIntHeaderClight.sizeShift]
-    and_intros <;> first | trivial | exact UIntWidth.uint64.castedValue _
-  · rw [show UIntType.value .usize (USize.shiftRight a b) =
-        Value.long (a.toUInt64 >>> b.toUInt64) from
-      congrArg Value.long (USize.toUInt64_shiftRight_of_numBits numBits a b)]
-    exact sizeShift_exec distinct .shiftRight a b _
-      (binary_shiftRight_uint64Type a.toUInt64 b.toUInt64)
+  rw [show UIntType.value .usize (USize.shiftRight a b) =
+      Value.long (a.toUInt64 >>> b.toUInt64) from
+    congrArg Value.long (USize.toUInt64_shiftRight_of_numBits numBits a b)]
+  exact computes_sizeShift_words distinct .shiftRight a.toUInt64 b.toUInt64 _
+    (binary_shiftRight_uint64Type a.toUInt64 b.toUInt64)
 
 end CertiLean.Tactic.Header.UIntType
 

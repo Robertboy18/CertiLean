@@ -137,6 +137,59 @@ theorem ne_null {a : BlockAllocation} {v : CertiLean.Runtime.Value} {word : Valu
     (related : a.ValueRelation v word) : word ≠ .long 0 :=
   related.representation.ne_null hv
 
+/-- Write a represented value into a writable reference slot, preserving its
+header and write permission. The caller supplies the slot separately from the
+count, so this proof covers both counted and persistent receivers. -/
+theorem exists_write_at {a : SourceAddress} {o : CertiLean.Runtime.HeapObject}
+    {old new : Option CertiLean.Runtime.Value} {word : Value} {state : CertiLean.Runtime.State}
+    {reserved : Block → Prop} {allocation : BlockAllocation} {memory : Memory.State}
+    (keeps : KeepsReplacement fresh good) (laws : Writable fresh good)
+    (found : state.heap a = some o)
+    (held : ContainerBlock allocation (.ref old) memory (allocation.embedding a))
+    (access : memory.validAccess .int64 (allocation.embedding a) 8 .writable = true)
+    (payload : o.payload = .ref old) (object : ∀ v, new = some v → v.IsObject)
+    (relation : AllocationStateRelation ids reserved allocation state memory)
+    (tied : WithCounts 0 good allocation state memory) (related : WordOf allocation new word) :
+    ∃ previous out, WordOf allocation old previous ∧
+      Replace (allocation.embedding a) previous word memory out ∧
+      ContainerBlock allocation (.ref new) out (allocation.embedding a) ∧
+      out.validAccess .int64 (allocation.embedding a) 8 .writable = true ∧
+      StepsTo (WithCounts 0 good) ids reserved allocation memory allocation
+        (state.replaceObject a { o with payload := .ref new }) out := by
+  obtain ⟨⟨rc, count, -⟩, -, -⟩ := tied.1 _ _ found
+  obtain ⟨previous, was, load⟩ : ∃ previous, WordOf allocation old previous ∧
+      memory.load .int64 (allocation.embedding a) 8 = some previous := by
+    cases old with
+    | none => exact ⟨_, rfl, held.2⟩
+    | some v => exact held.2
+  obtain ⟨out, stored⟩ := memory.store_exists_of_validAccess .int64 _ 8 word access
+  have canonical : Word word := by
+    cases new with
+    | none => cases related; trivial
+    | some v => exact EmbeddedValueRelation.canonicalFor_objectPointer related (object v rfl) _ _
+  have read : out.load .int64 (allocation.embedding a) 8 = some word := by
+    rw [Memory.State.load_store_same stored, Memory.decode_encode_of_canonical rfl canonical]
+  have kept := Contract.ArrayHeaderKept.store stored (.inl rfl)
+  have after : ContainerBlock allocation (.ref new) out (allocation.embedding a) :=
+    ⟨kept.specialHeader.mpr held.1, by
+      cases new with
+      | none => cases related; exact read
+      | some v => exact ⟨word, related, read⟩⟩
+  have shape := relation.sourceWellFormed.validObjects _ _ found
+  simp only [CertiLean.Runtime.HeapObject.Valid, payload] at shape
+  refine ⟨previous, out, was, ⟨⟨⟨rc, count⟩, held.1.tagRead, load⟩, stored⟩,
+    after, by rw [kept.validAccess]; exact access,
+    .replaceInPlace keeps.keepsWrite relation tied found rfl (fun _ _ _ => nofun)
+      ⟨shape.1, shape.2.1, shape.2.2.1, ?_⟩
+      ⟨Memory.State.nextBlock_store stored,
+        fun _ other => Memory.State.store_agreesAt_of_ne other stored,
+        kept.load .int32 (.inl (by decide)), kept.validAccess ..⟩
+      (laws.2 ⟨shape.1, shape.2.1, shape.2.2.1, ?_⟩ rfl after fun _ _ => by
+        rw [kept.validAccess]; exact access)⟩ <;>
+  · cases new with
+    | none => trivial
+    | some v => exact object v rfl
+
 /-- **A write of a reference in place is a part of a call**, at a count of one thread and at a shared one. At
 every tie that says what a release reads at a reference and that the reference is writable, the C write of the
 word of the new value has its memory, returns the word of the old value, and leads to the state with the new
@@ -160,38 +213,9 @@ theorem exists_write {a : SourceAddress} {o : CertiLean.Runtime.HeapObject}
     rw [none] at counted
     cases counted) old payload
   rw [payload] at held
-  obtain ⟨⟨rc, count, -⟩, -, -⟩ := tied.1 _ _ found
-  obtain ⟨previous, was, load⟩ : ∃ previous, WordOf allocation old previous ∧
-      memory.load .int64 (allocation.embedding a) 8 = some previous := by
-    cases old with
-    | none => exact ⟨_, rfl, held.2⟩
-    | some v => exact held.2
-  obtain ⟨out, stored⟩ := memory.store_exists_of_validAccess .int64 _ 8 word access
-  have canonical : Word word := by
-    cases new with
-    | none => cases related; trivial
-    | some v => exact EmbeddedValueRelation.canonicalFor_objectPointer related (object v rfl) _ _
-  have read : out.load .int64 (allocation.embedding a) 8 = some word := by
-    rw [Memory.State.load_store_same stored, Memory.decode_encode_of_canonical rfl canonical]
-  have kept := Contract.ArrayHeaderKept.store stored (.inl rfl)
-  have after : ContainerBlock allocation (.ref new) out (allocation.embedding a) :=
-    ⟨kept.specialHeader.mpr held.1, by
-      cases new with
-      | none => cases related; exact read
-      | some v => exact ⟨word, related, read⟩⟩
-  have shape := relation.sourceWellFormed.validObjects _ _ found
-  simp only [CertiLean.Runtime.HeapObject.Valid, payload] at shape
-  refine ⟨previous, out, was, ⟨⟨⟨rc, count⟩, held.1.tagRead, load⟩, stored⟩,
-    .replaceInPlace keeps.keepsWrite relation tied found rfl (fun _ _ _ => nofun)
-      ⟨shape.1, shape.2.1, shape.2.2.1, ?_⟩
-      ⟨Memory.State.nextBlock_store stored,
-        fun _ other => Memory.State.store_agreesAt_of_ne other stored,
-        kept.load .int32 (.inl (by decide)), kept.validAccess ..⟩
-      (laws.2 ⟨shape.1, shape.2.1, shape.2.2.1, ?_⟩ rfl after fun _ _ => by
-        rw [kept.validAccess]; exact access)⟩ <;>
-  · cases new with
-    | none => trivial
-    | some v => exact object v rfl
+  obtain ⟨previous, out, was, call, -, -, steps⟩ :=
+    exists_write_at keeps laws found held access payload object relation tied related
+  exact ⟨previous, out, was, call, steps⟩
 
 /-- **What a reference does to a value before it takes it has its run on the memory**: nothing at a count of one
 thread, and the loop that shares the value at a shared one. -/

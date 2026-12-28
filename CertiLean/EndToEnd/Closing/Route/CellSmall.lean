@@ -131,4 +131,21 @@ theorem smallSteps_eq : smallSteps (σ := σ) primitiveAt = primitiveAt := by
     simp only [primitiveAt, primitive, missing, smallResult_eq _ ok]
   · rfl
 
+/-- Checks of small scalar operations are valid both at the ordinary
+source calls and at an extension with a different primitive handler. -/
+theorem Basis.small (b : Basis) {u : CertiLean.CompCert.V318.Concrete.Runtime.CellUnit}
+    {g : GlobalInfo} {stored : Name → Option Value}
+    {leaf : Bool → (Name → Option Value) → Handler σ}
+    (sound : b.Sound u g stored (leaf u.externs.on stored)) :
+    b.Sound u g stored (smallSteps leaf u.externs.on stored) := by
+  intro f vs s t v h
+  unfold smallSteps at h
+  split at h
+  · rename_i w missing ok
+    apply b.wider u g stored
+    apply primitiveAt_sound
+    simp only [primitiveAt, primitive, missing, smallResult_eq _ ok]
+    exact h
+  · exact sound h
+
 end CertiLean.EndToEnd.CellReplay

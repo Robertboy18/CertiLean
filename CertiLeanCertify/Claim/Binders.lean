@@ -6,7 +6,10 @@ Authors: Robert Joseph George
 
 module
 
+public import CertiLean.Tactic.Certify.Address.Placement
+public import CertiLean.Tactic.Certify.Process.Observe
 public import CertiLeanCertify.Claim.Premises
+public import CertiLeanCertify.Claim.Formatters
 
 /-!
 # The binders of a claim that need no premise in the report
@@ -48,15 +51,20 @@ hypothesis: the data of the source and target models that a claim holds for all 
 names of the C function in a claim about a header function, the sets of calls, the relations between foreign calls and
 their answers (a claim holds for each of them, and `answersScope` says which runs that covers), and the types of Lean that
 hold the arguments of a function. An encoding of any type is one: `Encoding.tagged` past
-the small numbers, which no Clight value holds, encodes every type. -/
+the small numbers, which no Clight value holds, encodes every type. The two opaque formatters
+have an answer on every input (`FloatText.answers_nonempty`). `Address.Placement.slots`
+and `BlockAllocation.entry` supply address plans and caller worlds. Process classes have
+witnesses (`ChildProcess.inputs`). -/
 def variableTypes : List Name := [
+  ``CertiLean.CompCert.V318.Concrete.Runtime.FloatText.Answers,
+  ``Address.Placement, ``BlockAllocation, ``CertiLean.Source.Model.Process.Classes,
   ``CheckedProgram, ``Clight.Ident, ``Interface, ``MpzGhost, ``SourceCalls, ``CertiLean.Source.Model.ForeignAnswers,
   ``CertiLean.CompCert.V318.Concrete.Value,
   ``CertiLean.CompCert.V318.Concrete.Memory.State, ``CertiLean.GlobalInfo, ``CertiLean.Runtime.State,
   ``CertiLean.Runtime.Value, ``SourceValue, ``CertiLean.Runtime.Address, ``SourceAddress,
   ``CertiLean.Source.Claim.Encoding,
   ``Name, ``Unit, ``PUnit, ``Bool, ``Nat, ``Int, ``Char, ``String, ``UInt8, ``UInt16, ``UInt32, ``UInt64, ``USize,
-  ``Int8, ``Int16, ``Int32, ``Int64, ``ISize, ``Float, ``Float32, ``List, ``Array, ``Option]
+  ``Int8, ``Int16, ``Int32, ``Int64, ``ISize, ``Block, ``Float, ``Float32, ``List, ``Array, ``Option]
 
 /-- Whether some value meets the predicate `range` of a subtype, one of those of the arguments that have a
 tagged word: a `Nat` below `2 ^ 63`, or a small `Int`. Both hold of zero. -/

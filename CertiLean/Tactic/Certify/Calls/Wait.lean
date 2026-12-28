@@ -91,27 +91,28 @@ private theorem first (relation : AllocationStateRelation ids reserved w s m) (b
     | finished value => exact absurd rfl (waits value)
     | _ => exact ⟨word, value, .later head block.1 block.2.1 next rest⟩
 
-/-- **The calls of the four functions refine their source steps** at the tie of a counted body that has the
-switches of the operation. -/
-theorem refines (framed : ghost.Framed) {op : WaitOp} (on : has need op = true)
+/-- The four waits use only task loads, count effects and ordinary releases.
+A caller with additional heap invariants supplies the same three laws. -/
+theorem refinesWith {op : WaitOp}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {scalars : Bool} (keeps : KeepsRouteStep scalars ids code good)
+    (tasks : ∀ {w s m}, good w s m → TasksHeld w s m)
+    (releases : ReleasesObjects (WithCounts 0 good))
     {arguments : List SourceValue} {r : SourceValue} (step : op.Step arguments s t r) :
-    RuleRefines (WithCounts 0 (RouteTie need code strings ghost.headed base)) ids
-      ((entry op).rule ghost.headed) (presentBy op.dropped arguments) s t r := by
+    RuleRefines (WithCounts 0 good) ids
+      ((entry op).rule ghost) (presentBy op.dropped arguments) s t r := by
   intro reserved w m words relation tied live related
-  replace on : need.survives = true := on
-  obtain ⟨-, tasks, -⟩ := RouteNeeds.survives_iff.mp on
   have get {a : SourceAddress} {o : CertiLean.Runtime.HeapObject}
       (held : CertiLean.Source.Model.PromiseOp.TaskAt s a o (.finished r)) (step : WaitOp.Leaves a r s t)
       (related : w.ArgumentsRelation [.heap a] words) :
       ∃ word later out, Get words m word out ∧
-        StepsTo (WithCounts 0 (RouteTie need code strings ghost.headed base)) ids reserved w m later t out ∧
+        StepsTo (WithCounts 0 good) ids reserved w m later t out ∧
           later.ValueRelation r word := by
     rcases related with _ | ⟨pointer, _ | _⟩
     obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
     -- The inline wrapper and IO.wait take the result in the same order.
     obtain ⟨word, raised, out, value, found, inc, dec, steps⟩ :=
-      takeValue (RouteTie.step (projectionIds := ids) framed.headed)
-        (fun h => h.tasks tasks) relation tied held step
+      takeValue keeps tasks relation tied held step
     exact ⟨word, w, out, ⟨_, rfl, found, raised, inc.runs, dec.runs⟩, steps, value⟩
   cases op with
   | get =>
@@ -123,8 +124,8 @@ theorem refines (framed : ghost.Framed) {op : WaitOp} (on : has need op = true)
   | any =>
     obtain ⟨_, _, _, _, rfl, object, found, inc⟩ := step
     rcases related with _ | ⟨list, _ | _⟩
-    obtain ⟨word, value, walk⟩ := first relation (tied.2.tasks tasks) object found list
-    obtain ⟨out, steps, raised⟩ := StepsTo.exists_increment (RouteTie.tableKeeps framed).increment relation
+    obtain ⟨word, value, walk⟩ := first relation (tasks tied.2) object found list
+    obtain ⟨out, steps, raised⟩ := StepsTo.exists_increment keeps.increment relation
       tied value inc
     exact ⟨word, w, out, ⟨_, rfl, walk, raised.runs⟩, steps, value⟩
   | option =>
@@ -134,15 +135,24 @@ theorem refines (framed : ghost.Framed) {op : WaitOp} (on : has need op = true)
     obtain ⟨word, value, load⟩ := field relation found payload (index := 0) rfl pointer
     -- The option is a constructor. Its release cannot be the last-task case.
     obtain ⟨-, _, inc, ordinary | final⟩ := step
-    · have drops := (RouteNeeds.survives_iff.mp on).1
-      obtain ⟨_, raised, runs⟩ := StepsTo.exists_increment (RouteTie.tableKeeps framed).increment
+    · obtain ⟨_, raised, runs⟩ := StepsTo.exists_increment keeps.increment
         relation tied value inc
-      obtain ⟨out, released, steps⟩ := (RouteTie.releasesObjects framed drops).exists_decrementWord
+      obtain ⟨out, released, steps⟩ := releases.exists_decrementWord
         raised.relation raised.tied pointer trivial ordinary
       exact ⟨word, w, out, ⟨_, rfl, load, _, runs.runs, .inl released⟩, raised.trans steps, value⟩
     · obtain ⟨_, _, held, -⟩ := final
       obtain ⟨_, found', same⟩ := heldAfterIncrement found inc
       cases Option.some.inj (found'.symm.trans held.found)
       exact nomatch held.payload.symm.trans (same.trans payload)
+
+/-- **The calls of the four functions refine their source steps** at the tie of a counted body that has the
+switches of the operation. -/
+theorem refines (framed : ghost.Framed) {op : WaitOp} (on : has need op = true)
+    {arguments : List SourceValue} {r : SourceValue} (step : op.Step arguments s t r) :
+    RuleRefines (WithCounts 0 (RouteTie need code strings ghost.headed base)) ids
+      ((entry op).rule ghost.headed) (presentBy op.dropped arguments) s t r := by
+  obtain ⟨drops, tasks, _⟩ := RouteNeeds.survives_iff.mp on
+  exact refinesWith (RouteTie.step (projectionIds := ids) framed.headed)
+    (fun h => h.tasks tasks) (RouteTie.releasesObjects framed drops) step
 
 end CertiLean.Tactic.Certify.WaitCall

@@ -151,12 +151,118 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.hasArrayCall_
     (op : ArrayOp) : need.hasArrayCall op = true := by
   simp [RouteNeeds.hasArrayCall, drops, arrays, writes]
 
+/-- The array dispatcher only needs the ordinary array and string laws
+and their consequences for reads, increments and releases. This interface
+allows stronger caller invariants to accompany every array operation. -/
+structure ArrayRules (need : RouteConfig) (strings : Prop)
+    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop) : Prop where
+  arrays : need.drops = true → need.arrays = true → need.writes = true →
+    ∃ fresh, ArrayLaws fresh good
+  releases : need.drops = true → ReleasesObjects (WithCounts 0 good)
+  increment : KeepsIncrementZero good
+  reads : need.arrays = true → ∀ {w s m}, good w s m → @ReadTie .constant strings w s m
+  strings : need.arrays = true → strings → ∃ fresh, @StringLaws .constant fresh good
+
+/-- The ordinary counted invariant gives all array operations. -/
+theorem arrayRules (framed : ghost.Framed) :
+    ArrayRules need strings (RouteTie need code strings ghost.headed entry) where
+  arrays := fun drops arrays writes => ⟨_, arrayLaws framed.headed drops arrays writes⟩
+  releases := releasesObjects framed
+  increment := by
+    intro ids
+    exact (step (projectionIds := ids) framed.headed).increment (ids := ids)
+  reads := fun on _ _ _ h => h.reads on
+  strings := fun arrays used => ⟨_, stringLaws framed.headed arrays used⟩
+
+variable {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+
 /-- **The call step of every operation of the `Array` table at the tie of a counted body.** At every
 runtime with the contracts of the table and, at the switch `writes`, those of the writes on arrays
 with any number of references (`Contract.arrayWriteEntries`), every step of `ArrayOp.CountedStep` of
 an operation that has its switches (`need.hasArrayCall`) has a `FundefCallRunAt` of its C function
 on the arguments that the C call passes. The strings are asked for at an operation on strings
 (`used`). -/
+theorem ArrayRules.runCallee (laws : ArrayRules need strings good) {program : CheckedProgram}
+    {runtime : Runtime.Interface} {ids : ProjectionHeaderClight.Identifiers} {numbers : MpzGhost}
+    (includes : ContractLayer.IncludesOf arrayEntries runtime numbers)
+    (writes : need.writes = true →
+      ContractLayer.IncludesOf Contract.arrayWriteEntries runtime numbers)
+    {op : ArrayOp} (has : need.hasArrayCall op = true) (used : stringOp op = true → strings)
+    {resultTyped : CertiLean.Runtime.Value → Prop} {arguments : List SourceValue}
+    {later : CertiLean.Runtime.State} {result : SourceValue}
+    (step : op.CountedStep arguments state later result) (typed : resultTyped result) :
+    FundefCallRunAt (WithCounts 0 good) program runtime
+      ids (callee op) (calleeParameters op) resultTyped (presentBy op.dropped arguments) state later
+      result := by
+  obtain ⟨arrays, switches⟩ := Bool.and_eq_true_iff.mp has
+  by_cases array : op.givesArray = true
+  · obtain ⟨drops, written⟩ : need.drops = true ∧ need.writes = true := by
+      simpa [array] using switches
+    obtain ⟨_, arrayLaws⟩ := laws.arrays drops arrays written
+    rcases Bool.or_eq_true_iff.mp array with writing | making
+    · exact arrayLaws.callee_callRunAt (laws.releases drops) (writes written) writing step typed
+    · exact arrayLaws.newCallee_callRunAt includes making
+        (step.step (ArrayOp.copyRule?_of_makesArray making)) typed
+  · rcases readOp_or_makesString (Bool.eq_false_iff.mpr array) with read | making
+    · have reads := ReadTie.readCallee_callRunAt (reading := .constant) (program := program)
+        (projectionIds := ids)
+        (other := good) (strings := strings)
+        laws.increment
+        includes op read used (step.step (copyRule?_of_readOp read)) typed
+      have same : (fun allocation state memory =>
+          good allocation state memory ∧
+            @ReadTie .constant strings allocation state memory) =
+          good := by
+        funext allocation state memory
+        exact propext ⟨And.left, fun held => ⟨held, laws.reads arrays held⟩⟩
+      rwa [same] at reads
+    · letI : ObjectReading := .constant
+      obtain ⟨_, strings⟩ := laws.strings arrays (used (stringOp_of_makesString making))
+      exact strings.callee_callRunAt
+        includes making (step.step (ArrayOp.copyRule?_of_makesString making)) typed
+
+/-- **The calls of the `Array` table refine at the tie of a counted body**, on arrays with any number
+of references: at every program and every runtime with the contracts of the table and of the writes,
+for the calls of the C functions of a `unit` whose definitions at the C names of the operations are
+the external functions of their contracts
+(`defines`) and that defines no operation outside `need.hasArrayCall` (`others`), and every call
+relation within the closed calls over the primitives with the table (`ArrayOp.countedTable`). The tie
+has its strings when `unit` defines an operation on them (`used`). -/
+theorem ArrayRules.calls (laws : ArrayRules need strings good) {unit program : CheckedProgram}
+    {runtime : Runtime.Interface} {ids : ProjectionHeaderClight.Identifiers} {numbers : MpzGhost}
+    {directContext : Direct.Context} {caller : Clight.Function} {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives}
+    {R : Source.CallRel (CertiLean.Runtime.model primitives)}
+    (includes : ContractLayer.IncludesOf arrayEntries runtime numbers)
+    (writes : need.writes = true →
+      ContractLayer.IncludesOf Contract.arrayWriteEntries runtime numbers)
+    (defines :
+      ∀ (op : ArrayOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
+        LP64ClightContext.context.identifier op.symbol = some identifier →
+          (identifier, .function fundef) ∈ unit.input.definitions → fundef = callee op)
+    (others :
+      ∀ op, need.hasArrayCall op = false → ∀ (identifier : Clight.Ident) (fundef : Clight.Fundef),
+        LP64ClightContext.context.identifier op.symbol = some identifier →
+          (identifier, .function fundef) ∉ unit.input.definitions)
+    (used : StringsDefined unit → strings)
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := CertiLean.Runtime.model primitives) P
+          (primitives.withTable ArrayOp.countedTable).call Source.Model.enter Source.Model.leave
+          name arguments state finalState result) :
+    TableCallsRefineAt ArrayOp.countedTable
+      (WithCounts 0 good) program runtime ids P primitives
+      directContext caller R (definitions := unit.input.definitions) :=
+  TableCallsRefineAt.of_runs (q := primitives) callee calleeParameters callee_typed
+    (fun _ _ _ _ _ step => ArrayOp.CountedStep.reads step) (fun _ _ _ _ _ => id) defines closed
+    fun op identifier fundef named member _ _ _ _ _ step typed => by
+      refine laws.runCallee includes writes ?_
+        (fun string => used ⟨op, string, identifier, fundef, named, member⟩) step typed
+      cases has : need.hasArrayCall op with
+      | false => exact absurd member (others op has identifier fundef named)
+      | true => rfl
+
+/-- The ordinary array call, at every admissible counted route tie. -/
 theorem arrayCallee_callRunAt (framed : ghost.Framed) {program : CheckedProgram}
     {runtime : Runtime.Interface} {ids : ProjectionHeaderClight.Identifiers} {numbers : MpzGhost}
     (includes : ContractLayer.IncludesOf arrayEntries runtime numbers)
@@ -168,43 +274,10 @@ theorem arrayCallee_callRunAt (framed : ghost.Framed) {program : CheckedProgram}
     (step : op.CountedStep arguments state later result) (typed : resultTyped result) :
     FundefCallRunAt (WithCounts 0 (RouteTie need code strings ghost.headed entry)) program runtime
       ids (callee op) (calleeParameters op) resultTyped (presentBy op.dropped arguments) state later
-      result := by
-  obtain ⟨arrays, switches⟩ := Bool.and_eq_true_iff.mp has
-  by_cases array : op.givesArray = true
-  · obtain ⟨drops, written⟩ : need.drops = true ∧ need.writes = true := by
-      simpa [array] using switches
-    have laws := arrayLaws (code := code) (strings := strings) (entry := entry) framed.headed drops
-      arrays written
-    rcases Bool.or_eq_true_iff.mp array with writing | making
-    · exact laws.callee_callRunAt (releasesObjects framed drops) (writes written) writing step typed
-    · exact laws.newCallee_callRunAt includes making
-        (step.step (ArrayOp.copyRule?_of_makesArray making)) typed
-  · rcases readOp_or_makesString (Bool.eq_false_iff.mpr array) with read | making
-    · have reads := ReadTie.readCallee_callRunAt (reading := .constant) (program := program)
-        (projectionIds := ids)
-        (other := RouteTie need code strings ghost.headed entry) (strings := strings)
-        (by
-          intro ids
-          exact (RouteTie.step (projectionIds := ids) framed.headed).increment (ids := ids))
-        includes op read used (step.step (copyRule?_of_readOp read)) typed
-      have same : (fun allocation state memory =>
-          RouteTie need code strings ghost.headed entry allocation state memory ∧
-            @ReadTie .constant strings allocation state memory) =
-          RouteTie need code strings ghost.headed entry := by
-        funext allocation state memory
-        exact propext ⟨And.left, fun held => ⟨held, held.reads arrays⟩⟩
-      rwa [same] at reads
-    · letI : ObjectReading := .constant
-      exact (stringLaws framed.headed arrays (used (stringOp_of_makesString making))).callee_callRunAt
-        includes making (step.step (ArrayOp.copyRule?_of_makesString making)) typed
+      result :=
+  (arrayRules framed).runCallee includes writes has used step typed
 
-/-- **The calls of the `Array` table refine at the tie of a counted body**, on arrays with any number
-of references: at every program and every runtime with the contracts of the table and of the writes,
-for the calls of the C functions of a `unit` whose definitions at the C names of the operations are
-the external functions of their contracts
-(`defines`) and that defines no operation outside `need.hasArrayCall` (`others`), and every call
-relation within the closed calls over the primitives with the table (`ArrayOp.countedTable`). The tie
-has its strings when `unit` defines an operation on them (`used`). -/
+/-- Apply all ordinary array rules to the checked unit. -/
 theorem arrayCallsRefineAt (framed : ghost.Framed) {unit program : CheckedProgram}
     {runtime : Runtime.Interface} {ids : ProjectionHeaderClight.Identifiers} {numbers : MpzGhost}
     {directContext : Direct.Context} {caller : Clight.Function} {P : List (Decl .impure)}
@@ -230,13 +303,6 @@ theorem arrayCallsRefineAt (framed : ghost.Framed) {unit program : CheckedProgra
     TableCallsRefineAt ArrayOp.countedTable
       (WithCounts 0 (RouteTie need code strings ghost.headed entry)) program runtime ids P primitives
       directContext caller R (definitions := unit.input.definitions) :=
-  TableCallsRefineAt.of_runs (q := primitives) callee calleeParameters callee_typed
-    (fun _ _ _ _ _ step => ArrayOp.CountedStep.reads step) (fun _ _ _ _ _ => id) defines closed
-    fun op identifier fundef named member _ _ _ _ _ step typed => by
-      refine arrayCallee_callRunAt framed includes writes ?_
-        (fun string => used ⟨op, string, identifier, fundef, named, member⟩) step typed
-      cases has : need.hasArrayCall op with
-      | false => exact absurd member (others op has identifier fundef named)
-      | true => rfl
+  (arrayRules framed).calls includes writes defines others used closed
 
 end CertiLean.CompCert.V318.Concrete.Runtime.RouteTie

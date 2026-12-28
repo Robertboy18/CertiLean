@@ -94,84 +94,150 @@ theorem GraphValue.words {vs : List SourceValue} (values : ∀ v ∈ vs, GraphVa
     obtain ⟨_, _, words⟩ := ih fun x hx => values x (List.mem_cons_of_mem _ hx)
     exact ⟨fun x hx => ((values x hx).word held).1, _, .cons word words⟩
 
+/-- The original persistent objects keep their payloads and their complete target blocks,
+including any write permissions. Shared children can be reached from newly allocated objects. -/
+structure PreservesPersistent (w : BlockAllocation) (s : CertiLean.Runtime.State) (m : Memory.State)
+    (t : CertiLean.Runtime.State) (later : Memory.State) : Prop where
+  lookup : ∀ {a obj}, s.heap a = some obj → obj.header.references = .uncounted →
+    t.heap a = some obj
+  stable : ∀ {a obj}, s.heap a = some obj → obj.header.references = .uncounted →
+    m.AgreesAt later (w.embedding a)
+
+namespace PreservesPersistent
+
+/-- The empty graph preserves all objects. -/
+theorem refl : PreservesPersistent w s m s m :=
+  ⟨fun found _ => found, fun _ _ => .refl _ _⟩
+
+/-- Composing graph segments does not move the blocks of the initial objects. -/
+theorem trans {a : BlockAllocation} {t : CertiLean.Runtime.State} {mem later : Memory.State}
+    (first : PreservesPersistent w start m s mem)
+    (held : HeapHeld layout codes strings reserved w start m) (ext : w.Extends a)
+    (second : PreservesPersistent a s mem t later) :
+    PreservesPersistent w start m t later := by
+  refine ⟨fun found rc => second.lookup (first.lookup found rc) rc, ?_⟩
+  intro address obj found rc
+  refine (first.stable found rc).trans ?_
+  have kept := second.stable (first.lookup found rc) rc
+  rw [ext.toBlock_eq ((held.relation dispatcherIds).heapAddressBelow found)] at kept
+  exact kept
+
+/-- Fresh allocation preserves every old object and block. -/
+theorem allocate {obj : HeapObject} {later : Memory.State}
+    (held : HeapHeld layout codes strings reserved w s m) (keep : m.PreservesExistingBlocks later) :
+    PreservesPersistent w s m (s.allocate obj).1 later :=
+  ⟨fun found _ => CertiLean.Runtime.State.allocate_lookup_of_below
+    held.wellFormed.heapBelowNext obj found,
+    fun found _ => keep.agrees _ (held.objects _ _ found).valid⟩
+
+/-- A count store to a single-threaded object misses every persistent block. -/
+theorem share {address before replacement value} {obj : HeapObject} {later : Memory.State}
+    (held : HeapHeld layout codes strings reserved w s m)
+    (found : s.heap address = some obj) (single : obj.header.references = .singleThreaded before)
+    (store : m.store .int32 (w.embedding address) 0 value = some later) :
+    PreservesPersistent w s m (s.replaceObject address replacement) later := by
+  have different {a o} (lookup : s.heap a = some o) (rc : o.header.references = .uncounted) :
+      a ≠ address := by
+    rintro rfl
+    obtain rfl := Option.some.inj (found.symm.trans lookup)
+    rw [rc] at single
+    cases single
+  have rel := held.relation dispatcherIds
+  exact ⟨fun lookup rc =>
+    (CertiLean.Runtime.Heap.insert_other _ _ _ _ (different lookup rc)).trans lookup,
+    fun lookup rc => Memory.State.store_agreesAt_of_ne (fun eq => different lookup rc
+      (w.embedding.injective_below (rel.heapAddressBelow lookup)
+        (rel.heapAddressBelow found) eq)) store⟩
+
+end PreservesPersistent
+
 /-- Construct the target heap for a graph, preserving the initial allocation, its table of digits and
 the blocks reserved for globals. Every fact that the storage of a scalar array gives
-(`ScalarFact`), such as the permissions that a writer needs, is carried through every
+(`ScalarSupply`), such as the permissions that a writer needs, is carried through every
 allocation and reference-count store. -/
-theorem HeapGraph.realize (graph : HeapGraph codes start s)
+theorem HeapGraph.realizeSupplying (graph : HeapGraph codes start s)
     (held : HeapHeld layout codes strings reserved w start m) :
     ∃ later memory, w.Extends later ∧ later.digits = w.digits ∧
       Memory.State.PreservesReservedBlocks reserved m memory ∧
       HeapHeld layout codes strings reserved later s memory ∧
-      ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+      PreservesPersistent w start m s memory ∧
+      ∀ {held counted}, ScalarSupply held → PayloadPart held counted w start m →
         PayloadPart held counted later s memory := by
   induction graph with
-  | empty => exact ⟨_, _, .refl _, rfl, .refl _ _, held, fun _ => id⟩
+  | empty => exact ⟨_, _, .refl _, rfl, .refl _ _, held, .refl, fun _ => id⟩
   | array _ fits room values ih =>
-    obtain ⟨_, _, extends_, same, kept, h, carried⟩ := ih
+    obtain ⟨_, _, extends_, same, kept, h, stable, carried⟩ := ih
     obtain ⟨objects, _, words⟩ := GraphValue.words values h
     obtain ⟨_, keep, after⟩ := h.exists_array fits room objects words
     exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _), same,
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after,
+      stable.trans held extends_ (.allocate h keep), fun fact part =>
         fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
           (fact.allocated fun _ _ _ _ => nofun)⟩
   | ctor _ ready arity values sizes length ih =>
-    obtain ⟨_, _, extends_, same, kept, h, carried⟩ := ih
+    obtain ⟨_, _, extends_, same, kept, h, stable, carried⟩ := ih
     obtain ⟨objects, _, words⟩ := GraphValue.words values h
     obtain ⟨_, keep, after⟩ := h.exists_constructor ready arity words objects sizes length
     exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _), same,
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after,
+      stable.trans held extends_ (.allocate h keep), fun fact part =>
         fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
           (fact.allocated fun _ _ _ _ => nofun)⟩
   | closure _ fits partialArgs pointer values ih =>
-    obtain ⟨_, _, extends_, same, kept, h, carried⟩ := ih
+    obtain ⟨_, _, extends_, same, kept, h, stable, carried⟩ := ih
     obtain ⟨objects, _, words⟩ := GraphValue.words values h
     obtain ⟨_, keep, after⟩ := h.exists_closure fits partialArgs pointer words objects
     exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _), same,
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after,
+      stable.trans held extends_ (.allocate h keep), fun fact part =>
         fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
           (fact.allocated fun _ _ _ _ => nofun)⟩
   | string _ text fits ih =>
-    obtain ⟨_, _, extends_, same, kept, h, carried⟩ := ih
+    obtain ⟨_, _, extends_, same, kept, h, stable, carried⟩ := ih
     obtain ⟨_, _, ext, digits, keep, after⟩ := h.exists_string text fits
     exact ⟨_, _, extends_.trans ext, digits.trans same,
       kept.trans (keep.preservesReservedBlocks h.reservedValid), after,
+      stable.trans held extends_ (.allocate h keep),
       fun fact part => fact.allocate (carried fact part) h ext keep
         (fact.allocated fun _ _ _ _ => nofun)⟩
   | number _ n ih =>
-    obtain ⟨_, _, extends_, same, kept, h, carried⟩ := ih
+    obtain ⟨_, _, extends_, same, kept, h, stable, carried⟩ := ih
     obtain ⟨_, keep, after⟩ := h.exists_bigNumber n
     exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _), same,
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after,
+      stable.trans held extends_ (.allocate h keep), fun fact part =>
         fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
           (fact.allocated fun _ _ _ _ => nofun)⟩
   | scalarArray _ small length room fits ih =>
-    obtain ⟨_, _, extends_, same, kept, h, carried⟩ := ih
-    obtain ⟨_, storage, keep, after, _⟩ := h.exists_scalarArrayStorage small length room fits
+    obtain ⟨_, _, extends_, same, kept, h, stable, carried⟩ := ih
+    obtain ⟨_, storage, keep, after, sized, read⟩ := h.exists_scalarArrayStorage small length room fits
     refine ⟨_, _, extends_.trans (BlockAllocation.extend_extends _), same,
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after,
+      stable.trans held extends_ (.allocate h keep), fun fact part =>
         fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
           (fact.allocated ?_)⟩
     intro width n cap xs eq
     cases eq
     rw [h.sourceNext_eq, BlockAllocation.extend_new, ← h.targetNext_eq]
-    exact storage
+    exact ⟨storage, sized, read⟩
   | cell _ obj valid single payload values ih =>
-    obtain ⟨_, _, extends_, same, kept, h, carried⟩ := ih
+    obtain ⟨_, _, extends_, same, kept, h, stable, carried⟩ := ih
     obtain ⟨_, keep, after⟩ := h.exists_cell valid single payload (GraphValue.words values h).1
       fun v hv => ((values v hv).word h).2
     refine ⟨_, _, extends_.trans (BlockAllocation.extend_extends _), same,
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after,
+      stable.trans held extends_ (.allocate h keep), fun fact part =>
         fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
           (fact.allocated ?_)⟩
     intro width n cap xs eq
     rw [eq] at payload
     cases payload
   | share _ found single positive bound ih =>
-    obtain ⟨_, _, extends_, same, kept, h, carried⟩ := ih
+    obtain ⟨_, _, extends_, same, kept, h, stable, carried⟩ := ih
     obtain ⟨_, store, after⟩ := h.exists_countStore found single positive bound
     have rel := h.relation dispatcherIds
-    refine ⟨_, _, extends_, same, kept.trans ⟨?_, ?_⟩, after, fun fact part =>
+    refine ⟨_, _, extends_, same, kept.trans ⟨?_, ?_⟩, after,
+      stable.trans held extends_ (.share h found single store), fun fact part =>
       PayloadPart.recount fact.reads (carried fact part) rel found store
         fun _ => by rw [single]; exact nofun⟩
     · rw [h.targetNext_eq, after.targetNext_eq]
@@ -181,6 +247,29 @@ theorem HeapGraph.realize (graph : HeapGraph codes start s)
       intro eq
       exact h.avoidsReserved _ (h.sourceNext_eq ▸ h.wellFormed.heapBelowNext _ _ found)
         (eq ▸ inside)
+
+/-- Forget the size and data loads while retaining all storage guarantees. -/
+theorem HeapGraph.realizeKeeping (graph : HeapGraph codes start s)
+    (held : HeapHeld layout codes strings reserved w start m) :
+    ∃ later memory, w.Extends later ∧ later.digits = w.digits ∧
+      Memory.State.PreservesReservedBlocks reserved m memory ∧
+      HeapHeld layout codes strings reserved later s memory ∧
+      PreservesPersistent w start m s memory ∧
+      ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+        PayloadPart held counted later s memory := by
+  obtain ⟨_, _, ext, same, kept, h, stable, supply⟩ := graph.realizeSupplying held
+  exact ⟨_, _, ext, same, kept, h, stable, fun fact => supply fact.supply⟩
+
+/-- Realization with the original scalar storage guarantee. -/
+theorem HeapGraph.realize (graph : HeapGraph codes start s)
+    (held : HeapHeld layout codes strings reserved w start m) :
+    ∃ later memory, w.Extends later ∧ later.digits = w.digits ∧
+      Memory.State.PreservesReservedBlocks reserved m memory ∧
+      HeapHeld layout codes strings reserved later s memory ∧
+      ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+        PayloadPart held counted later s memory := by
+  obtain ⟨_, _, ext, same, kept, h, _, carried⟩ := graph.realizeKeeping held
+  exact ⟨_, _, ext, same, kept, h, carried⟩
 
 /-- A caller may interleave ordinary graph construction with opaque object
 placements. Each promise refers to a task already in the heap.
@@ -212,44 +301,49 @@ theorem HeapGraph.extended (graph : HeapGraph codes start s) :
 
 /-- Place the ordinary chunks and opaque blocks in order. A later chunk
 can use all earlier edges. Allocations preserve the reserved globals and
-the facts about the storage of scalar arrays (`ScalarFact`). -/
-theorem HeapGraph.Extended.realize (graph : HeapGraph.Extended codes start s)
+the facts about the storage of scalar arrays (`ScalarSupply`). -/
+theorem HeapGraph.Extended.realizeSupplying (graph : HeapGraph.Extended codes start s)
     (held : HeapHeld layout codes strings reserved w start m) :
     ∃ later memory, w.Extends later ∧ later.digits = w.digits ∧
       Memory.State.PreservesReservedBlocks reserved m memory ∧
       HeapHeld layout codes strings reserved later s memory ∧
-      ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+      PreservesPersistent w start m s memory ∧
+      ∀ {held counted}, ScalarSupply held → PayloadPart held counted w start m →
         PayloadPart held counted later s memory := by
   have step {a st mem p kind words rc} (ext : w.Extends a) (same : a.digits = w.digits)
       (kept : Memory.State.PreservesReservedBlocks reserved m mem)
       (h : HeapHeld layout codes strings reserved a st mem)
-      (carried : ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+      (stable : PreservesPersistent w start m st mem)
+      (carried : ∀ {held counted}, ScalarSupply held → PayloadPart held counted w start m →
         PayloadPart held counted a st mem)
       (fields : OpaqueFields a p kind words) (counts : CountHeld rc) :
       ∃ later memory, w.Extends later ∧ later.digits = w.digits ∧
         Memory.State.PreservesReservedBlocks reserved m memory ∧
         HeapHeld layout codes strings reserved later
           (st.allocate (opaqueObject rc kind p)).1 memory ∧
-        ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+        PreservesPersistent w start m (st.allocate (opaqueObject rc kind p)).1 memory ∧
+        ∀ {held counted}, ScalarSupply held → PayloadPart held counted w start m →
           PayloadPart held counted later (st.allocate (opaqueObject rc kind p)).1 memory := by
     obtain ⟨_, keep, after, _⟩ := h.exists_opaque fields counts
     refine ⟨_, _, ext.trans a.extend_extends, same,
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after,
+      stable.trans held ext (.allocate h keep), fun fact part =>
         fact.allocate (carried fact part) h a.extend_extends keep (fact.allocated ?_)⟩
     cases fields <;> exact fun _ _ _ _ => nofun
   induction graph with
-  | empty => exact ⟨_, _, .refl _, rfl, .refl _ _, held, fun _ => id⟩
+  | empty => exact ⟨_, _, .refl _, rfl, .refl _ _, held, .refl, fun _ => id⟩
   | ordinary _ more ih =>
-    obtain ⟨_, _, ext, same, kept, h, carried⟩ := ih
-    obtain ⟨_, _, ext', same', kept', h', carried'⟩ := more.realize h
-    exact ⟨_, _, ext.trans ext', same'.trans same, kept.trans kept', h', fun fact part =>
+    obtain ⟨_, _, ext, same, kept, h, stable, carried⟩ := ih
+    obtain ⟨_, _, ext', same', kept', h', stable', carried'⟩ := more.realizeSupplying h
+    exact ⟨_, _, ext.trans ext', same'.trans same, kept.trans kept', h',
+      stable.trans held ext stable', fun fact part =>
       carried' fact (carried fact part)⟩
   | finished _ value counts ih =>
-    obtain ⟨_, _, ext, same, kept, h, carried⟩ := ih
+    obtain ⟨_, _, ext, same, kept, h, stable, carried⟩ := ih
     obtain ⟨obj, _, related⟩ := value.word h
-    exact step ext same kept h carried (.finished obj related) counts
+    exact step ext same kept h stable carried (.finished obj related) counts
   | pending t _ valid unfinished closure _ _ counts ih =>
-    obtain ⟨a, mem, ext, same, kept, h, carried⟩ := ih
+    obtain ⟨a, mem, ext, same, kept, h, stable, carried⟩ := ih
     obtain ⟨word, canonical, _⟩ : ∃ word,
         Memory.decode .int64 (Memory.encode .int64 word) = word ∧
         match taskClosure t with
@@ -269,14 +363,38 @@ theorem HeapGraph.Extended.realize (graph : HeapGraph.Extended codes start s)
     have extension := (a.weakenTarget_extends _ bound).trans (BlockAllocation.extend_extends _)
     have preserve := keep.trans keep'
     exact ⟨_, _, ext.trans extension, same, kept.trans (preserve.preservesReservedBlocks h.reservedValid),
-      after, fun fact part => fact.allocate (carried fact part) h extension preserve
+      after, stable.trans held ext (.allocate h preserve),
+      fun fact part => fact.allocate (carried fact part) h extension preserve
         (fact.allocated fun _ _ _ _ => nofun)⟩
   | promise _ found counts ih =>
-    obtain ⟨_, _, ext, same, kept, h, carried⟩ := ih
-    exact step ext same kept h carried (.promise (h.pointer found)) counts
+    obtain ⟨_, _, ext, same, kept, h, stable, carried⟩ := ih
+    exact step ext same kept h stable carried (.promise (h.pointer found)) counts
   | external _ cls data counts ih =>
-    obtain ⟨_, _, ext, same, kept, h, carried⟩ := ih
-    exact step ext same kept h carried (.external cls data) counts
+    obtain ⟨_, _, ext, same, kept, h, stable, carried⟩ := ih
+    exact step ext same kept h stable carried (.external cls data) counts
+
+/-- Forget the size and data loads while retaining all storage guarantees. -/
+theorem HeapGraph.Extended.realizeKeeping (graph : HeapGraph.Extended codes start s)
+    (held : HeapHeld layout codes strings reserved w start m) :
+    ∃ later memory, w.Extends later ∧ later.digits = w.digits ∧
+      Memory.State.PreservesReservedBlocks reserved m memory ∧
+      HeapHeld layout codes strings reserved later s memory ∧
+      PreservesPersistent w start m s memory ∧
+      ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+        PayloadPart held counted later s memory := by
+  obtain ⟨_, _, ext, same, kept, h, stable, supply⟩ := graph.realizeSupplying held
+  exact ⟨_, _, ext, same, kept, h, stable, fun fact => supply fact.supply⟩
+
+/-- Realization with the original scalar storage guarantee. -/
+theorem HeapGraph.Extended.realize (graph : HeapGraph.Extended codes start s)
+    (held : HeapHeld layout codes strings reserved w start m) :
+    ∃ later memory, w.Extends later ∧ later.digits = w.digits ∧
+      Memory.State.PreservesReservedBlocks reserved m memory ∧
+      HeapHeld layout codes strings reserved later s memory ∧
+      ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+        PayloadPart held counted later s memory := by
+  obtain ⟨_, _, ext, same, kept, h, _, carried⟩ := graph.realizeKeeping held
+  exact ⟨_, _, ext, same, kept, h, carried⟩
 
 /-- For each graph over a given source state, construct a target heap in a world with the table of digits
 `digits` and prove that every typed, terminating call in that heap returns to its caller, keeping the

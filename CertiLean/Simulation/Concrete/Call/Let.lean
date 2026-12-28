@@ -978,6 +978,59 @@ structure ExternCallLet (program : CheckedProgram) (directContext : Direct.Conte
 
 namespace ExternCallLet
 
+/-- Each typed argument accounts for one parameter of the internal
+definition. Argument emission preserves that length. -/
+theorem argumentsLength {program : CheckedProgram} {directContext : Direct.Context}
+    {caller : Clight.Function} {functions : Name → Option Clight.Function}
+    {declaration : LetDecl .impure}
+    (call : ExternCallLet program directContext caller functions declaration) :
+    call.surfaceArguments.length = call.function.parameters.length := by
+  have count {xs ts} (types : CallArgumentTypes directContext xs ts) : xs.length = ts.length := by
+    induction types <;> simp_all only [List.length_nil, List.length_cons]
+  have lengths := count call.argumentTypes
+  rw [List.length_map] at lengths
+  exact (CertiLean.EmitC.Readiness.mapM_ok_length call.argumentsEmission).trans lengths
+
+/-- A fully present call is a presented call with no erased slot. Keep
+the actual signature, symbol and argument order from the external call. -/
+abbrev presented {program : CheckedProgram} {directContext : Direct.Context}
+    {caller : Clight.Function} {functions : Name → Option Clight.Function}
+    {declaration : LetDecl .impure}
+    (call : ExternCallLet program directContext caller functions declaration)
+    (lengths : call.surfaceArguments.length = call.function.parameters.length) :
+    ErasedExternCallLet program directContext caller declaration := by
+  have kept : ∀ {α : Type} (entries : List α),
+      presentEntries DroppedParameter call.info.signature.params.toList entries = entries :=
+    fun _ => presentEntries_of_present call.parametersPresent
+  exact
+    { call.toCallLetTarget.toFundef.toPresent with
+      parameters := call.info.signature.params.toList
+      argumentTypes := by rw [kept]; exact call.argumentTypes
+      info := call.info
+      infoRequired := call.infoRequired
+      cName := call.cName
+      callMode := call.callMode
+      parameters_eq := rfl
+      surfaceArguments := call.surfaceArguments
+      argumentsEmission := call.argumentsEmission
+      infoResult := call.infoResult
+      identifierResolution := call.identifierResolution
+      functionTypeTranslation := by rw [kept]; exact call.functionTypeTranslation
+      parameterCount := by
+        rw [call.parameterCount, ← lengths, ← Array.length_toList]
+        exact CertiLean.EmitC.Readiness.mapM_ok_length call.argumentsEmission }
+
+/-- Presenting the actual C signature keeps all the argument positions. -/
+theorem present_eq {program : CheckedProgram} {directContext : Direct.Context}
+    {caller : Clight.Function} {functions : Name → Option Clight.Function}
+    {declaration : LetDecl .impure}
+    (call : ExternCallLet program directContext caller functions declaration)
+    (lengths : call.surfaceArguments.length = call.function.parameters.length) {α : Type}
+    (entries : List α) :
+    presentEntries DroppedParameter (call.presented lengths).parameters entries = entries :=
+  presentEntries_of_present call.parametersPresent
+
+
 /--
 The emission of the `let` of an `ExternCallLet` is the single assignment of the call of the
 designator of `cName` (`Direct.externFunction`) to the `let`'s local, and that assignment
@@ -1026,33 +1079,8 @@ theorem lowering_setup
             (.assign (ToClight.localExpr destination.generatedLocal.binding)
               (.tempVariable fresh.identifier call.function.returnType)),
             fresh.finalState) := by
-  have kept : ∀ {α : Type} (entries : List α),
-      presentEntries DroppedParameter call.info.signature.params.toList entries = entries :=
-    fun _ =>
-    presentEntries_of_present call.parametersPresent
-  exact ErasedExternCallLet.lowering_setup
-    (call :=
-      { call.toCallLetTarget.toFundef.toPresent with
-        parameters := call.info.signature.params.toList
-        argumentTypes := by
-          rw [kept]
-          exact call.argumentTypes
-        info := call.info
-        infoRequired := call.infoRequired
-        cName := call.cName
-        callMode := call.callMode
-        parameters_eq := rfl
-        surfaceArguments := call.surfaceArguments
-        argumentsEmission := call.argumentsEmission
-        infoResult := call.infoResult
-        identifierResolution := call.identifierResolution
-        functionTypeTranslation := by
-          rw [kept]
-          exact call.functionTypeTranslation
-        parameterCount := by
-          rw [call.parameterCount, ← argumentsLength, ← Array.length_toList]
-          exact CertiLean.EmitC.Readiness.mapM_ok_length call.argumentsEmission })
-    destination (by simp only [kept]; exact call.argumentsEmission) argumentsLowering fresh
+  exact ErasedExternCallLet.lowering_setup (call := call.presented argumentsLength)
+    destination (by rw [call.present_eq]; exact call.argumentsEmission) argumentsLowering fresh
 
 end ExternCallLet
 

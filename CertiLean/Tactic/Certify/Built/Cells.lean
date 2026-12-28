@@ -157,6 +157,31 @@ theorem AfterCells.atCodes.fromTied {after : AfterCells}
 
 /-- At the end of a closure-building run, the exact final tie and every
 published cell are available to the next reader. -/
+theorem BuilderEndOver.mapWarm {leaf : CellBuilder.Leaf CellReplay.Cached} {full : RouteConfig} {items : List Surface.ExternalItem} {plan : StaticPlan}
+    {names : List (Name × String)} {all : List Closing.Input} {units : List CellUnit}
+    {arities : CellUnit → GlobalInfo} {reserved : Block → Prop}
+    {available : List (Name × Clight.Ident)}
+    {filledCells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {called : Runtime.Interface → (Name → SourceValue) → Memory.State → Memory.State → Prop}
+    {scalars : Bool} {before after : AfterCells}
+    (within : members ⊆ all ∧ pointers ⊆ available ∧ cells ⊆ filledCells)
+    (step : AfterCells.WithTables program members pointers cells
+      (AfterCells.tied full program ids codes cells) after)
+    (run : BuilderEndOver leaf base program items ids plan names all units codes arities reserved available
+      filledCells called cells scalars full before) :
+    BuilderEndOver leaf base program items ids plan names all units codes arities reserved available
+      filledCells called cells scalars full after := by
+  intro digits
+  obtain ⟨memory, start, value, last, world, filled, fuel, table, kept, initial, same, replay, calls,
+    ready, warm, scalar, typed, held, valid, _⟩ := run digits
+  subst table
+  exact ⟨memory, start, value, last, world, filled, fuel, rfl, kept, initial, same, replay, calls,
+    ready, warm,
+    scalar, typed, held, valid, step (warm.subset within.1 within.2.1 within.2.2)
+      ⟨typed, valid, start, by rw [kept]; exact held⟩⟩
+
+/-- At the end of a closure-building run, the exact final tie and every
+published cell are available to the next reader. -/
 theorem BuilderEnd.mapWarm {full : RouteConfig} {items : List Surface.ExternalItem} {plan : StaticPlan}
     {names : List (Name × String)} {all : List Closing.Input} {units : List CellUnit}
     {arities : CellUnit → GlobalInfo} {reserved : Block → Prop}
@@ -170,15 +195,8 @@ theorem BuilderEnd.mapWarm {full : RouteConfig} {items : List Surface.ExternalIt
     (run : BuilderEnd base program items ids plan names all units codes arities reserved available
       filledCells called cells scalars full before) :
     BuilderEnd base program items ids plan names all units codes arities reserved available
-      filledCells called cells scalars full after := by
-  intro digits
-  obtain ⟨memory, start, value, last, world, filled, fuel, table, kept, initial, same, replay, calls,
-    ready, warm, scalar, typed, held, valid, _⟩ := run digits
-  subst table
-  exact ⟨memory, start, value, last, world, filled, fuel, rfl, kept, initial, same, replay, calls,
-    ready, warm,
-    scalar, typed, held, valid, step (warm.subset within.1 within.2.1 within.2.2)
-      ⟨typed, valid, start, by rw [kept]; exact held⟩⟩
+      filledCells called cells scalars full after :=
+  BuilderEndOver.mapWarm within step run
 
 /-- Reuse the checked initialization run, keeping its final state and all the
 code pointers. No second evaluation or assumption on termination is needed. -/
@@ -230,6 +248,50 @@ variable {items : List Surface.ExternalItem} {plan : StaticPlan}
   {names : List (Name × String)} {all : List Closing.Input} {units : List CellUnit}
   {inits : List (Name × Clight.Ident)} {arities : CellUnit → GlobalInfo} {order : InitializerOrder}
   {scalars : Bool} {before : ReaderAtCodes} {after : AfterCells}
+
+/-- Project a closure-building run at the exact code map installed by the program. -/
+theorem BuilderRunsOver.mapWarm {full : RouteConfig}
+    {leaf : CellBuilder.Leaf CellReplay.Cached}
+    (runs : BuilderRunsOver leaf base program items ids plan names all units inits context arities
+      members pointers cells scalars full before) (other : Name → Value)
+    (step : AfterCells.WithTables program members pointers cells
+      (AfterCells.tied full program ids (codePointerMap program context other) cells) after) :
+    BuilderRunOver leaf base program items ids plan names all units inits (codePointerMap program context other)
+      arities members pointers cells scalars full after :=
+  let ⟨within, run⟩ := runs other
+  ⟨within, run.mapWarm within step⟩
+
+/-- Extend the final heap of once initializers with caller graphs. -/
+theorem BuilderRunsOver.onGraph {leaf : CellBuilder.Leaf CellReplay.Cached}
+    (runs : BuilderRunsOver leaf base program items ids plan names all units inits context arities
+      members pointers cells scalars more before) (other : Name → Value)
+    (step : (AfterCells.atCodes more (codePointerMap program context other) program members
+      pointers cells).Implies after) :
+    BuilderRunOver leaf base program items ids plan names all units inits (codePointerMap program context other)
+      arities members pointers cells scalars more after :=
+  BuilderRunsOver.mapWarm runs other (AfterCells.atCodes.fromTied step)
+
+/-- Assignments and once stores preserve the configuration with the code map. -/
+theorem StartupBuilderRunsOver.mapWarm {full : RouteConfig} {leaf : CellBuilder.Leaf CellReplay.Cached} {calls : StartupCalls}
+    (runs : StartupBuilderRunsOver leaf calls base program items ids plan names all units inits context
+      arities order members pointers cells scalars full before) (other : Name → Value)
+    (step : AfterCells.WithTables program members pointers cells
+      (AfterCells.tied full program ids (codePointerMap program context other) cells) after) :
+    StartupBuilderRunOver leaf calls base program items ids plan names all units inits
+      (codePointerMap program context other) arities order members pointers cells scalars full after :=
+  let ⟨sequence, within, run⟩ := runs other
+  ⟨sequence, within, run.mapWarm within step⟩
+
+/-- Extend the final heap of a mixed initializer order with caller graphs. Both
+the code pointers and the values placed by direct and once stores are preserved. -/
+theorem StartupBuilderRunsOver.onGraph {leaf : CellBuilder.Leaf CellReplay.Cached} {calls : StartupCalls}
+    (runs : StartupBuilderRunsOver leaf calls base program items ids plan names all units inits context
+      arities order members pointers cells scalars more before) (other : Name → Value)
+    (step : (AfterCells.atCodes more (codePointerMap program context other) program members
+      pointers cells).Implies after) :
+    StartupBuilderRunOver leaf calls base program items ids plan names all units inits
+      (codePointerMap program context other) arities order members pointers cells scalars more after :=
+  StartupBuilderRunsOver.mapWarm runs other (AfterCells.atCodes.fromTied step)
 
 /-- Assignments and once stores preserve the configuration with the code map. -/
 theorem StartupBuilderRuns.mapWarm {full : RouteConfig} {calls : StartupCalls}

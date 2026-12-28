@@ -47,7 +47,7 @@ certified on the counted route, whose calls of the conversion are counted runs
 `natOfWide` calls `UInt64.toNat`, whose function is the body of `lean_uint64_to_nat` that the
 lowered file takes from `UIntHeaderClight.uint64ToNatDefinition` (`ToClight.headerBodies`), linked
 as a conversion (`Clight1Literal.callsRefine_uint64ToNat`, for the small branch only, as for
-`natOfSize`), and is certified.
+`natOfSize`). The separate total correctness theorems cover the entire input types of both functions.
 
 The sum of two converted bytes, `natSum`, calls `Nat.add`, which has no header row: the contract
 route certifies it with the two conversions as header links and the lowered `lean_nat_add` as a
@@ -208,7 +208,7 @@ a conversion (`Clight1Literal.callsRefine_usizeToNat`), whose source step is the
 (`n.toNat < smallNatBound lean64`, `Source.Model.Prim.usizeToNat`). -/
 def natOfSize (x : USize) : Nat := x.toNat
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean natOfSize
 
@@ -222,13 +222,19 @@ example :
       natOfSize.certified.declaration natOfSize.certified.code :=
   natOfSize.certified.refines
 
+/-- The source claim covers every size, including a result stored in an allocated integer. -/
+example (x : USize) :
+    CertiLean.EmitC.WidenCall.Computes natOfSize.certified.input
+      .usize x.toUInt64 (fun n => n) (fun _ _ h => h) (natOfSize x) :=
+  natOfSize.certified.total x
+
 /-- The natural number of a `UInt64`: a call of `lean_uint64_to_nat`, whose function is the table
 body that the lowered file defines (`UIntHeaderClight.uint64ToNatDefinition`, the form of
 `lean_usize_to_nat` whose large branch calls `lean_big_uint64_to_nat`), linked as a conversion for
 its small branch (`Clight1Literal.callsRefine_uint64ToNat`). -/
 def natOfWide (x : UInt64) : Nat := x.toNat
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean natOfWide
 
@@ -242,6 +248,12 @@ example :
     CertiLean.EndToEnd.CallRefines natOfWide.certified.program natOfWide.certified.function
       natOfWide.certified.declaration natOfWide.certified.code :=
   natOfWide.certified.refines
+
+/-- Linking the allocator gives the exact natural result on both sides of the tagged limit. -/
+example (x : UInt64) :
+    CertiLean.EmitC.WidenCall.Computes (CertiLean.EmitC.WidenCall.withAllocator natOfWide.certified.input rfl)
+      .uint64 x (fun n => n) (fun _ _ h => h) (natOfWide x) :=
+  natOfWide.certified.total x
 
 /-- A byte as a natural number on `true`, `300` on `false`: a `cases` block on a `Bool`, a call of
 `lean_uint8_to_nat`, linked as a conversion, and the literal `300`, a call of the header's

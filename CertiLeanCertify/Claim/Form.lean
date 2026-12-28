@@ -6,8 +6,19 @@ Authors: Robert Joseph George
 
 module
 
+public import CertiLean.Tactic.Certify.TargetWord.Call
+public import CertiLean.Tactic.Certify.Publication.Entry
 public import CertiLeanCertify.Claim.Binders
 public import CertiLeanCertify.Claim.Scopes
+public import CertiLeanCertify.Claim.Address
+public import CertiLeanCertify.Claim.Cached
+public import CertiLeanCertify.Claim.Directory
+public import CertiLeanCertify.Claim.Imported
+public import CertiLeanCertify.Claim.Process
+public import CertiLeanCertify.Claim.ScalarWriter
+public import CertiLeanCertify.Claim.Streams
+public import CertiLeanCertify.Claim.Debug
+public import CertiLeanCertify.Claim.Sharing
 
 /-!
 # What a claim states
@@ -46,16 +57,50 @@ private def closureGraph (after : Expr) : Bool :=
   after.isAppOfArity `CertiLean.EndToEnd.AfterCells.closureGraphs 16 ||
   after.isAppOfArity `CertiLean.EndToEnd.AfterCells.closureGraphsAt 16
 
+/-- The two forms of target initialization retain the entire portable
+reader. Check the actual leaf evaluator, and the exact call order for
+mixed direct and once stores, before interpreting the remaining fields. -/
+private def wordReader? (head : Name) (arguments : Array Expr) (graph : Bool) :
+    Option (Name × Array Expr) := do
+  guard ((← arguments[0]?).isConstOf ``CellReplay.SizeWord.target)
+  if head == (if graph then ``BuilderRunOver else ``BuilderRunsOver) then
+    guard (arguments.size == 18)
+    return (``BuilderRuns, arguments.extract 1 arguments.size)
+  guard (head == (if graph then ``StartupBuilderRunOver else ``StartupBuilderRunsOver) &&
+    arguments.size == 20)
+  let calls ← arguments[1]?
+  if calls.isConstOf ``DecimalCalls then
+    return (``DecimalBuilderRuns, arguments.extract 2 arguments.size)
+  guard (calls.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.InitializerOrder.Called)
+  return (``OrderedBuilderRuns, arguments.extract 2 arguments.size)
+
+/-- The bit width is a property of the Clight functions used at
+initialization. There is no hypothesis about the host running the checker. -/
+private def wordScope : String :=
+  " The initializers use the checked 64-bit word operations of the LP64 header."
+
 /-- Recognize the initializer postconditions which use the same
 GraphCalls construction as the graphs over empty and static worlds. -/
 def initializedGraph (name : Name) (arguments : Array Expr) : Bool :=
   name == `CertiLean.EndToEnd.StoredGraphRuns ||
       (((initializedClaimHeads true).contains name || name == `CertiLean.EndToEnd.BuilderRun ||
         name == `CertiLean.EndToEnd.OrderedBuilderRun ||
-        name == `CertiLean.EndToEnd.DecimalBuilderRun) &&
+        name == `CertiLean.EndToEnd.DecimalBuilderRun || (wordReader? name arguments true).isSome) &&
         arguments.back?.any (fun after =>
       after.isAppOfArity `CertiLean.EndToEnd.AfterCells.graphs 8 ||
       closureGraph after))
+
+/-- A graph over an evaluated initializer sequence can quantify first over
+the LP64 width premise, then over the caller's code map. Stored cells
+alone do not justify a platform-specific replay. -/
+private def lp64Graph? (type : Expr) : Option Expr := do
+  let .forallE _ width graph _ := type.consumeMData | none
+  guard (CertiLean.Tactic.Header.isPlatformPremise width)
+  let .forallE _ _ result _ := graph.consumeMData | none
+  let body := result.consumeMData
+  let name ← body.getAppFn.constName?
+  guard (name != `CertiLean.EndToEnd.StoredGraphRuns && initializedGraph name body.getAppArgs)
+  return graph
 
 /-- What the claims with a decimal constant in the first cell (`EndToEnd.DecimalCalls`) add to the scope
 of the ordered runs of the initializers. The contract of `lean_cstr_to_nat` is one of those that the claim asks for. -/
@@ -547,6 +592,8 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   the scope); `natCallScope`.
 - `ByteArrayCallRefines`, `ByteArrayModuleCallRefines`: `bytesPremise`, the byte array tie (the MPZ tie at
   every ghost of the route is no premise); `byteArrayCallScope`.
+- `Cached.Initialized` uses the initializer runtime of the checked ordered calls and stores.
+  Its getter starts from the resulting memory under every runtime, without further premises.
 - `Source.Claim.TotalCorrect` (the total correctness certificate of a header row): none;
   `statement CertiLean.Source.Claim.TotalCorrect`, the transition system of its statement.
 - `ToClight.GroundRefines` (a simple ground declaration, `groundVerdict?`) and
@@ -597,6 +644,25 @@ claims of certify say. A statement that names one runtime (`headerRouteBaseAt`) 
 -/
 def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   if (type.find? (·.isConstOf ``CertiLean.EndToEnd.headerRouteBaseAt)).isSome then none else
+  if let some (premises, scope, memories) := ImportScope.form? env type then
+    some ⟨premises, scope, memories⟩ else
+  if let some (premises, scope, memories) := AddressScope.form? env type then
+    some ⟨premises, scope, memories⟩ else
+  if let some (premises, scope, memories) := DirectoryScope.form? env type then
+    some ⟨premises, scope, memories⟩ else
+  if let some (premises, scope, memories) := ProcessScope.form? env type then
+    some ⟨premises, scope, memories⟩ else
+  if let some (premises, scope, memories) := ScalarWriter.form? env type then
+    some ⟨premises, scope, memories⟩ else
+  if let some (premises, scope, memories) := FormatterScope.initialized? env type then
+    some ⟨premises, scope, memories⟩ else
+  if let some (premises, scope, memories) := SharingScope.form? env type then
+    some ⟨premises, scope, memories⟩ else
+  if let some (premises, scope, memories) := DebugClaim.read? env type then
+    some ⟨premises, scope, memories⟩ else
+  if let some (premises, scope, memories) := StreamClaim.read? env type then
+    some ⟨premises, scope, memories⟩ else
+  let quantifiedType := type
   let type := Answers.opened type
   if let some (premises, scope, memories) := coveredPremises? env type then
     some ⟨premises, scope, memories⟩ else
@@ -746,7 +812,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
     let complete := held.isAppOfArity `CertiLean.EndToEnd.AtComplete 3
     let premises := warmPremises env 4 (if complete then held.appArg! else held) ++ (← premises?)
     let runtime ← runtime?
-    if let some route := routeRuntime? env runtime then
+    if let some route := (routeRuntime? env runtime).orElse (fun _ => FormatterScope.runtime? quantifiedType) then
       let (reached, reachedScope) := if complete then
           (ReachedMemories.complete #[routeTiePremise], completeReachedScopeUnder)
         else (ReachedMemories.static #[routeTiePremise], staticReachedScopeUnder)
@@ -865,6 +931,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   if let some (premises, scope) := tableClaim? env name arguments byteArrayCallScope then
     some ⟨premises, scope, .any⟩ else
   if initializedGraph name arguments then do
+    let type := (lp64Graph? type).getD type
     let .forallE _ (.forallE _ key value _) result _ := type.consumeMData | none
     guard (key.isConstOf ``Lean.Name && value.isConstOf ``CertiLean.CompCert.V318.Concrete.Value &&
       !result.isForall)
@@ -876,12 +943,16 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
     let scope := if nested then runtime.closuresScope else runtime.plainScope
     let start := if stored then "the stores of the values returned by the checked cell initializers"
       else "the checked source and Clight initializers"
+    let extra := match wordReader? name arguments true with
+      | some (reader, _) => wordScope ++ (if reader == ``DecimalBuilderRuns then decimalCallScope else "")
+      | none => ""
     return ⟨if nested then #[nestedClosuresPremise] else #[], (scope.dropSuffix ".").toString ++
       s!". The claim covers every finite caller graph over the heap after {start} " ++
       "(HeapGraph.Extended). The construction preserves the initialized tables and supplies " ++
       "the target layout for shared objects, arrays, strings, closures, thunks, references and " ++
       "big numbers with positive single-threaded counts below saturation. " ++
-      opaqueGraphScope, .reached (.graph "HeapGraph" #[routeTiePremise])⟩
+      opaqueGraphScope ++ extra,
+      .reached (.graph "HeapGraph" #[routeTiePremise])⟩
   else
   match name with
   -- The contract on the source primitives (the last argument) has a proved instance in the
@@ -960,6 +1031,15 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
             else ("", ClaimMemories.start)
           scope?.map fun scope => ⟨premises, scope ++ cellsReachedScope ++ later, memories⟩
       | _, _ => none
+  | ``BuilderRunsOver | ``StartupBuilderRunsOver => do
+      let (reader, args) ← wordReader? name arguments false
+      let _ ← initializerCells? env args
+      let (premises, scope, scalars) ← afterCellsForm? env reader args
+      let state := if reader == ``BuilderRuns then evaluatedCellsScope scalars
+        else afterCellsScope scalars "constants and once cells" ++
+          ". The source initializers run in dependency order."
+      let first := if reader == ``DecimalBuilderRuns then decimalCallScope else ""
+      return ⟨premises, scope ++ state ++ wordScope ++ first, .placed⟩
   | `CertiLean.EndToEnd.BuilderRuns => do
       let _ ← initializerCells? env arguments
       let (premises, scope, scalars) ← afterCellsForm? env name arguments
@@ -1613,8 +1693,23 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.EndToEnd.ArrayGroundStringInitialRuns
   | `CertiLean.EndToEnd.ArrayGroundValueInitialRuns =>
       some ⟨#[], s!"{arrayScope}, from the initial memory and the initial source state", .start⟩
+  | `CertiLean.EndToEnd.Cached.Initialized => do
+      let (_, runtime) ← cachedInitialization? env quantifiedType
+      some ⟨#[], s!"ordered initializer calls and stores from the initial memory at \
+        {runtime.plainScope}, then the getter in every runtime from the resulting memory, \
+        excluding lock acquisition", .start⟩
+  | `CertiLean.EndToEnd.Cached.WarmTotal =>
+      some ⟨#["Warm object cell holding the placed graph of the checked initializer replay"],
+        "every runtime interface", .any⟩
   | `CertiLean.Source.Claim.TotalCorrect =>
       some ⟨#[], "statement CertiLean.Source.Claim.TotalCorrect", .any⟩
+  | `CertiLean.EndToEnd.IOPublication.Supplier.Initializes => do
+      guard (!quantifiedType.consumeMData.isForall && arguments.size == 2)
+      guard (arguments[1]!.isAppOfArity ``Prod.mk 4)
+      some ⟨#[], "the registered IO initializer of this global, after the ordered calls from \
+        initial memory, for every runtime satisfying its contracts and every foreign answer \
+        relation. Every returning execution has a Clight call. The store is proved for \
+        eight-byte replies decoding below 2^63, and fitting IO errors return before the store", .start⟩
   | `CertiLean.EmitC.ToClight.GroundRefines => some ⟨#[], groundRefinesScope, .start⟩
   | `CertiLean.EndToEnd.Closing.GroundClaim => some ⟨#[], groundRefinesScope, .start⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.OwnedBigCallRefinesFromAtPrims =>
@@ -1765,7 +1860,8 @@ def unlistedText (name : Name) (domain : Expr) : String :=
 
 /-- Claims whose initializer runs have been checked in the source. -/
 def evaluatedClaimHeads : List Name :=
-  CountedRoute.builderGraphs.map Prod.fst ++ initializedClaimHeads true
+  ``CertiLean.EndToEnd.PublicationRuns ::
+  ``CertiLean.EndToEnd.CheckedStartup :: (CountedRoute.builderGraphs.map Prod.fst ++ initializedClaimHeads true)
 
 /-- Does this theorem state that the initializers run? Strip only the leading binders. -/
 def evaluatedRun (type : Expr) : Bool :=
@@ -1777,7 +1873,8 @@ keeps its ordinary unclassified label, even if it mentions the same width. -/
 def unlistedPremises (env : Environment) (claim : Name) (type : Expr)
     (fixed : Bool := Answers.fixed env type) : Array String :=
   ((unlistedBinders env claim type).map fun (name, domain) =>
-    if CertiLean.Tactic.Header.isPlatformPremise domain && evaluatedRun type then
+    if CertiLean.Tactic.Header.isPlatformPremise domain &&
+        (evaluatedRun type || (lp64Graph? (Answers.opened type)).isSome) then
       "System.Platform.numBits = 64"
     else unlistedText name domain) ++
     if fixed then #[fixedAnswersPremise] else #[]
@@ -1808,7 +1905,7 @@ def claimFormOf? (env : Environment) (selected : Name) (type : Expr) : Option Cl
           name == "refines_tags" || name == "refines_fields" then
         return ← claimForm? env (← env.find? (parent ++ `refines)).type
       guard whole
-      let name ← ["_reached_complete", "_reached", "_graph"].findSome? (name.dropSuffix? ·)
+      let name ← ["_reached_complete", "_reached", "_word_graph", "_graph", "_graph_lp64"].findSome? (name.dropSuffix? ·)
       -- A published proof can be the counted decision's theorem verbatim.
       -- Its fallback premises belong to that reader, even when the first
       -- decision stated a different theorem at the same public prefix.
@@ -1948,7 +2045,7 @@ def claimReportWithReached (env : Environment) (selected : Name)
           (namedRunPremises info.type ++ unlistedPremises env selected info.type fixed).filter
             (!form.premises.contains ·)),
           form.scope ++ closureNestingScope info.type ++ wordsScope env info.type ++ olderScope env info.type ++
-            answersScope env info.type fixed),
+            ImportScope.answers env info.type fixed),
           form.reached?)
       | none => match (treesForm? env info.type).orElse fun _ =>
           returnsForm? (isClaimVariable env selected) info.type with

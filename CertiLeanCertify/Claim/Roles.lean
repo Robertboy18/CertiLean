@@ -31,10 +31,10 @@ open CertiLean.Tactic.Certify
 namespace CertiLeanCertify
 
 /-- The roles of the claims whose theorems are about the definition of the function, not about its code
-alone: the return, total and warm-total claims, and `f.certified.computes`, whose result is `f` at the
+alone: the return, total, warm-total and initialized claims, and `f.certified.computes`, whose result is `f` at the
 arguments. They say nothing of another function with the same code (`Entry.replacedBy`). -/
 def definitionRoles : List String :=
-  ["returns", "returnsAtCalls", "returnsValue", "computes", "total", "warmTotal"]
+  ["returns", "returnsAtCalls", "returnsValue", "computes", "total", "warmTotal", "totalAfterCells"]
 
 /-- The total correctness theorem of `function` from initialized memory, when this
 certification proved it (`added`). A declaration with the same suffix in an imported module does not
@@ -44,7 +44,7 @@ def claimWarmTotal? (env : Environment) (function : Name) (added : Array Name) :
   guard (added.contains claim)
   let .thmInfo info ← env.find? claim | none
   guard (info.type.isAppOfArity ``Scale.WarmTotal 9 ||
-    info.type.isAppOfArity ``OnceTotal.Correct 13)
+    info.type.isAppOfArity ``OnceTotal.Correct 13 || cachedWarm function info.type)
   return claim
 
 /-- The claim with releases of owned objects of any kind (`ReleasedRoute.beside`), when this certification
@@ -84,6 +84,7 @@ def certificateRoles (env : Environment) (function : Name) (certified : Certifie
     role "returnsValue" certified.returnsValue? ++
     role "total" certified.total? ++
     role "warmTotal" (claimWarmTotal? env function added) ++
+    role "totalAfterCells" (claimTotalAfterCells? env function added) ++
     role "cold" ((claimCold? env refines).map (·.1)) ++
     role "initial" ((claimOnceInitial? env refines).map (·.1)) ++
     role "reachedInitial" ((claimReachedInitial? env refines (some added)).map (·.1)) ++

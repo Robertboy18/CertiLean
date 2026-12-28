@@ -16,7 +16,7 @@ meets the contracts, one call of every row, and the calls that no runtime can ma
 the C code returns, the contract has none of them. The order in which a function allocates its answer is the
 subject of `ForeignOrder`.
 
-The last part shows why the functions that read the address of an object are not in the table.
+The last part explains why the ordinary table cannot give an address a numeric value on its own.
 -/
 
 namespace CertiLeanTest.Certify.ForeignCalls
@@ -404,7 +404,8 @@ example {p : Primitives} {values : List Value} {state later : State} {result : V
 
 `ptrEq` and the functions built on it read the addresses of two objects as numbers of type `size_t` and
 compare the numbers. CompCert keeps a pointer that is cast to `size_t` as a pointer, and compares two
-values of this type only when both are numbers. -/
+values of this type only when both are numbers. The separate external reader checks the emitted
+prototype and uses a host placement to obtain a number. These tests concern the internal cast. -/
 
 /-- **No comparison at type `size_t` has a result at a pointer**, on either side. -/
 theorem compare_address {Memory : Type}
@@ -428,9 +429,8 @@ abbrev sizesEqual (a1 a2 : CertiLean.CompCert.V318.Clight.Ident) : CertiLean.Com
 example (a1 a2 : CertiLean.CompCert.V318.Clight.Ident) :
     (CertiLean.EmitC.UIntHeaderClight.decEq .usize a1 a2).body = .return (some (sizesEqual a1 a2)) := rfl
 
-/-- **`lean_usize_dec_eq` returns nothing at an address.** When a parameter holds a pointer, the expression
-that it returns has no value. The C code of `ptrEq` compares two addresses with this function, so a claim
-that it returns a result at a heap object is false. -/
+/-- A pointer token as an argument of `lean_usize_dec_eq` leaves its return expression without
+a value. This remains true even when both parameters denote the very same object. -/
 theorem address_uncompared {program : CertiLean.CompCert.V318.Concrete.CheckedProgram}
     {runtime : CertiLean.CompCert.V318.Concrete.Runtime.Interface}
     {locals : CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment
@@ -457,9 +457,8 @@ theorem address_uncompared {program : CertiLean.CompCert.V318.Concrete.CheckedPr
   · cases CertiLean.CompCert.V318.ClightSemantics.EvalExpr.unique functional right held
     exact nomatch (compare_address _ .equal block offset _ memory).2.symm.trans compared
 
-/-- **`lean_ptr_addr` returns a pointer**, which is the C value of no number of the source. So
-`ptrAddrUnsafe`, and `ShareCommon.Object.ptrHash` and `withPtrAddrUnsafe`, which pass its result on, have
-no claim in which a `USize` or a `UInt64` is a number. -/
+/-- The cast in `lean_ptr_addr` keeps the pointer token. A numeric `USize` or `UInt64` for
+`ptrAddrUnsafe` and its callers needs a separate interpretation of the token. -/
 theorem address_kept {Memory : Type}
     (context : CertiLean.CompCert.V318.Concrete.Scalar.Context Memory) (memory : Memory)
     (block : CertiLean.CompCert.V318.Concrete.Block) (offset : CertiLean.CompCert.V318.Concrete.Offset)

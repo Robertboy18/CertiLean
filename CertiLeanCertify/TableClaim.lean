@@ -14,6 +14,7 @@ public import CertiLean.Contract.Rows.Inline.Step
 public import CertiLean.Simulation.Concrete.Closure.Locks
 public import CertiLean.Source.Claim.ArrayCall
 public import CertiLean.Source.Claim.CallFamily
+public import CertiLeanCertify.Claim.ProcessDomain
 
 /-!
 # Claims for calls through a runtime table
@@ -318,7 +319,8 @@ step (in `ArrayOp.countedTable`, the table of the counted route, it has one);
 existential of its proof; `Thunk.get` only at a forced thunk, whose payload holds the cached
 value, the branch of `lean_thunk_get_own` that reads it, while an unforced thunk, which C forces,
 has no source step; and `Int.trailingZeros` only below `2 ^ 64`, the range of its `size_t`. -/
-def tableDomains (tables names : Array Name) : MetaM (Array String) := do
+private def tableDomainsUsing (tables names : Array Name) (extra : Name → Option String) :
+    MetaM (Array String) := do
   let mut domains := #[]
   let mut stated : NameSet := {}
   for table in tables do
@@ -338,9 +340,16 @@ def tableDomains (tables names : Array Name) : MetaM (Array String) := do
       let moment := if concurrentCalls.contains name then
         ", at the state after the changes that other threads make before the call" else ""
       unless texts.isEmpty do
-        domains := domains.push
-          s!"{name}: {" ∧ ".intercalate texts.toList} ({origin}{moment})"
+        let ordinary := s!"{" ∧ ".intercalate texts.toList} ({origin}{moment})"
+        let cases := match extra name with
+          | none => ordinary
+          | some more => s!"({ordinary}) ∨ ({more})"
+        domains := domains.push s!"{name}: {cases}"
   return domains
+
+/-- The operation domains when the reader uses only the original runtime tables. -/
+def tableDomains (tables names : Array Name) : MetaM (Array String) :=
+  tableDomainsUsing tables names (fun _ => none)
 
 /-- `tableDomains` at the table of the `Array`, `String` and `Thunk` calls. -/
 def arrayDomains (names : Array Name) : MetaM (Array String) :=
@@ -367,12 +376,20 @@ def lockDomain (kept : Bool) : String :=
 /-- The domains of the calls `names` of a certified function whose refinement theorem is `refines`:
 `tableDomains` at the tables that its statement names (`claimTables`), and `lockDomain` when one of the calls is a lock
 primitive. -/
-def claimDomains (refines : Name) (names : Array Name) : MetaM (Array String) := do
+def claimDomainsUsing (refines : Name) (names : Array Name) (extra : Name → Option String) :
+    MetaM (Array String) := do
   let env ← getEnv
   let some info := env.find? refines | return #[]
-  let domains ← tableDomains (claimTables env info.type) names
+  let process := (ProcessScope.matched? info.type).isSome
+  let ordinary := if process then names.filter (· != ``Task.get) else names
+  let domains ← tableDomainsUsing (claimTables env info.type) ordinary extra
+  let domains := if process then domains ++ ProcessScope.domains names else domains
   return if names.any fun name => (CertiLean.Runtime.lockAct? name).isSome then
     domains.push (lockDomain (env.contains (refines.getPrefix ++ `locks))) else domains
+
+/-- The table and lock conditions in the absence of a supplementary reader. -/
+def claimDomains (refines : Name) (names : Array Name) : MetaM (Array String) :=
+  claimDomainsUsing refines names (fun _ => none)
 
 /-- Whether a module of `Tactic.Header.Inline` defines the proposition `name`, such as
 `ScalarArray.Written`: a condition of its steps that a reader of the report cannot look up. -/

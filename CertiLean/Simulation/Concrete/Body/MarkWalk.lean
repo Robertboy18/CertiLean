@@ -365,14 +365,19 @@ def OnceStatics.FillStores (input : Clight.ProgramInput) (value : SourceValue) (
       marked.store .int32 cell 0 (.int 1) = some published ∧
         published.store .int32 cell 4 (.int 0) = some filled
 
-/-- **A cold cell can be filled with every value.** Let the one-entry table of
-`(name, slotIdent, cellIdent)` be cold in `memory`, and let `target` be the word of `value`. Let
-`good` be a property of source states and memories that every store into a reserved block keeps, and
-that the walk carries from `state` to `later` without a change of a reserved block. Then the stores
-of the cold read exist (`OnceStatics.FillStores`), `good` holds after them at `later`, the cell is
-warm with `value` and unlocked, and every reserved block other than the slot and the cell is
-unchanged. -/
-theorem OnceStatics.ColdOrWarm.exists_fill {input : Clight.ProgramInput}
+/-- The stores around a given memory walk. The lock and flag writes
+are the same for all choices of walk. -/
+def OnceStatics.FillStoresWith (mark : Memory.State → Memory.State → Prop)
+    (value : SourceValue) (target : Value)
+    (slot cell : Block) (memory filled : Memory.State) : Prop :=
+  ∃ stored marked published, memory.store (slotChunk value) slot 0 target = some stored ∧
+    mark stored marked ∧ marked.store .int32 cell 0 (.int 1) = some published ∧
+      published.store .int32 cell 4 (.int 0) = some filled
+
+/-- Place the result, perform a walk preserving the reserved blocks,
+and set the flag and lock. The walk must preserve the state relation. -/
+theorem OnceStatics.ColdOrWarm.exists_fillWith (mark : Memory.State → Memory.State → Prop)
+    {input : Clight.ProgramInput}
     {reserved : Block → Prop} {allocation : BlockAllocation} {name : Name}
     {slotIdent cellIdent : Clight.Ident} {value : SourceValue} {target : Value}
     {memory : Memory.State} {good : CertiLean.Runtime.State → Memory.State → Prop}
@@ -383,11 +388,11 @@ theorem OnceStatics.ColdOrWarm.exists_fill {input : Clight.ProgramInput}
     (keeps : ∀ ⦃state before after chunk block offset word⦄, reserved block → good state before →
       before.store chunk block offset word = some after → good state after)
     (walk : ∀ ⦃stored⦄, good state stored → ∃ marked,
-      MarkCellMemory input value target stored marked ∧ good later marked ∧
+      mark stored marked ∧ good later marked ∧
         stored.PreservesReservedBlocks reserved marked) :
     ∃ slot cell filled, (Global.ofProgram input).findSymbol slotIdent = some slot ∧
       (Global.ofProgram input).findSymbol cellIdent = some cell ∧
-        FillStores input value target slot cell memory filled ∧ good later filled ∧
+        FillStoresWith mark value target slot cell memory filled ∧ good later filled ∧
           (OnceStatics.mk [(name, slotIdent, cellIdent)] fun _ => value).Warm input reserved
             allocation filled ∧ OnceCellUnlocked filled cell ∧
               memory.PreservesReservedBlocks
@@ -433,5 +438,34 @@ theorem OnceStatics.ColdOrWarm.exists_fill {input : Clight.ProgramInput}
         ← (preserved.agrees slot slotReserved).load, Memory.State.load_store_same storeSlot,
         decode_encode_slotChunk related.representation]
   · cases filled
+
+/-- **A cold cell can be filled with every value.** Let the one-entry table of
+`(name, slotIdent, cellIdent)` be cold in `memory`, and let `target` be the word of `value`. Let
+`good` be a property of source states and memories that every store into a reserved block keeps, and
+that the walk carries from `state` to `later` without a change of a reserved block. Then the stores
+of the cold read exist (`OnceStatics.FillStores`), `good` holds after them at `later`, the cell is
+warm with `value` and unlocked, and every reserved block other than the slot and the cell is
+unchanged. -/
+theorem OnceStatics.ColdOrWarm.exists_fill {input : Clight.ProgramInput}
+    {reserved : Block → Prop} {allocation : BlockAllocation} {name : Name}
+    {slotIdent cellIdent : Clight.Ident} {value : SourceValue} {target : Value}
+    {memory : Memory.State} {good : CertiLean.Runtime.State → Memory.State → Prop}
+    {state later : CertiLean.Runtime.State}
+    (cold : (OnceStatics.mk [(name, slotIdent, cellIdent)] fun _ => value).ColdOrWarm input
+      (fun _ => none) reserved allocation memory)
+    (related : allocation.ValueRelation value target) (held : good state memory)
+    (keeps : ∀ ⦃state before after chunk block offset word⦄, reserved block → good state before →
+      before.store chunk block offset word = some after → good state after)
+    (walk : ∀ ⦃stored⦄, good state stored → ∃ marked,
+      MarkCellMemory input value target stored marked ∧ good later marked ∧
+        stored.PreservesReservedBlocks reserved marked) :
+    ∃ slot cell filled, (Global.ofProgram input).findSymbol slotIdent = some slot ∧
+      (Global.ofProgram input).findSymbol cellIdent = some cell ∧
+        FillStores input value target slot cell memory filled ∧ good later filled ∧
+          (OnceStatics.mk [(name, slotIdent, cellIdent)] fun _ => value).Warm input reserved
+            allocation filled ∧ OnceCellUnlocked filled cell ∧
+              memory.PreservesReservedBlocks
+                (fun block => reserved block ∧ block ≠ slot ∧ block ≠ cell) filled :=
+  exists_fillWith (MarkCellMemory input value target) cold related held keeps walk
 
 end CertiLean.CompCert.V318.Concrete.Runtime

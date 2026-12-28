@@ -152,12 +152,14 @@ theorem cachedUsing_eq (leaf : Bool → (Name → Option Value) → CellReplay.H
 def replay (start fuel : Nat) (arities : CellUnit → GlobalInfo) : CellReplay.Evaluator σ :=
   replayUsing CellReplay.primitiveAt start fuel arities
 
-/-- A successful replay is a source execution at the same arities. The objects of the static heap stay
-persistent, and the fixed arguments of each reachable closure fit in C. -/
-theorem replay_sound {start fuel : Nat} {arities : CellUnit → GlobalInfo} {u : CellUnit}
+/-- The heap and width checks do not depend on which proved evaluator
+performs the primitive calls. -/
+theorem replayOver (b : CellReplay.Basis) {start fuel : Nat} {arities : CellUnit → GlobalInfo} {u : CellUnit}
     {stored : Name → Option Value} {s t : σ} {v : Value}
-    (ran : replay start fuel arities u stored s = some (t, v)) :
-    Exec (CellReplay.machineAt u (arities u) stored) .empty (view s) u.code (.returned v (view t)) ∧
+    {leaf : Bool → (Name → Option Value) → CellReplay.Handler σ}
+    (valid : b.Sound u (arities u) stored (leaf u.externs.on stored))
+    (ran : replayUsing leaf start fuel arities u stored s = some (t, v)) :
+    Exec (b.machine u (arities u) stored) .empty (view s) u.code (.returned v (view t)) ∧
       (∀ a, a < start → (view t).Persistent (.heap a)) ∧ widths (view t).heap fuel v = true := by
   obtain ⟨⟨_, _⟩, executed, check⟩ := Option.bind_eq_some_iff.mp ran
   dsimp only at check
@@ -165,7 +167,26 @@ theorem replay_sound {start fuel : Nat} {arities : CellUnit → GlobalInfo} {u :
   rename_i ok
   cases check
   obtain ⟨old, bounded⟩ := Bool.and_eq_true_iff.mp ok
-  exact ⟨CellReplay.bodyAt_sound (CellReplay.invokeAt_sound _) executed, fun _ below =>
+  exact ⟨b.body (b.invoke valid _) executed, fun _ below =>
     CellReplay.persistent_sound (List.all_eq_true.mp old _ (List.mem_range.mpr below)), bounded⟩
+
+/-- Specialize a replay to the ordinary primitive calls. -/
+theorem replayUsing_sound {start fuel : Nat} {arities : CellUnit → GlobalInfo} {u : CellUnit}
+    {stored : Name → Option Value} {s t : σ} {v : Value}
+    {leaf : Bool → (Name → Option Value) → CellReplay.Handler σ}
+    (valid : CellReplay.SoundAt u (arities u) stored (leaf u.externs.on stored))
+    (ran : replayUsing leaf start fuel arities u stored s = some (t, v)) :
+    Exec (CellReplay.machineAt u (arities u) stored) .empty (view s) u.code (.returned v (view t)) ∧
+      (∀ a, a < start → (view t).Persistent (.heap a)) ∧ widths (view t).heap fuel v = true :=
+  replayOver CellReplay.portable valid ran
+
+/-- A successful replay is a source execution at the same arities. The objects of the static heap stay
+persistent, and the fixed arguments of each reachable closure fit in C. -/
+theorem replay_sound {start fuel : Nat} {arities : CellUnit → GlobalInfo} {u : CellUnit}
+    {stored : Name → Option Value} {s t : σ} {v : Value}
+    (ran : replay start fuel arities u stored s = some (t, v)) :
+    Exec (CellReplay.machineAt u (arities u) stored) .empty (view s) u.code (.returned v (view t)) ∧
+      (∀ a, a < start → (view t).Persistent (.heap a)) ∧ widths (view t).heap fuel v = true :=
+  replayUsing_sound (fun _ _ _ _ _ => CellReplay.primitiveAt_sound) ran
 
 end CertiLean.EndToEnd.CellBuilder

@@ -95,4 +95,10 @@ certify starts no kernel check on it
 #guard_msgs (whitespace := lax) in
 #eval recordText ``sum700
 
+-- The opt-in path records the same body. Its normal rejection above stays pinned.
+set_option certified.largeRecordings true in
+/-- info: recorded CertiLeanTest.Certify.SizeTests.sum700 -/
+#guard_msgs in
+#eval recordText ``sum700
+
 end CertiLeanTest.Certify.SizeTests

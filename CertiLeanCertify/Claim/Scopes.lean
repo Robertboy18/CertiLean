@@ -825,10 +825,25 @@ def hasSwitch (env : Environment) (switch : Name) (e : Expr) : Bool :=
     (e.getAppFn.constName?.bind (binderIndex? env · switch)).any fun index =>
       e.getAppArgs[index]?.any switchOn).isSome
 
-/-- Whether a claim of the type `type` reads only tags below `2 ^ 32` in a `cases`: it names a
-constant with the switch `smallTags`, the claims of the counted route, and has it on. -/
+/-- The checked table routes store `smallTags` inside their file. The
+literal `true` bounds default arms and `false` leaves them unrestricted.
+Look up the constructor field by name so unrelated booleans in the file
+cannot be misread as a condition on source tags. -/
+private def checkedFileBoundsTags (env : Environment) (e : Expr) : Bool := Id.run do
+  let some name := e.constName? | return false
+  let some info := env.find? name | return false
+  unless info.type.isAppOfArity `CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.File 1 do
+    return false
+  let file := unfoldNamed env e
+  let ctor := `CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.File.mk
+  unless file.isAppOf ctor do return false
+  let some index := binderIndex? env ctor `smallTags | return false
+  return file.getAppArgs[index]?.any (·.isConstOf ``Bool.true)
+
+/-- Whether a claim restricts default arms to tags below `2 ^ 32`.
+Read the explicit switch or the corresponding field of a checked file. -/
 def boundsTags (env : Environment) (type : Expr) : Bool :=
-  hasSwitch env `smallTags type
+  hasSwitch env `smallTags type || (type.find? (checkedFileBoundsTags env)).isSome
 
 /-- The restriction on the default arms of the claims `claims` of a certified function:
 `defaultArmDomain` when one of them bounds the tags (`boundsTags`), none otherwise. The source model

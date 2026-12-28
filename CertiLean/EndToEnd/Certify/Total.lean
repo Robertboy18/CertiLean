@@ -400,6 +400,10 @@ inductive TotalRepresentation where
   | naturalField
   /-- A live constructor with a readable integer field, tagged or MPZ. -/
   | integerField
+  /-- The entire syntax tree reached through a warm object slot. -/
+  | cachedSyntax
+  /-- The parser description reached through a warm object slot. -/
+  | cachedParser
   deriving BEq, Repr
 
 /-- The scope of a statement `f.certified.total`: its runtime interfaces, and the representations of
@@ -442,6 +446,10 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .stringObject => "live UTF-8 string object, byte size + 33 < 2^64"
   | .naturalField => "live constructor with a retainable Nat field (tagged or MPZ)"
   | .integerField => "live constructor with a retainable Int field (tagged or MPZ)"
+  | .cachedSyntax => "Lean.Syntax in final memory after graph placement and once publication \
+      from initial globals (cold initialization separate)"
+  | .cachedParser => "Lean.ParserDescr in final memory after graph placement and once publication \
+      from initial globals (cold initialization separate)"
   | .retainedTree => "buildable encoded object tree"
   | .discriminant => "constructor discriminant (tagged or heap object)"
   | .smallInt => "small Int scalar object"

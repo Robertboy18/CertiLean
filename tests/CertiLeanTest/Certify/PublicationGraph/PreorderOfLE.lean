@@ -23,7 +23,7 @@ namespace CertiLean.Tactic.PublicationGraphTests
 /--
 info: certilean: checking the C file with recompiled imports [Lean.mkAtom]
 ---
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (drop warning, all) in
 set_option maxHeartbeats 400000 in
@@ -33,8 +33,11 @@ example : ∃ read path, CertiLean.EndToEnd.Closing.Pack.ChainReturns
     Std.PreorderPackage.ofLE._auto_1.certified.input read path :=
   ⟨_, _, Std.PreorderPackage.ofLE._auto_1.certified.refines_published_chain ⟨fun _ _ => none⟩⟩
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms Std.PreorderPackage.ofLE._auto_1.certified.refines_published_chain
+  Std.PreorderPackage.ofLE._auto_1.certified.total
+  Std.PreorderPackage.ofLE._auto_1.certified.total_warm
+  Std.PreorderPackage.ofLE._auto_1.certified.total_after_cells
 
 end CertiLean.Tactic.PublicationGraphTests

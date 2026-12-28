@@ -10,8 +10,16 @@ public import CertiLean.Base.Dropped
 public import CertiLean.EndToEnd.Body.Search
 public import CertiLean.EndToEnd.Closing.Closure.Everywhere
 public import CertiLean.EndToEnd.Closing.FilledClosures
+public import CertiLean.Tactic.Certify.Address.Codes
+public import CertiLean.Tactic.Certify.Address.Initial
 public import CertiLean.Tactic.Certify.Built.Cells
 public import CertiLean.Tactic.Certify.Route.Closures
+public import CertiLean.Tactic.Certify.PersistentRef.Nested
+public import CertiLean.Tactic.Certify.Streams.Programs
+public import CertiLean.Tactic.Certify.Directory.Codes
+public import CertiLean.Tactic.Certify.Debug.Endpoint
+public import CertiLean.Tactic.Certify.Sharing.Graphs
+public import CertiLean.Tactic.Certify.Debug.PrintMerge
 public import CertiLeanCertify.Template
 
 /-!
@@ -58,17 +66,56 @@ def closureRunForms : List (Name × RunsCovered) := [
   (``CountedApplicationsRefineWith, .all),
   (``ApplicationsKeep, .all),
   (``ClosureNodes, .all),
+  -- Stream methods, conversions and partial applications all use the same callback condition.
+  (``CheckedTable.File.Callbacks, .all),
+  -- The debug wrapper invokes the given continuation in the containing program.
+  (``Debug.Callbacks, .all),
+  (``Debug.Runs, .all),
+  (``Debug.ProgramRuns, .all),
+  -- The factory and wrapper calls share a callback map.
+  (``Sharing.Runs, .all),
+  (``Sharing.Methods, .all),
+  (``Sharing.ExtendedRuns, .all),
+  (``Debug.Print.LinkedAt, .all),
+  (``Debug.Print.ProgramRuns, .all),
+  (``Debug.Print.MergedRuns, .all),
+  (``StdStream.GraphCalls, .all),
+  (``StdStream.ProgramRuns, .all),
+  (``StdStream.ProgramGraphs, .all),
+  (``StdStream.StaticProgramGraphs, .all),
   (``CertiLean.EndToEnd.Closing.ArgumentClosuresRun, .except 6),
   (``CertiLean.EndToEnd.Closing.BuiltClosuresRun, .only 6),
+  (``CertiLean.Tactic.Certify.PersistentRef.Scheduled.Callbacks, .except 5),
   (``CertiLean.EndToEnd.RouteForeignClosures, .except 5),
   (``CertiLean.EndToEnd.RouteForeignClosuresAt, .except 5)]
 
+/-- The second parameter is the checked file. Its closure switch selects
+the branch with a callback requirement. Keep the file visible until the
+switch is read, including in the continuation of an initializer. -/
+private def guardedRuns : List Name := [
+  ``CheckedTable.File.Applications,
+  ``CheckedTable.File.ApplicationsAt,
+  ``Address.Calls,
+  ``Address.Constructed,
+  ``Address.GraphRuns,
+  ``Address.FromInitial,
+  ``Address.afterGraphs,
+  ``Address.afterCodes,
+  ``DirectoryRead.Calls,
+  ``DirectoryRead.Constructed,
+  ``DirectoryRead.GraphRuns,
+  ``DirectoryRead.afterGraphs,
+  ``DirectoryRead.afterCodes]
+
 /-- The predicates of claims that state one of these forms in their definition. -/
-def closureRunClaims : List Name := [
+def closureRunClaims : List Name := guardedRuns ++ [
   ``CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines,
   ``CertiLean.EndToEnd.RouteClosuresModuleCallRefines,
   ``CertiLean.EndToEnd.RouteFunction.Refines,
-  ``CertiLean.EndToEnd.RouteFunction.RefinesIn]
+  ``CertiLean.EndToEnd.RouteFunction.RefinesIn,
+  ``StdStream.Runs,
+  ``StdStream.GraphRuns,
+  ``StdStream.StaticGraphRuns]
 
 /-- The form of the hypothesis that `e` is an application of. -/
 def closureRunForm? (e : Expr) : Option (Name × RunsCovered) :=
@@ -301,7 +348,7 @@ def runHypotheses (e : Expr) : MetaM (Array Expr) := do
 so that the hypotheses in their definitions are binders. -/
 partial def unfoldedClaim (type : Expr) : MetaM Expr :=
   forallTelescope type fun binders conclusion => do
-    unless closureRunClaims.any conclusion.isAppOf do return type
+    if guardedRuns.any conclusion.isAppOf || !closureRunClaims.any conclusion.isAppOf then return type
     let some unfolded ← unfoldDefinition? conclusion
       | throwError "the predicate of the claim does not unfold:{indentExpr conclusion}"
     mkForallFVars binders (← unfoldedClaim unfolded)
@@ -312,7 +359,29 @@ def closureReaders : List Name := [
   ``CertiLean.EndToEnd.AfterCells.closures,
   ``CertiLean.EndToEnd.ReaderAtCodes.applications,
   ``CertiLean.EndToEnd.AfterCells.closureGraphs,
+  ``CertiLean.Tactic.Certify.PersistentRef.Scheduled.nestedGraphs,
   ``CertiLean.EndToEnd.AfterCells.closureGraphsAt]
+
+/-- These checked table predicates include the callback hypothesis only
+in the branch selected by the actual file. Read that switch before listing
+the obligation. Limit the search for partial applications to the reader,
+since the initializer declarations are checked separately. -/
+private def tableApplications? (conclusion : Expr) : MetaM (Option Expr) := do
+  let claim := if conclusion.isAppOfArity ``CertiLean.EndToEnd.EvaluatedOrderedRuns 14 ||
+      conclusion.isAppOfArity ``CertiLean.EndToEnd.EvaluatedStaticRuns 13 ||
+      conclusion.isAppOfArity ``CertiLean.EndToEnd.BuilderRuns 17 ||
+      conclusion.isAppOfArity ``CertiLean.EndToEnd.OrderedBuilderRuns 18 ||
+      conclusion.isAppOfArity ``CertiLean.EndToEnd.DecimalBuilderRuns 18 then
+      conclusion.appArg!
+    else conclusion
+  unless guardedRuns.any claim.isAppOf && claim.getAppNumArgs ≥ 2 do return none
+  let input := claim.getArg! 0
+  let file := claim.getArg! 1
+  let need := mkApp2 (mkConst ``CheckedTable.File.need) input file
+  let flags := mkApp (mkConst ``RouteConfig.toRouteNeeds) need
+  let enabled ← CertiLean.Tactic.Body.kernelWhnf (mkApp (mkConst ``RouteNeeds.closures) flags)
+  unless enabled.isConstOf ``Bool.true do return none
+  return some (mkApp2 (mkConst ``CheckedTable.File.declarations) input file)
 
 /-- **The runs of closures that the claim of statement `type` assumes**, none when it has no such
 hypothesis. The names that the bodies of the module partially apply come from the declarations that
@@ -332,18 +401,37 @@ def closureRuns? (type : Expr) : MetaM (Option ClosureRuns) := do
     let stated ← if after then whnf conclusion else pure conclusion
     let mut hypotheses ← runHypotheses stated
     for binder in binders do hypotheses := hypotheses ++ (← runHypotheses (← inferType binder))
-    if hypotheses.isEmpty then return none
+    let table ← tableApplications? conclusion
+    if hypotheses.isEmpty && table.isNone then return none
     let dropped {α : Type} (error : Exception) : MetaM (Option α) := do
       stepFails (.mkSimple "partial applications of the claim") error
       return none
-    let applied? ← try modulePartialApplications type conclusion catch error => dropped error
+    -- A reached claim can expose File.Callbacks as a binder, while its
+    -- graph wrapper guards the same obligation behind the closure switch.
+    -- Use the complete checked file in both forms, including helpers whose
+    -- declarations are only reachable through that file.
+    let all := table.orElse fun _ =>
+      if let #[calls] := hypotheses then
+        if calls.isAppOfArity ``CheckedTable.File.Callbacks 7 ||
+            calls.isAppOfArity ``CertiLean.Tactic.Certify.PersistentRef.Scheduled.Callbacks 8 then
+          some (mkApp2 (mkConst ``CheckedTable.File.declarations) (calls.getArg! 0) (calls.getArg! 1))
+        else none
+      else none
+    let applied? ← try
+        match all with
+        | some declarations => some <$> partiallyApplied declarations
+        | none => modulePartialApplications type conclusion
+      catch error => dropped error
     let names? (list : Expr) : MetaM (Option (Array Name)) := do
       try
         let elements ← CertiLean.Tactic.Body.listElements list
         return (← elements.mapM CertiLean.Tactic.Body.decodeName).mapM id
       catch error => dropped error
     let mut runs : ClosureRuns :=
-      { conditions := ((closureHypotheses ((leadingBinders type).map (·.2))).filterMap (·.2)).toList.eraseDups.toArray }
+      { hypotheses := if table.isSome then #[``CheckedTable.File.Callbacks] else #[]
+        arguments := table.isSome
+        built? := if table.isSome then applied? else some #[]
+        conditions := ((closureHypotheses ((leadingBinders type).map (·.2))).filterMap (·.2)).toList.eraseDups.toArray }
     for hypothesis in hypotheses do
       let some (form, covered) := closureRunForm? hypothesis | continue
       let covered? ← match covered with
@@ -402,15 +490,33 @@ def closureRunRows (claims : List (String × Name)) (reported? : Option Name) :
 /-- The last name of a form of the hypothesis. -/
 def formText (form : Name) : String := form.componentsRev.head!.toString
 
-/-- What every form of the hypothesis leaves out. It asks for the run in the runtime without the rules
+/-- The restriction of a hypothesis asking for a runtime without the rules
 of `lean_apply_n` (nesting depth 0), where a C function that applies a closure has no run. -/
 def closureRunLimit : String :=
   "without the rules of lean_apply_n, so no call is covered whose function applies a closure itself"
 
+/-- Checked table claims quantify over a depth and then over a callback
+relation satisfying the call condition at that depth. -/
+def ClosureRuns.limit (runs : ClosureRuns) : String :=
+  if runs.hypotheses.any fun name => [``Sharing.Methods, ``Sharing.ExtendedRuns].contains name then
+    "in the given base runtime, preserving the resulting string and scalar-array data"
+  else if runs.hypotheses.contains ``CertiLean.Tactic.Certify.PersistentRef.Scheduled.Callbacks then
+    "at each finite nesting depth, preserving the contents and write permissions required by \
+      PersistentRef.Slots at every full persistent reference in the resulting state"
+  else if runs.hypotheses.any fun name =>
+      [``Debug.Print.LinkedAt, ``Debug.Print.ProgramRuns, ``Debug.Print.MergedRuns].contains name then
+    "for conversions and continuations " ++ closureRunLimit ++
+      ". The stderr method uses the chosen finite depth, decreasing at each nested application"
+  else if !runs.hypotheses.isEmpty && runs.hypotheses.all fun name =>
+      [``CheckedTable.File.Callbacks, ``StdStream.GraphCalls, ``StdStream.ProgramRuns,
+        ``StdStream.ProgramGraphs, ``StdStream.StaticProgramGraphs].contains name then
+    "at the chosen finite nesting depth, with each lean_apply_n using a smaller depth for its callee"
+  else closureRunLimit
+
 /-- The row in the JSON field `closuresRun`: the claim, the forms of its hypothesis, the other
 conditions on these calls when there are any, whether that covers closures that the module does not build,
 and the functions that the module partially applies itself and that it covers, `null` when they are not
-known, and what the hypothesis leaves out (`closureRunLimit`). -/
+known, and what the hypothesis leaves out (`ClosureRuns.limit`). -/
 def ClosureRunRow.json (row : ClosureRunRow) : Json := Json.mkObj <|
   (if row.runs.conditions.isEmpty then [] else [("conditions", toJson row.runs.conditions)]) ++ [
   ("role", toJson row.role), ("theorem", toJson row.claim.toString),
@@ -419,7 +525,7 @@ def ClosureRunRow.json (row : ClosureRunRow) : Json := Json.mkObj <|
   ("built", match row.runs.built? with
     | some built => toJson (built.map toString)
     | none => Json.null),
-  ("limit", toJson closureRunLimit)]
+  ("limit", toJson row.runs.limit)]
 
 /-- The field `closuresRun` of the JSON report, when a claim has such a hypothesis. -/
 def closureRunFields (rows : Array ClosureRunRow) : List (String × Json) :=
@@ -433,7 +539,7 @@ def ClosureRuns.text (runs : ClosureRuns) : String :=
     | some built => if built.isEmpty then [] else
         [s!"the closures that it builds of {", ".intercalate (built.toList.map toString)}"]
   s!"every call of {" and of ".intercalate sources} is a run of its C function \
-    {closureRunLimit} ({", ".intercalate (runs.hypotheses.toList.map formText)})" ++
+    {runs.limit} ({", ".intercalate (runs.hypotheses.toList.map formText)})" ++
     if runs.conditions.isEmpty then "" else
       s!"; the claim also assumes of these calls: {"; ".intercalate runs.conditions.toList}"
 

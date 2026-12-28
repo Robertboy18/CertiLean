@@ -21,7 +21,7 @@ namespace CertiLean.Tactic.PublicationGraphTests
 /--
 info: certilean: checking the C file with recompiled imports [Lean.mkAtom]
 ---
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (drop warning, all) in
 certilean Lean.Grind.Ring.intCast_neg._autoParam with_imports
@@ -31,8 +31,11 @@ example : ∃ read path, CertiLean.EndToEnd.Closing.Pack.ChainReturns
   ⟨_, _, Lean.Grind.Ring.intCast_neg._autoParam.certified.refines_published_chain
     ⟨fun _ _ => none⟩⟩
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms Lean.Grind.Ring.intCast_neg._autoParam.certified.refines_published_chain
+  Lean.Grind.Ring.intCast_neg._autoParam.certified.total
+  Lean.Grind.Ring.intCast_neg._autoParam.certified.total_warm
+  Lean.Grind.Ring.intCast_neg._autoParam.certified.total_after_cells
 
 end CertiLean.Tactic.PublicationGraphTests

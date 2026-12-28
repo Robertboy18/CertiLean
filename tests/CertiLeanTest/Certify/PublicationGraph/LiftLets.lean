@@ -33,7 +33,7 @@ info: certilean: checking the C file with recompiled imports [Lean.Parser.Tactic
  Lean.Name.mkStr4,
  Lean.Name.mkStr5]
 ---
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (drop warning, all) in
 set_option maxHeartbeats 400000 in
@@ -43,8 +43,11 @@ example : ∃ read path, CertiLean.EndToEnd.Closing.Pack.ChainReturns
     Lean.Parser.Tactic.Conv.liftLets.certified.input read path :=
   ⟨_, _, Lean.Parser.Tactic.Conv.liftLets.certified.refines_published_chain ⟨fun _ _ => none⟩⟩
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms Lean.Parser.Tactic.Conv.liftLets.certified.refines_published_chain
+  Lean.Parser.Tactic.Conv.liftLets.certified.total
+  Lean.Parser.Tactic.Conv.liftLets.certified.total_warm
+  Lean.Parser.Tactic.Conv.liftLets.certified.total_after_cells
 
 end CertiLean.Tactic.PublicationGraphTests

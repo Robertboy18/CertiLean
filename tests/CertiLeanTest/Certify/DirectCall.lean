@@ -136,4 +136,36 @@ example {leap : Bool} (x : Fin (if leap then 61 else 60)) :
         rfl) (Std.Time.Second.Ordinal.ofFin x) :=
   Std.Time.Second.Ordinal.ofFin.certified.total x
 
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean UInt64.toFin
+
+-- The original file lacks the slow path. The proof must link its exact
+-- declaration before it can run the wrapper over the entire input type.
+example : Source.Claim.lookupKey (LP64ClightContext.sourceIdentifier "lean_big_uint64_to_nat").toNat
+    UInt64.toFin.certified.input.program.input.definitions = none := by decide +kernel
+
+-- This includes every value with its high bit set, for which the result
+-- requires an allocated integer.
+example (x : UInt64) :
+    WidenCall.Computes (WidenCall.withAllocator UInt64.toFin.certified.input rfl)
+      .uint64 x Fin.val (fun _ _ => Fin.ext) (UInt64.toFin x) :=
+  UInt64.toFin.certified.total x
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean ISize.toBitVec
+
+-- Retain the source width of a signed input while passing its bits to C.
+example (x : ISize) :
+    WidenCall.Computes ISize.toBitVec.certified.input .usize x.toUSize.toUInt64
+      BitVec.toNat (fun _ _ => BitVec.eq_of_toNat_eq) x.toBitVec :=
+  ISize.toBitVec.certified.total x
+
+-- The optimized code branches before returning. The source chooses a
+-- number inside the result. All comparisons must agree for every scalar.
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean Char.utf8Size
+
 end CertiLean.Tactic.DirectCallTests

@@ -1012,6 +1012,154 @@ theorem includesOf_routeTableEntries_own
 
 end Contracts
 
+/-- Facts available for a runtime family declared by a checked unit.
+The caller may keep an extra invariant while using the same declarations,
+guards and runtime contracts as the ordinary dispatcher. -/
+structure RouteTable.Available (kind : CallFamily) (need : RouteConfig)
+    (program unit : CheckedProgram) (runtime : Runtime.Interface) (ghost : MpzGhost)
+    (gives : ForeignAnswers) (strings : Prop := RouteStrings program) : Prop where
+  contains : program.input.Contains unit.input
+  nodup : (unit.input.definitions.map Prod.fst).Nodup
+  defined : (routeTable kind).Defined unit
+  enabled : ∀ op (id : Clight.Ident) (fd : Clight.Fundef),
+    LP64ClightContext.context.identifier (kind.symbol op) = some id →
+    (id, .function fd) ∈ unit.input.definitions → (routeTable kind).has need op = true
+  used : ∀ op, (routeTable kind).readsStrings op = true → ∀ id fd,
+    LP64ClightContext.context.identifier (kind.symbol op) = some id →
+    (id, .function fd) ∈ unit.input.definitions → strings
+  scalar : IsScalarRuntimeLayer.Includes runtime
+  layer : ContractLayer.Includes runtime ghost
+  contracts : ContractLayer.IncludesOf ((routeTable kind).entries gives) runtime ghost
+
+/-- Each checked family refines all closed calls at the same heap invariant. -/
+def RouteTable.CallsAt (kind : CallFamily) (need : RouteConfig) (program : CheckedProgram)
+    (runtime : Runtime.Interface) (ghost : MpzGhost) (gives : ForeignAnswers)
+    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+    (strings : Prop := RouteStrings program) : Prop :=
+  ∀ {unit : CheckedProgram}, Available kind need program unit runtime ghost gives strings →
+    ∀ {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+      {primitives : CertiLean.Runtime.Primitives} {directContext : Direct.Context}
+      {caller : Clight.Function} {R : Source.CallRel (CertiLean.Runtime.model primitives)},
+      (∀ name args s t r, R name args s t r →
+        Source.closedCall (rt := CertiLean.Runtime.model primitives) P
+          (primitives.withTable (kind.table gives)).call Source.Model.enter Source.Model.leave
+          name args s t r) →
+      TableCallsRefineAt (kind.table gives) (WithCounts 0 good) program runtime projectionIds P
+        primitives directContext caller R (definitions := unit.input.definitions)
+
+/-- Dispatch the checked declarations once, independently of which extra
+heap facts the caller preserves through the table operations. -/
+theorem TableKeeps.allTables {gives : Source.Model.ForeignAnswers} {need : RouteConfig}
+    {ghost : MpzGhost} {entry : BlockAllocation}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    [route : ghost.Route entry] (laws : TableKeeps ghost entry good)
+    {program : CheckedProgram} {excluded : List Name} {directContext : Direct.Context}
+    {runtime : Runtime.Interface}
+    {strings : Prop} (holds : RouteStrings program → strings)
+    (arrays : RouteTie.ArrayRules need strings good)
+    (each : ∀ kind, RouteTable.CallsAt kind need program runtime ghost gives good strings)
+    (unitDefined : TablesUnit need program directContext.functionInfo excluded)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    (layer : ContractLayer.Includes runtime ghost)
+    (arrayContracts : ContractLayer.IncludesOf arrayEntries runtime ghost)
+    (tableContracts : ContractLayer.IncludesOf (routeTableEntries gives) runtime ghost)
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives}
+    {caller : Clight.Function} {R calls : Source.CallRel (CertiLean.Runtime.model primitives)}
+    (within :
+      ∀ name arguments state finalState result, calls name arguments state finalState result →
+        (primitives.withTables gives).call name arguments state finalState result)
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := CertiLean.Runtime.model primitives) P calls
+          Source.Model.enter Source.Model.leave name arguments state finalState result) :
+    TablesRefineAt gives
+      (WithCounts 0 good) program
+      runtime projectionIds P primitives directContext caller R excluded := by
+  obtain ⟨unit, contains, defined, own⟩ := unitDefined
+  have undefined : ∀ {symbol : String}, symbol ∈ need.missing excluded →
+      ∀ {identifier : Clight.Ident} {fundef : Clight.Fundef},
+        LP64ClightContext.context.identifier symbol = some identifier →
+          (identifier, .function fundef) ∉ unit.input.definitions :=
+    fun listed _ _ named => not_mem_of_definesAny defined.missing listed named
+  exact .of_alone (fun _ call listed => own rfl call listed) within closed
+    (fun R closed => arrays.calls arrayContracts
+      (fun _ => tableContracts.mono fun _ found => List.mem_append_right _ (List.mem_append_right _
+        (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ found)))))
+      defined.arrays (fun _ other _ _ => undefined (RouteNeeds.mem_missing_array other))
+      (fun reads => holds (.within contains (.inl reads))) closed)
+    (fun R closed => NatExternal.natCallsRefineAt (laws.callInvariant projectionIds)
+      (tableContracts.mono fun _ found => List.mem_append_left _ found) defined.nats closed)
+    (fun R closed => laws.exactCallsRefineAt contains defined.exacts isScalar layer
+      (tableContracts.mono fun _ found =>
+        List.mem_append_right _ (List.mem_append_left _ found))
+      (tableContracts.mono fun _ found =>
+        List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ found)))
+      (fun _ _ _ _ _ => id) closed)
+    (fun kind R closed => by
+      intro decl call op named symbol outside stuck checked member
+      cases active : excludedFamily excluded kind with
+      | true => exact (checked.2 (mem_of_excludedFamily active op)).elim
+      | false =>
+        rcases defined.runtimeCalls kind with none | passed
+        · exact (not_mem_of_definesAny none (List.mem_map_of_mem (kind.mem_all op))
+            ((congrArg LP64ClightContext.context.identifier symbol).symm.trans
+              call.identifierResolution) member).elim
+        have available : RouteTable.Available kind need program unit runtime ghost gives strings := {
+          contains := contains
+          nodup := defined.nodup
+          defined := passed
+          enabled := fun _ _ _ named member => Bool.of_not_eq_false fun other =>
+            undefined (RouteNeeds.mem_missing active other) named member
+          used := fun op read identifier fundef named member =>
+            holds (.within contains (.inr ⟨kind, op, read, identifier, fundef, named, member⟩))
+          scalar := isScalar
+          layer := layer
+          contracts := tableContracts.mono fun _ => mem_routeTableEntries }
+        exact each kind available closed call op named symbol outside stuck checked.1 member)
+
+/-- The ordinary route discharges every available family at its own tie. -/
+theorem RouteTie.callsAt {gives : ForeignAnswers} {need : RouteConfig}
+    {code : Name → Value} {ghost : MpzGhost} {entry : BlockAllocation}
+    {program : CheckedProgram} {runtime : Runtime.Interface} {strings : Prop}
+    (framed : ghost.Framed) [ghost.headed.Route entry] (kind : CallFamily) :
+    RouteTable.CallsAt kind need program runtime ghost.headed gives
+      (RouteTie need code strings ghost.headed entry) strings := by
+  intro unit avail ids P primitives ctx caller R closed
+  exact (routeTable kind).refines framed avail.contains avail.nodup avail.defined
+    (fun op off id fd named member => Bool.false_ne_true
+      (off.symm.trans (avail.enabled op id fd named member)))
+    avail.used avail.scalar avail.layer avail.contracts closed
+
+/-- Keep string bytes under any condition that includes all string-reading calls.
+A later observer may require them even when this module never reads a string. -/
+theorem RouteTie.tablesRefineAtFor {gives : Source.Model.ForeignAnswers} {need : RouteConfig}
+    {code : Name → Value} {ghost : MpzGhost}
+    {entry : BlockAllocation} (framed : ghost.Framed) [route : ghost.headed.Route entry]
+    {program : CheckedProgram} {excluded : List Name} {directContext : Direct.Context}
+    {strings : Prop} (holds : RouteStrings program → strings)
+    (unitDefined : TablesUnit need program directContext.functionInfo excluded)
+    {runtime : Runtime.Interface}
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    (layer : ContractLayer.Includes runtime ghost.headed)
+    (arrayContracts : ContractLayer.IncludesOf arrayEntries runtime ghost.headed)
+    (tableContracts : ContractLayer.IncludesOf (routeTableEntries gives) runtime ghost.headed)
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives}
+    {caller : Clight.Function} {R calls : Source.CallRel (CertiLean.Runtime.model primitives)}
+    (within :
+      ∀ name arguments state finalState result, calls name arguments state finalState result →
+        (primitives.withTables gives).call name arguments state finalState result)
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := CertiLean.Runtime.model primitives) P calls
+          Source.Model.enter Source.Model.leave name arguments state finalState result) :
+    TablesRefineAt gives
+      (WithCounts 0 (RouteTie need code strings ghost.headed entry)) program
+      runtime projectionIds P primitives directContext caller R excluded := by
+  exact (RouteTie.tableKeeps framed).allTables holds (RouteTie.arrayRules framed)
+    (RouteTie.callsAt framed) unitDefined isScalar layer arrayContracts tableContracts within closed
+
 /-- **The calls of all tables refine at the tie of the counted route**, at every framed ghost with
 the headers and every `need`. For the callers over the function table of a C file of the program that
 meets the conditions of the tables (`TablesUnit need program directContext.functionInfo`), at a
@@ -1041,45 +1189,9 @@ theorem RouteTie.tablesRefineAt {gives : Source.Model.ForeignAnswers} {need : Ro
           Source.Model.enter Source.Model.leave name arguments state finalState result) :
     TablesRefineAt gives
       (WithCounts 0 (RouteTie need code (RouteStrings program) ghost.headed entry)) program
-      runtime projectionIds P primitives directContext caller R excluded := by
-  obtain ⟨unit, contains, defined, own⟩ := unitDefined
-  have laws : TableKeeps ghost.headed entry
-      (RouteTie need code (RouteStrings program) ghost.headed entry) := RouteTie.tableKeeps framed
-  have undefined : ∀ {symbol : String}, symbol ∈ need.missing excluded →
-      ∀ {identifier : Clight.Ident} {fundef : Clight.Fundef},
-        LP64ClightContext.context.identifier symbol = some identifier →
-          (identifier, .function fundef) ∉ unit.input.definitions :=
-    fun listed _ _ named => not_mem_of_definesAny defined.missing listed named
-  exact .of_alone (fun _ call listed => own rfl call listed) within closed
-    (fun R closed => RouteTie.arrayCallsRefineAt framed arrayContracts
-      (fun _ => tableContracts.mono fun _ found => List.mem_append_right _ (List.mem_append_right _
-        (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ found)))))
-      defined.arrays (fun _ other _ _ => undefined (RouteNeeds.mem_missing_array other))
-      (fun reads => .within contains (.inl reads)) closed)
-    (fun R closed => NatExternal.natCallsRefineAt (laws.callInvariant projectionIds)
-      (tableContracts.mono fun _ found => List.mem_append_left _ found) defined.nats closed)
-    (fun R closed => laws.exactCallsRefineAt contains defined.exacts isScalar layer
-      (tableContracts.mono fun _ found =>
-        List.mem_append_right _ (List.mem_append_left _ found))
-      (tableContracts.mono fun _ found =>
-        List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ found)))
-      (fun _ _ _ _ _ => id) closed)
-    (fun kind R closed => by
-      intro decl call op named symbol outside stuck checked member
-      cases active : excludedFamily excluded kind with
-      | true => exact (checked.2 (mem_of_excludedFamily active op)).elim
-      | false =>
-        rcases defined.runtimeCalls kind with none | passed
-        · exact (not_mem_of_definesAny none (List.mem_map_of_mem (kind.mem_all op))
-            ((congrArg LP64ClightContext.context.identifier symbol).symm.trans
-              call.identifierResolution) member).elim
-        exact (routeTable kind).refines framed contains defined.nodup passed
-          (fun _ other _ _ => undefined (RouteNeeds.mem_missing active other))
-          (fun op read identifier fundef named member =>
-            .within contains (.inr ⟨kind, op, read, identifier, fundef, named, member⟩)) isScalar
-          layer
-          (tableContracts.mono fun _ => mem_routeTableEntries) closed
-          call op named symbol outside stuck checked.1 member)
+      runtime projectionIds P primitives directContext caller R excluded :=
+  RouteTie.tablesRefineAtFor framed id unitDefined isScalar layer arrayContracts tableContracts
+    within closed
 
 /-- The runtimes `base`, at `externs = .tables gives` with the contracts `routeTableEntries gives` at each
 ghost. -/

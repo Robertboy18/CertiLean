@@ -156,6 +156,9 @@ open CompCert.V318.Concrete.Runtime.Contract in
 /-- The contracts of one part of the list that a claim asks for, in words. None for a part that has no words here. -/
 private def contractName? (part : Expr) : Option String :=
   match part.getAppFnArgs with
+  | (`CertiLean.CompCert.V318.Concrete.Runtime.FloatData.entries, #[]) =>
+      some "`lean_float_array_data` on a readable owned array, with fresh boxes for the binary64 words \
+        and a decrement of the array after copying"
   | (``ArrayLinear.entries, _) =>
       some "`lean_array_mark_linear` on an exclusive array (single-threaded count one)"
   | (``OwnedCall.entries, _) =>
@@ -164,7 +167,11 @@ private def contractName? (part : Expr) : Option String :=
   | (``layerRegistry, _) => some "the comparisons of numbers and `Int.ofNat`"
   | (``BigWord.entries, _) => some "`lean_intN_of_big_int` and `lean_big_uint64_to_nat`"
   | (``List.cons, #[_, entry, rest]) =>
-      if entry.isConstOf ``cstrToNatEntry && rest.isAppOfArity ``List.nil 1 then some "`lean_cstr_to_nat`" else none
+      if !rest.isAppOfArity ``List.nil 1 then none
+      else if entry.isConstOf ``cstrToNatEntry then some "`lean_cstr_to_nat`"
+      else if entry.isConstOf `CertiLean.CompCert.V318.Concrete.Runtime.Contract.floatArrayPushEntry then
+        some "`lean_float_array_push` with its allocation, copying and reference count rules"
+      else none
   | (``Family.entries, arguments) =>
       match arguments.back?.bind (·.constName?) with
       | some ``NatArith.family => some "the `Nat` arithmetic"

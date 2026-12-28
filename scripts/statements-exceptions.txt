@@ -868,6 +868,7 @@ CertiLean.EmitC.ConstructorCorrespondence.emitLet_unbox_render: the kernel check
 CertiLean.EmitC.ConstructorCorrespondence.emitLet_uproj_render: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EmitC.DeclarationAssembledSimulation.EmittedFunctionStartPlacement.emittedAssembledDeclarationExecution: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EmitC.Direct.emitSwitchArms_ctorAlt_ok: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.EmitC.DirectCall.Layout.Matches: the check now accepts an explicit argument list. For object parameters Lean checks by reflexivity that both the function and the full layout predicate are unchanged.
 CertiLean.EmitC.FunctionSectionReadiness.OnePass.Accepts.dec: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EmitC.FunctionSectionReadiness.OnePass.Accepts.del: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EmitC.FunctionSectionReadiness.OnePass.Accepts.inc: the kernel checked definitional equality of the original type after module conversion.
@@ -1181,6 +1182,9 @@ CertiLean.EmitC.UpstreamBridge.toCName: the emitter bridge now uses the pinned L
 CertiLean.EmitC.UpstreamBridge.withErrRet: the emitter bridge now uses the pinned Lean 4.37 declarations through the module interface. The kernel checked equality of both type and body.
 CertiLean.EndToEnd.AccumulatorRuns.execution: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EndToEnd.BodyKeepsReady.letObjectProjection: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.EndToEnd.BuilderEnd: the portable instance of BuilderEndOver. Lean checked equality to the original predicate by reflexivity, including the final memory and reader.
+CertiLean.EndToEnd.BuilderRun: the portable instance of BuilderRunOver. Lean checked equality by reflexivity for the same pointers, initializers and final reader.
+CertiLean.EndToEnd.BuilderRuns: specialize BuilderRunsOver to ordinary cells. Lean checked equality by reflexivity, including quantification over code pointers.
 CertiLean.EndToEnd.ByteIndex.SourceBody.box_eq: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EndToEnd.ByteIndex.SourceBody.call_eq: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EndToEnd.ByteIndex.SourceBody.mk: the kernel checked definitional equality of the original type after module conversion.
@@ -1188,6 +1192,10 @@ CertiLean.EndToEnd.ByteIndex.SourceBody.value_eq: the kernel checked definitiona
 CertiLean.EndToEnd.CalledLetCost: the kernel checked definitional equality of the original type and body after module conversion.
 CertiLean.EndToEnd.CasePathWrapper.accumulator: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EndToEnd.CaseWrapperRefines.accumulator: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.EndToEnd.CellBuilder.DecimalOrdered: the portable instance of DecimalOrderedOver. Lean checked equality by reflexivity with the same decimal calls.
+CertiLean.EndToEnd.CellBuilder.Ordered: specialize OrderedOver to portable leaves. Lean proved equality to the original by induction over the initialization order, with both pointer and cell lists arbitrary.
+CertiLean.EndToEnd.CellBuilder.Ready: specialize ReadyOver to the portable evaluator. Lean checked equality by reflexivity for every initializer and prefix.
+CertiLean.EndToEnd.CellBuilder.Sequence: specialize SequenceOver to portable leaves. Lean proved equality to the original by induction on the cells, generalizing the prefix.
 CertiLean.EndToEnd.CellReplay.partialApply_sound: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedCallsCallee: the kernel checked definitional equality of the original type and body after module conversion.
 CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinStepsCallReturn: the kernel checked definitional equality of the original type after module conversion.
@@ -1295,6 +1303,8 @@ CertiLean.EndToEnd.RunCost.objectSet: the kernel checked definitional equality o
 CertiLean.EndToEnd.RunCost.scalarSet: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EndToEnd.RunCost.setTag: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EndToEnd.RunCost.usizeSet: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.EndToEnd.StartupBuilderRun: specialize StartupBuilderRunOver to ordinary cells. Lean checked equality by reflexivity for every startup call relation.
+CertiLean.EndToEnd.StartupBuilderRuns: specialize StartupBuilderRunsOver to ordinary cells. Lean checked equality by reflexivity for every runtime and code map.
 CertiLean.EndToEnd.argumentsCasted_of_ready.go: deleted from the statement list as a private local helper. The kernel checked its type against the original.
 CertiLean.EndToEnd.dispatcher_withoutDefined: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.EndToEnd.exec_closureEntryCalls_of_continuation: the kernel checked definitional equality of the original type after module conversion.
@@ -1752,6 +1762,8 @@ CertiLean.Tactic.Certify.Calls.charLiteralEquation?.getNatValue?: deleted from t
 CertiLean.Tactic.Certify.Calls.conditionSplit?.splitOn: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Calls.reducedAuxiliarySignature?.strip: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.CountedJoins.claim.binderNames: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
+CertiLean.Tactic.Certify.CountedRoute.ModuleClaim.mk: the proof generator carries a separate optional expression for a checked word initializer. The default is absent. Every earlier field is unchanged.
+CertiLean.Tactic.Certify.CountedRoute.addCellGraph: a flag selects an additional graph theorem for checked word operations. The default still generates the ordinary graph from its original inputs.
 CertiLean.Tactic.Certify.CountedRoute.unheld?.held: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.CoveredReadRoute.readsTaken.rest: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Imported.elaborate.unsafe_1: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
@@ -1766,7 +1778,7 @@ CertiLean.Tactic.Certify.RouteEverywhere.buildClosures.build: deleted from the p
 CertiLean.Tactic.Certify.Shaped.fieldPath?.projections: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.projectionPath?.back: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.scalarWitness.go: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
-CertiLean.Tactic.Certify.TotalRepresentation: describe a retained object word, the domain of an indexed scalar array read, the count fields for boxed and LP64 size results, the bound on shift exponents, tagged and heap-allocated integers, UTF-8 strings and projected natural or integer fields. All existing representations keep their meaning.
+CertiLean.Tactic.Certify.TotalRepresentation: describe a retained object word, the domain of an indexed scalar array read, the count fields for boxed and LP64 size results, the bound on shift exponents, tagged and heap-allocated integers, UTF-8 strings projected natural or integer fields, and decoded syntax trees and parser descriptions in the final memory. All existing representations keep their meaning.
 CertiLean.Tactic.Certify.TotalRuntime: identify the chosen contract runtime in reports. No proof premise or existing runtime changes.
 CertiLean.Tactic.Certify.Verdict.Last.Stage.passes: the new keepApplied flag defaults to false. It preserves a checked closure result when choosing which certification pass to run first.
 CertiLean.Tactic.Certify.WholeModule.abstractNames.visit: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.

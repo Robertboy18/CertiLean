@@ -428,13 +428,22 @@ theorem computes_mul (t : UIntType) (fixed : t ≠ .usize) (distinct : first ≠
          | exact UIntWidth.uint16.castedValue _
          | exact UIntWidth.uint32.castedValue _)
 
+/-- The LP64 multiplication body takes and returns full words. This law can
+be applied to target data before interpreting the values at Lean's `USize`. -/
+theorem computes_sizeMul_words (distinct : first ≠ second) (a b : UInt64) :
+    Computes program runtime (UIntHeaderClight.sizeMul first second)
+      [Value.long a, Value.long b] (Value.long (a * b)) := by
+  header_computes [distinct, Ne.symm distinct]
+
 /-- `lean_usize_mul` on `a` and `b` returns `USize.mul a b`, when `System.Platform.numBits = 64`:
 the body `return a1*a2;` of `size_t` (`UIntHeaderClight.sizeMul`). -/
 theorem computes_sizeMul (numBits : System.Platform.numBits = 64) (distinct : first ≠ second)
     (a b : USize) :
     Computes program runtime (UIntHeaderClight.sizeMul first second)
       [UIntType.value .usize a, UIntType.value .usize b] (UIntType.value .usize (USize.mul a b)) := by
-  header_computes [distinct, Ne.symm distinct, numBits]
+  change Computes _ _ _ _ (Value.long (USize.mul a b).toUInt64)
+  rw [USize.toUInt64_mul numBits]
+  exact computes_sizeMul_words distinct a.toUInt64 b.toUInt64
 
 attribute [-simp] Option.bind_some USize.toUInt64_ofNat in
 /-- `lean_uintN_div` on `a` and `b` returns `t.div a b`, which is `0` when `b = 0`. -/

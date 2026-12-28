@@ -241,12 +241,94 @@ theorem Ready.stages (all : need.MarksAll)
       exact ⟨marked, one.stages all (declarations := decls) ⟨first, trivial⟩ globals,
         ih tail rest⟩
 
-/-- Run the dependency order at a fixed code map, keeping the direct slots
-writable and later lazy cells cold until each one's turn. -/
-theorem runStagesWith {codes : Name → Value} {boot : Runtime.Interface}
+/-- Execute each lazy slot with a proved publication walk. The first
+call may use a dedicated runtime. Direct assignments retain their
+ordinary semantics. -/
+def CalledWith (method : CellWalk need) (program : CheckedProgram) (runtime : Runtime.Interface)
+    (inits : List (Name × Clight.Ident)) (value : Name → SourceValue) :
+    Runtime.Interface → InitializerOrder → Memory.State → Memory.State → Prop
+  | _, .done, m, last => m = last
+  | _, .assign u r, m, last =>
+    ∃ next, ConstantsCalled program runtime inits value [u.pointer] m next ∧
+      CalledWith method program runtime inits value runtime r next last
+  | first, .fill u r, m, last =>
+    ∃ next, method.Called program first inits value [u.cell] m next ∧
+      CalledWith method program runtime inits value runtime r next last
+
+/-- Launch a sequence with the chosen walk. Only the head may depend
+on the current allocation and memory. -/
+def LaunchUsing (method : CellWalk need) (codes : Name → Value) (strings : Prop)
+    (ghost : MpzGhost) (entry start : BlockAllocation) (program : CheckedProgram)
+    (runtime : Runtime.Interface) (ids : ProjectionHeaderClight.Identifiers)
+    (inits : List (Name × Clight.Ident)) (members : List Closing.Input)
+    (value : Name → SourceValue) :
+    Runtime.Interface → List (Name × Clight.Ident) →
+      List (Name × Expr × Clight.Ident × Clight.Ident) → InitializerOrder →
+      CertiLean.Runtime.State → CertiLean.Runtime.State →
+      (Block → Prop) → BlockAllocation → Memory.State → Prop
+  | _, _, _, .done, s, t, _, _, _ => s = t
+  | _, pointers, filled, .assign u r, s, t, _, _, _ =>
+    ∃ mid, CellStages need codes strings ghost entry start program runtime ids inits members
+        pointers value filled [u] s mid ∧
+      ∀ ⦃reserve w m⦄, LaunchUsing method codes strings ghost entry start program runtime ids
+        inits members value runtime (pointers ++ [u.pointer]) filled r mid t reserve w m
+  | first, pointers, filled, .fill u r, s, t, reserve, w, m =>
+    ∃ mid, method.Launch codes strings ghost entry start program first ids inits members
+        pointers value reserve w m filled [u] s mid ∧
+      ∀ ⦃reserve w m⦄, LaunchUsing method codes strings ghost entry start program runtime ids
+        inits members value runtime pointers (filled ++ [u.cell]) r mid t reserve w m
+
+/-- A launch with the original walk satisfies the parametric statement. -/
+theorem LaunchWith.ordinary {codes : Name → Value} {first : Runtime.Interface}
+    (stages : LaunchWith need codes strings ghost entry start program first runtime ids inits
+      members value pointers filled order state final reserved allocation memory) :
+    LaunchUsing (CellWalk.ordinary need) codes strings ghost entry start program runtime ids
+      inits members value first pointers filled order state final reserved allocation memory := by
+  induction order generalizing first pointers filled state reserved allocation memory with
+  | done => exact stages
+  | assign u r ih =>
+    obtain ⟨mid, step, rest⟩ := stages
+    exact ⟨mid, step, fun _ _ _ => ih rest.launch⟩
+  | fill u r ih =>
+    obtain ⟨mid, step, rest⟩ := stages
+    exact ⟨mid, step.ordinary, fun _ _ _ => ih rest.launch⟩
+
+/-- Extra source checks do not change the sequence of ordinary stores. -/
+theorem CalledWith.project {method : CellWalk need}
+    {first : Runtime.Interface} {last : Memory.State}
+    (calls : CalledWith method program runtime inits value first order memory last)
+    (same : method.memory = MarkCellMemory) :
+    Started program first runtime inits value order memory last := by
+  induction order generalizing memory first with
+  | done => exact calls
+  | assign u r ih =>
+    obtain ⟨m, call, rest⟩ := calls
+    exact ⟨m, call, (ih rest).uniform⟩
+  | fill u r ih =>
+    obtain ⟨m, call, rest⟩ := calls
+    exact ⟨m, call.project same, (ih rest).uniform⟩
+
+/-- Project the original call and store chain when every walk is ordinary. -/
+theorem CalledWith.ordinary {first : Runtime.Interface} {last : Memory.State}
+    (calls : CalledWith (CellWalk.ordinary need) program runtime inits value first order memory last) :
+    Started program first runtime inits value order memory last :=
+  calls.project rfl
+
+/-- Name of the last publication, if the final action is a lazy slot.
+No memory fact is projected through a later initializer. -/
+def finalCell? : InitializerOrder → Option Name
+  | .done => none
+  | .assign _ rest => rest.finalCell?
+  | .fill u rest => match rest with
+    | .done => some u.cell.1
+    | _ => rest.finalCell?
+
+/-- Keep the before and after facts of the final publication in addition
+to the original frame, slot contents and typing properties. -/
+theorem runStagesPublished {method : CellWalk need} {codes : Name → Value} {boot : Runtime.Interface}
     (framed : ghost.Framed)
-    (stages : LaunchWith need codes strings ghost entry start program boot runtime ids inits members
-      value pointers filled order state final reserved allocation memory)
+    (stages : LaunchUsing method codes strings ghost entry start program runtime ids inits
+      members value boot pointers filled order state final reserved allocation memory)
     (unique : ((pointers ++ order.assignments.map CellUnit.pointer).map Prod.snd).Nodup)
     (types : ∀ unit ∈ order.assignments, ∀ member ∈ members, ∀ info,
       Direct.requireFunction member.directContext unit.cell.1 = .ok info →
@@ -269,12 +351,20 @@ theorem runStagesWith {codes : Name → Value} {boot : Runtime.Interface}
       (cellTable [unit.cell] value).ColdOrWarm program.input (fun _ => none) reserved allocation
         memory) :
     ∃ world last,
-      Started program boot runtime inits value order memory last ∧
+      CalledWith method program runtime inits value boot order memory last ∧
       TieHeld ids reserved 0 (RouteTie need codes strings ghost.headed entry) world final last ∧
       (∀ block, reserved block → last.validBlock block) ∧
       Closing.TablesWarm members program.input (pointers ++ order.assignments.map CellUnit.pointer)
         (filled ++ order.cells.map (·.cell)) value reserved world last ∧
-      ∀ c ∈ filled ++ order.cells.map (·.cell), GeneratedValueType (value c.1) c.2.1 := by
+      (∀ c ∈ filled ++ order.cells.map (·.cell), GeneratedValueType (value c.1) c.2.1) ∧
+      (order = .done → world = allocation ∧ last = memory) ∧
+      (∀ n, order.finalCell? = some n → method.Published ids reserved
+        (RouteTie need codes strings ghost.headed entry) program.input (value n)
+        world final last) ∧
+      ∀ id block, (Global.ofProgram program.input).findSymbol id = some block → reserved block →
+        (∀ u ∈ order.assignments, id ≠ u.pointer.2) →
+        (∀ u ∈ order.cells, id ≠ u.cell.2.2.1 ∧ id ≠ u.cell.2.2.2) →
+        memory.AgreesAt last block := by
   induction order generalizing state pointers filled allocation memory boot with
   | done =>
     have eq : state = final := stages
@@ -282,7 +372,8 @@ theorem runStagesWith {codes : Name → Value} {boot : Runtime.Interface}
     exact ⟨allocation, memory, rfl, held, valid, by
       simpa [assignments, cells] using
         (show Closing.TablesWarm members program.input pointers filled value reserved allocation
-          memory from ⟨placed, warm.warm⟩), by simpa [cells] using typed⟩
+          memory from ⟨placed, warm.warm⟩), by simpa [cells] using typed,
+      fun _ => ⟨rfl, rfl⟩, fun _ => nofun, fun _ _ _ _ _ _ => ⟨rfl, rfl, rfl⟩⟩
   | assign u r ih =>
     simp only [assignments, cells, List.map_cons] at unique types distinct apart slots cold
     obtain ⟨marked, step, tail⟩ := stages
@@ -336,14 +427,22 @@ theorem runStagesWith {codes : Name → Value} {boot : Runtime.Interface}
         have := List.mem_singleton.mp hc
         subst c
         exact separateU v.cell (List.mem_append_right _ (List.mem_map_of_mem hv)))
-    obtain ⟨out, last, calls, held', good, tables, result⟩ :=
-      ih (boot := runtime) tail.launch (by rw [List.append_assoc]; exact unique)
+    obtain ⟨out, last, calls, held', good, tables, result, _, published, kept⟩ :=
+      ih (boot := runtime) (@tail reserved world m) (by rw [List.append_assoc]; exact unique)
         (fun v h => types v (List.mem_cons_of_mem _ h)) distinct
         (by rw [List.append_assoc]; exact apart) typed (extension.trans grown) old' next valid'
         placed' earlier later pending
-    refine ⟨out, last, ⟨m, called, calls.uniform⟩, held', good, ?_, result⟩
     rw [List.append_assoc] at tables
-    exact tables
+    refine ⟨out, last, ⟨m, called, calls⟩, held', good, tables, result, nofun, published, ?_⟩
+    intro id block sym inside direct lazy
+    have agree := frame.agrees block ⟨inside, by
+      intro w hw same
+      have := List.mem_singleton.mp hw
+      subst w
+      exact direct u List.mem_cons_self
+        ((Global.ofProgram_symbolsDistinct program.input).injective _ _ _ sym same)⟩
+    exact agree.trans (kept id block sym inside
+      (fun v hv => direct v (List.mem_cons_of_mem _ hv)) lazy)
   | fill u r ih =>
     simp only [assignments, cells, List.map_cons] at unique types distinct apart slots cold
     obtain ⟨marked, step, tail⟩ := stages
@@ -354,10 +453,10 @@ theorem runStagesWith {codes : Name → Value} {boot : Runtime.Interface}
       subst endState
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, stays⟩ :=
         first extension old held valid ⟨placed, warm.warm⟩ typed
-      exact fun a lt => mark.preserves_persistent (stays a lt)
+      exact fun a lt => method.preserves mark (stays a lt)
     have oneDistinct := prefixNodup distinct
-    obtain ⟨world, m, grown, called, next, valid', placed', warm', frame, typed'⟩ :=
-      step.calledAfter framed oneDistinct (by
+    obtain ⟨world, m, grown, called, next, valid', placed', warm', frame, typed', _, here⟩ :=
+      step.calledAfterWith framed oneDistinct (by
           intro p hp v hv
           have := List.mem_singleton.mp hv
           subst v
@@ -395,12 +494,149 @@ theorem runStagesWith {codes : Name → Value} {boot : Runtime.Interface}
       have ne := @separate _ _ _ _ v.cell _ distinct (.inr (List.mem_map_of_mem hv))
       exact ⟨preserved slotSym res (ne (by simp) (by simp)) (ne (by simp) (by simp)),
         preserved flagSym inside (ne (by simp) (by simp)) (ne (by simp) (by simp))⟩
-    obtain ⟨out, last, calls, held', good, tables, result⟩ :=
-      ih (boot := runtime) tail.launch unique types (by rw [List.append_assoc]; exact distinct)
+    obtain ⟨out, last, calls, held', good, tables, result, empty, published, kept⟩ :=
+      ih (boot := runtime) (@tail reserved world m) unique types (by rw [List.append_assoc]; exact distinct)
         (by rw [List.append_assoc]; exact apart) typed' (extension.trans grown)
         old' next valid' placed' warm' later pending
     rw [List.append_assoc] at tables result
-    exact ⟨out, last, ⟨m, called, calls.uniform⟩, held', good, tables, result⟩
+    refine ⟨out, last, ⟨m, called, calls⟩, held', good, tables, result, nofun, ?_, ?_⟩
+    · intro n found
+      cases r with
+      | done =>
+        have stop : marked = final := @tail reserved world m
+        obtain ⟨rfl, rfl⟩ := empty rfl
+        cases stop
+        have same : u.cell.1 = n := Option.some.inj found
+        cases same
+        exact here u rfl
+      | assign | fill => exact published n found
+    intro id block sym inside direct lazy
+    obtain ⟨first, second⟩ := lazy u List.mem_cons_self
+    exact (preserved sym inside first second).trans (kept id block sym inside direct
+      (fun v hv => lazy v (List.mem_cons_of_mem _ hv)))
+
+/-- Sequence direct and lazy calls with a proved memory walk, retaining
+the table and the frame outside the declared slots. -/
+theorem runStagesUsing {method : CellWalk need} {codes : Name → Value} {boot : Runtime.Interface}
+    (framed : ghost.Framed)
+    (stages : LaunchUsing method codes strings ghost entry start program runtime ids inits
+      members value boot pointers filled order state final reserved allocation memory)
+    (unique : ((pointers ++ order.assignments.map CellUnit.pointer).map Prod.snd).Nodup)
+    (types : ∀ unit ∈ order.assignments, ∀ member ∈ members, ∀ info,
+      Direct.requireFunction member.directContext unit.cell.1 = .ok info →
+        info.signature.type = unit.cell.2.1)
+    (distinct : ((filled ++ order.cells.map (·.cell)).flatMap fun c => [c.2.2.1, c.2.2.2]).Nodup)
+    (apart : ∀ p ∈ pointers ++ order.assignments.map CellUnit.pointer,
+      ∀ c ∈ filled ++ order.cells.map (·.cell), p.2 ≠ c.2.2.1 ∧ p.2 ≠ c.2.2.2)
+    (typed : ∀ c ∈ filled, GeneratedValueType (value c.1) c.2.1)
+    (extension : start.Extends allocation)
+    (old : ∀ address, address < start.sourceNext → state.Persistent (.heap address))
+    (held : TieHeld ids reserved 0 (RouteTie need codes strings ghost.headed entry)
+      allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (placed : ∀ member ∈ members, (StaticValues.mk pointers value).PlacedAt member.directContext
+      program.input reserved allocation memory)
+    (warm : (cellTable filled value).ColdOrWarm program.input (fun n => some (value n))
+      reserved allocation memory)
+    (slots : ConstantSlots program.input reserved order.assignments value memory)
+    (cold : ∀ unit ∈ order.cells, GeneratedValueType (value unit.cell.1) unit.cell.2.1 →
+      (cellTable [unit.cell] value).ColdOrWarm program.input (fun _ => none) reserved allocation
+        memory) :
+    ∃ world last,
+      CalledWith method program runtime inits value boot order memory last ∧
+      TieHeld ids reserved 0 (RouteTie need codes strings ghost.headed entry) world final last ∧
+      (∀ block, reserved block → last.validBlock block) ∧
+      Closing.TablesWarm members program.input (pointers ++ order.assignments.map CellUnit.pointer)
+        (filled ++ order.cells.map (·.cell)) value reserved world last ∧
+      (∀ c ∈ filled ++ order.cells.map (·.cell), GeneratedValueType (value c.1) c.2.1) ∧
+      ∀ id block, (Global.ofProgram program.input).findSymbol id = some block → reserved block →
+        (∀ u ∈ order.assignments, id ≠ u.pointer.2) →
+        (∀ u ∈ order.cells, id ≠ u.cell.2.2.1 ∧ id ≠ u.cell.2.2.2) →
+        memory.AgreesAt last block := by
+  obtain ⟨w, m, calls, tied, valid, tables, typed, _, _, frame⟩ :=
+    runStagesPublished framed stages unique types distinct apart typed extension old held
+      valid placed warm slots cold
+  exact ⟨w, m, calls, tied, valid, tables, typed, frame⟩
+
+/-- Run an ordered sequence while preserving every reserved global
+outside its direct slots and its once slots and flags. -/
+theorem runStagesWithFrame {codes : Name → Value} {boot : Runtime.Interface}
+    (framed : ghost.Framed)
+    (stages : LaunchWith need codes strings ghost entry start program boot runtime ids inits members
+      value pointers filled order state final reserved allocation memory)
+    (unique : ((pointers ++ order.assignments.map CellUnit.pointer).map Prod.snd).Nodup)
+    (types : ∀ unit ∈ order.assignments, ∀ member ∈ members, ∀ info,
+      Direct.requireFunction member.directContext unit.cell.1 = .ok info →
+        info.signature.type = unit.cell.2.1)
+    (distinct : ((filled ++ order.cells.map (·.cell)).flatMap fun c => [c.2.2.1, c.2.2.2]).Nodup)
+    (apart : ∀ p ∈ pointers ++ order.assignments.map CellUnit.pointer,
+      ∀ c ∈ filled ++ order.cells.map (·.cell), p.2 ≠ c.2.2.1 ∧ p.2 ≠ c.2.2.2)
+    (typed : ∀ c ∈ filled, GeneratedValueType (value c.1) c.2.1)
+    (extension : start.Extends allocation)
+    (old : ∀ address, address < start.sourceNext → state.Persistent (.heap address))
+    (held : TieHeld ids reserved 0 (RouteTie need codes strings ghost.headed entry)
+      allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (placed : ∀ member ∈ members, (StaticValues.mk pointers value).PlacedAt member.directContext
+      program.input reserved allocation memory)
+    (warm : (cellTable filled value).ColdOrWarm program.input (fun n => some (value n))
+      reserved allocation memory)
+    (slots : ConstantSlots program.input reserved order.assignments value memory)
+    (cold : ∀ unit ∈ order.cells, GeneratedValueType (value unit.cell.1) unit.cell.2.1 →
+      (cellTable [unit.cell] value).ColdOrWarm program.input (fun _ => none) reserved allocation
+        memory) :
+    ∃ world last,
+      Started program boot runtime inits value order memory last ∧
+      TieHeld ids reserved 0 (RouteTie need codes strings ghost.headed entry) world final last ∧
+      (∀ block, reserved block → last.validBlock block) ∧
+      Closing.TablesWarm members program.input (pointers ++ order.assignments.map CellUnit.pointer)
+        (filled ++ order.cells.map (·.cell)) value reserved world last ∧
+      (∀ c ∈ filled ++ order.cells.map (·.cell), GeneratedValueType (value c.1) c.2.1) ∧
+      ∀ id block, (Global.ofProgram program.input).findSymbol id = some block → reserved block →
+        (∀ u ∈ order.assignments, id ≠ u.pointer.2) →
+        (∀ u ∈ order.cells, id ≠ u.cell.2.2.1 ∧ id ≠ u.cell.2.2.2) →
+        memory.AgreesAt last block := by
+  obtain ⟨world, last, calls, rest⟩ := runStagesUsing framed stages.ordinary unique types
+    distinct apart typed extension old held valid placed warm slots cold
+  exact ⟨world, last, calls.ordinary, rest⟩
+
+/-- Run the dependency order at a fixed code map, keeping the direct slots
+writable and later lazy cells cold until each one's turn. -/
+theorem runStagesWith {codes : Name → Value} {boot : Runtime.Interface}
+    (framed : ghost.Framed)
+    (stages : LaunchWith need codes strings ghost entry start program boot runtime ids inits members
+      value pointers filled order state final reserved allocation memory)
+    (unique : ((pointers ++ order.assignments.map CellUnit.pointer).map Prod.snd).Nodup)
+    (types : ∀ unit ∈ order.assignments, ∀ member ∈ members, ∀ info,
+      Direct.requireFunction member.directContext unit.cell.1 = .ok info →
+        info.signature.type = unit.cell.2.1)
+    (distinct : ((filled ++ order.cells.map (·.cell)).flatMap fun c => [c.2.2.1, c.2.2.2]).Nodup)
+    (apart : ∀ p ∈ pointers ++ order.assignments.map CellUnit.pointer,
+      ∀ c ∈ filled ++ order.cells.map (·.cell), p.2 ≠ c.2.2.1 ∧ p.2 ≠ c.2.2.2)
+    (typed : ∀ c ∈ filled, GeneratedValueType (value c.1) c.2.1)
+    (extension : start.Extends allocation)
+    (old : ∀ address, address < start.sourceNext → state.Persistent (.heap address))
+    (held : TieHeld ids reserved 0 (RouteTie need codes strings ghost.headed entry)
+      allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (placed : ∀ member ∈ members, (StaticValues.mk pointers value).PlacedAt member.directContext
+      program.input reserved allocation memory)
+    (warm : (cellTable filled value).ColdOrWarm program.input (fun n => some (value n))
+      reserved allocation memory)
+    (slots : ConstantSlots program.input reserved order.assignments value memory)
+    (cold : ∀ unit ∈ order.cells, GeneratedValueType (value unit.cell.1) unit.cell.2.1 →
+      (cellTable [unit.cell] value).ColdOrWarm program.input (fun _ => none) reserved allocation
+        memory) :
+    ∃ world last,
+      Started program boot runtime inits value order memory last ∧
+      TieHeld ids reserved 0 (RouteTie need codes strings ghost.headed entry) world final last ∧
+      (∀ block, reserved block → last.validBlock block) ∧
+      Closing.TablesWarm members program.input (pointers ++ order.assignments.map CellUnit.pointer)
+        (filled ++ order.cells.map (·.cell)) value reserved world last ∧
+      ∀ c ∈ filled ++ order.cells.map (·.cell), GeneratedValueType (value c.1) c.2.1 := by
+  obtain ⟨world, last, calls, tied, good, tables, typed, _⟩ := runStagesWithFrame framed stages
+    unique types distinct apart typed extension old held valid placed warm slots cold
+  exact ⟨world, last, calls, tied, good, tables, typed⟩
 
 /-- When the first runtime is the ordinary one, the result is a single chain of calls. -/
 theorem runStages {codes : Name → Value}

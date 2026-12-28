@@ -11,7 +11,7 @@ public import CertiLean.EndToEnd.Recording
 /-!
 # The size limit of certify
 
-certify rejects a function in the phase `R (record)` with a "too large" reason when a declaration
+By default, certify rejects a function in the phase `R (record)` with a "too large" reason when a declaration
 of its recording, the function or a local declaration that it uses, has an impure LCNF body with a
 chain of more than `maxChain` `let` declarations on one path (`letChain`, `tooLarge?`), or a string
 literal or a name of more than `maxSymbol` bytes (`longSymbol?`).
@@ -47,7 +47,16 @@ with a stack overflow, which no command can catch. `maxSymbol` is 65,536 bytes.
 
 @[expose] public section
 
-namespace CertiLean.Tactic.Certify.Size
+namespace CertiLean.Tactic.Certify
+
+/-- Admit deeper scalar and constructor chains only when the caller has
+chosen a larger working set. Literal and symbol bounds remain unchanged. -/
+register_option certified.largeRecordings : Bool := {
+  defValue := false
+  descr := "allow recordings up to 2048 nested let bindings"
+}
+
+namespace Size
 
 open Lean
 open Lean.Compiler.LCNF
@@ -89,6 +98,10 @@ def declLetChain (decl : Decl .impure) : Nat :=
 measurements behind it). -/
 def maxChain : Nat := 700
 
+/-- Opt-in depth for generated bodies. A 1,869-binding macro needed
+50 GiB peak RSS including its 926-declaration linked recording. -/
+def largeChain : Nat := 2048
+
 /-- The declaration of `recording` with the longest chain of `let`s in its impure LCNF body
 (`declLetChain`), and that number; the first one of them in the order of
 `Recording.localDeclarations`. -/
@@ -122,13 +135,19 @@ def longSymbol? (recording : Recording) : Option String :=
           some (reason s!"{declaration.name} has a string literal" bytes) else none
       | .extern .. => none
 
-/-- The "too large" reason of a recording with a string literal or a name of more than `maxSymbol`
-bytes (`longSymbol?`) or a body whose chain of `let`s is longer than `maxChain`, or `none`. -/
-def tooLarge? (recording : Recording) : Option String := longSymbol? recording <|> do
-  let (name, chain) ← longestChain? recording
-  if chain ≤ maxChain then none
-  some s!"too large: the impure LCNF body of {name} has a chain of {chain} `let`s, more than \
-    certify's limit of {maxChain} (`Tactic.Certify.Size.maxChain`), so certify starts no kernel \
-    check on it"
+/-- Check symbol sizes even in a deep recording. -/
+def tooLargeAt? (extended : Bool) (recording : Recording) : Option String :=
+  longSymbol? recording <|> do
+    let (name, chain) ← longestChain? recording
+    let limit := if extended then largeChain else maxChain
+    if chain ≤ limit then none
+    let bound := if extended then "largeChain" else "maxChain"
+    some s!"too large: the impure LCNF body of {name} has a chain of {chain} `let`s, more than \
+      certify's limit of {limit} (`Tactic.Certify.Size.{bound}`), so certify starts no kernel \
+      check on it"
 
-end CertiLean.Tactic.Certify.Size
+/-- Check the default chain, literal and symbol limits of a recording. -/
+def tooLarge? (recording : Recording) : Option String := tooLargeAt? false recording
+
+end Size
+end CertiLean.Tactic.Certify

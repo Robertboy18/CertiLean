@@ -207,6 +207,37 @@ theorem Header.ExternLink.computes
       (Clight1Literal.uint64ToNat_computes header certified program checkedProgramInput runtime
         small)⟩
 
+/-- A header function that only returns a value preserves every invariant
+stable under block-preserving memory extension. The argument and result
+relations can use different worlds because the call frame may allocate. -/
+theorem ClightCallRunAt.of_computes
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {function : Clight.Function} {arguments : List CertiLean.Runtime.Value}
+    {state : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    {resultTyped : CertiLean.Runtime.Value → Prop}
+    (keeps : ∀ ⦃state : CertiLean.Runtime.State⦄ ⦃reserved : Block → Prop⦄
+      ⦃allocation laterAllocation : BlockAllocation⦄ ⦃memory laterMemory : Memory.State⦄,
+      AllocationStateRelation projectionIds reserved allocation state memory →
+        good allocation state memory → allocation.Extends laterAllocation →
+          memory.PreservesExistingBlocks laterMemory → good laterAllocation state laterMemory)
+    (computes : ∀ (a : BlockAllocation) (words : List Value),
+      a.ArgumentsRelation arguments words →
+        ∃ v, CertiLean.Runtime.Header.Inline.Computes program runtime function words v ∧
+          ∀ b : BlockAllocation, b.ValueRelation result v)
+    (typed : resultTyped result) :
+    ClightCallRunAt good program runtime projectionIds function resultTyped arguments state state result := by
+  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+    temporary relation holds reservedValid argumentsRelation _
+  obtain ⟨v, run, related⟩ := computes allocation argumentValues argumentsRelation
+  obtain ⟨finalMemory, preservation, steps⟩ := run.callReturn memory
+  obtain ⟨traces, steps⟩ := steps caller temporary callerLocals callerTemps continuation
+  obtain ⟨laterAllocation, extension, _, laterRelation⟩ := relation.preserveTarget preservation
+  exact ⟨v, finalMemory, laterAllocation, traces, steps, extension,
+    preservation.preservesReservedBlocks reservedValid, laterRelation,
+    keeps relation holds extension preservation, related laterAllocation, typed⟩
+
 /-- **The header-row and conversion externs refine under every invariant that a block-preserving
 call keeps.** `Header.callsRefine_externLinks` restricted to the states of an invariant `good` of
 the world, the source state and the memory (`CallsRefineAt`), for every `good` that a call keeping
@@ -252,15 +283,7 @@ theorem Header.callsRefineAt_externLinks
   have link := linked (name, function) (List.mem_append_right before List.mem_cons_self)
   obtain ⟨rfl, computes⟩ :=
     link.computes certified program checkedProgramInput header runtime call
-  refine ⟨fun _ => rfl, fun reserved allocation memory argumentValues caller callerLocals
-    callerTemps continuation temporary relation holds reservedValid argumentsRelation _ => ?_⟩
-  obtain ⟨v, run, related⟩ := computes allocation argumentValues argumentsRelation
-  obtain ⟨finalMemory, preservation, steps⟩ := run.callReturn memory
-  obtain ⟨traces, steps⟩ := steps caller temporary callerLocals callerTemps continuation
-  obtain ⟨laterAllocation, extension, _, laterRelation⟩ := relation.preserveTarget preservation
-  refine ⟨v, finalMemory, laterAllocation, traces, steps, extension,
-    preservation.preservesReservedBlocks reservedValid, laterRelation,
-    keeps relation holds extension preservation, related laterAllocation, ?_⟩
+  refine ⟨fun _ => rfl, ClightCallRunAt.of_computes keeps computes ?_⟩
   rintro ⟨d, member, rfl⟩
   exact absurd link.mem_primNames (undeclared d member)
 

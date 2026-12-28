@@ -259,18 +259,9 @@ theorem groundCallRefines_iff {program : CheckedProgram} {statics : GroundStatic
     ← GroundStatics.values_stored]
   simp only [GroundStatics.placed_iff]
 
-/--
-A body certified over the primitives `primitives` is certified over the primitives
-`{ primitives with call := call, applyClosure := applyClosure }`, whose calls are those of
-`primitives` at every name outside `replaced` (`other`), when the context of the callee calls no
-name of `replaced` as a standard extern (`externs`) and `functions` maps no name of `replaced`
-(`unmapped`): the two sets differ only in their calls and in their applications of closures, which
-no premise of `CalleeBodyReadyWith` reads, and the premises on the calls are those of
-`externCall`, `arrayCall` and `natCall`, at names that the context calls as standard externs, and of
-`rowCall`, at names that `functions` maps. `CalleeBodyReadyWith.withCall` and
-`CalleeBodyReadyWith.withApplyClosure` are its instances.
--/
-theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCallApply
+section
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -299,16 +290,25 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
     {applyClosure :
       CertiLean.Runtime.Value → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
         CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+
+/-- Transport a body across a change to its primitive calls. At a changed
+name the actual external declaration must have a full presented-call proof.
+Ordinary functions at those names must have no entry in the module map. -/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withPresented
     (replaced : Name → Bool)
     (other :
       ∀ name, replaced name = false → ∀ arguments state state' result,
         call name arguments state state' result →
           primitives.call name arguments state state' result)
     (externs :
-      ∀ name info cName, replaced name = true →
-        Direct.requireFunction callee.directContext name = .ok info →
-          info.callMode ≠ .standardExtern cName)
-    (unmapped : ∀ name, replaced name = true → functions name = none)
+      ∀ {decl} (site : ErasedExternCallLet program callee.directContext
+          callee.lowered.function decl), replaced site.name = true →
+        drops = true ∧ counted = true ∧ (∀ d ∈ P, d.name ≠ site.name) ∧
+          PresentedPrimitiveCall (runtime := runtime) projectionIds P
+            { primitives with call := call, applyClosure := applyClosure } site)
+    (unmapped : ∀ name info, replaced name = true →
+      Direct.requireFunction callee.directContext name = .ok info →
+      info.callMode = .ordinary → functions name = none)
     (ready :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells tails drops code) :
@@ -317,18 +317,22 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
       pointers cells tails drops code := by
   induction ready with
   | externCall call notTail parameterTypes variables externCalls resultType _ nextReady =>
-      refine .externCall call notTail parameterTypes variables
-        (fun arguments state finalState result step => ?_) resultType nextReady
       cases replacedName : replaced call.name with
-      | true => exact absurd call.callMode (externs _ _ _ replacedName call.infoRequired)
-      | false => exact externCalls _ _ _ _ (other _ replacedName _ _ _ _ step)
+      | true =>
+        obtain ⟨allow, counted, outside, semantic⟩ := externs (call.presented call.argumentsLength) replacedName
+        exact .presentedPrimitiveCall allow counted (call.presented call.argumentsLength) notTail outside
+          (by rw [call.present_eq]; exact variables) semantic nextReady
+      | false =>
+        exact .externCall call notTail parameterTypes variables
+          (fun _ _ _ _ h => externCalls _ _ _ _ (other _ replacedName _ _ _ _ h))
+          resultType nextReady
   | arrayCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextReady =>
       refine .arrayCall op call named symbol notTail outside
         (fun arguments state finalState result step => ?_) dropped variables resultTyped
         nextReady
       cases replacedName : replaced call.name with
-      | true => exact absurd call.callMode (externs _ _ _ replacedName call.infoRequired)
+      | true => exact absurd named.symm ((externs call replacedName).2.2.2.notArray op)
       | false => exact stuck _ _ _ _ (other _ replacedName _ _ _ _ step)
   | box includes header boxing littleEndian valueShape _ next =>
       exact .box includes header ⟨boxing.box, boxing.unbox⟩ littleEndian valueShape next
@@ -344,7 +348,8 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
       refine .rowCall call notTail outside variables
         (fun arguments state finalState result step => ?_) nextReady
       cases replacedName : replaced call.name with
-      | true => exact nomatch (unmapped _ replacedName).symm.trans call.functionLookup
+      | true => exact nomatch
+          (unmapped _ _ replacedName call.infoRequired call.callMode).symm.trans call.functionLookup
       | false =>
           rcases step with step | array
           · exact resultTyped _ _ _ _ (.inl (other _ replacedName _ _ _ _ step))
@@ -366,21 +371,23 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
         (fun arguments state finalState result step => ?_) present variables resultTyped
         nextReady
       cases replacedName : replaced call.name with
-      | true => exact absurd call.callMode (externs _ _ _ replacedName call.infoRequired)
+      | true => exact absurd named.symm ((externs call replacedName).2.2.2.notNat op)
       | false => exact stuck _ _ _ _ (other _ replacedName _ _ _ _ step)
   | presentedPrimitiveCall allowed counted_eq call notTail outside variables semantic _ nextReady =>
-      refine .presentedPrimitiveCall allowed counted_eq call notTail outside variables
-        { semantic.mono fun arguments state finalState result step => ?_ with } nextReady
       cases replacedName : replaced call.name with
-      | true => exact absurd call.callMode (externs _ _ _ replacedName call.infoRequired)
-      | false => exact other _ replacedName _ _ _ _ step
+      | true =>
+        exact .presentedPrimitiveCall allowed counted_eq call notTail outside variables
+          (externs call replacedName).2.2.2 nextReady
+      | false =>
+        exact .presentedPrimitiveCall allowed counted_eq call notTail outside variables
+          { semantic.mono fun _ _ _ _ step => other _ replacedName _ _ _ _ step with } nextReady
   | exactCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextReady =>
       refine .exactCall op call named symbol notTail outside
         (fun arguments state finalState result step => ?_) dropped variables resultTyped
         nextReady
       cases replacedName : replaced call.name with
-      | true => exact absurd call.callMode (externs _ _ _ replacedName call.infoRequired)
+      | true => exact absurd named.symm ((externs call replacedName).2.2.2.notExact op)
       | false => exact stuck _ _ _ _ (other _ replacedName _ _ _ _ step)
   | runtimeCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextReady =>
@@ -388,7 +395,7 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
         (fun arguments state finalState result step => ?_) dropped variables resultTyped
         nextReady
       cases replacedName : replaced call.name with
-      | true => exact absurd call.callMode (externs _ _ _ replacedName call.infoRequired)
+      | true => exact absurd named.symm ((externs call replacedName).2.2.2.notRuntime op.kind op.op)
       | false => exact stuck _ _ _ _ (other _ replacedName _ _ _ _ step)
   | _ =>
       first
@@ -416,6 +423,40 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
         | (apply BodyReadyWith.setTag <;> assumption)
         | (apply BodyReadyWith.objectSet <;> assumption)
         | (apply BodyReadyWith.ordinaryMemberCall <;> assumption)
+
+/--
+A body certified over the primitives `primitives` is certified over the primitives
+`{ primitives with call := call, applyClosure := applyClosure }`, whose calls are those of
+`primitives` at every name outside `replaced` (`other`), when the context of the callee calls no
+name of `replaced` as a standard extern (`externs`) and `functions` maps no name of `replaced`
+(`unmapped`): the two sets differ only in their calls and in their applications of closures, which
+no premise of `CalleeBodyReadyWith` reads, and the premises on the calls are those of
+`externCall`, `arrayCall` and `natCall`, at names that the context calls as standard externs, and of
+`rowCall`, at names that `functions` maps. `CalleeBodyReadyWith.withCall` and
+`CalleeBodyReadyWith.withApplyClosure` are its instances.
+-/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCallApply
+    (replaced : Name → Bool)
+    (other :
+      ∀ name, replaced name = false → ∀ arguments state state' result,
+        call name arguments state state' result →
+          primitives.call name arguments state state' result)
+    (externs :
+      ∀ name info cName, replaced name = true →
+        Direct.requireFunction callee.directContext name = .ok info →
+          info.callMode ≠ .standardExtern cName)
+    (unmapped : ∀ name, replaced name = true → functions name = none)
+    (ready :
+      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops code) :
+    CalleeBodyReadyWith certified program runtime projectionIds P
+      { primitives with call := call, applyClosure := applyClosure } functions callee counted
+      pointers cells tails drops code := by
+  exact ready.withPresented replaced other
+    (fun site changed => absurd site.callMode (externs _ _ _ changed site.infoRequired))
+    (fun name _ changed _ _ => unmapped name changed)
+
+end
 
 /--
 A body certified over the primitives `primitives` is certified over the primitives

@@ -6,11 +6,13 @@ Authors: Robert Joseph George
 
 module
 
+public meta import CertiLean.Tactic.Certify.Debug.PrintBuild
 public import CertiLeanCertify.Claim.Commands
 public import CertiLeanCertify.Claim.Generalize
 public import CertiLeanCertify.ClosureSection
 public import CertiLeanCertify.LinkedPass
 public import CertiLeanCertify.Preparation
+public import CertiLeanCertify.Registration
 public import CertiLeanCertify.TrustedBase
 
 /-!
@@ -98,9 +100,19 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
   let code ← match matchingCodeName moduleEnv provenance.controlled.env name with
     | .ok code => pure code
     | .error reason => return (.rejected { phase := "R (record)", reason }, certifying)
+  -- A registered slot has no standalone function body. Link its
+  -- initialization action and check both declarations in a single file.
+  let action? ← if name == code && (getInitFnNameFor? moduleEnv code).isSome then do
+      let (init?, _) ← context.run provenance.controlled.env (Registration.action? code)
+      if init? != getInitFnNameFor? moduleEnv code then pure none else pure init?
+    else pure none
   -- With `linking`, the compiled functions of other modules that `code` calls are linked into
   -- the controlled compilation and into the module's environment (`Decide.linkCallees`); their
   -- declarations are not the module's, so the provenance checks below leave them out.
+  -- Search the whole initializer graph up front for an explicitly extended
+  -- recording. Keep cut-only and publication attempts at their own bounds.
+  let limit := if linking.isSome && limit == Once.maxLinkedDeclarations &&
+      certified.largeRecordings.get context.options then 2 * limit else limit
   let linkedEnvs : Environment × Environment × Array Name × Bool ← match linking with
     | none => pure (provenance.controlled.env, moduleEnv, #[], false)
     | some (linkedRef, source, helper?) =>
@@ -113,9 +125,10 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
             | .error why => return { unlinked := #[(helper, why)] }
           -- A linked callee outside the initializers of closed terms is a declaration of the
           -- recording, so more links than the largest recording has declarations are of no use.
-          if section?.isSome then
-            CertiLean.Tactic.Decide.linkRecordedSection (ClosureSection.direct code)
-              code Once.maxLinkedDeclarations source limit
+          if section?.isSome || action?.isSome then
+            let root := action?.getD code
+            CertiLean.Tactic.Decide.linkRecordedSection (ClosureSection.direct root)
+              root Once.maxLinkedDeclarations source limit
           else
             CertiLean.Tactic.Decide.linkRecorded code Once.maxLinkedDeclarations source true limit
         linkedRef.set { kept := limit }
@@ -133,8 +146,8 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
             -- so the larger retry can try the chain before giving up on it.
             linkedRef.modify ({ · with cut := true })
             return false
-          if recording.declarationNames.size ≤ Once.maxDeclarations then return false
-          if CountedRoute.fills code recording then return true
+          if recording.declarationNames.size > Once.maxDeclarations && CountedRoute.fills code recording then
+            return true
           if section?.isNone then return false
           -- A stored closure can bring an entire unused body into the
           -- dependency graph. Check the actual section before quoting it.
@@ -161,7 +174,9 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
         pure (controlledEnv, moduleEnv, links.linked.foldl (init := #[]) (· ++ ·.declarations),
           links.cut)
   let (controlledEnv, moduleEnv, linkedNames, withoutChains) := linkedEnvs
-  let record := (recordDeclaration code limit withoutChains).run
+  let record := match action? with
+    | some init => (recordDeclarationWithRoots init [code] limit withoutChains).run
+    | none => (recordDeclaration code limit withoutChains).run
   let recording ← match (← context.run controlledEnv record).1 with
     | .ok recording => pure recording
     | .error controlled =>
@@ -234,14 +249,15 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
   -- target before quoting hundreds of declarations for the kernel.
   let (stage, reason?) ← match selected, stage with
     | some _, .passes prior keep => do
-      let reason? := CountedRoute.untaken? code recording
+      let reason? := TableRoute.untaken? code recording []
       let fresh ← IO.mkRef ((← prior.get).filter (·.1 != .counted))
       Verdict.Last.seeUnless (some fresh) .counted fun _ => reason?
       pure (Verdict.Last.Stage.passes fresh keep, reason?)
     | _, _ => pure (stage, none)
   if let some reason := reason? then
     return (.rejected { phase := "S (selection)", reason }, certifying)
-  let (added, env) ← context.run env (addRecorded recording (name ++ `certified ++ `record)).run
+  let owner := if action?.isSome then name ++ `certified ++ `registered else name ++ `certified
+  let (added, env) ← context.run env (addRecorded recording (owner ++ `record)).run
   let (recordName, evaluated) ← match added with
     | .ok added => pure added
     | .error rejection => return (.rejected rejection, some env)
@@ -337,8 +353,9 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
       (copyProofDependencies moduleEnv controlledEnv copied name proof)
   let run (close? : Option (MVarId → Term.TermElabM Bool)) :=
     context.run env <| Assumed.withPrefix (name ++ `certified)
-      (certifyRecorded code evaluated counts option close? noTotal? stage
-        (retryConditional name)).run fun base result => do
+      (if action?.isSome then Registration.certify name evaluated
+       else certifyRecorded code evaluated counts option close? noTotal? stage
+         (retryConditional name) >>= Imported.withStderr).run fun base result => do
       let .ok checked := result | return result
       return .ok (← generalizeClaims base (name ++ `certified) checked)
   let (certified, env) ← match stage, close? with

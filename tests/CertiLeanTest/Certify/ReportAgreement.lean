@@ -77,7 +77,10 @@ run_meta do
   for table in tables do
     let names ← operationNames table
     let domains ← tableDomains #[table] names
-    unless !names.isEmpty && domains.size == names.size do
+    -- Layouts without extra calls use a table indexed by Empty. Only this
+    -- type can have no names, and it must produce no domains in the report.
+    let empty := (← inferType (mkConst table)).appArg!.isConstOf ``Empty
+    unless names.isEmpty == empty && domains.size == names.size do
       throwError "{table}: {domains.size} domains of {names.size} operations"
   let claims := env.constants.map₁.fold (init := #[]) fun claims name info =>
     let body := info.type.consumeMData.getForallBody.consumeMData

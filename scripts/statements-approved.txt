@@ -1251,6 +1251,7 @@ CertiLean.EmitC.ConstructorCorrespondence.emitLet_uproj_render 45eaa832ff7e09de
 CertiLean.EmitC.DeclarationAssembledSimulation.EmittedFunctionStartPlacement.emittedAssembledDeclarationExecution 2f661dab62fa2a35
 CertiLean.EmitC.Direct.binderName_ne_of_head 1fd6709ff49bf28d
 CertiLean.EmitC.Direct.emitSwitchArms_ctorAlt_ok a015160d2d2036cf
+CertiLean.EmitC.DirectCall.Layout.Matches 02160c232823af36
 CertiLean.EmitC.FunctionSectionReadiness.OnePass.Accepts.dec 26c3802d7fad4bce
 CertiLean.EmitC.FunctionSectionReadiness.OnePass.Accepts.del cb5e3f57cc121455
 CertiLean.EmitC.FunctionSectionReadiness.OnePass.Accepts.inc 9bc0a2962d0de6d1
@@ -1613,8 +1614,9 @@ CertiLean.EndToEnd.AppliesFirst.not_foreignClosures bcb8349d59aab8b1
 CertiLean.EndToEnd.AppliesFirst.not_returning d7d20ceca1296184
 CertiLean.EndToEnd.ArgumentGraph.place f87d681ea2b6d293
 CertiLean.EndToEnd.BodyKeepsReady.letObjectProjection ef6d16024e2532b7
-CertiLean.EndToEnd.BuilderEnd a075f47ee9ebf505
-CertiLean.EndToEnd.BuilderRun e717f369303e614f
+CertiLean.EndToEnd.BuilderEnd 699654b61a32a969
+CertiLean.EndToEnd.BuilderRun d8994ed34241f031
+CertiLean.EndToEnd.BuilderRuns 98ff54003135e2d4
 CertiLean.EndToEnd.BuilderRuns.checked c357720e55389b3a
 CertiLean.EndToEnd.BuiltMemory.onGraphs f552dd1b5fe31ca2
 CertiLean.EndToEnd.BuiltRuns.onGraphs b5f180a15ae55d83
@@ -1627,8 +1629,11 @@ CertiLean.EndToEnd.CallRunsIn 5c15ce337ad89073
 CertiLean.EndToEnd.CalledLetCost 3f9ab4b61018d79a
 CertiLean.EndToEnd.CasePathWrapper.accumulator 0af07fb2cfcaa5f8
 CertiLean.EndToEnd.CaseWrapperRefines.accumulator b4b442d10ea41d2e
+CertiLean.EndToEnd.CellBuilder.DecimalOrdered 61c53e60b3ccb06c
 CertiLean.EndToEnd.CellBuilder.DecimalOrdered.launch ae76efb7c75edebe
-CertiLean.EndToEnd.CellBuilder.Ordered e5cf80aa219a94e6
+CertiLean.EndToEnd.CellBuilder.Ordered e95461b0917f8045
+CertiLean.EndToEnd.CellBuilder.Ready 766b7b909330b5b4
+CertiLean.EndToEnd.CellBuilder.Sequence e9f9d8946d90fea5
 CertiLean.EndToEnd.CellBuilder.check a179172a34464ed3
 CertiLean.EndToEnd.CellBuilder.orderedSource 32133fff9c48e177
 CertiLean.EndToEnd.CellBuilder.orderedStages 9046ae8507f88d8e
@@ -2029,6 +2034,8 @@ CertiLean.EndToEnd.RunCost.usizeSet d6a00eb1b0fe5f97
 CertiLean.EndToEnd.RunsAfterAt 5f2022f843d42ba2
 CertiLean.EndToEnd.ScalarTable.calls 30a420b6130a33bd
 CertiLean.EndToEnd.SingleParameterRootInvariant 3e471f0b5645a1ff
+CertiLean.EndToEnd.StartupBuilderRun 6f0d0442517b8eda
+CertiLean.EndToEnd.StartupBuilderRuns 7704ef7abfc45d57
 CertiLean.EndToEnd.StartupBuilderRuns.of_launch 2b06d79a92698417
 CertiLean.EndToEnd.StartupRuns ef7c7c66ea04b8ab
 CertiLean.EndToEnd.StaticConstantRuns 5e3e8c92cd32d319
@@ -2731,8 +2738,9 @@ CertiLean.Tactic.Certify.ContractModule.Table.mk 7bc1b8bcc9df371d
 CertiLean.Tactic.Certify.ContractModule.tableWithSelection bd3e90fea914c667
 CertiLean.Tactic.Certify.CountedIP.callsRefineAt 18027cd6fac65056
 CertiLean.Tactic.Certify.CountedIP.model_eq 69651eaf2b5134a0
-CertiLean.Tactic.Certify.CountedRoute.ModuleClaim.mk 93891698134e258b
+CertiLean.Tactic.Certify.CountedRoute.ModuleClaim.mk 9cae514bcff0f9b9
 CertiLean.Tactic.Certify.CountedRoute.addBodyReady 23d5b931c1bfd771
+CertiLean.Tactic.Certify.CountedRoute.addCellGraph bc7d94de7fa9663b
 CertiLean.Tactic.Certify.CountedRoute.candidate 433c77a820c63b3b
 CertiLean.Tactic.Certify.CountedRoute.certify de69ab36101298b2
 CertiLean.Tactic.Certify.CountedRoute.certifyModule d8e90afce69f68f3
@@ -2778,7 +2786,7 @@ CertiLean.Tactic.Certify.ScalarArrayCall.size 74054f1f23ad67f5
 CertiLean.Tactic.Certify.ScalarExport.calls e32270037eabc479
 CertiLean.Tactic.Certify.StaticInitial.applied 8aaf44902cbdf463
 CertiLean.Tactic.Certify.StringTests.callsRefineAt c04b5613ac168034
-CertiLean.Tactic.Certify.TotalRepresentation ad4ce78035c747f2
+CertiLean.Tactic.Certify.TotalRepresentation fbb15ce5a196c6e7
 CertiLean.Tactic.Certify.TotalRuntime fab65ab278f78e80
 CertiLean.Tactic.Certify.Verdict.Last.Stage.passes 2cb860deec264f31
 CertiLean.Tactic.Certify.WarmModule.closedCell be91a8b796360eee

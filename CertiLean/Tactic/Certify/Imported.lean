@@ -218,19 +218,11 @@ private def linkImports (root : Name) (limit : Nat) (source : Environment)
   let .ok linked ← Decide.linkCallee name (some source) true | return ← fallback
   return #[linked]
 
-/-- The recording of the declarations `requested` of one imported module `M`, closed under the
-local declarations they use: `recordingFor requested` in the environment of `M` elaborated from
-the source text `input` of the file `path` (`elaborate`, Lean's default options), after the
-refusal `refusal` computed in that environment. Fails with a message naming the cause when
-`moduleOf requested` fails, the text does not elaborate, `refusal` gives a reason, `bridgeCheck`
-of the recording fails in the elaborated environment (main module `M`), or at a declaration of
-the recording (requested or local) the elaborated source and the build of `M` differ in the
-kernel type or value (`kernelDeclaration?`), in the compiled code (`codeDifference?`) or in the
-emitter's environment answers (`answerDifferences`, with the closed terms and simple ground values
-read against the recorded declarations). With `linkLimit?`, validate the original
-module first, then return a separately checked recording with recompiled imports. -/
-def recordImportedFrom (requested : Array Name) (path : System.FilePath) (input : String)
-    (refusal : CoreM (Option String) := pure none) (linkLimit? : Option Nat := none) :
+/-- Validate the source and unlinked file once. An optional second pass
+runs only in that isolated elaboration, followed by its own bridge check. -/
+private def checkedFrom (requested : Array Name) (path : System.FilePath) (input : String)
+    (refusal : CoreM (Option String))
+    (link? : Option (Environment → Recording → CoreM (Array Decide.Linked))) :
     CoreM Recording := do
   let env ← getEnv
   let idx ← moduleOf requested
@@ -259,18 +251,48 @@ def recordImportedFrom (requested : Array Name) (path : System.FilePath) (input 
   unless keys.isEmpty do
     throwError "record_imported: the emitter's environment answers of {path} differ from those \
       of {m} at {", ".intercalate keys}"
-  let some limit := linkLimit? | return recording
-  let #[root] := requested | throwError "with_imports needs one root"
+  let some link := link? | return recording
   -- The caller passed all source and build checks before linking. Only the isolated
   -- environment gains bodies. The bridge must check the new C file independently.
   let ((recording, callees), _) ← (withOptions (fun _ => Elab.async.set {} false) do
-      let linked ← linkImports root limit env recording
+      let linked ← link env recording
       let recording ← recordingFor requested
       if let .error message ← bridgeCheck recording then
         throwError "record_imported: linked bridge check fails on {path}: {message}"
       return (recording, linked.map Decide.Linked.callee)).run (← read) { env := inner }
   logInfo m!"certilean: checking the C file with recompiled imports {callees}"
   return recording
+
+/-- The recording of the declarations `requested` of one imported module `M`, closed under the
+local declarations they use: `recordingFor requested` in the environment of `M` elaborated from
+the source text `input` of the file `path` (`elaborate`, Lean's default options), after the
+refusal `refusal` computed in that environment. Fails with a message naming the cause when
+`moduleOf requested` fails, the text does not elaborate, `refusal` gives a reason, `bridgeCheck`
+of the recording fails in the elaborated environment (main module `M`), or at a declaration of
+the recording (requested or local) the elaborated source and the build of `M` differ in the
+kernel type or value (`kernelDeclaration?`), in the compiled code (`codeDifference?`) or in the
+emitter's environment answers (`answerDifferences`, with the closed terms and simple ground values
+read against the recorded declarations). With `linkLimit?`, validate the original
+module first, then return a separately checked recording with recompiled imports. -/
+def recordImportedFrom (requested : Array Name) (path : System.FilePath) (input : String)
+    (refusal : CoreM (Option String) := pure none) (linkLimit? : Option Nat := none) :
+    CoreM Recording := do
+  checkedFrom requested path input refusal (linkLimit?.map fun limit => fun env recording => do
+    let #[root] := requested | throwError "with_imports needs one root"
+    linkImports root limit env recording)
+
+/-- A checked module section can include both a registered global and
+its supplier. Link calls only from its first requested declaration.
+Retain every declaration of the recording and refuse truncated input. -/
+def recordImportedSection (requested : Array Name) (select : Decide.BodySelection)
+    (limit declarations : Nat) (refusal : CoreM (Option String) := pure none) :
+    CoreM Recording := do
+  let m := (← getEnv).header.moduleNames[(← moduleOf requested).toNat]!
+  let some path ← source? m | throwError "record_imported: no source file of {m}"
+  checkedFrom requested path (← IO.FS.readFile path) refusal (some fun env _ => do
+    let links ← Decide.linkRecordedSection select requested[0]! limit (some env) declarations
+    if links.cut then throwError "record_imported: truncated section of {m}"
+    return links.linked)
 
 /-- `recordImportedFrom requested path input refusal` on the source file `path` of the module of
 `requested` and its text: `path` is `source? M` for that module `M` (under the source search path,

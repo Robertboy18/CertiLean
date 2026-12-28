@@ -131,6 +131,9 @@ structure Arguments where
   of a function to its verdict (`--cells-heartbeats <n>`), when given; else the default of the option
   `certified.cellsHeartbeats`, which it sets (0: no limit but the one of the decision). -/
   cellsHeartbeats? : Option Nat := none
+  /-- Admit deeper bodies and their linked initializer chains, with the same
+  heartbeat limits, symbol checks and cap on imported functions. -/
+  largeRecordings : Bool := false
 
 /-- Read the command line. -/
 def parseArguments : List String → Arguments → Option Arguments
@@ -140,6 +143,7 @@ def parseArguments : List String → Arguments → Option Arguments
   | "--json" :: rest, parsed => parseArguments rest { parsed with json := true }
   | "--statements" :: rest, parsed => parseArguments rest { parsed with json := true, statements := true }
   | "--strict" :: rest, parsed => parseArguments rest { parsed with strict := true }
+  | "--large-recordings" :: rest, parsed => parseArguments rest { parsed with largeRecordings := true }
   | "--timings" :: rest, parsed => parseArguments rest { parsed with timings := true }
   | "--ground" :: rest, parsed => parseArguments rest { parsed with ground := true }
   | "--blockers" :: rest, parsed => parseArguments rest { parsed with blockers := true }

@@ -160,6 +160,7 @@ the certificates and `refines` the principal claim of the decision.
   program (`initialStatics`), when it is none of these.
 * The claim at held heaps (`built`), with its own domain and premises. It is never selected
   as the principal claim by the counted retry.
+* The sharing claim (`sharingGraph`) when callbacks preserve exact string and scalar-array data.
 * The claim of the shape checker that the counted route states (`anyMemory`), whose premises are on the arguments:
   `certified.typed`, or `certified.refines_any_memory` when that is missing.
 * The local claims that stay beside those of a linked certificate (`unlinkedClaims`). -/
@@ -180,6 +181,18 @@ def besideClaims (certified refines principal : Name) (generated : Array Name) :
   let claims := generals ++ narrower ++ (if refines == principal then [] else [("start", refines)]) ++
     (if cells == refines then [] else [("initialCells", cells)]) ++
     [("initialCellsLP64", certified ++ `refines_initial_cells_lp64),
+     ("graphLP64", certified ++ `refines_graph_lp64),
+     ("wordCells", certified ++ `refines_word_cells),
+     ("suppliedGraph", certified ++ `refines_supplied_graph),
+     ("definedGraph", certified ++ `refines_defined_graph),
+     ("persistentGraph", certified ++ `refines_persistent_graph),
+     ("suppliedPersistentGraph", certified ++ `refines_supplied_persistent_graph),
+     ("scheduledGraph", certified ++ `refines_scheduled_graph),
+     ("suppliedScheduledGraph", certified ++ `refines_supplied_scheduled_graph),
+     ("wordGraph", certified ++ `refines_word_graph),
+     ("addressGraph", certified ++ `refines_address_graph),
+     ("sharingGraph", certified ++ `refines_sharing_graph),
+     ("importedGraph", certified ++ `refines_imported_graph),
      ("placed", certified ++ `refines_placed),
      ("initialStatics", certified ++ `refines_initial_statics),
      ("refines_fields", certified ++ `refines_fields),
@@ -321,6 +334,53 @@ def assumesRuns (claim : Name) : MetaM Bool := do
   let some info := (← getEnv).find? claim | return false
   return (← closureRuns? info.type).any (·.arguments)
 
+/-- Require the same supplier, slot, startup, code map and warm table.
+The scheduled source includes the ordinary source at the same globals.
+The larger callback premise is permitted only for exactly the same
+closures, and remains explicit in the selected report. -/
+private def scheduledReader (ns prior : Name) (generated : Array Name) (info : ConstantInfo) :
+    MetaM Bool := do
+  let env ← getEnv
+  unless [`refines_supplied_graph, `refines_scheduled_graph, `persistent.scheduled].all
+      (fun suffix => generated.contains (ns ++ suffix)) do return false
+  let some (.thmInfo ordinary) := env.find? (ns ++ `refines_supplied_graph) | return false
+  let some old := env.find? prior | return false
+  let original := ordinary.type.getForallBody.consumeMData
+  let actual := info.type.getForallBody.consumeMData
+  unless ImportScope.scheduled actual && original.isApp && original.appFn! == actual.appFn! &&
+      !ImportScope.scheduled original && (ImportScope.form? env ordinary.type).isSome &&
+      (ImportScope.form? env info.type).isSome do return false
+  let post := actual.appArg!
+  let before := original.appArg!
+  let nested := post.isAppOf ``PersistentRef.Scheduled.nestedGraphs
+  let file := (if nested then post else post.getArg! 4).getArg! 1
+  unless file.isConstOf (ns ++ `persistent.checkedFile) do return false
+  let data := unfoldNamed env file
+  let table := data.getArg! 4
+  let cells := mkApp3 (mkConst ``CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.cells)
+    (table.getArg! 0) (table.getArg! 1) table
+  if actual.getAppNumArgs == 19 then
+    unless ← isDefEq cells (actual.getArg! 13) do return false
+  else unless (table.getArg! 4).isAppOf ``List.nil do return false
+  let earlier ← closureRuns? old.type
+  let initial ← closureRuns? ordinary.type
+  let later ← closureRuns? info.type
+  if nested then
+    unless before.isAppOfArity ``AfterCells.closureGraphs 16 &&
+        before.getArg! 9 == post.getArg! 5 && before.getArg! 15 == data.getArg! 6 &&
+        (← isDefEq (before.getArg! 8) (data.getArg! 2)) do return false
+    let some calls := initial | return false
+    return calls.hypotheses == #[``RouteForeignClosuresAt] && calls.arguments &&
+      calls.built?.isSome && earlier == some calls &&
+      later == some { calls with hypotheses := #[``PersistentRef.Scheduled.Callbacks] }
+  unless before.isAppOfArity ``AfterCells.graphs 8 do return false
+  let some source := (before.getArg! 4).find?
+    (·.isAppOfArity ``CertiLean.Source.Model.routePrims 2) | return false
+  let decls := mkApp2 (mkConst ``CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.File.declarations)
+    (data.getArg! 0) file
+  return earlier.isNone && initial.isNone && later.isNone && source.appArg! == data.getArg! 6 &&
+    (← isDefEq (data.getArg! 2) (mkApp (mkConst ``CertiLean.GlobalInfo.ofDecls) decls))
+
 /-- What the report states of the claim of the certified function `function` whose refinement
 theorem is `refines`, among the theorems `generated` that the certification added. One rule holds
 for every route: a claim without premises is reported as one only when its memories can hold what
@@ -400,7 +460,11 @@ def reportedClaim (function refines : Name) (generated : Array Name) : MetaM Rep
   -- A model of every contract answer can have an otherwise discharged claim.
   -- Prefer an independent counted proof only within the original argument domain.
   let older := fun name => (env.find? name).any fun info => olderRuntime env info.type
-  for suffix in besideNames do
+  -- A filled claim can cover arrays when it constructs the entire
+  -- extended graph over the initialized heap.
+  let variants := if arrays then `refines_initial_cells :: besideNames else besideNames
+  for suffix in variants ++ [`refines_word_graph, `refines_word_cells,
+      `refines_address_graph, `refines_supplied_scheduled_graph] do
     if arrays && suffix == `refines_counted_paths then continue
     let candidate := certified ++ suffix
     unless generated.contains candidate do continue
@@ -413,14 +477,56 @@ def reportedClaim (function refines : Name) (generated : Array Name) : MetaM Rep
     let before := if !assumed.isEmpty && (claimAssumptions env [candidate]).isEmpty then
       before ++ assumed.map toString else before
     let added := after.filter (!before.contains ·)
+    if suffix == `refines_initial_cells then
+      let some nextInfo := env.find? candidate | continue
+      unless evaluatedRun nextInfo.type &&
+          form.reached?.any (·.everyKind) && extendedMemories env candidate form.reached? &&
+          added.isEmpty && before.any (!after.contains ·) &&
+          (claimAssumptions env [candidate]).all (assumed.contains ·) &&
+          (← extendedGraphArguments function) do continue
+      if let some calls ← closureRuns? nextInfo.type then
+        let some prior := env.find? reported | continue
+        unless (← closureRuns? prior.type) == some calls do continue
     let closures ← pure (added == #[nestedClosuresPremise]) <&&> assumesRuns reported
-    unless added.isEmpty || closures do continue
+    if suffix == `refines_supplied_scheduled_graph then
+      let some info := env.find? candidate | continue
+      unless (added.isEmpty || added == #[ImportScope.scheduledPremise]) &&
+          (claimAssumptions env [candidate]).all (assumed.contains ·) &&
+          form.reached?.any (·.everyKind) && extendedMemories env candidate form.reached? &&
+          (← extendedGraphArguments function) &&
+          (← scheduledReader certified reported generated info) do continue
+    else unless added.isEmpty || closures do continue
     let everywhere := form.memories == .any && report.2.any (!·.others.isEmpty)
     let replacesModel := added.isEmpty && older reported && !older candidate &&
       (claimAssumptions env [candidate]).all (assumed.contains ·)
-    unless replacesModel || everywhere || before.any (!after.contains ·) ||
+    -- A checked target run can discharge the initializer hypothesis even
+    -- when the reader has no other premises. Keep any portable claim.
+    let word := suffix == `refines_word_graph || suffix == `refines_word_cells
+    if word || suffix == `refines_address_graph then
+      let some prior := env.find? reported | continue
+      let some info := env.find? candidate | continue
+      unless (claimAssumptions env [candidate]).all (assumed.contains ·) &&
+          (← closureRuns? prior.type) == (← closureRuns? info.type) do continue
+    let replay := word && !(initializersRun env reported).isEmpty
+    unless replay || replacesModel || everywhere || before.any (!after.contains ·) ||
       !(← domainsAt reported).isEmpty do continue
-    if suffix == `refines_graph then
+    if [`refines_graph, `refines_word_graph, `refines_address_graph].contains suffix then
+      let some info := env.find? candidate | continue
+      let body := info.type.consumeMData.getForallBody.consumeMData
+      if body.isAppOfArity ``CellPublication.Runs 16 then
+        -- The concrete call must remove a premise without adding
+        -- another assumption or dropping a callback.
+        let some prior := env.find? reported | continue
+        unless body.appArg!.isAppOfArity ``CellPublication.Returns 8 &&
+            (claimAssumptions env [candidate]).all (assumed.contains ·) &&
+            (← closureRuns? prior.type) == (← closureRuns? info.type) do continue
+      if body.isAppOfArity ``LiveRoot.Runs 9 || body.isAppOfArity ``LiveRoot.Ordered 18 then
+        -- Keep a claim about direct reference accesses supplemental. For
+        -- a capture, require the same callbacks and no new assumptions.
+        let some prior := env.find? reported | continue
+        unless body.appFn!.appArg!.isConstOf ``Bool.false &&
+            (claimAssumptions env [candidate]).all (assumed.contains ·) &&
+            (← closureRuns? prior.type) == (← closureRuns? info.type) do continue
       -- Only the strengthened placement proof supplies opaque objects.
       if extendedMemories env candidate form.reached? then
         unless ← extendedGraphArguments function do continue

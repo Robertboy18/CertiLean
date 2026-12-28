@@ -15,42 +15,48 @@ open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC CertiLean.EmitC.Simulation
 
-/-- A source and Clight sequence of direct stores and once initializers with a fixed map of function pointers
-(`BuilderEnd`). The relation `calls` says how the initializers are called in C. -/
-def StartupBuilderRun (calls : StartupCalls) (base : MpzGhost → Runtime.Interface)
+section ReaderArguments
+
+variable (leaf : CellBuilder.Leaf CellReplay.Cached)
+    (calls : StartupCalls) (base : MpzGhost → Runtime.Interface)
     (program : CheckedProgram)
     (items : List Surface.ExternalItem) (ids : ProjectionHeaderClight.Identifiers)
     (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
     (units : List CellUnit) (inits : List (Name × Clight.Ident)) (codes : Name → Value)
+    (context : Direct.Context)
     (arities : CellUnit → GlobalInfo) (order : InitializerOrder) (own : List Closing.Input)
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
-    (scalars : Bool) (need : RouteConfig) (after : AfterCells) : Prop :=
+    (scalars : Bool) (need : RouteConfig)
+
+/-- A source and Clight sequence of direct stores and once initializers with a fixed map of function pointers
+(`BuilderEnd`). The relation `calls` says how the initializers are called in C. -/
+def StartupBuilderRunOver (after : AfterCells) : Prop :=
   let statics := plan.statics items names
   let available := statics.pointers ++ order.assignments.map CellUnit.pointer
   let filledCells := order.cells.map (·.cell)
   units = order.units ∧
   (own ⊆ members ∧ pointers ⊆ available ∧ cells ⊆ filledCells) ∧
-  BuilderEnd base program items ids plan names members units codes arities
+  BuilderEndOver leaf base program items ids plan names members units codes arities
     (constantReserved program.input statics.pointers statics.address order.assignments order.cells)
     available filledCells (fun runtime value => calls program runtime inits value order)
     cells scalars need after
 
+/-- Initialization and reader with ordinary primitives. -/
+def StartupBuilderRun := StartupBuilderRunOver CellBuilder.ordinary
+
 /-- Initialization and the reader use the same program pointers. Pointers for names
 outside the program are arbitrary, so callers may supply their own closures. -/
-def StartupBuilderRuns (calls : StartupCalls) (base : MpzGhost → Runtime.Interface)
-    (program : CheckedProgram)
-    (items : List Surface.ExternalItem) (ids : ProjectionHeaderClight.Identifiers)
-    (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
-    (units : List CellUnit) (inits : List (Name × Clight.Ident)) (context : Direct.Context)
-    (arities : CellUnit → GlobalInfo) (order : InitializerOrder) (own : List Closing.Input)
-    (pointers : List (Name × Clight.Ident))
-    (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
-    (scalars : Bool) (need : RouteConfig) (after : ReaderAtCodes) : Prop :=
+def StartupBuilderRunsOver (after : ReaderAtCodes) : Prop :=
   ∀ other : Name → Value,
     let codes := codePointerMap program context other
-    StartupBuilderRun calls base program items ids plan names members units inits codes arities
+    StartupBuilderRunOver leaf calls base program items ids plan names members units inits codes arities
       order own pointers cells scalars need (after codes)
+
+end ReaderArguments
+
+/-- The ordinary claim for all assignments of extra code pointers. -/
+def StartupBuilderRuns := StartupBuilderRunsOver CellBuilder.ordinary
 
 /-- `StartupBuilderRun` where the runtime of the reader serves every call (`InitializerOrder.Called`). -/
 def OrderedBuilderRun := StartupBuilderRun InitializerOrder.Called
@@ -89,7 +95,8 @@ include sound named reads table objectsChecked sequence slotsChecked disjoint de
 /-- The direct stores and once calls execute in the source dependency order. The premise `launch`
 gives the C calls for a successful replay from the initial memory, where the first call may use
 the globals as the program initializes them (`InitializerOrder.Launch`). -/
-theorem StartupBuilderRuns.of_launch {calls : StartupCalls} {arities : CellUnit → GlobalInfo}
+theorem StartupBuilderRunsOver.of_launch (leaf : CellBuilder.Leaf CellReplay.Cached)
+    {calls : StartupCalls} {arities : CellUnit → GlobalInfo}
     {fuel : Nat}
     (put : ∀ runtime value memory last,
       order.Called input.program runtime inits value memory last →
@@ -99,7 +106,7 @@ theorem StartupBuilderRuns.of_launch {calls : StartupCalls} {arities : CellUnit 
       Global.initialMemory input.program.input = some memory →
       (∀ id b, (Global.ofProgram input.program.input).findSymbol id = some b →
         b.toNat < entry.targetNext.toNat) →
-      CellReplay.Replayed (CellBuilder.replay entry.sourceNext fuel arities) value order.units
+      CellReplay.Replayed (CellBuilder.replayUsing leaf.eval entry.sourceNext fuel arities) value order.units
         (CellReplay.Cached.ofState plan.state) final →
       let ghost := MpzGhost.withMalloc entry plan.state.heap
       order.Launch need (codePointerMap input.program context other) (RouteStrings input.program)
@@ -112,9 +119,9 @@ theorem StartupBuilderRuns.of_launch {calls : StartupCalls} {arities : CellUnit 
     {scalars : Bool} (layout : need.scalars = scalars)
     {after : ReaderAtCodes}
     (reader : after.Ready need input.program context projectionIds own)
-    (replay : CellBuilder.check plan input.programCertificate.surfaceUnit.items names fuel units
+    (replay : leaf.check plan input.programCertificate.surfaceUnit.items names fuel units
       arities = true) :
-    StartupBuilderRuns calls base input.program input.programCertificate.surfaceUnit.items
+    StartupBuilderRunsOver leaf calls base input.program input.programCertificate.surfaceUnit.items
       projectionIds plan names members units inits context arities order ownMembers ownPointers own
       scalars need after := by
   subst pointers units
@@ -128,7 +135,7 @@ theorem StartupBuilderRuns.of_launch {calls : StartupCalls} {arities : CellUnit 
     input.constantStartAt digits need projectionIds (constants := order.assignments)
       (cells := order.cells) sound (named.codesAt atCodes) reads disjoint
   subst table
-  rw [CellBuilder.check, CellReplay.smallSteps_eq, CellBuilder.cachedUsing_eq,
+  rw [CellBuilder.Leaf.check, CellBuilder.cachedUsing_eq,
     StaticPlan.replayValue_eq, StaticPlan.replayState_eq] at replay
   obtain ⟨⟨value, final⟩, ran⟩ := Option.isSome_iff_exists.mp replay
   obtain ⟨kept, runs⟩ := CellReplay.runWith_sound ran
@@ -169,8 +176,65 @@ theorem StartupBuilderRuns.of_launch {calls : StartupCalls} {arities : CellUnit 
     (fun c h => typed c (within.2.2 h)), tied, good,
     reader _ atCodes (fun c h => typed c (within.2.2 h)) caller tied good⟩
 
+/-- Specialize the launch construction to the portable source machine. -/
+theorem StartupBuilderRuns.of_launch {calls : StartupCalls} {arities : CellUnit → GlobalInfo}
+    {fuel : Nat}
+    (put : ∀ runtime value memory last,
+      order.Called input.program runtime inits value memory last →
+        calls input.program runtime inits value order memory last)
+    (launch : ∀ (other : Name → Value) (entry : BlockAllocation) (reserved : Block → Prop)
+        (memory : Memory.State) (value : Name → SourceValue) (final : CellReplay.Cached),
+      Global.initialMemory input.program.input = some memory →
+      (∀ id b, (Global.ofProgram input.program.input).findSymbol id = some b →
+        b.toNat < entry.targetNext.toNat) →
+      CellReplay.Replayed (CellBuilder.replay entry.sourceNext fuel arities) value order.units
+        (CellReplay.Cached.ofState plan.state) final →
+      let ghost := MpzGhost.withMalloc entry plan.state.heap
+      order.Launch need (codePointerMap input.program context other) (RouteStrings input.program)
+        ghost entry entry input.program (base ghost.headed) projectionIds inits members value
+        pointers [] plan.state (CellReplay.Stored.view final) reserved entry memory)
+    {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
+    {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (within : ownMembers ⊆ members ∧ ownPointers ⊆ pointers ++ order.assignments.map CellUnit.pointer ∧
+      own ⊆ order.cells.map (·.cell))
+    {scalars : Bool} (layout : need.scalars = scalars)
+    {after : ReaderAtCodes}
+    (reader : after.Ready need input.program context projectionIds own)
+    (replay : CellBuilder.check plan input.programCertificate.surfaceUnit.items names fuel units
+      arities = true) :
+    StartupBuilderRuns calls base input.program input.programCertificate.surfaceUnit.items
+      projectionIds plan names members units inits context arities order ownMembers ownPointers own
+      scalars need after := by
+  rw [CellBuilder.check, CellReplay.smallSteps_eq] at replay
+  exact StartupBuilderRunsOver.of_launch sound named reads table objectsChecked sequence
+    slotsChecked disjoint defined distinctNames apart all CellBuilder.ordinary put launch
+    within layout reader replay
+
 /-- Every initializer is certified at the same code map as the reader. The direct
 stores and once calls execute in the source dependency order. -/
+theorem StartupBuilderRunsOver.checked (leaf : CellBuilder.Leaf CellReplay.Cached)
+    {decls : List (Decl .impure)} {arities : CellUnit → GlobalInfo}
+    (ready : ∀ other, CellBuilder.OrderedOver leaf.basis need (codePointerMap input.program context other)
+      arities base input.program projectionIds decls inits members pointers [] order)
+    {fuel : Nat}
+    {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
+    {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (within : ownMembers ⊆ members ∧ ownPointers ⊆ pointers ++ order.assignments.map CellUnit.pointer ∧
+      own ⊆ order.cells.map (·.cell))
+    {scalars : Bool} (layout : need.scalars = scalars)
+    {after : ReaderAtCodes}
+    (reader : after.Ready need input.program context projectionIds own)
+    (replay : leaf.check plan input.programCertificate.surfaceUnit.items names fuel units
+      arities = true) :
+    StartupBuilderRunsOver leaf InitializerOrder.Called base input.program input.programCertificate.surfaceUnit.items projectionIds
+      plan names members units inits context arities order ownMembers ownPointers own scalars need after :=
+  StartupBuilderRunsOver.of_launch sound named reads table objectsChecked sequence
+    slotsChecked disjoint defined distinctNames apart all leaf (fun _ _ _ _ called => called)
+    (fun other _ _ _ _ _ _ globals runs =>
+      (leaf.orderedStages all globals runs (ready other)).launch)
+    within layout reader replay
+
+/-- The original ordered startup rule, using ordinary primitive calls. -/
 theorem OrderedBuilderRuns.checked
     {decls : List (Decl .impure)} {arities : CellUnit → GlobalInfo}
     (ready : ∀ other, CellBuilder.Ordered need (codePointerMap input.program context other)
@@ -186,12 +250,11 @@ theorem OrderedBuilderRuns.checked
     (replay : CellBuilder.check plan input.programCertificate.surfaceUnit.items names fuel units
       arities = true) :
     OrderedBuilderRuns base input.program input.programCertificate.surfaceUnit.items projectionIds
-      plan names members units inits context arities order ownMembers ownPointers own scalars need after :=
-  StartupBuilderRuns.of_launch sound named reads table objectsChecked sequence
-    slotsChecked disjoint defined distinctNames apart all (fun _ _ _ _ called => called)
-    (fun other _ _ _ _ _ _ globals runs =>
-      (CellBuilder.orderedStages all globals runs (ready other)).launch)
-    within layout reader replay
+      plan names members units inits context arities order ownMembers ownPointers own scalars need after := by
+  rw [CellBuilder.check, CellReplay.smallSteps_eq] at replay
+  exact StartupBuilderRunsOver.checked sound named reads table objectsChecked sequence
+    slotsChecked disjoint defined distinctNames apart all CellBuilder.ordinary ready within
+    layout reader replay
 
 end
 

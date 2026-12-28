@@ -129,7 +129,7 @@ private def writerStep (reader more : Expr) (xs : Array Expr) (proof claim : Exp
 
 /-- Specialize the reader to the initialized values. Keep the program's own
 code pointers when the reader constructs closures. -/
-private def cellReader (reader more other : Expr) (fixed? : Option Expr := none)
+def cellReader (reader more other : Expr) (fixed? : Option Expr := none)
     (writer := false) : MetaM Expr := do
   forallBoundedTelescope (← inferType reader) (some 2) fun xs _ => do
     let applied := mkAppN reader xs
@@ -177,7 +177,9 @@ private def writerFinal (reader start type other : Expr) : MetaM Expr := do
 heap with caller graphs. -/
 def builderGraphs : List (Name × Name) :=
   [(``BuilderRuns, ``BuilderRuns.onGraph), (``OrderedBuilderRuns, ``OrderedBuilderRuns.onGraph),
-    (``DecimalBuilderRuns, ``DecimalBuilderRuns.onGraph)]
+    (``DecimalBuilderRuns, ``DecimalBuilderRuns.onGraph),
+    (``BuilderRunsOver, ``BuilderRunsOver.onGraph),
+    (``StartupBuilderRunsOver, ``StartupBuilderRunsOver.onGraph)]
 
 /-- The full name of a member within a certificate. The caller and its initializer or
 callee may both carry macro scopes. Append every component of the member before restoring
@@ -222,14 +224,34 @@ def replayRules : List ReplayRule :=
 def noHeldClaim : MessageData :=
   "missing the initialized heap or its storage permissions for caller graphs"
 
+/-- Prefer an actual checked replay to a claim assuming the initializers terminate.
+The LP64 proof is produced only when there was no portable replay. -/
+def graphInitial? (env : Environment) (ns : Name) (word : Bool := false) : Option (TheoremVal × Bool) := do
+  if word then
+    let some (.thmInfo info) := env.find? (ns ++ `refines_word_cells) | none
+    return (info, false)
+  if let some (.thmInfo info) := env.find? (ns ++ `refines_initial_cells_lp64) then
+    if let .forallE _ width _ _ := Answers.opened info.type then
+      if CertiLean.Tactic.Header.isPlatformPremise width then return (info, true)
+  let some (.thmInfo info) := env.find? (ns ++ `refines_initial_cells) | none
+  return (info, false)
+
 /-- Use the same source evaluation and C initialization checks with the graph
-postcondition. An unevaluated sequence cannot supply this claim. -/
-def addCellGraph (hooks : Module.Hooks) (ns f : Name) : TermElabM Unit := do
+postcondition. An unevaluated sequence cannot supply this claim. The graph
+keeps the same platform premise when only an LP64 replay is available. -/
+def addCellGraph (hooks : Module.Hooks) (ns f : Name) (word : Bool := false) : TermElabM Unit := do
   let env ← getEnv
-  let some (.thmInfo initial) := env.find? (ns ++ `refines_initial_cells) | return
+  let some (initial, target) := graphInitial? env ns word | return
   Answers.scopeOf initial.name do
-  let (initialType, evaluation) ← Answers.theoremAt initial
-  let initialE ← Answers.constE initial.name
+  let (type, value) ← Answers.theoremAt initial
+  forallBoundedTelescope type (some (if target then 1 else 0)) fun extra initialType => do
+  let initialE := mkAppN (← Answers.constE initial.name) extra
+  let evaluation := value.beta extra
+  let save (statement proof : Expr) (doc : String) := do
+    let graph := ns ++ (if word then `refines_word_graph
+      else if target then `refines_graph_lp64 else `refines_graph)
+    discard <| hooks.addTheorem graph (← mkForallFVars extra statement)
+      (← mkLambdaFVars extra proof) doc
   let atInit := certificateChild (ns ++ `initAt) f ++ `certified.refines
   -- A retied reader may have only its original proof. Check for the exact
   -- declaration required by this graph before falling back to the main reader.
@@ -250,7 +272,7 @@ def addCellGraph (hooks : Module.Hooks) (ns f : Name) : TermElabM Unit := do
       let rule := if writer then ``NumberInit.mapWarm else ``NumberInit.onGraph
       let proof ← mkAppM rule #[starts, step]
       mkLambdaFVars #[xs[2]!] (← instantiateMVars proof)
-    discard <| hooks.addTheorem (ns ++ `refines_graph) (← inferType proof) proof
+    save (← inferType proof) proof
       "The initialized heap supports caller graphs, including arbitrary integers."
     return
   -- A builder may have installed closures at the program pointers. Preserve the
@@ -261,12 +283,14 @@ def addCellGraph (hooks : Module.Hooks) (ns f : Name) : TermElabM Unit := do
     let reader ← getReader writer
     let proof ← forallBoundedTelescope (← inferType reader) (some 3) fun xs _ => do
       let other := xs[2]!
-      let codes := mkApp3 (mkConst ``codePointerMap) (initialType.getArg! 1)
-        (initialType.getArg! 9) other
+      -- The general forms also carry the leaf evaluator and, for mixed stores, the call relation.
+      let offset := if kind == ``StartupBuilderRunsOver then 2 else (kind == ``BuilderRunsOver).toNat
+      let codes := mkApp3 (mkConst ``codePointerMap) (initialType.getArg! (offset + 1))
+        (initialType.getArg! (offset + 9)) other
       let step ← cellReader reader (if writer then full else full.getArg! 0) other (some codes) writer
       let proof ← mkAppM (if writer then kind ++ `mapWarm else rule) #[initialE, other, step]
       mkLambdaFVars #[other] (← instantiateMVars proof)
-    discard <| hooks.addTheorem (ns ++ `refines_graph) (← inferType proof) proof
+    save (← inferType proof) proof
       "Caller graphs extend the initialized heap at the code pointers used by its closures."
     return
   let held := ns ++ `refines_built_cells
@@ -300,7 +324,7 @@ def addCellGraph (hooks : Module.Hooks) (ns f : Name) : TermElabM Unit := do
       pure (← inferType replay, replay)
     return (← mkForallFVars #[xs[2]!] (← instantiateMVars claim),
       ← mkLambdaFVars #[xs[2]!] (← instantiateMVars proof))
-  discard <| hooks.addTheorem (ns ++ `refines_graph) statement proof
+  save statement proof
     "After checked initialization every caller graph has a target heap for the reader. \
       Calls of incoming closures retain their execution condition."
 

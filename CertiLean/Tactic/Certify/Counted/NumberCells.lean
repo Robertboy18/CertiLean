@@ -33,7 +33,7 @@ open NumberInit
 
 /-- Specialize only a replay on the actual static plan. Bind the platform
 equality in the generated theorem so the result cannot be used on a different target. -/
-def targetReplay (start : Expr) : MetaM Expr := do
+def targetReplayUsing (start checked : Expr) : MetaM Expr := do
   let .forallE _ premise _ _ ← inferType start | throwError "expected replay premise"
   let some (_, test, _) := premise.eq? | throwError "expected replay check"
   let rule ← if test.isAppOfArity ``CellReplay.fromPlan 5 then pure ``CellReplay.SizeWord.replay_sound
@@ -41,8 +41,12 @@ def targetReplay (start : Expr) : MetaM Expr := do
     else throwError "expected a static plan"
   let target ← mkEq (mkConst ``System.Platform.numBits) (mkRawNatLit 64)
   withLocalDeclD `bits target fun bits => do
-    let proof := mkAppN (mkConst rule) (#[bits] ++ test.getAppArgs ++ #[RunCheck.trueRefl])
+    let proof := mkAppN (mkConst rule) (#[bits] ++ test.getAppArgs ++ #[checked])
     mkLambdaFVars #[bits] (mkApp start proof)
+
+/-- Evaluate the target replay inline when there is only one consumer. -/
+def targetReplay (start : Expr) : MetaM Expr :=
+  targetReplayUsing start RunCheck.trueRefl
 
 /-- A nullary function that produces a word literal can be certified
 without applying the small-word rule of the ordinary counted route. -/

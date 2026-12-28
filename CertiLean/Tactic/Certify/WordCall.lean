@@ -1,0 +1,68 @@
+/- Released under the Apache 2.0 license as described in the file LICENSE. -/
+
+module
+
+public import CertiLean.EndToEnd.Evaluation.WidenCall
+public import CertiLean.Tactic.Certify.CallArguments
+
+/-!
+# Source results of word conversions
+
+Select a conversion by its actual runtime symbol. The kernel checks both
+the emitted wrapper and the result projection in the source telescope.
+-/
+
+public meta section
+
+namespace CertiLean.Tactic.Certify.WordCall
+
+open Lean Meta Elab Compiler.LCNF CertiLean.EndToEnd CertiLean.EmitC CertiLean.CompCert.V318
+open Lean.Elab.Term (TermElabM exprToSyntax)
+
+/-- An unsigned widening with a single unboxed parameter. Extern aliases
+such as `toBitVec` use precisely the same C conversion as `toNat`. -/
+def kind? (d : Decl .impure) : Option Source.ScalarKind := do
+  let .code (.let val (.return _)) := d.value | none
+  let .fap target _ := val.value | none
+  guard (d.params.size == 1 && Direct.positions? d == some #[0])
+  match Source.canonical target with
+  | ``UInt64.toNat => some .uint64
+  | ``USize.toNat => some .usize
+  | name => Concrete.Runtime.Clight1Literal.narrowToNatKind? name
+
+/-- Recheck the whole body, its argument, and each definition reachable
+from the actual header call. -/
+private def check (ns : Name) (kind : Source.ScalarKind) : TermElabM Expr := do
+  let unit := mkCIdent (ns ++ `input)
+  let input ← if kind == .uint64 then `(WidenCall.withAllocator $unit rfl) else `($unit)
+  let fn := mkCIdent (ns ++ `function)
+  let k ← exprToSyntax (Calls.quote kind)
+  let proof ← elabClosed (ns ++ `total) (← `((⟨⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩,
+    rfl, rfl, by
+      simp only [Header.Inline.ToNat.code, Header.Inline.Code.definitions, List.cons_subset]
+      repeat' apply And.intro
+      all_goals first
+        | exact List.nil_subset _
+        | exact mem_of_lookup (Source.Claim.lookup_of_lookupKey (by decide +kernel)),
+    by decide +kernel, by decide +kernel⟩ :
+    WidenCall.Checked $input ((DirectCall.inspect $fn).get (by decide +kernel))
+      (($fn).parameters.head (by decide +kernel)).1 $k)))
+  if proof.hasSorry then throwError "could not check the word conversion header"
+  return proof
+
+/-- Prove the source equation in the original type, including for a machine
+size represented in Lean by a `USize` and passed to C as a `UInt64`. -/
+def total (spec : Name) (kind : Source.ScalarKind) (result : Certified) : DecisionM Certified :=
+  withObjectTotal spec result "wordTotal"
+    { runtime := .chosen, inputs := [.scalar], output := .natural } do
+    let checked ← check (spec ++ `certified) kind
+    Direct.add spec 1 #[0] (LeanScalar.row kind).leanType fun fields result => do
+      let #[x] := fields | throwError "expected a word"
+      let w := if kind == .usize then mkApp (mkConst ``USize.toUInt64) x else x
+      let (view, inj) ← Direct.resultView (mkConst ``Nat) result
+      let run ← mkAppM ``WidenCall.total #[checked, w, view, inj, result]
+      if kind == .usize then
+        return mkApp run (← mkEqSymm (← mkAppM ``USize.toNat_toUInt64 #[x]))
+      Direct.agree run
+
+end CertiLean.Tactic.Certify.WordCall

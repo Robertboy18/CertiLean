@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 module
 
 public import CertiLean.Contract.JoinedCall
-public import CertiLean.Contract.Route.Body
+public import CertiLean.Contract.Counted.BodyFrame
 public import CertiLean.EmitC.Resolve.Boxed
 public import CertiLean.EndToEnd.Certify.ReleasedModule
 public import CertiLean.EndToEnd.Closing.Joined.Callee
@@ -46,7 +46,51 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
 
+/-- A route can give each checked frame the original closed-call relation
+when the file has a dedicated primitive table. The ordinary setting lets the
+file use all of the standard tables. -/
+def BodyFrame.calls (ordinaryTables : Bool) (p : CertiLean.Runtime.Primitives)
+    (gives : Source.Model.ForeignAnswers) :=
+  if ordinaryTables then (p.withTables gives).call else p.call
+
+/-- For a dedicated primitive table, the recursive calls stay inside that table
+and the actual declarations. Ordinary route proofs do not need this premise. -/
+def BodyFrame.WithCalls (ordinaryTables : Bool) (p : CertiLean.Runtime.Primitives)
+    (P : List (Decl .impure)) (R : Source.CallRel (CertiLean.Runtime.model p))
+    (goal : Prop) : Prop :=
+  if ordinaryTables then goal else
+    (∀ f args s t v, R f args s t v →
+      Source.closedCall (rt := CertiLean.Runtime.model p) P p.call
+        Source.Model.enter Source.Model.leave f args s t v) → goal
+
+/-- Either choice of file supplies the ordinary upper bound on recursive calls. -/
+private theorem BodyFrame.calls_le {ordinaryTables : Bool} {p : CertiLean.Runtime.Primitives}
+    {gives : Source.Model.ForeignAnswers} {f args s t v}
+    (h : calls ordinaryTables p gives f args s t v) : (p.withTables gives).call f args s t v := by
+  cases ordinaryTables
+  · exact .inl (.inl (.inl (.inl h)))
+  · exact h
+
+/-- Use the original call bound before including the standard table union. -/
+private theorem BodyFrame.WithCalls.run {ordinaryTables : Bool} {p : CertiLean.Runtime.Primitives}
+    {P : List (Decl .impure)} {R : Source.CallRel (CertiLean.Runtime.model p)}
+    {gives : Source.Model.ForeignAnswers} {base : Source.CallRel (CertiLean.Runtime.model p)}
+    {goal : Prop} (ready : WithCalls ordinaryTables p P R goal)
+    (within : ∀ f args s t v, base f args s t v → calls ordinaryTables p gives f args s t v)
+    (closed : ∀ f args s t v, R f args s t v →
+      Source.closedCall (rt := CertiLean.Runtime.model p) P base
+        Source.Model.enter Source.Model.leave f args s t v) : goal := by
+  cases ordinaryTables
+  · exact ready fun _ _ _ _ _ step => Source.closedCall_of_le within (closed _ _ _ _ _ step)
+  · exact ready
+
+
 section
+
+variable (ordinaryTables : Bool)
+variable (primary : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+    CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+  (named : ∀ ⦃f xs s t v⦄, primary f xs s t v → f ∈ Source.primNames)
 
 variable (entry : Nat → Decl .impure → Prop)
   (ordinary : ∀ {limit d}, entry limit d → limit < d.params.size → Resolve.endsInBoxed d.name = false)
@@ -60,38 +104,11 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {program : CheckedProgram} {runtime : Runtime.Interface}
   {projectionIds : ProjectionHeaderClight.Identifiers}
 
-include ordinary in
-/-- **The members of a module on the counted route refine from every typed arguments.** Let `P` be a
-module of distinct names (`unique`), each declaration of which has a callee whose body is
-`RouteBodyReady` (`callees`) with the ground statics `pointers` and the once cells `cells`, with
-self tail calls, and with join points at the declarations of `joins`, and whose bodies pass the
-setter check and the deletion check (`inPlace`). Every declaration with join points is recorded and uses individual
-parameters (`jumpsReady`, `ordinary`). Let `good` be a tie with the step law of the
-route (`keeps`) that gives `ReleasedTie` and the headers of the big numbers at `drops = true`, the
-tags of the other objects at `tags = true` and the scalar areas of the constructor objects at
-`scalars = true`. At `closures = true` let it also give the closures of the heap, and let the
-applications of `primitives` be runs of `lean_apply_n` in every root frame of `warm`
-(`closureNodes`).
-
-Let `warm` be a premise on the reserved blocks, the world and the memory of a caller that passes to
-later worlds and to more reserved blocks (`transport`, `mono`), places the statics (in `callees`)
-and fills the cells (`cellsWarm`), both with the values `values`, of the types of the cells
-(`valueTyped`). Let `calls` be a table of calls within `primitives` with the calls of all tables of
-standard externs (`within`), where the foreign calls have the answers `gives`, that keeps counted objects counted and constructors constructors
-(`keepsInPlace`), whose calls of a name with a function are calls of the source primitives (`prims`)
-and of `primitives` (`rows`), which refine under `WithCounts 0 good` (`primitiveRuns`), whose calls
-of the tables refine in the functions over the function table of the C file (`tables`), and whose
-calls of the name of a static or a cell return its value
-and keep the state (`staticReads`, `cellReads`); no declaration of `P` has such a name
-(`undeclared`).
-
-Then every terminating run of the body of a declaration of `P`, in the model of the closed calls
-of `P` over `calls` with the partial applications at the arities `globals` (`closeCallsAt`), is a
-`ClightCallRunAtWarm` of its function under `WithCounts 0 good` from the caller worlds of `warm`,
-from the arguments of the parameters that are not void. There is no premise on the arguments but
-their types, and none on `globals`: a body may partially apply functions that `P` does not
-declare. -/
-theorem RouteBodyReady.moduleCallRunOnFor {gives : Source.Model.ForeignAnswers}
+include named ordinary in
+/-- The module recursion uses the simulation of each body in every counted
+frame. The ordinary route and the checker with an extra standard-extern table
+supply this same simulation. -/
+theorem BodyFrame.moduleCallRunWithTables {gives : Source.Model.ForeignAnswers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop} {codes : Name → Value}
     {drops tags scalars closures : Bool} (keeps : KeepsRouteStep scalars projectionIds codes good)
     (released :
@@ -128,9 +145,11 @@ theorem RouteBodyReady.moduleCallRunOnFor {gives : Source.Model.ForeignAnswers}
         (∀ ⦃reserved allocation memory⦄, warm reserved allocation memory →
           (StaticValues.mk pointers values).PlacedAt callee.directContext program.input reserved
             allocation memory) ∧
-        RouteBodyReady certified program runtime projectionIds P
+        ∀ frame : BodyFrame certified program runtime projectionIds P
           (primitives.withPartialApply globals) functions callee pointers cells true (joins d)
-          drops tags scalars closures excluded checked JoinEnv.empty callee.code)
+          drops tags scalars closures excluded checked gives codes good,
+          BodyFrame.WithCalls ordinaryTables (primitives.withPartialApply globals) P frame.R
+            (frame.Runs fieldReads callee.code))
     (closureNodes :
       closures = true → ∀ callee : JoinedCallee program runtime, callee.declaration ∈ P →
         callee.baseContext = resolved.context runtimeBoundary →
@@ -153,22 +172,22 @@ theorem RouteBodyReady.moduleCallRunOnFor {gives : Source.Model.ForeignAnswers}
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (within :
       ∀ name arguments state finalState result, calls name arguments state finalState result →
-        ((primitives.withPartialApply globals).withTables gives).call name arguments state
-          finalState result)
+        BodyFrame.calls ordinaryTables (primitives.withPartialApply globals) gives name arguments
+          state finalState result)
     (keepsInPlace :
       CertiLean.Runtime.Primitives.KeepsInPlace
         { primitives.withPartialApply globals with call := calls })
     (prims :
       ∀ ⦃name arguments state finalState result⦄ ⦃function : Clight.Function⦄,
         functions name = some function → calls name arguments state finalState result →
-          Source.Model.prims.call name arguments state finalState result)
+          primary name arguments state finalState result)
     (rows :
       ∀ ⦃name arguments state finalState result⦄ ⦃function : Clight.Function⦄,
         functions name = some function → calls name arguments state finalState result →
           primitives.call name arguments state finalState result)
     (primitiveRuns :
       CallsRefineAt (WithCounts 0 good) program runtime projectionIds P functions
-        Source.Model.prims.call)
+        primary)
     (tables :
       ∀ R : Source.CallRel (CertiLean.Runtime.model (primitives.withPartialApply globals)),
         (∀ name arguments state finalState result, R name arguments state finalState result →
@@ -212,9 +231,11 @@ theorem RouteBodyReady.moduleCallRunOnFor {gives : Source.Model.ForeignAnswers}
           (∀ ⦃reserved allocation memory⦄, warm reserved allocation memory →
             (StaticValues.mk pointers values).PlacedAt g.directContext program.input reserved
               allocation memory) ∧
-          RouteBodyReady certified program runtime projectionIds P
+          ∀ frame : BodyFrame certified program runtime projectionIds P
             (primitives.withPartialApply globals) functions g pointers cells true
-            (joins g.declaration) drops tags scalars closures excluded checked JoinEnv.empty g.code)
+            (joins g.declaration) drops tags scalars closures excluded checked gives codes good,
+            BodyFrame.WithCalls ordinaryTables (primitives.withPartialApply globals) P frame.R
+              (frame.Runs fieldReads g.code))
       (P := P)
       (fun d found => by
         obtain ⟨callee, rfl, facts⟩ := callees d found
@@ -257,7 +278,7 @@ theorem RouteBodyReady.moduleCallRunOnFor {gives : Source.Model.ForeignAnswers}
   have notPrim : ∀ d ∈ P, ∀ function, functions d.name = some function →
       ∀ arguments state finalState result, ¬ calls d.name arguments state finalState result :=
     fun d found _ lookup _ _ _ _ call =>
-      notExtern d found (Source.Model.Prim.mem_primNames (prims lookup call))
+      notExtern d found (named (prims lookup call))
   -- What the steps of a body ask of the calls, from the runs of the calls of every member.
   have runOf :
       ∀ R : Source.CallRel (CertiLean.Runtime.model (primitives.withPartialApply globals)),
@@ -327,7 +348,9 @@ theorem RouteBodyReady.moduleCallRunOnFor {gives : Source.Model.ForeignAnswers}
       { programInput := checkedProgramInput
         baseContext_eq := baseContext_eq
         closed := fun _ _ _ _ _ called =>
-          Source.closedCall_of_le within (closedR _ _ _ _ _ called)
+          Source.closedCall_of_le
+            (fun _ _ _ _ _ h => BodyFrame.calls_le (within _ _ _ _ _ h))
+            (closedR _ _ _ _ _ called)
         keeps := keeps.tieSteps
         keepsIncrement := keeps.increment
         keepsPreserve := keeps.preserveTarget
@@ -453,12 +476,13 @@ theorem RouteBodyReady.moduleCallRunOnFor {gives : Source.Model.ForeignAnswers}
                 g.code⟩) [WithCounts 0 good] := by
       intro reserved rootMemory continuation targetLocals rootAllocation clightTail result
         bodyState rootedAt allocated
-      exact RouteBodyReady.recursiveWith
-        (run reserved rootMemory targetLocals rootAllocation rootedAt.1 rootedAt.2) keeps
-        (inPlaceOf R closedR) released bigHeaders others scalarHeap
+      exact BodyFrame.WithCalls.run (ready ⟨R, _, reserved, rootMemory, targetLocals, rootAllocation, values, values,
+        continuation, some ⟨g.declaration.params.toList.filter fun p => !p.type.isVoid, g.code⟩,
+        run reserved rootMemory targetLocals rootAllocation rootedAt.1 rootedAt.2, keeps,
+        inPlaceOf R closedR, released, bigHeaders, others, scalarHeap,
         (fun on => closureNodes on g (inModule g gMember) baseContext_eq reserved rootMemory
-          targetLocals rootAllocation)
-        (fun _ => allocated)
+          targetLocals rootAllocation),
+        (fun _ => allocated),
         (fun on =>
           have ⟨recorded, accepted⟩ := jumpsReady g.declaration (inModule g gMember) on
           g.jumpStructuralPresent certified.clight.source.envelope.functionSection
@@ -467,7 +491,7 @@ theorem RouteBodyReady.moduleCallRunOnFor {gives : Source.Model.ForeignAnswers}
               have flag := Resolve.FunctionSection.boxedName
                 (g.sectionMember recorded baseContext_eq).requireFunction_eq
               exact Bool.false_ne_true ((ordinary accepted boxed.1).symm.trans
-                (flag.symm.trans boxed.2))) continuation)
+                (flag.symm.trans boxed.2))) continuation),
         (fun _ _ argumentArray resultId =>
           g.restartAtOn_of_callsPre premiseJumps
             (premises := [WithCounts 0 good])
@@ -482,8 +506,7 @@ theorem RouteBodyReady.moduleCallRunOnFor {gives : Source.Model.ForeignAnswers}
             (fun extension related holds valueRelated =>
               ResultRelationAt.returned_iff.mpr
                 ⟨_, _, rfl, _, extension, related, holds, valueRelated⟩)
-            argumentArray resultId (fun _ _ _ _ _ _ => trivial))
-        ready g.returnTypesReady rfl JoinBodies.empty (fun _ _ found => found)
+            argumentArray resultId (fun _ _ _ _ _ _ => trivial))⟩) within closedR g.returnTypesReady rfl
     refine ⟨fun reserved rootMemory continuation targetLocals rootAllocation clightTail result
         bodyState rootedAt allocated _ =>
       located reserved rootMemory continuation targetLocals rootAllocation clightTail result
@@ -537,7 +560,177 @@ theorem RouteBodyReady.moduleCallRunOnFor {gives : Source.Model.ForeignAnswers}
   obtain ⟨g, gMember, rfl⟩ := covered declaration member
   exact (ran.1 g gMember rfl trivial).1 _ member rfl typed function mapped
 
+/-- The ordinary route includes every standard table in the source call bound. -/
+theorem BodyFrame.moduleCallRunFrom : type_of% (@BodyFrame.moduleCallRunWithTables true) :=
+  @BodyFrame.moduleCallRunWithTables true
+
+include named ordinary in
+/-- **The members of a module on the counted route refine from every typed arguments.** Let `P` be a
+module of distinct names (`unique`), each declaration of which has a callee whose body is
+`RouteBodyReady` (`callees`) with the ground statics `pointers` and the once cells `cells`, with
+self tail calls, and with join points at the declarations of `joins`, and whose bodies pass the
+setter check and the deletion check (`inPlace`). Every declaration with join points is recorded and uses individual
+parameters (`jumpsReady`, `ordinary`). Let `good` be a tie with the step law of the
+route (`keeps`) that gives `ReleasedTie` and the headers of the big numbers at `drops = true`, the
+tags of the other objects at `tags = true` and the scalar areas of the constructor objects at
+`scalars = true`. At `closures = true` let it also give the closures of the heap, and let the
+applications of `primitives` be runs of `lean_apply_n` in every root frame of `warm`
+(`closureNodes`).
+
+Let `warm` be a premise on the reserved blocks, the world and the memory of a caller that passes to
+later worlds and to more reserved blocks (`transport`, `mono`), places the statics (in `callees`)
+and fills the cells (`cellsWarm`), both with the values `values`, of the types of the cells
+(`valueTyped`). Let `calls` be a table of calls within `primitives` with the calls of all tables of
+standard externs (`within`), where the foreign calls have the answers `gives`, that keeps counted objects counted and constructors constructors
+(`keepsInPlace`), whose calls of a name with a function are calls of the primitive relation `primary` (`prims`)
+and of `primitives` (`rows`), which refine under `WithCounts 0 good` (`primitiveRuns`), whose calls
+of the tables refine in the functions over the function table of the C file (`tables`), and whose
+calls of the name of a static or a cell return its value
+and keep the state (`staticReads`, `cellReads`); no declaration of `P` has such a name
+(`undeclared`).
+
+Then every terminating run of the body of a declaration of `P`, in the model of the closed calls
+of `P` over `calls` with the partial applications at the arities `globals` (`closeCallsAt`), is a
+`ClightCallRunAtWarm` of its function under `WithCounts 0 good` from the caller worlds of `warm`,
+from the arguments of the parameters that are not void. There is no premise on the arguments but
+their types, and none on `globals`: a body may partially apply functions that `P` does not
+declare. -/
+theorem RouteBodyReady.moduleCallRunFrom {gives : Source.Model.ForeignAnswers}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop} {codes : Name → Value}
+    {drops tags scalars closures : Bool} (keeps : KeepsRouteStep scalars projectionIds codes good)
+    (released :
+      drops = true → ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+        {memory : Memory.State}, good allocation state memory → ReleasedTie allocation state memory)
+    (bigHeaders :
+      drops = true → ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+        {memory : Memory.State}, good allocation state memory → MpzHeaders allocation state memory)
+    (others :
+      tags = true → ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+        {memory : Memory.State}, good allocation state memory →
+          OtherHeaders allocation.embedding state.heap memory)
+    (scalarHeap :
+      scalars = true → ∀ ⦃allocation : BlockAllocation⦄ ⦃state : CertiLean.Runtime.State⦄
+        ⦃memory : Memory.State⦄, good allocation state memory →
+          ScalarHeapReady allocation state memory)
+    {globals : GlobalInfo} {P : List (Decl .impure)} {functions : Name → Option Clight.Function}
+    (checkedProgramInput : program.input = certified.program)
+    (unique : ∀ d ∈ P, ∀ e ∈ P, d.name = e.name → d = e)
+    {primitives : CertiLean.Runtime.Primitives} {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop} (values : Name → SourceValue)
+    (transport : WarmTransport warm) (mono : WarmMono warm)
+    (valueTyped : ∀ entry ∈ cells, GeneratedValueType (values entry.1) entry.2.1)
+    (cellsWarm :
+      ∀ ⦃reserved allocation memory⦄, warm reserved allocation memory →
+        (OnceStatics.mk (cells.map fun entry => (entry.1, entry.2.2)) values).Warm program.input
+          reserved allocation memory)
+    {joins : Decl .impure → Bool} {excluded : List Name} {checked : List (Decl .impure)}
+    (callees :
+      ∀ d ∈ P, ∃ callee : JoinedCallee program runtime, callee.declaration = d ∧
+        callee.baseContext = resolved.context runtimeBoundary ∧
+        functions d.name = some callee.lowered.function ∧
+        (∀ ⦃reserved allocation memory⦄, warm reserved allocation memory →
+          (StaticValues.mk pointers values).PlacedAt callee.directContext program.input reserved
+            allocation memory) ∧
+        RouteBodyReady certified program runtime projectionIds P
+          (primitives.withPartialApply globals) functions callee pointers cells true (joins d)
+          drops tags scalars closures excluded checked JoinEnv.empty callee.code)
+    (closureNodes :
+      closures = true → ∀ callee : JoinedCallee program runtime, callee.declaration ∈ P →
+        callee.baseContext = resolved.context runtimeBoundary →
+        ∀ (reserved : Block → Prop) (rootMemory : Memory.State)
+          (targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+          (rootAllocation : BlockAllocation),
+          ClosureNodes program runtime projectionIds callee.directContext codes
+            primitives.applyClosure 0 good
+            (RootFrame.WarmWithin warm reserved rootMemory callee.declaration.type targetLocals
+              rootAllocation))
+    (jumpsReady :
+      ∀ d ∈ P, joins d = true →
+        d ∈ resolved.internalized.declarations.toList ∧
+          entry (resolved.context runtimeBoundary).closureMaxArgs d)
+    (inPlace : CertiLean.Runtime.declsInPlaceWith fieldReads P = true)
+    (notExtern : ∀ d ∈ P, d.name ∉ Source.primNames)
+    (undeclared :
+      ∀ d ∈ P, (∀ entry ∈ pointers, d.name ≠ entry.1) ∧ ∀ entry ∈ cells, d.name ≠ entry.1)
+    {calls : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (within :
+      ∀ name arguments state finalState result, calls name arguments state finalState result →
+        ((primitives.withPartialApply globals).withTables gives).call name arguments state
+          finalState result)
+    (keepsInPlace :
+      CertiLean.Runtime.Primitives.KeepsInPlace
+        { primitives.withPartialApply globals with call := calls })
+    (prims :
+      ∀ ⦃name arguments state finalState result⦄ ⦃function : Clight.Function⦄,
+        functions name = some function → calls name arguments state finalState result →
+          primary name arguments state finalState result)
+    (rows :
+      ∀ ⦃name arguments state finalState result⦄ ⦃function : Clight.Function⦄,
+        functions name = some function → calls name arguments state finalState result →
+          primitives.call name arguments state finalState result)
+    (primitiveRuns :
+      CallsRefineAt (WithCounts 0 good) program runtime projectionIds P functions
+        primary)
+    (tables :
+      ∀ R : Source.CallRel (CertiLean.Runtime.model (primitives.withPartialApply globals)),
+        (∀ name arguments state finalState result, R name arguments state finalState result →
+          Source.closedCall
+            (rt := CertiLean.Runtime.model (primitives.withPartialApply globals))
+            P calls Source.Model.enter Source.Model.leave name arguments state finalState result) →
+        ∀ (directContext : Direct.Context) caller,
+          directContext.functionInfo = (resolved.context runtimeBoundary).functionInfo →
+          TablesRefineAt gives (WithCounts 0 good) program runtime projectionIds P
+            (primitives.withPartialApply globals) directContext caller R excluded)
+    (staticReads :
+      ∀ entry ∈ pointers, ∀ {arguments state finalState result},
+        calls entry.1 arguments state finalState result →
+          finalState = state ∧ result = values entry.1)
+    (cellReads :
+      ∀ entry ∈ cells, ∀ {arguments state finalState result},
+        calls entry.1 arguments state finalState result →
+          finalState = state ∧ result = values entry.1)
+    {declaration : Decl .impure} (member : declaration ∈ P) {code : Code .impure}
+    (value : declaration.value = .code code) {function : Clight.Function}
+    (mapped : functions declaration.name = some function) :
+    ∀ arguments state entryState result bodyState,
+      ParametersTyped declaration.params.toList arguments →
+      bindParams (CertiLean.Runtime.model
+          (CertiLean.Runtime.Primitives.closeCallsAt globals P { primitives with call := calls }))
+          declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+      Exec (CertiLean.Runtime.model
+          (CertiLean.Runtime.Primitives.closeCallsAt globals P { primitives with call := calls }))
+          .empty entryState code (.returned result bodyState) →
+      ClightCallRunAtWarm (WithCounts 0 good) warm program runtime projectionIds function
+        (GeneratedValueType · declaration.type)
+        (nonvoidEntries declaration.params.toList arguments) state
+        (Source.Model.leave state bodyState) result := by
+  refine BodyFrame.moduleCallRunFrom primary named entry ordinary (fieldReads := fieldReads) (checked := checked)
+    (joins := joins) (excluded := excluded) (gives := gives) (primitives := primitives)
+    (globals := globals) (functions := functions) keeps released bigHeaders others scalarHeap
+    checkedProgramInput unique values transport mono valueTyped cellsWarm ?_ closureNodes jumpsReady
+    inPlace notExtern undeclared within keepsInPlace prims rows primitiveRuns tables staticReads
+    cellReads member value mapped
+  intro d found
+  obtain ⟨g, named, base, lookup, placed, ready⟩ := callees d found
+  exact ⟨g, named, base, lookup, placed, fun frame => frame.ordinary ready⟩
+
 end
+
+/-- The recursive simulation with the ordinary Lean primitives at every mapped name. -/
+theorem BodyFrame.moduleCallRunOnFor :
+    type_of% (@BodyFrame.moduleCallRunFrom Source.Model.prims.call
+      (fun _ _ _ _ _ step => Source.Model.Prim.mem_primNames step)) :=
+  @BodyFrame.moduleCallRunFrom Source.Model.prims.call
+    (fun _ _ _ _ _ step => Source.Model.Prim.mem_primNames step)
+
+/-- The counted body rule with the ordinary Lean primitives at every mapped name. -/
+theorem RouteBodyReady.moduleCallRunOnFor :
+    type_of% (@RouteBodyReady.moduleCallRunFrom Source.Model.prims.call
+      (fun _ _ _ _ _ step => Source.Model.Prim.mem_primNames step)) :=
+  @RouteBodyReady.moduleCallRunFrom Source.Model.prims.call
+    (fun _ _ _ _ _ step => Source.Model.Prim.mem_primNames step)
 
 /-- The counted module rule specialized to members with at most `closureMaxArgs`
 parameters at join points. -/

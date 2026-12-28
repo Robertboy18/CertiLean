@@ -4,8 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 
 module
 
-public import CertiLean.EndToEnd.Closing.Route.Order
-public import CertiLean.EndToEnd.Closing.Route.RunStatic
+public import CertiLean.EndToEnd.Closing.Route.Inspect
 
 /-!
 # Calls after a mixture of direct initializers and lazy constants
@@ -100,9 +99,59 @@ def OrderedRuns (base : MpzGhost → Runtime.Interface) (program : CheckedProgra
   StartupRuns InitializerOrder.Called base program projectionIds items plan names members units
     order inits ownMembers ownPointers own after
 
+/-- A reader can use the full relation at the last publication, including
+the heap and memory just before marking, and the actual tables afterward. -/
+def AfterCells.FromPublication (after : AfterCells) (need : RouteConfig)
+    (program : CheckedProgram) (ids : ProjectionHeaderClight.Identifiers)
+    (members : List Closing.Input) (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
+    (order : InitializerOrder) (inspect : CellReplay.Inspect)
+    (accept : (Name → SourceValue) → CertiLean.Runtime.State → Bool) : Prop :=
+  ∀ ⦃value reserve world state memory⦄,
+    (∀ c ∈ cells, GeneratedValueType (value c.1) c.2.1) →
+    (∀ b, reserve b → memory.validBlock b) →
+    Closing.TablesWarm members program.input pointers cells value reserve world memory →
+    accept value state = true →
+    ∀ ⦃entry⦄, TieHeld ids reserve 0
+      (RouteTie need noCode (RouteStrings program) world.digits.ghost entry) world state memory →
+    (∀ n, order.finalCell? = some n → (inspect.method need).Published ids reserve
+      (RouteTie need noCode (RouteStrings program) world.digits.ghost entry)
+      program.input (value n) world state memory) →
+    after value reserve world state memory
+
+/-- A witnessed source initialization and the corresponding Clight calls,
+stores, warm tables and reader at exactly the memory reached by those stores. -/
+def PublicationRuns (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
+    (ids : ProjectionHeaderClight.Identifiers) (items : List Surface.ExternalItem)
+    (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
+    (units : List CellUnit) (order : InitializerOrder) (inits : List (Name × Clight.Ident))
+    (ownMembers : List Closing.Input) (ownPointers : List (Name × Clight.Ident))
+    (own : List (Name × Expr × Clight.Ident × Clight.Ident))
+    (after : InitializerOrder → AfterCells) : Prop :=
+  let statics := plan.statics items names
+  let pointers := statics.pointers ++ order.assignments.map CellUnit.pointer
+  let cells := order.cells.map (·.cell)
+  let reserve := constantReserved program.input statics.pointers statics.address
+    order.assignments order.cells
+  units = order.units ∧
+    (ownMembers ⊆ members ∧ ownPointers ⊆ pointers ∧ own ⊆ cells) ∧
+    ∀ digits : DigitTable, ∃ (memory : Memory.State) (first : BlockAllocation)
+        (value : Name → SourceValue) (final : CertiLean.Runtime.State)
+        (world : BlockAllocation) (last : Memory.State),
+      first.digits = digits ∧
+      plan.Start program.input items noCode reserve first plan.state memory ∧
+      (∀ p ∈ statics.pointers, value p.1 = .heap (statics.address p.1)) ∧
+      InitializersRun value units plan.state final ∧
+      world.digits = digits ∧
+      order.Called program (base (MpzGhost.withMalloc first plan.state.heap).headed)
+        inits value memory last ∧
+      (∀ codes, ClosureCallerReady ids codes world final last reserve) ∧
+      Closing.TablesWarm members program.input pointers cells value reserve world last ∧
+      after order value reserve world final last
+
 section
 
-variable {after : AfterCells} {need : RouteConfig}
+variable {after : AfterCells} {readerAt : InitializerOrder → AfterCells} {need : RouteConfig}
     {base : MpzGhost → Runtime.Interface} {input : Closing.Input}
     {projectionIds : ProjectionHeaderClight.Identifiers} {plan : StaticPlan}
     {names : List (Name × String)}
@@ -154,36 +203,24 @@ theorem AfterCells.FromTie.startupAt {source : StartupSource} {calls : MpzGhost 
       plan names members units order inits ownMembers ownPointers own after := by
   subst pointers units
   refine ⟨rfl, within, fun digits => ?_⟩
-  obtain ⟨memory, first, table, start, old, held, valid, placed⟩ :=
+  obtain ⟨memory, first, table, start, _, held, _, placed⟩ :=
     input.constantStart digits need projectionIds (constants := order.assignments)
       (cells := order.cells) sound free reads disjoint
   subst table
   refine ⟨memory, first, rfl, start, ?_⟩
   dsimp only
   intro value final same source
-  obtain ⟨types, slots⟩ := of_constantCheck start.1 checked
-  obtain ⟨unique, distinct, separate⟩ := List.nodup_append.mp apart
-  have values := GroundStatics.placedValues placed same
   have globals : ∀ id b, (Global.ofProgram input.program.input).findSymbol id = some b →
       b.toNat < first.targetNext.toNat := by
     rw [← held.relation.targetNext_eq]
     exact fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
       input.programCertificate.definitionNamesNodup start.1 symbol
-  rw [List.map_append, List.map_append, List.nodup_append] at distinctNames
-  obtain ⟨world, last, called, tied, good, tables, typed⟩ :=
-    InitializerOrder.runStagesWith (MpzGhost.withMalloc_framed first plan.state.heap)
-      (launch first _ memory value final start.1 globals source) unique types distinct
-      (fun static listed cell member =>
-        let h := separate _ (List.mem_map_of_mem listed)
-        ⟨h _ (List.mem_flatMap.mpr ⟨cell, member, List.mem_cons_self⟩),
-          h _ (List.mem_flatMap.mpr ⟨cell, member, List.mem_cons_of_mem _ List.mem_cons_self⟩)⟩)
-      nofun (.refl _) old held valid (fun member h => values.placedAt
-        (Closing.Input.of_tableObjectsCheck objectsChecked member h))
-      (.nil rfl) (slots _ _ _ _)
-      (fun u h t => (Closing.Input.coldUnit start.1 defined distinctNames.2.1 first _ _ value
-        u h t).mono fun _ => .inl)
-  have tied := tied.withDigits first.digits
-  exact ⟨world.withDigits first.digits, last, rfl, put first.digits.ghost _ _ _ called, tied.caller all.2.2.1, tables,
+  obtain ⟨world, last, digits, called, tied, good, tables, typed, _⟩ :=
+    start.runFramed (input := input) (order := order) (names := names)
+      objectsChecked checked defined distinctNames apart (fun _ inside => inside) placed same
+      (launch first _ memory value final start.1 globals source)
+  rw [← digits] at tied
+  exact ⟨world, last, digits, put first.digits.ghost _ _ _ called, tied.caller all.2.2.1, tables,
     runs (fun c mem => typed c (within.2.2 mem)) tied good⟩
 
 /-- When the initial cell uses the ordinary runtime too, the entire order is a single chain. -/
@@ -266,6 +303,53 @@ theorem AfterCells.FromTie.orderedRuns
     (fun _ _ _ _ called => called)
     (fun entry _ _ _ _ _ globals source =>
       ((ready entry plan.state.heap).stages all globals source).launch) within
+
+/-- Replay the source, retaining its checked observations at the matching
+publication in the C trace. The initializer certificates still run at
+every entry allocation and heap. -/
+theorem AfterCells.FromPublication.ordered
+    (ready : ∀ (entry : BlockAllocation) (heap : CertiLean.Runtime.Heap),
+      InitializerOrder.Ready (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
+          (MpzGhost.withMalloc entry heap).headed entry)) input.program
+        (base (MpzGhost.withMalloc entry heap).headed)
+        projectionIds input.recording.internalized.declarations.toList inits members pointers [] order)
+    {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
+    {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (within : ownMembers ⊆ members ∧ ownPointers ⊆ pointers ++ order.assignments.map CellUnit.pointer ∧
+      own ⊆ order.cells.map (·.cell))
+    {inspect : CellReplay.Inspect}
+    {accept : (Name → SourceValue) → CertiLean.Runtime.State → Bool}
+    (reader : (readerAt order).FromPublication need input.program projectionIds ownMembers ownPointers own
+      order inspect accept)
+    (fuel : Nat)
+    (ok : inspect.replay accept plan input.programCertificate.surfaceUnit.items names
+      fuel units = true) :
+    PublicationRuns base input.program projectionIds input.programCertificate.surfaceUnit.items
+      plan names members units order inits ownMembers ownPointers own readerAt := by
+  subst pointers units
+  obtain ⟨value, final, same, replay, accepted⟩ := CellReplay.Inspect.replay_sound ok
+  refine ⟨rfl, within, fun digits => ?_⟩
+  obtain ⟨memory, first, table, start, _, held, _, placed⟩ :=
+    input.constantStart digits need projectionIds (constants := order.assignments)
+      (cells := order.cells) sound free reads disjoint
+  subst table
+  have globals : ∀ id b, (Global.ofProgram input.program.input).findSymbol id = some b →
+      b.toNat < first.targetNext.toNat := by
+    rw [← held.relation.targetNext_eq]
+    exact fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
+      input.programCertificate.definitionNamesNodup start.1 symbol
+  obtain ⟨source, launch⟩ := CellReplay.Inspect.launch
+    (ghost := MpzGhost.withMalloc first plan.state.heap) all globals replay
+    (ready first plan.state.heap)
+  obtain ⟨world, last, digits, called, tied, good, tables, typed, pub, _⟩ :=
+    start.runPublished (input := input) (order := order) (names := names)
+      objectsChecked checked defined distinctNames apart (fun _ inside => inside) placed same
+        (@launch _ first memory)
+  rw [← digits] at tied pub
+  exact ⟨memory, first, value, _, world, last, rfl, start, same, source, digits,
+    (called.project rfl).uniform, tied.caller all.2.2.1, tables,
+    reader (fun c mem => typed c (within.2.2 mem)) good
+      (tables.subset within.1 within.2.1 within.2.2) accepted tied pub⟩
 
 end
 

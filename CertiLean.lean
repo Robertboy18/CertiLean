@@ -146,6 +146,7 @@ public import CertiLean.EndToEnd.Closing.Run.CostClosed
 public import CertiLean.EndToEnd.Closing.Scalar.PrefixKeep
 public import CertiLean.EndToEnd.Closing.Scalar.ShapedInitial
 public import CertiLean.EndToEnd.Closing.Route.CellPublication
+public import CertiLean.EndToEnd.Closing.Route.IOReplay
 public import CertiLean.EndToEnd.Closing.Static.Filled
 public import CertiLean.EndToEnd.Closing.StaticsReached
 public import CertiLean.EndToEnd.Closing.Tagged.Inputs
@@ -303,11 +304,19 @@ public import CertiLean.Tactic.Certify.Byte.ArrayReads
 public import CertiLean.Tactic.Certify.Certificate
 public import CertiLean.Tactic.Certify.Closing.Exact
 public import CertiLean.Tactic.Certify.Covered.LeafRoute
+public import CertiLean.Tactic.Certify.Debug.PrintBuild
+public import CertiLean.Tactic.Certify.Directory.Graphs
+public import CertiLean.Tactic.Certify.FloatData.Result
+public import CertiLean.Tactic.Certify.FloatText.Endpoint
 public import CertiLean.Tactic.Certify.Fresh.ForeignRuns
 public import CertiLean.Tactic.Certify.Held.Statics
 public import CertiLean.Tactic.Certify.Linked
 public import CertiLean.Tactic.Certify.Nat.Closing
 public import CertiLean.Tactic.Certify.Paths.Big
+public import CertiLean.Tactic.Certify.LiveRoot.Retains
+public import CertiLean.Tactic.Certify.PersistentRef.Inclusion
+public import CertiLean.Tactic.Certify.Publication.IOOutcome
+public import CertiLean.Tactic.Certify.Publication.IOStarted
 public import CertiLean.Tactic.Certify.PushPublication
 public import CertiLean.Tactic.Certify.ReadDrops
 public import CertiLean.Tactic.Certify.ReadyReleases
@@ -315,6 +324,8 @@ public import CertiLean.Tactic.Certify.RecordingOf
 public import CertiLean.Tactic.Certify.Route.EntryDigits
 public import CertiLean.Tactic.Certify.Route.Everywhere
 public import CertiLean.Tactic.Certify.Route.ListEntry
+public import CertiLean.Tactic.Certify.Scalar.PushEndpoint
+public import CertiLean.Tactic.Certify.Streams.Programs
 public import CertiLean.Tactic.Certify.String.Release
 public import CertiLean.Tactic.Certify.Tagged.Call
 public import CertiLean.Tactic.Certify.WholeModule

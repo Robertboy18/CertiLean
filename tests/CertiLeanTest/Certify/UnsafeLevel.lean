@@ -15,7 +15,7 @@ leaves it without total correctness: no theorem can name an unsafe constant.
 
 * `bump`, `keep`, `attachAll` and the constructor `Tag.anonymous._override` of a type with a
   computed field are certified by compiler IR → C refinement, without total correctness;
-* `addressOf` stays rejected: its body calls the extern `ptrAddrUnsafe`, which has no step.
+* `addressOf` uses the address reader with a placement for the observed object.
 -/
 
 namespace CertiLeanTest.Certify.UnsafeLevel
@@ -87,9 +87,9 @@ info: line: no total correctness claim: unsafe: CertiLeanTest.Certify.UnsafeLeve
 #guard_msgs (drop warning, all) in
 #eval verdictText `CertiLeanTest.Certify.UnsafeLevel.Tag.anonymous._override
 
--- `addressOf` stays rejected: no step for the call of `ptrAddrUnsafe`.
+-- The external declaration is checked at the exact pointer-to-size prototype.
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.UnsafeLevel.addressOf (witness hole, without node checks): let _x.2 := ptrAddrUnsafe ◾ xs.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+info: contract: The checked call proves agreement for terminating source runs.
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictText ``addressOf

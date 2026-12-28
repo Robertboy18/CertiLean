@@ -13,8 +13,10 @@ public import CertiLeanCertify.Preparation
 
 Taking a function's address needs its prototype. Following all those addresses as calls can
 put hundreds of unrelated bodies in a proof. Follow direct references and initializers first.
-For a local function used only by `pap`, retain its signature and check the prototype against
-the one Lean emitted. Keep the original variable numbers, even when they have gaps.
+A closure passed directly to the sleep primitive runs before the primitive returns. Follow
+that entry as a call. For an address used only to build a closure, retain its signature and
+check the prototype against the one Lean emitted. Keep the original variable numbers, even
+when they have gaps.
 
 The ordinary bridge still checks the entire input recording, including any adaptation for once
 cells. A separate check below compares each retained C item against that recording. This is
@@ -51,10 +53,16 @@ private def reachable (env : Environment) (root : Name) (decls : Array (Decl .im
       modify fun w => { w with pending := rest }
       let some d := localFns.find? f | break
       d.value.forCodeM fun c => c.forM fun node => do
-        let .let l _ := node | return ()
+        let .let l rest := node | return ()
         match l.value with
         | .const g .. | .fap g .. => follow localFns g
-        | .pap g .. => modify fun w => { w with addresses := w.addresses.insert g }
+        | .pap g .. =>
+          -- The checked sleep wrapper calls this closure synchronously.
+          -- Keep its body so the callback proof can check the actual code.
+          if let .let host _ := rest then
+            if let .fap ``dbgSleep #[.erased, _, .fvar callback] := host.value then
+              if callback == l.fvarId then return ← follow localFns g
+          modify fun w => { w with addresses := w.addresses.insert g }
         | _ => return ()
       if let some init := getBuiltinInitFnNameFor? env f <|> getInitFnNameFor? env f then
         follow localFns init

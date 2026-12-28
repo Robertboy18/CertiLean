@@ -6,6 +6,7 @@ public import CertiLean.EndToEnd.Evaluation.TextMeasure
 public import CertiLean.Tactic.Certify.Arithmetic
 public import CertiLean.Tactic.Certify.Comparison
 public import CertiLean.Tactic.Certify.NumericField
+public import CertiLean.Tactic.Certify.WordCall
 
 /-!
 # Source proofs for a single call
@@ -54,6 +55,7 @@ def directCallTotal (spec root : Name) (recording : Recording) (result : Certifi
   if let some (arg, index) := NumericFieldCall.position? d then
     return ← numericFieldTotal spec d.params.size arg index result
   let .code (.let _ (.return _)) := d.value | return result
+  if let some k := WordCall.kind? d then return ← WordCall.total spec k result
   if let some k := measureKind? d then return ← measureTotal spec d k result
   if let some op := NumericCall.operation? d then return ← arithmeticTotal spec recording d op result
   Comparison.fromDecl spec d recording result

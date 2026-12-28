@@ -6,7 +6,7 @@ public import CertiLean.EndToEnd.Evaluation.Retain
 public import CertiLean.EndToEnd.Claim.Header
 
 /-!
-# A direct call on object parameters
+# A direct call with a checked argument list
 
 The wrapper passes some of its parameters to a single function and returns
 the value stored by the call. The callee may allocate a result or retain an
@@ -37,11 +37,12 @@ def signature (args : List Clight.Ident) := args.map fun _ => object
 /-- The corresponding Clight expression list. -/
 def arguments (args : List Clight.Ident) := args.map fun n => Clight.Expr.variable n object
 
-/-- The entire body and ABI of a direct wrapper with result type `ty`. -/
-def Layout.function (l : Layout) (ty : Clight.CType) : Clight.Function :=
+/-- The wrapper makes a typed call, assigns the result to its only local, then returns it. -/
+def Layout.withArguments (l : Layout) (ty : Clight.CType)
+    (types : List Clight.CType) (args : List Clight.Expr) : Clight.Function :=
   let callee := Clight.Expr.variable l.callee
-    (.function (signature l.operands) ty Clight.defaultCallingConvention)
-  let call := Clight.Statement.call (some l.tmp) callee (arguments l.operands)
+    (.function types ty Clight.defaultCallingConvention)
+  let call := Clight.Statement.call (some l.tmp) callee args
   let dest := Clight.Expr.variable l.dst ty
   { returnType := ty
     callingConvention := Clight.defaultCallingConvention
@@ -52,11 +53,20 @@ def Layout.function (l : Layout) (ty : Clight.CType) : Clight.Function :=
       (.sequence (.sequence .skip call) (.assign dest (.tempVariable l.tmp ty)))
       (.sequence .skip (.return (some dest))) }
 
-/-- Check the whole wrapper, including the absence of a shadowing local. -/
-def Layout.Matches (l : Layout) (ty : Clight.CType) (fn : Clight.Function) : Prop :=
-  fn = l.function ty ∧ ((fn.parameters ++ fn.variables).map Prod.fst).Nodup ∧
+/-- Use precisely the named object parameters, in operand order. -/
+def Layout.function (l : Layout) (ty : Clight.CType) : Clight.Function :=
+  l.withArguments ty (signature l.operands) (arguments l.operands)
+
+/-- Check both the complete function and the absence of local shadowing. -/
+def Layout.Check (l : Layout) (ty : Clight.CType) (types : List Clight.CType)
+    (args : List Clight.Expr) (fn : Clight.Function) : Prop :=
+  fn = l.withArguments ty types args ∧ ((fn.parameters ++ fn.variables).map Prod.fst).Nodup ∧
     l.callee ∉ (fn.parameters ++ fn.variables).map Prod.fst ∧
     (fn.parameters.map Prod.snd).all byValue = true
+
+/-- The layout check for an object-parameter call. -/
+def Layout.Matches (l : Layout) (ty : Clight.CType) (fn : Clight.Function) : Prop :=
+  l.Check ty (signature l.operands) (arguments l.operands) fn
 
 variable {p : CheckedProgram} {rt : Interface} {l : Layout} {fn : Clight.Function}
   {m : Memory.State} {xs vs : List Value} {ty : Clight.CType}
@@ -103,19 +113,21 @@ theorem external {ext args conv value trace final}
     Resume p rt (.external ext args ty conv) vs m final value :=
   fun _ _ _ _ _ => ⟨_, .cons (.externalFunction call) (.single .returnState)⟩
 
-/-- Compose a run of the callee with a checked argument selection and the
-wrapper's assignment and return. Only pre-existing objects can be owned
-by the callee. A result allocated during the call survives the wrapper. -/
-theorem executes {callee : Clight.Fundef} {owned : Block → Prop}
+/-- Compose any evaluation of the actual C arguments with the callee,
+assignment and return. Only pre-existing blocks can be owned by the callee.
+A result allocated inside the call survives the release of the locals. -/
+theorem executesWith {types : List Clight.CType} {args : List Clight.Expr}
+    {callee : Clight.Fundef} {owned : Block → Prop}
     {out : Memory.State → Value → Prop}
-    (shape : l.Matches ty fn) (byVal : ByValueType ty)
+    (shape : l.Check ty types args fn) (byVal : ByValueType ty)
     (names : (p.input.definitions.map Prod.fst).Nodup)
     (defined : (l.callee, .function callee) ∈ p.input.definitions)
     (abi : fundefType callee =
-      .function (signature l.operands) ty Clight.defaultCallingConvention)
+      .function types ty Clight.defaultCallingConvention)
     (length : l.parameters.length = xs.length)
-    (members : Passes p rt l.parameters xs l.operands vs)
-    (casts : ∀ v ∈ vs, CastedValue (clightModel p rt) object v)
+    (eval : ∀ {locals temps body},
+      FunctionEntry1 (clightModel p rt) (allocator p rt) fn xs m locals temps body →
+      EvalExprList (clightModel p rt) locals temps body args types vs)
     (valid : ∀ b, owned b → m.validBlock b)
     (run : ∀ body, m.PreservesExistingBlocks body → ∃ exit result,
       body.PreservesBlocksOutside owned exit ∧ CastedValue (clightModel p rt) ty result ∧
@@ -125,11 +137,11 @@ theorem executes {callee : Clight.Fundef} {owned : Block → Prop}
       ∃ tr, Steps (clightModel p rt) (Laws.Clight1FunctionEntry p rt)
         (.calling (.internal fn) xs .stop m) tr (.returning v .stop final) := by
   obtain ⟨rfl, distinct, absent, byval⟩ := shape
-  let fn := l.function ty
+  let fn := l.withArguments ty types args
   obtain ⟨locals, temps, body, entry⟩ := Laws.functionEntry_nonempty p rt fn xs m distinct
     (fun param member => byValueType_of_byValue
       (List.all_eq_true.mp byval param.2 (List.mem_map_of_mem member))) length
-  have evaluated := read entry members casts
+  have evaluated := eval entry
   have frame := Memory.ActiveLocals.ofEntry entry
   obtain ⟨exit, result, kept, cast, post, resume⟩ := run body frame.preserved
   have fresh : ∀ {x b t}, locals.lookup x = some (b, t) → ¬ m.validBlock b :=
@@ -165,7 +177,7 @@ theorem executes {callee : Clight.Fundef} {owned : Block → Prop}
   obtain ⟨_, steps⟩ := resume fn l.tmp locals temps k
   refine ⟨final, result, ?_, post final leaves, _, .cons (.internalFunction entry) <|
     .cons .label <| .cons .sequence <| .cons .sequence <| .cons .sequence <| .cons .skipSequence <|
-    .cons (.call (argumentTypes := signature l.operands) (resultType := ty)
+    .cons (.call (argumentTypes := types) (resultType := ty)
       (convention := Clight.defaultCallingConvention) rfl (abi ▸ target.evaluation temps)
       evaluated target.findFunction abi) <| steps.trans <| .cons .skipSequence <|
       .cons (.assign (.local dst) Tactic.ClightSteps.EvalExpr.temp_set_self (cast _) assign) <|
@@ -173,6 +185,32 @@ theorem executes {callee : Clight.Fundef} {owned : Block → Prop}
       .single (.returnSome (.lvalue (.local dst) load) (cast _) free)⟩
   exact (preserved.assignLocation (.inl (fresh dst)) assign).freeList
     (Memory.functionEntry_blocksOfLocalsFresh p rt entry) free
+
+/-- Compose a run of the callee with a checked argument selection and the
+wrapper's assignment and return. Only pre-existing objects can be owned
+by the callee. A result allocated during the call survives the wrapper. -/
+theorem executes {callee : Clight.Fundef} {owned : Block → Prop}
+    {out : Memory.State → Value → Prop}
+    (shape : l.Matches ty fn) (byVal : ByValueType ty)
+    (names : (p.input.definitions.map Prod.fst).Nodup)
+    (defined : (l.callee, .function callee) ∈ p.input.definitions)
+    (abi : fundefType callee =
+      .function (signature l.operands) ty Clight.defaultCallingConvention)
+    (length : l.parameters.length = xs.length)
+    (members : Passes p rt l.parameters xs l.operands vs)
+    (casts : ∀ v ∈ vs, CastedValue (clightModel p rt) object v)
+    (valid : ∀ b, owned b → m.validBlock b)
+    (run : ∀ body, m.PreservesExistingBlocks body → ∃ exit result,
+      body.PreservesBlocksOutside owned exit ∧ CastedValue (clightModel p rt) ty result ∧
+      (∀ final, Leaves m body exit final → out final result) ∧
+      Resume p rt callee vs body exit result) :
+    ∃ final v, m.PreservesBlocksOutside owned final ∧ out final v ∧
+      ∃ tr, Steps (clightModel p rt) (Laws.Clight1FunctionEntry p rt)
+        (.calling (.internal fn) xs .stop m) tr (.returning v .stop final) := by
+  have original := shape.1
+  subst fn
+  exact executesWith (args := arguments l.operands) (types := signature l.operands)
+    shape byVal names defined abi length (fun entry => read entry members casts) valid run
 
 open Tactic.Header.Inline
 

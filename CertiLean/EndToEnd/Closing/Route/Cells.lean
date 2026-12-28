@@ -128,6 +128,86 @@ theorem RouteTie.assignConstant (framed : ghost.Framed) {later : CertiLean.Runti
   · exact (Memory.State.nextBlock_store store) ▸ kept.frontierMonotone
   · exact (Memory.State.store_agreesAt_of_ne other.2 store).trans (kept.agrees block other.1)
 
+/-- The step of the cold read (`Runtime.MarkCell`) keeps every persistent value persistent. -/
+theorem _root_.CertiLean.Runtime.MarkCell.preserves_persistent {value other : SourceValue}
+    {state later : CertiLean.Runtime.State} (mark : CertiLean.Runtime.MarkCell value state later)
+    (persistent : state.Persistent other) : later.Persistent other := by
+  cases value with
+  | scalar =>
+      obtain rfl : later = state := mark
+      exact persistent
+  | tagged | heap =>
+      exact CertiLean.Runtime.MarkPersistentRun.preserves_persistent mark persistent
+
+/-- A source publication rule paired with the actual stores and loads it
+performs. The proof of the memory walk must preserve the tie and all
+reserved blocks for every held heap. -/
+structure CellWalk (need : RouteConfig) where
+  source : SourceValue → CertiLean.Runtime.State → CertiLean.Runtime.State → Prop
+  memory : Clight.ProgramInput → SourceValue → Value → Memory.State → Memory.State → Prop
+  preserves : ∀ {v x s t}, source v s t → s.Persistent x → t.Persistent x
+  walk : ∀ {input : Clight.ProgramInput} {projectionIds : ProjectionHeaderClight.Identifiers}
+      {reserved : Block → Prop} {room : Nat} {code : Name → Value} {strings : Prop}
+      {ghost : MpzGhost} {entry allocation : BlockAllocation}
+      {state later : CertiLean.Runtime.State} {initial : Memory.State}
+      {value : SourceValue} {target : Value},
+    ghost.Framed →
+    TieHeld projectionIds reserved room (RouteTie need code strings ghost.headed entry)
+      allocation state initial →
+    need.MarkReady input allocation [value] state →
+    allocation.ValueRelation value target → source value state later →
+    ∃ marked, memory input value target initial marked ∧
+      TieHeld projectionIds reserved room (RouteTie need code strings ghost.headed entry)
+        allocation later marked ∧ initial.PreservesReservedBlocks reserved marked
+
+/-- The usual cold-cell marking rules supply such a walk. -/
+def CellWalk.ordinary (need : RouteConfig) : CellWalk need where
+  source := CertiLean.Runtime.MarkCell
+  memory := MarkCellMemory
+  preserves := fun h => h.preserves_persistent
+  walk := by
+    intro _ _ _ _ _ _ _ _ _ state later _ value _ framed held ready related mark
+    cases value with
+    | scalar =>
+      obtain rfl : later = state := mark
+      exact ⟨_, rfl, held, .refl _ _⟩
+    | tagged | heap => exact RouteTie.markPersistent framed held ready related mark
+
+/-- Publish the result with a proved memory walk. -/
+theorem CellWalk.fillCell (method : CellWalk need) (framed : ghost.Framed) {later : CertiLean.Runtime.State} {name : Name}
+    {slotIdent cellIdent : Clight.Ident} {value : SourceValue} {target : Value}
+    (held : TieHeld projectionIds reserved room (RouteTie need code strings ghost.headed entry)
+      allocation state memory)
+    (cold : (OnceStatics.mk [(name, slotIdent, cellIdent)] fun _ => value).ColdOrWarm input
+      (fun _ => none) reserved allocation memory)
+    (related : allocation.ValueRelation value target)
+    (ready : need.MarkReady input allocation [value] state)
+    (mark : method.source value state later) :
+    ∃ slot cell filled, (Global.ofProgram input).findSymbol slotIdent = some slot ∧
+      (Global.ofProgram input).findSymbol cellIdent = some cell ∧
+        OnceStatics.FillStoresWith (method.memory input value target) value target slot cell
+          memory filled ∧
+          TieHeld projectionIds reserved room (RouteTie need code strings ghost.headed entry)
+            allocation later filled ∧
+          (OnceStatics.mk [(name, slotIdent, cellIdent)] fun _ => value).Warm input reserved
+            allocation filled ∧ OnceCellUnlocked filled cell ∧
+          memory.PreservesReservedBlocks
+            ((OnceStatics.mk [(name, slotIdent, cellIdent)] fun _ => value).OutsideCells input
+              reserved) filled := by
+  obtain ⟨slot, cell, filled, slotSymbol, cellSymbol, stores, after, warm, unlocked, preserved⟩ :=
+    cold.exists_fillWith (method.memory input value target)
+      (good := TieHeld projectionIds reserved room
+        (RouteTie need code strings ghost.headed entry) allocation)
+      (later := later) related held
+      (fun _ _ _ _ _ _ _ inside tied store =>
+        tied.storeReserved (RouteTie.step (projectionIds := projectionIds) framed.headed).jump
+          inside store)
+      (fun _ tied => method.walk framed tied ready related mark)
+  exact ⟨slot, cell, filled, slotSymbol, cellSymbol, stores, after, warm, unlocked,
+    preserved.mono fun block outside => ⟨outside.1,
+      fun same => (outside.2 _ List.mem_cons_self).1 (same ▸ slotSymbol),
+      fun same => (outside.2 _ List.mem_cons_self).2 (same ▸ cellSymbol)⟩⟩
+
 /-- **A cold once cell can be filled with every value under the tie of a counted body.** Let the
 cell of `(name, slotIdent, cellIdent)` be cold in `memory`, let `target` be the word of `value`,
 and let the source step of the cold read end in `later` (`Runtime.MarkCell`: the marks of
@@ -154,26 +234,8 @@ theorem RouteTie.fillCell (framed : ghost.Framed) {later : CertiLean.Runtime.Sta
             allocation filled ∧ OnceCellUnlocked filled cell ∧
           memory.PreservesReservedBlocks
             ((OnceStatics.mk [(name, slotIdent, cellIdent)] fun _ => value).OutsideCells input
-              reserved) filled := by
-  let table := OnceStatics.mk [(name, slotIdent, cellIdent)] fun _ => value
-  let post := fun filled => ∃ slot cell,
-    (Global.ofProgram input).findSymbol slotIdent = some slot ∧
-    (Global.ofProgram input).findSymbol cellIdent = some cell ∧
-    OnceStatics.FillStores input value target slot cell memory filled ∧
-    table.Warm input reserved allocation filled ∧ OnceCellUnlocked filled cell ∧
-    memory.PreservesReservedBlocks (table.OutsideCells input reserved) filled
-  suffices ∃ filled, TieHeld projectionIds reserved room
-      (RouteTie need code strings ghost.headed entry) allocation later filled ∧ post filled by
-    obtain ⟨filled, after, slot, cell, slotSymbol, cellSymbol, stores, rest⟩ := this
-    exact ⟨slot, cell, filled, slotSymbol, cellSymbol, stores, after, rest⟩
-  refine fillResult framed held related ready mark ?_
-  intro good initial keeps walk
-  obtain ⟨slot, cell, filled, slotSymbol, cellSymbol, stores, after, warm, unlocked, preserved⟩ :=
-    cold.exists_fill related initial keeps walk
-  exact ⟨filled, after, slot, cell, slotSymbol, cellSymbol, stores, warm, unlocked,
-    preserved.mono fun block outside => ⟨outside.1,
-      fun same => (outside.2 _ List.mem_cons_self).1 (same ▸ slotSymbol),
-      fun same => (outside.2 _ List.mem_cons_self).2 (same ▸ cellSymbol)⟩⟩
+              reserved) filled :=
+  (CellWalk.ordinary need).fillCell framed held cold related ready mark
 
 /-! ## A list of cells -/
 
@@ -295,6 +357,56 @@ inductive InitializersCalled (program : CheckedProgram) (runtime : Runtime.Inter
       (stores : OnceStatics.FillStores program.input (value cell.1) target slot state middle last)
       (rest : InitializersCalled program runtime inits value later last final) :
       InitializersCalled program runtime inits value (cell :: later) memory final
+
+/-- The first cell uses the specified walk. The subsequent cells here
+use ordinary publication. An ordered launch composes these single steps. -/
+inductive CellWalk.Called (method : CellWalk need) (program : CheckedProgram) (runtime : Runtime.Interface)
+    (inits : List (Name × Clight.Ident)) (value : Name → SourceValue) :
+    List (Name × Expr × Clight.Ident × Clight.Ident) → Memory.State → Memory.State → Prop
+  | nil {memory : Memory.State} : CellWalk.Called method program runtime inits value [] memory memory
+  | cons {cell : Name × Expr × Clight.Ident × Clight.Ident}
+      {later : List (Name × Expr × Clight.Ident × Clight.Ident)} {init : Clight.Ident}
+      {function : Clight.Function} {target : Value} {slot state : Block}
+      {memory middle last final : Memory.State}
+      {traces : List (clightModel program runtime).Trace}
+      (named : (cell.1, init) ∈ inits)
+      (defined : (init, .function (.internal function)) ∈ program.input.definitions)
+      (returns : ClightSemantics.Steps (clightModel program runtime)
+        (Clight1FunctionEntry program runtime)
+        (.calling (.internal function) []
+          (.call (some .one) function (ClightSemantics.emptyLocalEnvironment _)
+            (ClightSemantics.emptyTempEnvironment _) .stop) memory)
+        traces
+        (.executing function .skip .stop (ClightSemantics.emptyLocalEnvironment _)
+          ((ClightSemantics.emptyTempEnvironment _).set .one target) middle))
+      (slotSymbol : (Global.ofProgram program.input).findSymbol cell.2.2.1 = some slot)
+      (stateSymbol : (Global.ofProgram program.input).findSymbol cell.2.2.2 = some state)
+      (stores : OnceStatics.FillStoresWith (method.memory program.input (value cell.1) target)
+        (value cell.1) target slot state middle last)
+      (rest : InitializersCalled program runtime inits value later last final) :
+      CellWalk.Called method program runtime inits value (cell :: later) memory final
+
+/-- Extra source checks do not change the sequence of ordinary stores. -/
+theorem CellWalk.Called.project {method : CellWalk need}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {inits : List (Name × Clight.Ident)} {value : Name → SourceValue}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {last : Memory.State}
+    (h : method.Called program runtime inits value cells memory last)
+    (same : method.memory = MarkCellMemory) :
+    InitializersCalled program runtime inits value cells memory last := by
+  cases h with
+  | nil => exact .nil
+  | cons named defined returns slot cell stores later =>
+    rw [same] at stores
+    exact .cons named defined returns slot cell stores later
+
+/-- At the ordinary walk this is the existing call trace. -/
+theorem CellWalk.Called.ordinary {program : CheckedProgram} {runtime : Runtime.Interface}
+    {inits : List (Name × Clight.Ident)} {value : Name → SourceValue}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {last : Memory.State}
+    (h : (CellWalk.ordinary need).Called program runtime inits value cells memory last) :
+    InitializersCalled program runtime inits value cells memory last :=
+  h.project rfl
 
 /-- The table of once cells of a list of cells with their types. -/
 abbrev cellTable (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
@@ -421,17 +533,6 @@ def CellsReady (good : BlockAllocation → CertiLean.Runtime.State → Memory.St
           (filled ++ [unit.cell]) later
 
 /-! ## The marks of a cell -/
-
-/-- The step of the cold read (`Runtime.MarkCell`) keeps every persistent value persistent. -/
-theorem _root_.CertiLean.Runtime.MarkCell.preserves_persistent {value other : SourceValue}
-    {state later : CertiLean.Runtime.State} (mark : CertiLean.Runtime.MarkCell value state later)
-    (persistent : state.Persistent other) : later.Persistent other := by
-  cases value with
-  | scalar =>
-      obtain rfl : later = state := mark
-      exact persistent
-  | tagged | heap =>
-      exact CertiLean.Runtime.MarkPersistentRun.preserves_persistent mark persistent
 
 /-- A 64-bit load never returns a 32-bit word. -/
 theorem _root_.CertiLean.CompCert.V318.Concrete.Memory.State.load_int64_ne_int {memory : Memory.State}
@@ -658,6 +759,37 @@ def CellLaunch (need : RouteConfig) (codes : Name → Value) (strings : Prop)
       CellStages need codes strings ghost entry start program runtime projectionIds inits
         members pointers value (filled ++ [unit.cell]) later marked final
 
+/-- Launch the first cell with a chosen walk. -/
+def CellWalk.Launch (method : CellWalk need) (codes : Name → Value) (strings : Prop)
+    (ghost : MpzGhost) (entry start : BlockAllocation) (program : CheckedProgram)
+    (runtime : Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
+    (inits : List (Name × Clight.Ident)) (members : List Closing.Input)
+    (pointers : List (Name × Clight.Ident)) (value : Name → SourceValue)
+    (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State) :
+    List (Name × Expr × Clight.Ident × Clight.Ident) → List CellUnit →
+      CertiLean.Runtime.State → CertiLean.Runtime.State → Prop
+  | _, [], state, final => state = final
+  | filled, unit :: later, state, final =>
+    ∃ returned marked,
+      method.source (value unit.cell.1) returned marked ∧
+      CellStep need codes strings ghost entry start program runtime projectionIds inits members
+        pointers value filled unit state returned reserved allocation memory ∧
+      CellStages need codes strings ghost entry start program runtime projectionIds inits
+        members pointers value (filled ++ [unit.cell]) later marked final
+
+/-- A standard launch requires no additional marking rule. -/
+theorem CellLaunch.ordinary {program : CheckedProgram}
+    {runtime : Runtime.Interface} {codes : Name → Value}
+    {inits : List (Name × Clight.Ident)} {members : List Closing.Input}
+    {pointers : List (Name × Clight.Ident)}
+    {filled : List (Name × Expr × Clight.Ident × Clight.Ident)} {units : List CellUnit}
+    {value : Name → SourceValue} {start : BlockAllocation} {final : CertiLean.Runtime.State}
+    (runs : CellLaunch need codes strings ghost entry start program runtime projectionIds inits
+      members pointers value reserved allocation memory filled units state final) :
+    (CellWalk.ordinary need).Launch codes strings ghost entry start program runtime projectionIds
+      inits members pointers value reserved allocation memory filled units state final := by
+  cases units <;> exact runs
+
 /-- Specialize the first of a sequence of uniform calls to the current world. -/
 theorem CellStages.launch {program : CheckedProgram}
     {runtime : Runtime.Interface} {codes : Name → Value}
@@ -675,15 +807,29 @@ theorem CellStages.launch {program : CheckedProgram}
     obtain ⟨_, _, mark, first, later⟩ := runs
     exact ⟨_, _, mark, @first reserved allocation memory, later⟩
 
-/-- Publish each result and transport the previous tables and remaining cold cells
-through its stores. The code map is unchanged throughout the sequence. -/
-theorem CellLaunch.calledAfter (framed : ghost.Framed) {program : CheckedProgram}
+/-- The heap and actual memory before publication, together with the
+completed stores. A reader can recover facts about newly uncounted
+blocks that the ordinary tie only records for counted objects. -/
+def CellWalk.Published (method : CellWalk need)
+    (ids : ProjectionHeaderClight.Identifiers) (reserved : Block → Prop)
+    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+    (input : Clight.ProgramInput) (v : SourceValue)
+    (world : BlockAllocation) (final : CertiLean.Runtime.State) (last : Memory.State) : Prop :=
+  ∃ returned middle target slot cell,
+    method.source v returned final ∧
+    TieHeld ids reserved 0 good world returned middle ∧
+    world.ValueRelation v target ∧ reserved slot ∧ reserved cell ∧
+    OnceStatics.FillStoresWith (method.memory input v target) v target slot cell middle last
+
+/-- A single publication retains its complete before and after relation.
+An empty sequence leaves both the memory and its allocation unchanged. -/
+theorem CellWalk.Launch.calledAfterWith {method : CellWalk need} (framed : ghost.Framed) {program : CheckedProgram}
     {runtime : Runtime.Interface} {codes : Name → Value}
     {inits : List (Name × Clight.Ident)} {members : List Closing.Input}
     {pointers : List (Name × Clight.Ident)}
     {filled : List (Name × Expr × Clight.Ident × Clight.Ident)} {units : List CellUnit}
     {value : Name → SourceValue} {start : BlockAllocation} {final : CertiLean.Runtime.State}
-    (runs : CellLaunch need codes strings ghost entry start program runtime projectionIds inits
+    (runs : method.Launch codes strings ghost entry start program runtime projectionIds inits
       members pointers value reserved allocation memory filled units state final)
     (distinct : ((filled ++ units.map (·.cell)).flatMap fun cell => [cell.2.2.1, cell.2.2.2]).Nodup)
     (apart : ∀ static ∈ pointers, ∀ unit ∈ units, static.2 ≠ unit.cell.2.2.1 ∧
@@ -702,7 +848,7 @@ theorem CellLaunch.calledAfter (framed : ghost.Framed) {program : CheckedProgram
       (cellTable [unit.cell] value).ColdOrWarm program.input (fun _ => none) reserved allocation
         memory) :
     ∃ later last, allocation.Extends later ∧
-      InitializersCalled program runtime inits value (units.map (·.cell)) memory last ∧
+      method.Called program runtime inits value (units.map (·.cell)) memory last ∧
       TieHeld projectionIds reserved 0 (RouteTie need codes strings ghost.headed entry) later final
         last ∧
       (∀ block, reserved block → last.validBlock block) ∧
@@ -712,12 +858,17 @@ theorem CellLaunch.calledAfter (framed : ghost.Framed) {program : CheckedProgram
         (fun name => some (value name)) reserved later last ∧
       memory.PreservesReservedBlocks
         ((cellTable (units.map (·.cell)) value).OutsideCells program.input reserved) last ∧
-      ∀ cell ∈ filled ++ units.map (·.cell), GeneratedValueType (value cell.1) cell.2.1 := by
-  induction units generalizing state filled allocation memory with
+      (∀ cell ∈ filled ++ units.map (·.cell), GeneratedValueType (value cell.1) cell.2.1) ∧
+      (units = [] → later = allocation ∧ last = memory) ∧
+      ∀ u, units = [u] → method.Published projectionIds reserved
+        (RouteTie need codes strings ghost.headed entry) program.input (value u.cell.1)
+        later final last := by
+  induction units generalizing state filled allocation memory method with
   | nil =>
       have eq : state = final := runs
       subst final
-      refine ⟨allocation, memory, .refl _, .nil, held, valid, placed, ?_, .refl _ _, ?_⟩
+      refine ⟨allocation, memory, .refl _, .nil, held, valid, placed, ?_, .refl _ _, ?_,
+        fun _ => ⟨rfl, rfl⟩, fun _ => nofun⟩
       · rw [List.map_nil, List.append_nil]
         exact warm
       · rw [List.map_nil, List.append_nil]
@@ -733,7 +884,7 @@ theorem CellLaunch.calledAfter (framed : ghost.Framed) {program : CheckedProgram
       have cold := fun other member typed => (cold other member typed).transport grown kept
       -- Its result fills the cell.
       obtain ⟨slot, state, last, slotSymbol, stateSymbol, stores, after, isWarm, unlocked, outside⟩ :=
-        RouteTie.fillCell framed (name := unit.cell.1) (slotIdent := unit.cell.2.2.1)
+        method.fillCell framed (name := unit.cell.1) (slotIdent := unit.cell.2.2.1)
           (cellIdent := unit.cell.2.2.2) (value := value unit.cell.1) initial
           (fun other member => by
             obtain rfl := List.mem_singleton.mp member
@@ -787,8 +938,8 @@ theorem CellLaunch.calledAfter (framed : ghost.Framed) {program : CheckedProgram
           keeps stateSymbol stateReserved second.1 second.2⟩
       -- The later cells are filled from there.
       obtain ⟨finalWorld, finalMemory, grows, called, finalHeld, finalValid, finalPlaced, finalWarm,
-          finalKept, finalTyped⟩ :=
-        ih rest.launch (by rw [List.append_assoc]; exact distinct)
+          finalKept, finalTyped, empty, _⟩ :=
+        ih rest.launch.ordinary (by rw [List.append_assoc]; exact distinct)
           (fun static staticMember other member =>
             apart static staticMember other (List.mem_cons_of_mem _ member))
           (fun cell member => by
@@ -796,7 +947,7 @@ theorem CellLaunch.calledAfter (framed : ghost.Framed) {program : CheckedProgram
             · exact typed cell member
             · obtain rfl := List.mem_singleton.mp member
               exact resultTyped)
-          (extension.trans grown) (fun address below => mark.preserves_persistent (stays address below))
+          (extension.trans grown) (fun address below => method.preserves mark (stays address below))
           after
           (fun block inside => Nat.lt_of_lt_of_le (valid block inside)
             (Nat.le_trans kept.frontierMonotone outside.frontierMonotone))
@@ -824,14 +975,108 @@ theorem CellLaunch.calledAfter (framed : ghost.Framed) {program : CheckedProgram
               exact .inr (List.mem_map_of_mem member))
             (cold other (List.mem_cons_of_mem _ member) typed))
       refine ⟨finalWorld, finalMemory, grown.trans grows,
-        .cons named defined returns slotSymbol stateSymbol stores called, finalHeld, finalValid,
+        .cons named defined returns slotSymbol stateSymbol stores called.ordinary, finalHeld, finalValid,
         finalPlaced, by rw [List.append_assoc] at finalWarm; exact finalWarm,
         ((kept.mono fun _ inside => inside.1).trans (outside.mono fun _ inside =>
           ⟨inside.1, fun other member => ?_⟩)).trans (finalKept.mono fun _ inside =>
             ⟨inside.1, fun other member => inside.2 other (List.mem_cons_of_mem _ member)⟩),
-        by rw [List.append_assoc] at finalTyped; exact finalTyped⟩
-      obtain rfl := List.mem_singleton.mp member
-      exact inside.2 _ List.mem_cons_self
+        by rw [List.append_assoc] at finalTyped; exact finalTyped, nofun, ?_⟩
+      · obtain rfl := List.mem_singleton.mp member
+        exact inside.2 _ List.mem_cons_self
+      · intro u single
+        cases single
+        obtain ⟨rfl, rfl⟩ := empty rfl
+        have same : marked = final := rest
+        subst marked
+        obtain ⟨_, _, slotEq, slotIn, stateEq, stateIn, _⟩ :=
+          cold unit List.mem_cons_self resultTyped _ List.mem_cons_self
+        cases Option.some.inj (slotEq.symm.trans slotSymbol)
+        cases Option.some.inj (stateEq.symm.trans stateSymbol)
+        exact ⟨_, _, _, _, _, mark, initial, related, slotIn, stateIn, stores⟩
+
+/-- The first call can use a different proved walk. All stores retain
+the same table, typing, allocation and frame properties. -/
+theorem CellWalk.Launch.calledAfter {method : CellWalk need} (framed : ghost.Framed) {program : CheckedProgram}
+    {runtime : Runtime.Interface} {codes : Name → Value}
+    {inits : List (Name × Clight.Ident)} {members : List Closing.Input}
+    {pointers : List (Name × Clight.Ident)}
+    {filled : List (Name × Expr × Clight.Ident × Clight.Ident)} {units : List CellUnit}
+    {value : Name → SourceValue} {start : BlockAllocation} {final : CertiLean.Runtime.State}
+    (runs : method.Launch codes strings ghost entry start program runtime projectionIds inits
+      members pointers value reserved allocation memory filled units state final)
+    (distinct : ((filled ++ units.map (·.cell)).flatMap fun cell => [cell.2.2.1, cell.2.2.2]).Nodup)
+    (apart : ∀ static ∈ pointers, ∀ unit ∈ units, static.2 ≠ unit.cell.2.2.1 ∧
+      static.2 ≠ unit.cell.2.2.2)
+    (typed : ∀ cell ∈ filled, GeneratedValueType (value cell.1) cell.2.1)
+    (extension : start.Extends allocation)
+    (old : ∀ address, address < start.sourceNext → state.Persistent (.heap address))
+    (held : TieHeld projectionIds reserved 0 (RouteTie need codes strings ghost.headed entry)
+      allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (placed : ∀ member ∈ members, (StaticValues.mk pointers value).PlacedAt member.directContext
+      program.input reserved allocation memory)
+    (warm : (cellTable filled value).ColdOrWarm program.input (fun name => some (value name))
+      reserved allocation memory)
+    (cold : ∀ unit ∈ units, GeneratedValueType (value unit.cell.1) unit.cell.2.1 →
+      (cellTable [unit.cell] value).ColdOrWarm program.input (fun _ => none) reserved allocation
+        memory) :
+    ∃ later last, allocation.Extends later ∧
+      method.Called program runtime inits value (units.map (·.cell)) memory last ∧
+      TieHeld projectionIds reserved 0 (RouteTie need codes strings ghost.headed entry) later final
+        last ∧
+      (∀ block, reserved block → last.validBlock block) ∧
+      (∀ member ∈ members, (StaticValues.mk pointers value).PlacedAt member.directContext
+        program.input reserved later last) ∧
+      (cellTable (filled ++ units.map (·.cell)) value).ColdOrWarm program.input
+        (fun name => some (value name)) reserved later last ∧
+      memory.PreservesReservedBlocks
+        ((cellTable (units.map (·.cell)) value).OutsideCells program.input reserved) last ∧
+      ∀ cell ∈ filled ++ units.map (·.cell), GeneratedValueType (value cell.1) cell.2.1 := by
+  obtain ⟨w, m, ext, ran, tied, ok, there, ready, kept, types, _⟩ :=
+    runs.calledAfterWith framed distinct apart typed extension old held valid placed warm cold
+  exact ⟨w, m, ext, ran, tied, ok, there, ready, kept, types⟩
+
+/-- Publish each result and transport the previous tables and remaining cold cells
+through its stores. The code map is unchanged throughout the sequence. -/
+theorem CellLaunch.calledAfter (framed : ghost.Framed) {program : CheckedProgram}
+    {runtime : Runtime.Interface} {codes : Name → Value}
+    {inits : List (Name × Clight.Ident)} {members : List Closing.Input}
+    {pointers : List (Name × Clight.Ident)}
+    {filled : List (Name × Expr × Clight.Ident × Clight.Ident)} {units : List CellUnit}
+    {value : Name → SourceValue} {start : BlockAllocation} {final : CertiLean.Runtime.State}
+    (runs : CellLaunch need codes strings ghost entry start program runtime projectionIds inits
+      members pointers value reserved allocation memory filled units state final)
+    (distinct : ((filled ++ units.map (·.cell)).flatMap fun cell => [cell.2.2.1, cell.2.2.2]).Nodup)
+    (apart : ∀ static ∈ pointers, ∀ unit ∈ units, static.2 ≠ unit.cell.2.2.1 ∧
+      static.2 ≠ unit.cell.2.2.2)
+    (typed : ∀ cell ∈ filled, GeneratedValueType (value cell.1) cell.2.1)
+    (extension : start.Extends allocation)
+    (old : ∀ address, address < start.sourceNext → state.Persistent (.heap address))
+    (held : TieHeld projectionIds reserved 0 (RouteTie need codes strings ghost.headed entry)
+      allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (placed : ∀ member ∈ members, (StaticValues.mk pointers value).PlacedAt member.directContext
+      program.input reserved allocation memory)
+    (warm : (cellTable filled value).ColdOrWarm program.input (fun name => some (value name))
+      reserved allocation memory)
+    (cold : ∀ unit ∈ units, GeneratedValueType (value unit.cell.1) unit.cell.2.1 →
+      (cellTable [unit.cell] value).ColdOrWarm program.input (fun _ => none) reserved allocation
+        memory) :
+    ∃ later last, allocation.Extends later ∧
+      InitializersCalled program runtime inits value (units.map (·.cell)) memory last ∧
+      TieHeld projectionIds reserved 0 (RouteTie need codes strings ghost.headed entry) later final
+        last ∧
+      (∀ block, reserved block → last.validBlock block) ∧
+      (∀ member ∈ members, (StaticValues.mk pointers value).PlacedAt member.directContext
+        program.input reserved later last) ∧
+      (cellTable (filled ++ units.map (·.cell)) value).ColdOrWarm program.input
+        (fun name => some (value name)) reserved later last ∧
+      memory.PreservesReservedBlocks
+        ((cellTable (units.map (·.cell)) value).OutsideCells program.input reserved) last ∧
+      ∀ cell ∈ filled ++ units.map (·.cell), GeneratedValueType (value cell.1) cell.2.1 := by
+  obtain ⟨later, last, grows, calls, rest⟩ :=
+    runs.ordinary.calledAfter framed distinct apart typed extension old held valid placed warm cold
+  exact ⟨later, last, grows, calls.ordinary, rest⟩
 
 /-- Uniform initializer proofs may start in any world meeting the table conditions. -/
 theorem CellStages.calledAfter (framed : ghost.Framed) {program : CheckedProgram}
@@ -873,6 +1118,33 @@ theorem CellStages.calledAfter (framed : ghost.Framed) {program : CheckedProgram
   exact runs.launch.calledAfter framed distinct apart typed extension old held valid placed warm cold
 
 
+/-- Each checked body yields the actual pre-publication state. Keep
+the return separate so later proofs may inspect it before marking. -/
+theorem CellReady.step {program : CheckedProgram} {runtime : Runtime.Interface}
+    {declarations : List (Decl .impure)} {inits pointers : List (Name × Clight.Ident)}
+    {members : List Closing.Input} {filled : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {unit : CellUnit} {value : Name → SourceValue} {start : BlockAllocation}
+    {lastState : CertiLean.Runtime.State}
+    (ready : CellReady (WithCounts 0 (RouteTie need noCode strings ghost.headed entry)) program
+      runtime projectionIds declarations inits members pointers filled unit)
+    (source : Exec (CertiLean.Runtime.model
+      (((Source.Model.routePrims unit.externs unit.smallTags).withWarmCells
+        (Closing.tablesStored unit.pointers unit.cells value)).closeCalls unit.calls)) .empty
+      (Source.Model.enter state) unit.code (.returned (value unit.cell.1) lastState))
+    (all : need.MarksAll)
+    (globals : ∀ identifier block, (Global.ofProgram program.input).findSymbol identifier =
+      some block → block.toNat < start.targetNext.toNat) :
+    CellStep need noCode strings ghost entry start program runtime projectionIds inits members
+      pointers value filled unit state (Source.Model.leave state lastState)
+      reserved allocation memory := by
+  intro extension old held valid tables typed
+  obtain ⟨init, function, target, middle, world, traces, named, defined, returns, grown, kept,
+    initial, related, resultTyped, stays⟩ :=
+    ready.run (start := start) source old held valid tables typed
+  exact ⟨init, function, target, middle, world, traces, named, defined, returns, grown, kept,
+    initial, related, resultTyped,
+    RouteTie.markReady initial all (extension.trans grown) stays globals _, stays⟩
+
 /-- Checked source runs at the empty code map supply all stages, including the
 marking bounds obtained from the route tie. -/
 theorem InitializersRun.stages {ghost : MpzGhost} {program : CheckedProgram}
@@ -893,13 +1165,7 @@ theorem InitializersRun.stages {ghost : MpzGhost} {program : CheckedProgram}
     | @cons unit later state lastState marked _ source mark _ ih =>
       obtain ⟨first, rest⟩ := ready
       refine ⟨_, _, mark, ?_, ih rest⟩
-      intro reserved allocation memory extension old held valid tables typed
-      obtain ⟨init, function, target, middle, world, traces, named, defined, returns, grown, kept,
-        initial, related, resultTyped, stays⟩ :=
-        first.run (start := start) source old held valid tables typed
-      exact ⟨init, function, target, middle, world, traces, named, defined, returns, grown, kept,
-        initial, related, resultTyped,
-        RouteTie.markReady initial all (extension.trans grown) stays globals _, stays⟩
+      exact fun _ _ _ => first.step source all globals
 
 /-- **The initializers of once cells run in C when they run in the source**, after the cells `filled`,
 in a world that extends the world `start` of the first cell. By induction over the list: the state

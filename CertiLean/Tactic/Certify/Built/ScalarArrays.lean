@@ -303,6 +303,50 @@ theorem exists_scalarArrayBlock (memory : Memory.State) {elementBytes size capac
 
 open CertiLean.Source.Model (ScalarKind)
 
+/-- The exact block produced by the scalar allocator is fresh for the
+requested route, including readers and writers at width one. -/
+theorem RouteTie.Fresh.scalarStorage {need : RouteConfig} {code : Lean.Name → Value}
+    {strings : Prop} {ghost : MpzGhost} {w : BlockAllocation} {m : Memory.State} {b : Block}
+    {elementBytes size capacity : Nat} {bytes : List UInt8}
+    (length : bytes.length = elementBytes * size) (room : size ≤ capacity)
+    (fits : 24 + elementBytes * capacity < 2 ^ 64)
+    (storage : ScalarBlock elementBytes m b capacity)
+    (header : SpecialHeader .scalarArray m b)
+    (sized : m.load .int64 b 8 = some (.long (UInt64.ofNat size)))
+    (read : ∀ i byte, bytes[i]? = some byte →
+      m.load .int8Unsigned b (Int.ofNat (24 + i)) = some (.int byte.toUInt32)) :
+    RouteTie.Fresh need code strings ghost w ⟨⟨.singleThreaded 1, 248, elementBytes⟩,
+      .scalarArray elementBytes size capacity bytes⟩ m b :=
+  { released := fun _ => .of_cascades (.inr (.inr (.inr (.inl ⟨rfl, .scalarArray,
+      .inr (.inl ⟨rfl, _, _, _, _, rfl⟩)⟩))))
+    scalarHeaders := fun _ kind select _ => by
+      rcases select with ⟨_, _, _, _, _, same⟩ | ⟨rfl, -⟩ | ⟨_, _, _, same, _⟩
+      · cases same
+      · exact header
+      · cases same
+    others := fun _ _ valid => ⟨valid, (by decide : 248 < UInt32.size), header.tagRead⟩
+    byteSpace := fun _ _ _ _ payload => by cases payload; exact storage.bytes.1
+    byteOwner := fun _ _ _ _ _ payload => by cases payload; exact storage.bytes.2
+    byteArrays := fun _ _ _ _ payload => by
+      cases payload
+      refine ⟨_, rfl, ?_, ?_, read⟩
+      · simp only [CertiLean.Source.Claim.arrayDataOffset, ScalarKind.offset, UInt64.size]
+        omega
+      · rw [length, Nat.one_mul]
+        exact sized
+    floatArrays := fun _ _ _ _ payload => by
+      cases payload
+      have len := ScalarKind.length (k := .float) length
+      refine ⟨_, rfl, ?_, ?_, ?_⟩
+      · rw [len]
+        simp only [CertiLean.Source.Claim.arrayDataOffset, ScalarKind.offset, UInt64.size]
+        simp only [ScalarKind.width] at fits
+        omega
+      · rw [len]
+        exact sized
+      · intro i x found
+        exact Memory.State.floatElements read i x found }
+
 /-- Place a scalar array, with the storage of its allocation, which a later write needs. -/
 theorem HeapHeld.exists_scalarArrayStorage {need : RouteNeeds} {strings : Prop} {code : Lean.Name → Value}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
@@ -329,35 +373,7 @@ theorem HeapHeld.exists_scalarArrayStorage {need : RouteNeeds} {strings : Prop} 
     (fun _ _ _ => nofun) allocated
     ⟨⟨1, count, by decide, by decide⟩, (by decide : 1 + 0 < 2 ^ 31), fun _ => writable⟩
     (containers := false)
-    { released := fun _ => .of_cascades (.inr (.inr (.inr (.inl ⟨rfl, .scalarArray,
-        .inr (.inl ⟨rfl, _, _, _, _, rfl⟩)⟩))))
-      scalarHeaders := fun _ kind select _ => by
-        rcases select with ⟨_, _, _, _, _, same⟩ | ⟨rfl, -⟩ | ⟨_, _, _, same, _⟩
-        · cases same
-        · exact header
-        · cases same
-      others := fun _ _ valid => ⟨valid, (by decide : 248 < UInt32.size), header.tagRead⟩
-      byteSpace := nofun
-      byteOwner := nofun
-      byteArrays := fun _ _ _ _ payload => by
-        cases payload
-        refine ⟨_, rfl, ?_, ?_, read⟩
-        · simp only [CertiLean.Source.Claim.arrayDataOffset, ScalarKind.offset, UInt64.size]
-          omega
-        · rw [length, Nat.one_mul]
-          exact sized
-      floatArrays := fun _ _ _ _ payload => by
-        cases payload
-        have len := ScalarKind.length (k := .float) length
-        refine ⟨_, rfl, ?_, ?_, ?_⟩
-        · rw [len]
-          simp only [CertiLean.Source.Claim.arrayDataOffset, ScalarKind.offset, UInt64.size]
-          simp only [ScalarKind.width] at fits
-          omega
-        · rw [len]
-          exact sized
-        · intro i x found
-          exact Memory.State.floatElements read i x found }).2
+    (RouteTie.Fresh.scalarStorage length room fits storage header sized read)).2
 
 /-- **From every held heap a later one has one more scalar array**, with elements of `elementBytes`
 bytes, any bytes and any capacity whose size fits in 64 bits: the object of

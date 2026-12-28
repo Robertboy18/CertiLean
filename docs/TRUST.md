@@ -1213,6 +1213,202 @@ using a layer still depends on the runtime meeting that specification.
   an imported initializer succeeds and returns a new `IO.Result.ok`, and `lean_setup_args` gets no argument. Only the
   example [`ExitSeven`](../CertiLeanExamples/ExitSeven/Exit.lean) uses this layer.
 
+### Runtime calls in counted functions
+
+A [checked table](../CertiLean/Tactic/Certify/CheckedTable/Check.lean) connects the
+called functions in the optimized Lean program to their C declarations and
+contracts. The checker verifies each caller and its helpers. A contract describes
+which results and effects the runtime can supply. The source and C executions
+use the same answers.
+
+**Output.** The [stream rules](../CertiLean/Tactic/Certify/Streams/Access.lean)
+use the calling thread's standard streams. Lean 4.37 reads a slot and retains
+the result (`io.cpp` lines 120–140, `thread.h` lines 206–219 and
+`object_ref.h` line 44). The slots may alias. Their bindings must stay live and
+fixed during the call. `IO.print` and its relatives still need the conversion
+and stream methods to run. [A separate theorem](../CertiLean/Tactic/Certify/Streams/MethodGraphs.lean)
+derives those calls from certified methods in one program when the code
+addresses and static tables agree and all reachable closures belong to that
+collection. A redirected stream may return an error.
+
+**Directory reads.** [Reading a directory](../CertiLean/Tactic/Certify/Directory/Read.lean)
+borrows the path and retains one reference per entry (`io.cpp` lines 1105–1128).
+A nonempty listing contains fresh names in the order supplied by the system.
+The [empty case](../CertiLean/Tactic/Certify/Directory/Empty.lean) shares the
+persistent empty array (`object.cpp` lines 512–516, 2827–2877 and 2976–2977).
+The reader constructs a memory with that slot after checking its initializers.
+The recursive walker also requires the caller's callbacks to run.
+
+**Sleep and stack traces.** [The runtime step](../CertiLean/Tactic/Certify/Debug/Action.lean)
+records a request, leaves the modeled heap intact and invokes the callback on
+boxed unit (`object.cpp` lines 2941–2945 and 2954–2957). The host request must
+return. The contract specifies neither elapsed time nor printed bytes.
+For `IO.sleep` the [callback proof](../CertiLean/Tactic/Certify/Debug/ThunkRun.lean)
+checks the emitted forwarding function and its callee for every `UInt32`
+duration. The [timer rule](../CertiLean/Tactic/Certify/Debug/HeaderFile.lean)
+keeps these bodies in larger programs. A separately scheduled task still has
+its own runtime contract.
+
+**Floating point.** [Formatting](../CertiLean/Tactic/Certify/FloatText/Call.lean)
+uses a fixed answer function for each precision during a run. The runtime
+writes `NaN` for a NaN and uses `std::to_string` otherwise (`object.cpp` lines
+1988–1995 and 2040–2047). The contract requires a fresh ASCII string whose
+header, bytes and terminator fit the address space (lines 2118–2124 and
+2187–2189). The C++ library, locale and rounding environment determine the
+decimal conversion.
+
+[Reading the data of a float array](../CertiLean/Tactic/Certify/FloatData/Call.lean)
+boxes each binary64 word into a fresh element of an ordinary array and
+consumes one input reference (`object.cpp` lines 2779–2790). The array
+size must satisfy `24 + 8 * size < 2^64`. [Appending](../CertiLean/Contract/Scalar/Push.lean)
+checks space, ownership, the store and the size update (lines 2792–2799).
+For an initialized writer, [replay](../CertiLean/EndToEnd/Closing/Route/CheckedStartup.lean)
+checks capacities on the resulting source heap. The [representation proof](../CertiLean/Tactic/Certify/Scalar/Realize.lean)
+constructs suitable buffers while preserving the initialized globals and
+their addresses. This gives an initial memory for the reader. An arbitrary
+caller supplying its own memory must still establish the storage conditions.
+
+**Imported references.** The [link proof](../CertiLean/Tactic/Certify/LiveRoot/Link.lean)
+resolves an external pointer to an eight-byte slot. In a claim with a supplied root,
+[local initializers](../CertiLean/Tactic/Certify/LiveRoot/Ordered.lean) run first and leave the
+import block untouched. Filling the slot preserves the contents and permissions of every other
+block. This claim starts with a live root. The supplier proof below also checks its origin.
+
+[Direct access](../CertiLean/Source/Claim/PersistentRef.lean) covers `get` and `swap` on
+full persistent references. The [scheduled claims](../CertiLean/Source/Claim/ReferenceSchedule.lean)
+`refines_scheduled_graph` and `refines_supplied_scheduled_graph` retain every ordinary
+operation and allow these two additional steps. Both branches use the original answer
+relation and `Change.Step` before and after access. Other threads may interfere on shared
+objects within these rules. A competing write to a zero-count reference is outside the model.
+
+The memory proof preserves the layout and write permission for the word at byte 8 of
+each full persistent reference. Its contents can change. The proof checks the file's own
+closure entries at each finite nesting depth. For other entries the
+[callback premise](../CertiLean/Tactic/Certify/PersistentRef/Graded.lean) requires
+matching target calls in the same warm frame with the same writable slots. Source calls
+must preserve the caller's local variables and return objects.
+
+**Registered initializers.** The [entry theorem](../CertiLean/Tactic/Certify/Publication/Entry.lean)
+starts with the registered initialization function, runs its dependencies, and proves the
+Clight call for every modeled return. In particular, `IO.stdGenRef` uses the initializer
+in `Init/Data/Random.lean` lines 124–126. Random bytes come from the contract of
+`lean_io_get_random_bytes` (`io.cpp` line 885). No particular response is required.
+
+The [supplier proof](../CertiLean/Tactic/Certify/Publication/Supplied.lean) checks the global
+name and C symbol. For every permitted eight-byte reply with `8 ≤ capacity`,
+`24 + capacity < 2^64` and decoded word below `2^63`, it constructs a run, checks the
+store, persistent marks and release of the wrapper, and recovers the same two generator
+fields in the reader's memory. The two memories have independent block maps. Every
+permitted fitting IO error returns before publication. The bound comes from the scalar
+conversion used by this replay. Module loader execution remains outside the claim.
+
+**Process output.** For `IO.Process.output` and `IO.Process.run` the
+[process contracts](../CertiLean/Tactic/Certify/Process/Contract.lean) cover spawn,
+taking stdin and waiting. Spawn consumes its argument. The three mode bytes determine
+which fields return fresh pipe handles. A NUL error retains the first offending string.
+Other path errors can retain the command or working directory. Taking stdin consumes
+the child and reuses its fields. Waiting borrows the fourth field. The caller supplies
+the allowed answers. See `src/runtime/uv/process.cpp` lines 103–137, 188–215, 312–411
+and 488–493, and `src/runtime/io.cpp` lines 393–395. The contracts describe Lean heap
+effects. OS behavior, finalizers, scheduling decisions and worker progress remain external.
+
+[Task publication](../CertiLean/Tactic/Certify/Process/Published.lean) checks the initializers
+in dependency order, the final task and its result, reference counts, the slot, flag and
+unlock stores (`object.cpp` lines 600–608, 635–637, 1201–1207, 1220–1222 and 3001–3010).
+The [reader](../CertiLean/Tactic/Certify/Process/Installed.lean) starts from that heap
+extended by an arbitrary finite argument graph. The `Task.get` rule supports counted
+tasks and finished persistent tasks whose registered slot holds a tagged or persistent
+result. A pending task must finish before the read. Other threads can take the allowed
+steps on either path. The proof establishes a compatible initialization and covers
+returning executions of the collector.
+
+**Sharing.** ([Schedule](../CertiLean/Tactic/Certify/Sharing/Schedule.lean),
+[operations](../CertiLean/Tactic/Certify/Sharing/Operations.lean),
+[graph theorem](../CertiLean/Tactic/Certify/Sharing/Graphs.lean)).
+We trust the specification of [`lean_state_sharecommon`](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/sharecommon.cpp#L48-L289)
+on returning calls. It borrows the factory, consumes the state and input, calls the four map and set
+methods, and returns a fresh pair containing the representative and the updated state. The kernel checks
+the worklist, reads, reference counts, allocations and applications against this rule. The constructor copy
+checks the parent after the child lookups, as in lines 219–245. The array copy uses the saved size and
+children from lines 175–192. The ordinary claim covers constructors with a word-aligned byte area and no
+separate `USize` fields. It needs a map hit for strings and non-byte scalar arrays. The additional
+`refines_sharing_graph` claim also reads any constructor header, copies separate `USize` words followed
+by a word-aligned byte area, and copies well-formed strings and LP64-fitting scalar arrays of widths
+below 128. Its [`Sharing.Methods`](../CertiLean/Tactic/Certify/Sharing/Extended.lean) premise requires
+checked, silent callback executions in the base runtime, with object results, preservation of caller locals
+and the counted heap conditions, and exact string and scalar-array contents in the resulting heap.
+Neither claim proves that arbitrary methods implement a correct interning table or that the external
+computes the fallback pair `(a, s)` in [`Init.ShareCommon`](https://github.com/leanprover/lean4/blob/v4.37.0/src/Init/ShareCommon.lean#L86-L87).
+
+**Debug output.** [The trace rule](../CertiLean/Tactic/Certify/Debug/PrintSource.lean)
+follows `lean_dbg_trace` (`object.cpp` lines 2929–2939). It calls the linked
+`lean_io_eprintln` with the owned string, checks for success, drops the IO
+result and then calls the thunk. The proof includes the writer's heap
+effects. A failed assertion falls outside this returning execution.
+
+For a linked writer the [merge proof](../CertiLean/Tactic/Certify/Debug/PrintMerge.lean)
+checks the writer's implementation and the compatibility of both definition maps. It
+constructs a common code map for the merged program.
+
+### Addresses on LP64
+
+For a file that declares `lean_ptr_addr` as an external function, the
+[calling rule](../CertiLean/Tactic/Certify/Address/Run.lean) requires a
+borrowed object argument and a `size_t` result. The host must expose the
+numeric address on the cast (`lean.h` line 3366) and leave memory unchanged.
+The ordinary Clight cast preserves the block and offset. It cannot by
+itself give that numeric address.
+
+A [placement](../CertiLean/Tactic/Certify/Address/Placement.lean) gives
+observed live blocks disjoint, nonzero, four-byte aligned ranges that fit
+in a 64-bit word. Each range covers at least the eight-byte object header.
+Offsets stay in range. Equality of placed addresses is then equality of
+block and offset. Tagged immediates retain their odd integer value. No
+ordering of allocated blocks is assumed.
+
+Every observed heap address must belong to the original object graph.
+Aliasing is allowed. Comparing a fresh result of a callback requires a
+placement that this rule does not provide. The guarantee covers returning
+executions of the optimized program with the indicated code pointers and
+callback proofs.
+
+### Reading initialized objects
+
+The [cached getter](../CertiLean/Tactic/Certify/Cached/Claim.lean) replays
+the initializer plan and decodes the object at its root. The decoded value
+must equal the Lean definition. `total` constructs a caller from a valid
+placement, sets the slot to its persistent root, sets the state to one and
+clears the lock. `total_warm` applies to every caller already holding that
+graph with its slot ready. In either case the getter terminates and the
+result decodes to the definition in the final memory.
+
+[`total_after_cells`](../CertiLean/Tactic/Certify/Cached/StorageRead.lean)
+also constructs a run from the linked program's initial memory through the
+ordered calls and stores. This holds for each runtime and answer relation
+meeting the stated contracts. It establishes existence of such a run.
+Concurrent initialization and lock acquisition on a cold `lean_obj_once`
+remain outside this proof.
+
+An [IO initializer](../CertiLean/EndToEnd/Closing/Route/IOPublication.lean)
+uses an answer allowed by its foreign call. Only a successful result
+reaches the global store. The witness for one answer leaves the other
+possible replies and errors open.
+
+### Converting a word to a natural number
+
+The [wrapper proof](../CertiLean/EndToEnd/Evaluation/WidenCall.lean) reads
+the result in the final memory. For a 64-bit word at least 2^63,
+`lean_uint64_to_nat` (`lean.h` lines 1717–1722) calls `lean_big_uint64_to_nat`
+(`object.cpp` lines 1433–1439). The runtime contract supplies the allocated
+integer. The wrapper also covers results whose injective projection to
+`Nat` is the input word's unsigned value.
+
+The [word proofs](../CertiLean/Tactic/Certify/TargetWord/Header.lean) check the inline
+operations on the LP64 target. For a cached value using these operations,
+`refines_word_cells` checks the initializer order and `refines_word_graph` also constructs
+the argument memory. The width is part of the target. These proofs make no prediction
+about the same computation with a 32-bit `size_t`.
+
 ### Runs with a partial runtime
 
 A real allocator can fail. A table of digits can also agree with one execution
@@ -1391,8 +1587,8 @@ references or promises, or of one that returns the value of a task, has one outc
 
 - another thread gives this one a closure, for instance as the value of a task, or data with a `FloatArray`;
 - another thread shares a new object that points to one whose count is frozen;
-- a thread reads or writes a persistent reference, for instance one that a module makes when it is initialized, or
-  another thread forces a persistent thunk;
+- another thread changes a persistent reference or forces a persistent thunk. For the calling thread only the
+  persistent and scheduled reader claims below add reads and exchanges on full persistent references.
 - a count is frozen, which takes 0x60000000 references, and another thread writes the value of this object, this thread
   waits for this task, or the count leaves the frozen range again. The last is possible while another thread is between
   its test of the count and its atomic addition;
@@ -1603,8 +1799,14 @@ contracts.
   call. At a reference that threads share the C reads and writes the word by an atomic exchange, waits while it is null,
   and gives a value that it stores thread-shared counts first (`mark_mt`, io.cpp:1525–1606). The step is about the
   moment when the call finds the word as it needs it: the value is there, or for a `put` it is not. What other threads
-  do before and after this moment is in [Other threads](#other-threads). No step covers a persistent reference or one
-  with a frozen count. `lean_void_mk` (`lean.h:3300-3303`) runs `lean_dec` on its argument and returns `lean_box(0)`.
+  do before and after this moment is in [Other threads](#other-threads).
+  The ordinary `RefOp` steps exclude both persistent references and references with a frozen count. The
+  [persistent steps](../CertiLean/Source/Claim/PersistentRef.lean) add `get` and `swap` on an uncounted reference
+  that holds an object value. Both borrow the receiver. A read retains the old value by the usual increment rule.
+  An exchange shares the incoming object by `ShareRun`, writes it at byte 8 and transfers the old value to the
+  caller. A persistent receiver can thus hold a counted value. An empty slot admits no returning step in this
+  model. The additional steps do not cover `take`, `put` or a receiver with a frozen count.
+  `lean_void_mk` (`lean.h:3300-3303`) runs `lean_dec` on its argument and returns `lean_box(0)`.
   The three writes and `lean_st_ref_get` were [compared with the shipped library](../audit/runtime/README.md) on
   references of count 1, 2 and 3, where the old and the new value was a boxed number or an object of count 1, 2, 0 or
   thread-shared: the returned value, the stored word, the header of the reference and every count agree. The counted

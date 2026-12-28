@@ -593,7 +593,8 @@ def recordDeclarationWithRoots (f : Name) (memberRoots : List Name := [])
     match ← recordOf (← getMainModule) names cut with
     | .ok recording => pure recording
     | .error message => throwError "certilean_record: {message}"
-  if let some reason := Size.tooLarge? recording then
+  let extended := certified.largeRecordings.get (← getOptions)
+  if let some reason := Size.tooLargeAt? extended recording then
     reject "R (record)" reason
   return recording
 

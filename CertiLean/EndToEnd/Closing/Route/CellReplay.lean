@@ -65,6 +65,46 @@ abbrev machineAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value
 abbrev machine (u : CellUnit) (stored : Name → Option Value) :=
   model ((layer u stored).closeCalls u.calls)
 
+/-- A primary call relation and the proof that it includes all ordinary
+primitives. No change to local steps or calls through the extern tables. -/
+structure Basis where
+  call : Name → List Value → State → State → Value → Prop
+  ordinary : ∀ ⦃f vs s t v⦄, Model.Prim f vs s t v → call f vs s t v
+
+/-- The original primitive relation, with no target-specific rules. -/
+def portable : Basis := ⟨Model.Prim, fun _ _ _ _ _ h => h⟩
+
+/-- Install the same tag mode, external answers and prior cells in either model. -/
+abbrev Basis.layer (b : Basis) (u : CellUnit) (stored : Name → Option Value) :=
+  ((({ Model.prims with call := b.call } : Primitives).withSmallTags u.smallTags).withTablesIf
+    u.externs).withWarmCells stored
+
+/-- Resolve ordinary calls and local helpers at the same recorded arities. -/
+abbrev Basis.machine (b : Basis) (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) :=
+  model ((b.layer u stored).closeCallsAt g u.calls)
+
+/-- Table dispatch keeps the inclusion of primary calls. -/
+private theorem Basis.warm (b : Basis) (u : CellUnit) (stored : Name → Option Value)
+    (f : Name) (vs : List Value) (s t : State) (v : Value) :
+    (CellReplay.layer u stored).call f vs s t v → (b.layer u stored).call f vs s t v := by
+  apply Primitives.withWarmCells_mono
+  unfold Model.routePrims
+  generalize u.externs = e
+  cases e with
+  | none => exact fun h => b.ordinary h
+  | tables =>
+    exact Primitives.withTables_mono (p := Model.primsAt u.smallTags)
+      (q := ({ Model.prims with call := b.call } : Primitives).withSmallTags u.smallTags)
+      (fun h => b.ordinary h)
+
+/-- Local helper bodies and all their nested primitive steps can be replayed
+after expanding the primary calls. -/
+theorem Basis.wider (b : Basis) (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value)
+    (f : Name) (vs : List Value) (s t : State) (v : Value) :
+    (machineAt u g stored).call f vs s t v → (b.machine u g stored).call f vs s t v := by
+  exact closedCall_mono (rt := model ((CellReplay.layer u stored).withPartialApply g))
+    (b.layer u stored).call (b.warm u stored)
+
 /-- Additional modeled calls for scalar results, arrays and a finished task, after the in-place rules. -/
 def externalCall (f : Name) (vs : List Value) (s : State) : Option (State × Value) :=
   if f = ``Name.beq then
@@ -260,6 +300,11 @@ def SoundAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) (ca
   ∀ ⦃f vs s t v⦄, call f vs s = some (t, v) →
     (machineAt u g stored).call f vs (view s) (view t) v
 
+/-- A call evaluator at the expanded primitive relation. -/
+def Basis.Sound (b : Basis) (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value)
+    (call : Handler σ) : Prop :=
+  ∀ ⦃f vs s t v⦄, call f vs s = some (t, v) → (b.machine u g stored).call f vs (view s) (view t) v
+
 /-- The calls allowed at a given nesting depth, at the arities of the local declarations. -/
 abbrev Sound (u : CellUnit) (stored : Name → Option Value) (call : Handler σ) : Prop :=
   SoundAt u (GlobalInfo.ofDecls u.calls) stored call
@@ -356,26 +401,33 @@ def assignAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) (c
   | rhs => assignOther u g stored s d.type rhs
 
 /-- Every assignment of the replay is a step of the source machine. -/
-theorem assignAt_sound {g : GlobalInfo} {call : Handler σ} {s t : σ} {d : LetDecl .impure} {v : Value}
-    (sound : SoundAt u g stored call) (h : assignAt u g stored call s d = some (t, v)) :
-    EvalLet (machineAt u g stored) (view s) d.type d.value (view t) v := by
+theorem Basis.assign (b : Basis) {g : GlobalInfo} {call : Handler σ} {s t : σ} {d : LetDecl .impure} {v : Value}
+    (sound : b.Sound u g stored call) (h : assignAt u g stored call s d = some (t, v)) :
+    EvalLet (b.machine u g stored) (view s) d.type d.value (view t) v := by
   unfold assignAt at h
   split at h
   · rename_i value
     split at h <;> try contradiction
     rename_i read
     rw [value]
-    exact .fullApply (evalArgs?_sound read) (sound h)
+    exact .fullApply (evalArgs_withCall (rt := machineAt u g stored)
+      (c := (b.machine u g stored).call) (evalArgs?_sound read)) (sound h)
   · rename_i value
     rw [value]
-    exact partialApply_sound h
+    exact evalLet_mono (b.wider u g stored) (partialApply_sound h)
   · rename_i value
     obtain ⟨_, read, step⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨_, unboxed, answer⟩ := Option.bind_eq_some_iff.mp step
     cases answer
     rw [value]
     exact .unbox read (unpackAt_sound unboxed)
-  · exact assignOther_sound h
+  · exact evalLet_mono (b.wider u g stored) (assignOther_sound h)
+
+/-- The ordinary assignment rule uses the portable basis. -/
+theorem assignAt_sound {g : GlobalInfo} {call : Handler σ} {s t : σ} {d : LetDecl .impure} {v : Value}
+    (sound : SoundAt u g stored call) (h : assignAt u g stored call s d = some (t, v)) :
+    EvalLet (machineAt u g stored) (view s) d.type d.value (view t) v :=
+  portable.assign sound h
 
 /-- Bind the result of an assignment. -/
 def onLet (step : σ → LetDecl .impure → Option (σ × Value)) (more : σ → Option (σ × Value)) (s : σ)
@@ -450,12 +502,12 @@ def pathIn (smallTags : Bool) (step : σ → LetDecl .impure → Option (σ × V
   | fuel + 1 => node smallTags step (pathIn smallTags step fuel)
 
 /-- A sound evaluator for assignments suffices for all the control and reference-count steps. -/
-theorem pathIn_sound {joins : JoinEnv} {s t : σ} {v : Value} {code : Code .impure} {fuel : Nat}
+theorem Basis.path (b : Basis) {joins : JoinEnv} {s t : σ} {v : Value} {code : Code .impure} {fuel : Nat}
     {g : GlobalInfo} {step : σ → LetDecl .impure → Option (σ × Value)}
     (sound : ∀ ⦃s d t v⦄, step s d = some (t, v) →
-      EvalLet (machineAt u g stored) (view s) d.type d.value (view t) v)
+      EvalLet (b.machine u g stored) (view s) d.type d.value (view t) v)
     (h : pathIn u.smallTags step fuel joins s code = some (t, v)) :
-    Exec (machineAt u g stored) joins (view s) code (.returned v (view t)) := by
+    Exec (b.machine u g stored) joins (view s) code (.returned v (view t)) := by
   induction fuel generalizing joins s code with
   | zero => contradiction
   | succ fuel ih =>
@@ -473,7 +525,7 @@ theorem pathIn_sound {joins : JoinEnv} {s t : σ} {v : Value} {code : Code .impu
       rename_i found wrote
       rw [force_eq] at h
       obtain ⟨_, _, read, arg, set⟩ := putField_sound
-        (p := (layer u stored).closeCallsAt g u.calls) wrote
+        (p := (b.layer u stored).closeCallsAt g u.calls) wrote
       obtain rfl := Option.some.inj (found.symm.trans read)
       have more := ih h
       rw [view_adopt (.objectSet set)] at more
@@ -524,6 +576,15 @@ theorem pathIn_sound {joins : JoinEnv} {s t : σ} {v : Value} {code : Code .impu
       exact .return read
     · contradiction
 
+/-- Paths over ordinary calls use the portable basis. -/
+theorem pathIn_sound {joins : JoinEnv} {s t : σ} {v : Value} {code : Code .impure} {fuel : Nat}
+    {g : GlobalInfo} {step : σ → LetDecl .impure → Option (σ × Value)}
+    (sound : ∀ ⦃s d t v⦄, step s d = some (t, v) →
+      EvalLet (machineAt u g stored) (view s) d.type d.value (view t) v)
+    (h : pathIn u.smallTags step fuel joins s code = some (t, v)) :
+    Exec (machineAt u g stored) joins (view s) code (.returned v (view t)) :=
+  portable.path sound h
+
 /-- Start an initializer or one of its helpers with an empty jump table. Exhausting the
 step budget gives no certificate. -/
 def pathWith (smallTags : Bool) (step : σ → LetDecl .impure → Option (σ × Value)) :
@@ -549,6 +610,13 @@ theorem bodyAt_sound {g : GlobalInfo} {s t : σ} {v : Value} {code : Code .impur
     (sound : SoundAt u g stored call) (h : bodyAt u g stored call s code = some (t, v)) :
     Exec (machineAt u g stored) .empty (view s) code (.returned v (view t)) :=
   pathWith_sound (fun _ _ _ _ => assignAt_sound sound) h
+
+/-- Replay a successful body on any extension of the primary call relation. -/
+theorem Basis.body (b : Basis) {g : GlobalInfo} {s t : σ} {v : Value} {code : Code .impure}
+    {call : Handler σ} (sound : b.Sound u g stored call)
+    (h : bodyAt u g stored call s code = some (t, v)) :
+    Exec (b.machine u g stored) .empty (view s) code (.returned v (view t)) :=
+  b.path (fuel := 256) (step := assignAt u g stored call) (fun _ _ _ _ => b.assign sound) h
 
 /-- Replay the body of an initializer with the given calls, at the arities of its declarations. -/
 def body (u : CellUnit) (stored : Name → Option Value) (call : Handler σ) :
@@ -584,16 +652,17 @@ def invokeAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) : 
   invokeUsing u g stored (primitiveAt u.externs.on stored)
 
 /-- A bounded call is witnessed by a primitive step or a returning body. -/
-theorem invokeAt_sound {g : GlobalInfo} (fuel : Nat) :
-    SoundAt u g stored (invokeAt (σ := σ) u g stored fuel) := by
+theorem Basis.invoke (b : Basis) {g : GlobalInfo} {leaf : Handler σ}
+    (ok : b.Sound u g stored leaf) (fuel : Nat) :
+    b.Sound u g stored (invokeUsing u g stored leaf fuel) := by
   induction fuel with
-  | zero => intro f vs s t v h; exact primitiveAt_sound h
+  | zero => intro f vs s t v h; exact ok h
   | succ fuel ih =>
     intro f vs s t v h
-    rw [invokeAt, invokeUsing] at h
+    rw [invokeUsing] at h
     dsimp only at h
     split at h
-    · exact primitiveAt_sound h
+    · exact ok h
     rename_i d found
     have member := List.mem_of_find?_eq_some found
     have good := List.find?_some found
@@ -609,16 +678,27 @@ theorem invokeAt_sound {g : GlobalInfo} (fuel : Nat) :
       cases returned
       rw [force_eq] at ran
       rw [view_leave]
-      let rt := model ((layer u stored).withPartialApply g)
-      have entered := bind_sound (p := (layer u stored).closeCallsAt g u.calls) bound
+      let rt := model ((b.layer u stored).withPartialApply g)
+      have entered := bind_sound (p := (b.layer u stored).closeCallsAt g u.calls) bound
       rw [view_enter] at entered
-      exact closedCall_body (rt := rt) (prim := (layer u stored).call)
+      exact closedCall_body (rt := rt) (prim := (b.layer u stored).call)
         (enter := Model.enter) (leave := Model.leave) (vs := vs) (s := view s) (s₀ := view entry)
         (s₁ := view last) (r := result) member eq
-        ((bindParams_withCall (rt := rt) (machineAt u g stored).call d.params.toList vs
-          (Model.enter (view s))).symm.trans entered) (pathWith_sound (u := u) (g := g) (stored := stored)
-            (step := assignAt u g stored (invokeAt u g stored fuel))
-            (fun _ _ _ _ => assignAt_sound ih) ran)
+        ((bindParams_withCall (rt := rt) (b.machine u g stored).call d.params.toList vs
+          (Model.enter (view s))).symm.trans entered) (b.path (fuel := 256) (joins := .empty) (u := u) (g := g) (stored := stored)
+            (step := assignAt u g stored (invokeUsing u g stored leaf fuel))
+            (fun _ _ _ _ => b.assign ih) ran)
+
+/-- Any proved primitive evaluator remains sound when local declarations
+are resolved first at each nested call. -/
+theorem invokeUsing_sound {g : GlobalInfo} {leaf : Handler σ} (ok : SoundAt u g stored leaf)
+    (fuel : Nat) : SoundAt u g stored (invokeUsing u g stored leaf fuel) :=
+  portable.invoke ok fuel
+
+/-- A bounded call on the ordinary primitive evaluator. -/
+theorem invokeAt_sound {g : GlobalInfo} (fuel : Nat) :
+    SoundAt u g stored (invokeAt (σ := σ) u g stored fuel) :=
+  invokeUsing_sound (fun _ _ _ _ _ => primitiveAt_sound) fuel
 
 /-- Local helper calls with arities derived from the initializer's declarations. -/
 def invoke (u : CellUnit) (stored : Name → Option Value) : Nat → Handler σ :=

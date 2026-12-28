@@ -8,6 +8,7 @@ module
 
 public import CertiLean.EndToEnd.Claim.ImmediateCall
 public import CertiLean.Tactic.Certify.Calls
+public meta import CertiLean.Tactic.Certify.Route.Decisions
 
 /-!
 # `f.certified.total` on immediate arguments, in every runtime interface
@@ -139,12 +140,9 @@ def comparisonLemmas : MetaM SimpTheorems := do
     theorems ← theorems.addConst name
   return theorems
 
-/-- A proof of the leaf equation `goal` of the readback of `f` with its right side rewritten:
-`normalizedLeaf`, unless the kernel does not check its left side against the rewritten right side
-(`Kernel.isDefEq`) and does check it against the right side, with the definitions of the module of
-`f` unfolded (`unfoldsInReadback`), rewritten by `simp` with `comparisonLemmas` instead
-(`RandomSeed14.sample92`: `readbackLemmas` decide `x0 < x0` as `False`, the Clight side keeps
-`UInt16.decLt x0 x0`; `RandomSeed14.sample30`: `(200 : USize) == 7`). -/
+/-- Try the ordinary readback rewrites and then the ones that preserve
+word comparisons. If the caller branches on a comparison still present
+in the source, split the shared decision and prove each branch. -/
 def comparedLeaf (f : Name) (goal : Expr) : MetaM Expr := do
   let proof ← normalizedLeaf f goal
   let some (type, left, right) := goal.eq? | throwError "not an equation: {goal}"
@@ -159,8 +157,16 @@ def comparedLeaf (f : Name) (goal : Expr) : MetaM Expr := do
   let context ← Meta.Simp.mkContext config (simpTheorems := #[← comparisonLemmas])
     (congrTheorems := ← getSimpCongrTheorems)
   let (result, _) ← simp expanded context (simprocs := ← readbackSimprocs)
-  let some equation := result.proof? | return proof
-  unless ← kernelEqual step left result.expr do return proof
+  -- A conditional can occur inside the returned number on one side
+  -- and choose the entire return statement on the other.
+  let branches : MetaM Expr := do
+    try decisionLeaf goal
+    catch error =>
+      if error.isInterrupt || error.isRuntime then throw error
+      stepFails step error
+      return proof
+  let some equation := result.proof? | branches
+  unless ← kernelEqual step left result.expr do return ← branches
   return mkApp6 (mkConst ``Eq.trans [level]) type left result.expr right
     (mkApp2 (mkConst ``Eq.refl [level]) type result.expr)
     (mkApp4 (mkConst ``Eq.symm [level]) type right result.expr equation)
@@ -383,12 +389,11 @@ def calleeNatTotalTheorem? (f : Name) (parameters : List (Param .impure))
 
 /-- The docstring of a statement `f.certified.total` of the callee route at `Nat` parameters, a
 `Nat` result or a result with one value (`calleeNatTotalTheorem?`) of the scope `scope`, in the
-namespace `ns` of the certificate of `f`, from the refinement `refinesName`, with the readback
-equation rewritten when `normalize`. -/
+namespace `ns` of the certificate of `f`, from the refinement `refinesName`, with readback
+rewrites or a proof by cases when `normalize`. -/
 def calleeNatTotalDoc (f ns refinesName : Name) (scope : TotalScope) (normalize : Bool := false) :
     String :=
-  let rewritten := if normalize then ", after rewriting its right side with \
-    `Tactic.Certify.readbackLemmas` or `Tactic.Certify.comparisonLemmas`" else ""
+  let rewritten := if normalize then ", using readback rewrites or cases on shared decisions" else ""
   let (outcome, theoremName) := match scope.output with
     | .taggedNat => (s!"the tagged word `lean_box(n)` (`Source.Claim.MemRep.nat`) of the payload \
         `n` of `{f}` on `a`, with `n < 2 ^ 63`",
