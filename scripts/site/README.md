@@ -116,6 +116,6 @@ one of these functions has a value.
 - `figures.py` and `figures/` draw the comparisons.
 - `pages/` contains templates with placeholders such as `{{num:green}}` and
   `{{blob:README.md}}`. `{{example:RunSort.lean}}` takes the fenced example immediately
-  after the matching `<!-- example RunSort.lean -->` comment in the README.
+  after the matching `<!-- example RunSort.lean -->` comment in the README or `docs/GUIDE.md`.
   Keep each example name unique.
 - `classes.json` describes blockers. `sources.json` records figures quoted from documents.

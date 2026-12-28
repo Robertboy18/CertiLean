@@ -497,12 +497,9 @@ inductive LeanScalar where
   /-- The enumeration `type` with the constructors `constructors`, as the byte of the index
   `type.ctorIdx`. -/
   | enum (type : Name) (constructors : List Name)
-  /-- The structure type `type` (an application of a structure without indices, which is not
-  recursive, to its parameters) whose one field has the type of `inner`, as the scalar of that
-  field: `constructor : innerType → type` and `projection : type → innerType` are the constructor
-  and the projection of the field applied to the parameters. `Int8` (the `UInt8` of its bits),
-  `ISize`, `Std.IO.Process.PId` and `Inhabited Ordering` are such types; a structure with a field
-  of type `Prop`, such as `Float.Model`, is not one. -/
+  /-- A structure with one runtime field of type `inner.leanType`. The projection
+  selects that field. The constructor still takes the erased proofs, so a caller
+  that only has the C word cannot in general reconstruct the structure. -/
   | wrap (type constructor projection : Expr) (inner : LeanScalar)
 
   /-- A decision parameter is represented by its Boolean tag. The input still
@@ -692,7 +689,7 @@ def smallNatBound? (goal : Expr) : MetaM (Option Expr) := do
     value.appArg!)
 
 /-- The `LeanScalar` of a Lean type, if it is one: `Bool`, `Char`, an unsigned integer type, an
-enumeration (`byteEnumeration?`) or a structure whose one field has a `LeanScalar` type (`wrap?`). -/
+enumeration (`byteEnumeration?`) or a structure whose one data field has a `LeanScalar` type (`wrap?`). -/
 partial def ofType? (type : Expr) : MetaM (Option LeanScalar) := do
   if let .const name [] := type then
     if name == ``Bool then return some .bool
@@ -701,9 +698,8 @@ partial def ofType? (type : Expr) : MetaM (Option LeanScalar) := do
     if let some constructors := byteEnumeration? (← getEnv) name then return some (.enum name constructors)
   wrap? type
 where
-  /-- The closed application `type` of a structure without indices, which is not recursive, to
-  all its parameters, with exactly one field, whose type is not a `Prop` and is a `LeanScalar`
-  (`wrap`). -/
+  /-- Pick the unique field with runtime data. Proof fields, even ones depending on
+  that field, disappear during lowering. Never project from a recursive structure. -/
   wrap? (type : Expr) : MetaM (Option LeanScalar) := do
     if type.hasFVar || type.hasMVar || type.hasLevelParam then return none
     let .const name levels := type.getAppFn | return none
@@ -711,19 +707,25 @@ where
     let some fields := getStructureInfo? env name | return none
     let some (.inductInfo info) := env.find? name | return none
     let parameters := type.getAppArgs
-    unless info.numIndices == 0 && !info.isRec && info.numParams == parameters.size &&
-        fields.fieldNames.size == 1 do
+    unless info.numIndices == 0 && !info.isRec && info.numParams == parameters.size do
       return none
     let [constructorName] := info.ctors | return none
-    let some projectionName := getProjFnForField? env name fields.fieldNames[0]! | return none
     let some constructorInfo := env.find? constructorName | return none
     let constructorType ← Meta.instantiateForall (constructorInfo.instantiateTypeLevelParams levels)
       parameters
-    let .forallE _ fieldType result _ := constructorType | return none
-    if result.hasLooseBVars || (← isProp fieldType) then return none
-    let some inner ← ofType? fieldType | return none
-    return some (.wrap type (mkAppN (mkConst constructorName levels) parameters)
-      (mkAppN (mkConst projectionName levels) parameters) inner)
+    forallTelescope constructorType fun xs _ => do
+      unless xs.size == fields.fieldNames.size do return none
+      let mut data := none
+      for x in xs, field in fields.fieldNames do
+        let fieldType ← inferType x
+        if ← isProp fieldType then continue
+        if data.isSome || fieldType.hasFVar then return none
+        data := some (field, fieldType)
+      let some (field, fieldType) := data | return none
+      let some projectionName := getProjFnForField? env name field | return none
+      let some inner ← ofType? fieldType | return none
+      return some (.wrap type (mkAppN (mkConst constructorName levels) parameters)
+        (mkAppN (mkConst projectionName levels) parameters) inner)
 
 /-- Whether a parameter or the result of `f` has a structure type with a scalar field
 (`LeanScalar.wrap`). The line route keeps a body that reaches such a definition, as one that
@@ -928,7 +930,8 @@ enumeration `Source.Claim.enumValue_injective` with `enumBack` and its left inve
 `casesOn` and `Eq.refl` on each constructor, and for a structure with a scalar field
 (`LeanScalar.wrap`) `fun b b' h => congrArg constructor (inner (projection b) (projection b') h)`
 from the proof `inner` of its field, whose type `constructor (projection b) = constructor
-(projection b')` is `b = b'` by the eta rule of structures, which the kernel checks. -/
+(projection b')` is `b = b'` by structure eta. When the constructor also takes proofs, elimination
+and proof irrelevance identify the structures instead. -/
 def LeanScalar.injective : LeanScalar → MetaM Expr
   | .row .uint8 => return mkConst ``Source.Claim.uint8Value_injective
   | .row .uint16 => return mkConst ``Source.Claim.uint16Value_injective
@@ -952,6 +955,26 @@ def LeanScalar.injective : LeanScalar → MetaM Expr
     let innerE ← inner.injective
     let innerType := inner.leanType
     let (innerLevel, level) := (← getLevel innerType, ← getLevel type)
+    -- A constructor with proof fields cannot be applied to the data field alone.
+    -- Eliminate both records and identify the data fields. Proof irrelevance
+    -- then gives equality, including when the proofs mention those fields.
+    if (← getConstInfoCtor constructor.getAppFn.constName!).numFields > 1 then
+      let goal ← withLocalDeclD `b type fun b => withLocalDeclD `c type fun c => do
+        mkForallFVars #[b, c] (← mkArrow (← mkEq (mkApp projection b) (mkApp projection c))
+          (← mkEq b c))
+      let eq ← mkFreshExprMVar goal
+      let (args, target) ← eq.mvarId!.introN 2
+      for left in ← target.cases args[0]! do
+        for right in ← left.mvarId.cases args[1]! do
+          let (h, target) ← right.mvarId.intro1
+          for branch in ← target.cases h do branch.mvarId.refl
+      let eq ← instantiateMVars eq
+      return ← withLocalDeclD `b type fun b => withLocalDeclD `c type fun c => do
+        let innerProof := mkApp2 innerE (mkApp projection b) (mkApp projection c)
+        let .forallE _ premise _ _ ← whnfR (← inferType innerProof)
+          | throwError "unexpected injectivity of {innerType}"
+        withLocalDeclD `h premise fun h =>
+          mkLambdaFVars #[b, c, h] (mkApp3 eq b c (mkApp innerProof h))
     withLocalDeclD `b type fun b => withLocalDeclD `b' type fun b' => do
       let (x, x') := (mkApp projection b, mkApp projection b')
       let .forallE _ premise _ _ ← whnfR (← Meta.instantiateForall (← inferType innerE) #[x, x'])

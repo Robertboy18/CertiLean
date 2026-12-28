@@ -10,18 +10,17 @@ import CertiLean.Tactic.Certify.Certify
 # Tests for `f.certified.total` over structures with one scalar field, and `Option` results
 
 `certilean` states `f.certified.total`, Lean source → C correctness, for a body whose parameters or
-result are structures with one field of a scalar type, not a proof: the structure is the scalar
+result are structures with one scalar data field and possibly proofs: the structure is the scalar
 of its field (`Tactic.Certify.LeanScalar.wrap`), which is how the compiler represents it, and the
 injectivity of its Clight value is that of its field under `congrArg` of the constructor and
-structure eta.
+structure eta, or by cases and proof irrelevance.
 
 * `toI8`, `toI64` (an `Int8` and an `Int64`, the `UInt8` and `UInt64` of their bits),
   `ordDefault` (an `Inhabited Ordering`, its enumeration), `mkW` and `wordOf` (a structure `W`
   with one `UInt32` field, as the result and as the parameter): the call-free total;
 * `addI8` (a call of the `lean.h` function `lean_int8_add` on two `Int8`s): the total of the call
   route;
-* `mkTagged` (a structure `Tagged` with a `UInt32` field and a proof field): compiler IR → C refinement and no total,
-  since `Tagged` is not a scalar (`Float.Model` and `Float32.Model` are such structures).
+* `mkTagged` and `keepBound` exercise construction and transport with erased proofs.
 
 On the callee route, a function whose result is an `Option` or a product of tagged scalars has the
 statement of the module route, read from the final memory, in every generated runtime
@@ -137,7 +136,7 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
 
 #check @addI8.certified.total
 
-/-- A structure with a `UInt32` field and a proof field: not a scalar. -/
+/-- A structure with a `UInt32` field and an erased proof field. -/
 structure Tagged where
   /-- The field. -/
   v : UInt32
@@ -147,16 +146,32 @@ structure Tagged where
 /-- The `Tagged` of `x`. -/
 def mkTagged (x : UInt32) : Tagged := ⟨x, trivial⟩
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean mkTagged
 
-/-- `Tagged` is not a scalar, so `mkTagged` has no total. -/
-example : True := by
-  run_tac do
-    if (← CertiLean.Tactic.Certify.LeanScalar.ofType? (Lean.mkConst ``Tagged)).isSome then
-      Lean.throwError "Tagged is a scalar"
-  trivial
+#check mkTagged.certified.total
+
+/-- Proofs on either side of the data field, including a dependent proof. -/
+structure BoundedByte where
+  valid : True
+  value : UInt8
+  bound : value < 128
+
+/-- The C word determines the entire result for every valid input. -/
+def keepBound (b : BoundedByte) : BoundedByte := b
+
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean keepBound
+
+#check keepBound.certified.total
+
+-- Two data fields cannot be encoded by the first field alone.
+run_meta do
+  let type := Lean.mkApp2 (Lean.mkConst ``Prod [1, 1]) (Lean.mkConst ``UInt32) (Lean.mkConst ``UInt32)
+  if (← CertiLean.Tactic.Certify.LeanScalar.ofType? type).isSome then
+    throwError "a pair was classified as a scalar"
 
 /-- `some x`. -/
 @[noinline] def someByte (x : UInt8) : Option UInt8 := some x
@@ -302,10 +317,10 @@ certilean someChar
 #guard_msgs (drop warning, all) in
 certilean someLong
 
-/-- `mkTagged` and `someLong` are certified by compiler IR → C refinement, with no `total`. -/
+/-- `someLong` is certified by compiler IR → C refinement, with no `total`. -/
 example : True := by
   run_tac do
-    for f in [`mkTagged, `someLong] do
+    for f in [`someLong] do
       let ns := `CertiLeanTest.Certify.TotalWrap ++ f ++ `certified
       unless (← Lean.getEnv).contains (ns ++ `refines) do
         Lean.throwError "{f} is not certified"

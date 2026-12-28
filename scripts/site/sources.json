@@ -8,7 +8,7 @@
     "has (\\d+) worked examples"
   ],
   "public": [
-    "README.md",
+    "docs/GUIDE.md",
     "We tried it on (\\d+) goals that `native_decide` proves"
   ],
   "compiled": [
@@ -40,7 +40,11 @@
     "\\| `certified_decide \\+fast` \\| \\d+ \\| (?P<elapsed_fast>\\d+\\.\\d+) \\|"
   ],
   "countdown": [
-    "README.md",
+    "docs/GUIDE.md",
     "by induction in \\*\\*(?P<loop_default>\\d+) ms\\*\\*\\. The native evaluation took \\*\\*(?P<loop_native>\\d+\\.\\d+) s\\*\\*"
+  ],
+  "comparator_proofs": [
+    "audit/comparator/README.md",
+    "accepted \\[all \\*\\*(\\d+) proofs\\*\\*"
   ]
 }

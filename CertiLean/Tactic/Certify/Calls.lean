@@ -920,7 +920,7 @@ def decideByCases (goal : Expr) : MetaM Expr := do
 a `UInt32` parameter and a `Char` argument, its code point `Char.val` (the encoding of a `Char`,
 `LeanScalar.encode`); for a `USize` parameter and a literal word below `2 ^ 32`, the `USize`
 numeral of the word; for a structure with a scalar field (`LeanScalar.wrap`), its constructor on
-the argument of the field; for a small `Int` (`LeanScalar.smallInt`) and the scalar object of a
+the argument of the field when there are no proof fields; for a small `Int` (`LeanScalar.smallInt`) and the scalar object of a
 known `Int` `i` (`taggedInt?`), `⟨i, h⟩` with the proof `h : Source.Model.IntSmall i` by
 `decide`. -/
 partial def argumentOf (scalar : LeanScalar) (entry : Entry) : MetaM Expr := do
@@ -949,6 +949,10 @@ partial def argumentOf (scalar : LeanScalar) (entry : Entry) : MetaM Expr := do
     return mkApp4 (mkConst ``Subtype.mk [1]) (mkConst ``Nat) LeanScalar.smallNatPredicate n
       (← decideByCases (LeanScalar.smallNatBoundOf n))
   if let .wrap _ constructor _ inner := scalar then
+    -- A bare C word carries no witness for a predicate on the field. A known
+    -- Lean value of the same type was already returned above.
+    if (← getConstInfoCtor constructor.getAppFn.constName!).numFields > 1 then
+      outsideDerivation m!"a structure with proof fields needs its original Lean argument"
     return mkApp constructor (← argumentOf inner entry)
   if let (.row .uint64, some word) := (scalar, entry.long?) then return toExpr word
   if let (.row .usize, some word) := (scalar, entry.word?) then

@@ -110,7 +110,7 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <h2 id="what-does-certified_decide-prove">Can I replace <code>native_decide</code>?</h2>
 <p>At <strong>{{num:src:replaced}} of {{num:src:uses}} sampled uses</strong>, changing the tactic to <code>certified_decide</code> proved every goal. Lean’s kernel checked the proofs without taking the compiled result as an axiom. This benchmark measures proof automation separately from compiler coverage.</p>
 <p>Most remaining uses rely on partial or opaque operations. Others exceeded the time limit or needed proofs the tactic could not find. Two propositions are <a href="{{blob:audit/decide/native/results.md}}#goals-that-do-not-count">false under their Lean definitions</a>.</p>
-<p><a href="{{blob:audit/comparator/README.md}}">Comparator</a> checks exported proofs independently. All six checkers accepted the proofs in that separate test.</p>
+<p><a href="{{blob:audit/comparator/README.md}}">Comparator</a> lets you check exported proofs with independent kernels, including <a href="https://lean-lang.org/doc/reference/latest/External-Kernels/"><code>con-leche</code> and Lean4Lean</a>. All six checkers accepted the {{num:src:comparator_proofs}} proofs in each mode of our separate replacement test.</p>
 <div class="code"><pre><code><span class="kw">import</span> CertiLean
 
 <span class="kw">example</span> : (4294967295 : UInt32) + 1 = 0 := <span class="kw">by</span>

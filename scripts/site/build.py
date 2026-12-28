@@ -116,8 +116,8 @@ class Build:
         return f"{self.group_page(self.census.group_of[r.module])}#{esc(name)}"
 
     def example(self, name):
-        """Show the exact copyable block from the README at the documentation revision."""
-        readme = document(self.repo, self.commit, "README.md")
+        """Show the exact copyable block from the quick start or full guide at the documentation revision."""
+        readme = "\n".join(document(self.repo, self.commit, path) for path in ("README.md", "docs/GUIDE.md"))
         blocks = re.findall(rf"^<!-- example {re.escape(name)} -->\n```\w+\n(.*?)\n```$", readme, re.M | re.S)
         if len(blocks) != 1:
             raise ValueError(f"expected one README example named {name}")

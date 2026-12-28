@@ -346,7 +346,7 @@ equal. In a module where copying a slice does not reduce, the public equations f
 The proof through C has two routes. Both end at Clight, in [one fixed model of the
 runtime](TRUST.md#closed-decision-procedures), where a big number is stored inside its own block. The goal does not
 depend on this model, and what the proof says about the C does. The [assembly
-packages](../README.md#optional-assembly-packages) need separate evidence.
+packages](GUIDE.md#optional-assembly-packages) need separate evidence.
 
 - **The root route.** The tactic certifies the C function of `decide p`, the
   root of the C file. One certificate relates the result to `decide p`, another

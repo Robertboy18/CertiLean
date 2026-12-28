@@ -136,3 +136,20 @@ the axiom check fail, as expected.
 This checks the supplied exports. The checker trusts the challenge and configuration.
 Build those independently when judging a third-party solution. Comparator skips both
 source builds in this mode. It does not establish that compiling untrusted Lean code is safe.
+
+## Checking a compiler theorem
+
+This separate check covers `addOne` for every `UInt32` input. It uses the portable export
+because the bundled `con-leche` reader on the tested installation expects version 2
+of the `.olean` format and Lean 4.37 wrote version 4.
+
+```bash
+lake build CertiLeanTest.Certify.Calls
+lake env leanexport CertiLeanTest.Certify.Calls -- \
+  CertiLeanTest.Certify.Calls.addOne.certified.total > .lake/addOne.ndjson
+lake env con-leche --verified --jobs=6 .lake/addOne.ndjson
+```
+
+On revision `460f4d0540`, one export took 85.38 seconds. The verified checker
+accepted 14,329 declarations in 3.26 seconds with six workers. These wall times
+measure export and independent checking after the compiler proof was built.
