@@ -30,6 +30,11 @@ conditions. If certification fails, the error tells you where it stopped.
 - **Level 3 · Lean source → assembly** says `not run` here. It needs a separate entry point and a compilation proof.
 - **Axioms** lists the logical dependencies of the proofs. The theorem can still require conditions on memory, callbacks or the runtime.
 
+**What if my function calls a `partial def` or an `opaque` declaration?**
+Lean can run code whose body its logic cannot unfold. CertiLean can still check
+optimized Lean against C at Level 1. If a Level 2 proof or `certified_decide` needs
+to know what that call returns, it generally needs a [proved equation or specification](#partial-and-opaque-definitions).
+
 A direct Level 2 proof can skip a separate Level 1 theorem. If the checker stops,
 read the phase and reason first. For local compiler bodies, the command also lists
 the operations the module checker could not handle. A failure before recording a
@@ -604,8 +609,25 @@ A sound replacement cannot accept every possible native result. For example,
 can give a definition returning `false` a compiled implementation that returns
 `true`. Two goals of the benchmark below are false for such a reason. `native_decide` proves
 them, and `certified_decide` [proves the negation](audit/decide/native/results.md#goals-that-do-not-count).
-Even for true goals, the checker can run out of time or need equations Lean
-does not expose, as with `Lean.Json.Parser.anyCore`.
+
+### Partial and opaque definitions
+
+Lean treats an ordinary `partial def` as opaque in proofs. An `opaque` declaration
+also hides its implementation from the logic. Running the compiled code gives
+an answer, but that alone cannot prove that the Lean definition returns it.
+
+A theorem about the operation can supply the missing step. For example,
+`certified_decide` uses proved equations to [evaluate supported loops](tests/CertiLeanTest/Decide/Symbolic.lean).
+For your own code, you can also prove termination or use
+[`partial_fixpoint`](https://lean-lang.org/doc/reference/latest/Definitions/Recursive-Definitions/)
+where applicable to get equations for reasoning about recursion.
+
+In our [public benchmark](audit/decide/native/results.md#goals-that-do-not-count),
+25 uses needed facts about `partial def` and 11 about other opaque operations.
+For example, Lean 4.37.0 provides no unfolding equation for the JSON parser loop
+`Lean.Json.Parser.anyCore`. Closing that gap may require a change to Lean’s
+standard library. Our [proposed JSON change](audit/decide/lean-4.37-json/README.md)
+illustrates what the library could provide.
 
 [Inspect the compiler proof and tune the search](docs/COVERAGE.md#how-the-decision-proof-works)
 or [follow a supported entry to assembly](#lean-source--assembly).
