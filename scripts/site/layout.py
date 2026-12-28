@@ -54,7 +54,8 @@ class Site:
     def num(self, key):
         """A number of the census, marked with its key so that check.py can recount it."""
         value = self.facts[key]
-        return f'<data value="{esc(value)}" data-k="{esc(key)}">{esc(fmt(value))}</data>'
+        label = "All" if key == "green" and value == self.facts["names"] > 0 else fmt(value)
+        return f'<data value="{esc(value)}" data-k="{esc(key)}">{esc(label)}</data>'
 
     def pct(self, part, whole):
         """Show exact coverage as All. Keep the percentage and both keys for the checker."""
@@ -71,7 +72,8 @@ class Site:
             n = self.facts[f"{prefix}{column}"]
             if n:
                 parts.append(f'<span class="{column}" style="width:{100 * n / total:.2f}%"></span>')
-                said.append(f"{100 * n / total:.0f}% {COLUMN_TITLES[column].lower()}")
+                share = "All" if n == total else f"{100 * n / total:.0f}%"
+                said.append(f"{share} {COLUMN_TITLES[column].lower()}")
         label = esc(", ".join(said))
         return (f'<span class="pbar{" big" if big else ""}" role="img" aria-label="{label}" data-k="{esc(prefix)}">'
                 f'{"".join(parts)}</span>')

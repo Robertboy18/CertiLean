@@ -4,7 +4,7 @@
     "retains \\*\\*(\\d+) distinct Init and Std witness targets"
   ],
   "worked_examples": [
-    "README.md",
+    "docs/COVERAGE.md",
     "has (\\d+) worked examples"
   ],
   "public": [

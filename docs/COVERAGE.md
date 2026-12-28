@@ -2,21 +2,19 @@
 
 <!-- census -->
 
-**Compiler verification in Init and Std · Lean 4.37.0 · [ce8b9dcdd8](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)**
+**Compiler verification · Lean 4.37.0 · Census at [ce8b9dcdd8](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)**
 
-- **Level 1 · Optimized Lean → C.** We verified the generated C for **all 11,470 eligible functions**
-  in our Init and Std census. Under each theorem’s conditions, every terminating run of
-  the optimized Lean code has a matching run in the C model.
-- **Level 2 · Lean source → C.** For **1,753 of those functions** (15.28% of all eligible functions),
-  we proved the C terminates and returns the Lean result on every input the theorem covers.
-- **Level 3 · Lean source → assembly.** We verify selected calls down to the x86-64 model.
-  These have separate compilation proofs.
+| Proof | What Lean checked | Coverage |
+| --- | --- | --- |
+| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | Every function in the census |
+| Level 2 · Lean source → C | The C terminates and returns the result of the original Lean definition on every input the proof covers. | [1,753 functions](https://robertboy18.github.io/CertiLean/source.html) |
+| Level 3 · Lean source → assembly | The compiled entry returns the expected result in the x86-64 model. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |
 
 The census excludes 247 names with no declaration or no code of their own.
 
-| Result | Functions | What it means |
+| Result | Coverage or count | What it means |
 | --- | ---: | --- |
-| Green | 11,470 | Lean checked the claim under its stated conditions |
+| Green | All | Lean checked the claim under its stated conditions |
 | Initializers | 0 | Initialization must terminate |
 | Assumed | 0 | One or more registered assumptions |
 | Conditional | 0 | Further premises or an unclassified claim |
@@ -29,6 +27,10 @@ Among the green results, 8,499 have extra memory conditions and
 A function can have both conditions.
 
 <!-- /census -->
+
+The [assembly package](../packages/Asm/README.md) has 32 worked examples and an additional
+random sample of 80 functions. The inventory of assembly targets counts names in the source
+tree. It does not establish a Level 3 proof for every input to those functions.
 
 ![Green claims, with Lean source proofs shown separately within each area](figures/coverage.svg)
 

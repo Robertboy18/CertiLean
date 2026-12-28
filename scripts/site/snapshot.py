@@ -42,19 +42,19 @@ def figure(count, areas, commit):
     for x, label, color in legend:
         body += [f'<rect x="{x}" y="58" width="15" height="15" rx="2" fill="{color}"/>',
                  text(x + 23, 71, label, 15)]
-    body += [text(24, 109, "Area", 14, MUTED), text(510, 109, "Eligible", 14, MUTED, True),
+    body += [text(24, 109, "Area", 14, MUTED),
              text(664, 109, "Optimized Lean → C", 14, MUTED, True), text(776, 109, "Source → C", 14, MUTED, True)]
     for i, (name, (green, source, n)) in enumerate(rows):
         y = 141 + i * 35 + (9 if i else 0)
         weight = 400 if i else 700
-        desc.append(f"{name}: {green:,} of {n:,} green, including {source:,} at Level 2.")
+        share = "All" if green == n > 0 else percent(green, n)
+        desc.append(f"{name} has {source:,} Level 2 proofs. Level 1 coverage is {share.lower()}.")
         body.append(text(24, y, name, 15, weight=weight))
         for value, color in ((n, RULE), (green, LIGHT), (source, GREEN)):
             if value:
-                body.append(f'<rect x="149" y="{y-14}" width="{285 * value / n:.2f}" '
+                body.append(f'<rect x="149" y="{y-14}" width="{342 * value / n:.2f}" '
                             f'height="16" fill="{color}"/>')
-        body += [text(510, y, f"{n:,}", 15, INK, True, weight),
-                 text(664, y, f"{green:,}", 15, INK, True, weight),
+        body += [text(664, y, share, 15, INK, True, weight),
                  text(776, y, f"{source:,}", 16, GREEN, True, 700)]
     bottom = 157 + 35 * len(rows)
     body += [f'<path d="M24 156H776" stroke="{RULE}"/>',
@@ -70,29 +70,29 @@ def figure(count, areas, commit):
 def summary(facts, commit, lean, detail):
     f = facts
     link = f"[{commit[:10]}](https://github.com/Robertboy18/CertiLean/commit/{commit})"
-    covered = (f"all {f['names']:,}" if f["green"] == f["names"] > 0
-               else f"{f['green']:,} of {f['names']:,}")
-    source_share = percent(f["green_source"], f["names"])
-    out = [f"**Compiler verification in Init and Std · Lean {lean} · {link}**", "",
-           f"- **Level 1 · Optimized Lean → C.** We verified the generated C for **{covered} eligible functions**",
-           "  in our Init and Std census. Under each theorem’s conditions, every terminating run of",
-           "  the optimized Lean code has a matching run in the C model.",
-           f"- **Level 2 · Lean source → C.** For **{f['green_source']:,} of those functions** ({source_share} of all eligible functions),",
-           "  we proved the C terminates and returns the Lean result on every input the theorem covers.",
-           "- **Level 3 · Lean source → assembly.** We verify selected calls down to the x86-64 model.",
-           "  These have separate compilation proofs.", "",
-           f"The census excludes {f['never']:,} names with no declaration or no code of their own."]
+    complete = f["green"] == f["names"] > 0
+    covered = "All" if complete else percent(f["green"], f["names"])
+    source = f"{f['green_source']:,} functions" if detail else "A subset of the census"
+    scope = "Every function in the census" if complete else f"{covered} of the census"
+    out = [f"**Compiler verification · Lean {lean} · Census at {link}**", "",
+           "| Proof | What Lean checked | Coverage |",
+           "| --- | --- | --- |",
+           f"| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | {scope} |",
+           f"| Level 2 · Lean source → C | The C terminates and returns the result of the original Lean definition on every input the proof covers. | [{source}](https://robertboy18.github.io/CertiLean/source.html) |",
+           "| Level 3 · Lean source → assembly | The compiled entry returns the expected result in the x86-64 model. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |", ""]
+    if not detail:
+        return "\n".join(out).rstrip()
+    out += [f"The census excludes {f['never']:,} names with no declaration or no code of their own."]
     if f["unreported"]:
         out += [f"The denominator includes {f['unreported']:,} names still waiting for a module report."]
-    if detail:
-        out += ["", "| Result | Functions | What it means |", "| --- | ---: | --- |",
-                f"| Green | {f['green']:,} | Lean checked the claim under its stated conditions |",
-                f"| Initializers | {f['initializers']:,} | Initialization must terminate |",
-                f"| Assumed | {f['assumed']:,} | One or more registered assumptions |",
-                f"| Conditional | {f['conditional']:,} | Further premises or an unclassified claim |",
-                f"| Red | {f['red']:,} | No certificate |",
-                f"| Missing | {f['missing']:,} | Name absent from a completed report |",
-                f"| Unreported | {f['unreported']:,} | No report for the module |"]
+    out += ["", "| Result | Coverage or count | What it means |", "| --- | ---: | --- |",
+            f"| Green | {covered} | Lean checked the claim under its stated conditions |",
+            f"| Initializers | {f['initializers']:,} | Initialization must terminate |",
+            f"| Assumed | {f['assumed']:,} | One or more registered assumptions |",
+            f"| Conditional | {f['conditional']:,} | Further premises or an unclassified claim |",
+            f"| Red | {f['red']:,} | No certificate |",
+            f"| Missing | {f['missing']:,} | Name absent from a completed report |",
+            f"| Unreported | {f['unreported']:,} | No report for the module |"]
     given = f["given"]
     callbacks = (f"{given:,} require callbacks supplied by the caller to run correctly."
                  if isinstance(given, int) else "the number with callback conditions is unknown.")

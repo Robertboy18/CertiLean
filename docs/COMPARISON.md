@@ -1,11 +1,17 @@
 # How CertiLean compares
 
-A verified compiler proves a result for every program it accepts. CompCert does this
-for C, CertiRocq for Rocq and LeanExe for a first-order subset of Lean.
+**CertiRocq proves a theorem about its compiler.** For programs that meet the theorem’s
+conditions, a successful compilation preserves the specified behavior. The same theorem
+applies when you give the compiler a new program.
 
-CertiLean checks individual functions compiled by Lean’s own compiler. The kernel
-checks each proof about the emitted C in a Clight model. The [coverage table](COVERAGE.md)
-groups the results by the premises they need.
+**CertiLean verifies what Lean’s existing compiler produced.** Each compilation gets its
+own proof when the checks succeed. One proof can cover every input to a function.
+For example, our [bubble sort proof](../CertiLeanExamples/BubbleSort/Correctness.lean)
+covers lists of any length. A different sorting function needs its own certificate.
+
+The [coverage table](COVERAGE.md) counts functions whose generated C matches optimized
+Lean under the stated conditions. It tracks proofs back to the original Lean definition
+separately. Neither count measures assembly coverage.
 
 ## Rocq and Lean
 

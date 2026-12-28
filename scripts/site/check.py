@@ -387,7 +387,7 @@ class Checker:
     def numbers(self):
         count = Recount(self.rows, self.groups(), self.documents())
         for name, page in self.pages.items():
-            if name in ("index.html", "how.html", "progress.html"):
+            if name == "progress.html":
                 keys = {key for _, key, _ in page.data}
                 for key in ("green", "given", "initializers"):
                     if key not in keys:
@@ -404,6 +404,8 @@ class Checker:
                 if value != want:
                     self.problem(name, f"{key} is {value}, the census says {want}")
                 labels = (shown(want), want + "%")
+                if key == "green" and count("green") == count("names") > 0:
+                    labels = ("All",)
                 if "/" in key and not key.startswith(("premise:", "assumption:")):
                     part, whole = key.split("/")
                     # A percentage can round up even when a function is missing.
@@ -436,10 +438,10 @@ class Checker:
         charts = {"coverage": snapshot.figure(count, areas, self.manifest["census"])}
         for name in ("goals", "replacement", "timing", "paired"):
             charts[name] = model.document(self.repo, self.commit, f"audit/decide/native/{name}.svg")
-        index = (self.site / "index.html").read_text(encoding="utf-8")
         for name, svg in charts.items():
-            if index.count(svg.strip()) != 1:
-                self.problem("index.html", f"missing or changed {name} figure")
+            page = "progress.html" if name == "coverage" else "index.html"
+            if (self.site / page).read_text(encoding="utf-8").count(svg.strip()) != 1:
+                self.problem(page, f"missing or changed {name} figure")
 
     def bar(self, name, count, prefix, segments):
         if prefix is None:

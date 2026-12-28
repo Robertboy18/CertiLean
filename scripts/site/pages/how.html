@@ -1,5 +1,7 @@
 <h1 class="page-title">How it works</h1>
 <p class="page-sub">From a Lean definition to a theorem about the C that Lean emits.</p>
+<h2>Did we verify the compiler?</h2>
+<p>We verify individual compilations. A certificate can cover every input to a function, including lists of any length. Compile a different function or change the generated code and we need a certificate for that compilation too. <a href="compare.html">CertiRocq takes a different approach</a> and proves general theorems about its own compiler.</p>
 <h2>What happens to a list when Lean is done with it?</h2>
 <p>Suppose we map a function over a list. In Lean we can reason about the result as a fresh list. In the compiled program, if nobody else needs the old list, Lean may reuse its storage. That’s a great optimization. But what if another part of the program still uses the original list?</p>
 <p>This is why the certificates talk about memory as well as return values. We keep Lean’s compiler and check individual compilations, an approach called <em>translation validation</em>. How much we learn about an optimization depends on where the proof starts.</p>
@@ -23,7 +25,6 @@
 <p><strong>Source-only partial correctness</strong> says that any source execution that returns meets its specification. It leaves termination open and makes no claim about C. The <a href="{{blob:CertiLean/Source/Claim.lean}}">formal definitions</a> also distinguish a proof that <em>some</em> run returns the right answer from a guarantee about <em>every</em> run.</p>
 <h2 id="census">How to read the census</h2>
 <p id="verdicts">For a green result, check two things. Did the proof start at the Lean definition or at impure LCNF? And what does the caller have to guarantee about memory and callbacks? Every green result covers at least Level 1 under its stated conditions. Look for Level 2 to see where the C is proved to compute the original Lean definition.</p>
-{{block:stats}}
 <p>For a call like <code>xs.map f</code>, the proof about the loop can rely on <code>f</code> working correctly. <a href="{{blob:CertiLean/EndToEnd/Closing/Closure/World.lean}}"><code>World.closuresRun</code></a> proves this for callbacks from a certified set of functions. The caller must supply a closure from that set. The certificates must apply to the same program and runtime, and the call must meet their memory conditions. Check the runtime in the report too. Some proofs describe a model that permits every outcome of a contract.</p>
 <p>There’s a similar issue with cached constants. Imagine multiplying by a constant that Lean computes once and saves. A proof that starts with the value already in memory tells us what happens on the second call. For the first call we also need to know that initialization finishes and stores the right value.</p>
 <p><a href="progress.html">Browse results for Lean {{block:lean}}</a> · <a href="never.html">See excluded names and reasons</a> · <a href="{{blob:docs/COVERAGE.md}}">Reproduce the counts</a></p>

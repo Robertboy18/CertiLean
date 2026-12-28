@@ -11,23 +11,42 @@ and that you can use in another proof.
 
 <!-- census -->
 
-**Compiler verification in Init and Std · Lean 4.37.0 · [ce8b9dcdd8](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)**
+**Compiler verification · Lean 4.37.0 · Census at [ce8b9dcdd8](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)**
 
-- **Level 1 · Optimized Lean → C.** We verified the generated C for **all 11,470 eligible functions**
-  in our Init and Std census. Under each theorem’s conditions, every terminating run of
-  the optimized Lean code has a matching run in the C model.
-- **Level 2 · Lean source → C.** For **1,753 of those functions** (15.28% of all eligible functions),
-  we proved the C terminates and returns the Lean result on every input the theorem covers.
-- **Level 3 · Lean source → assembly.** We verify selected calls down to the x86-64 model.
-  These have separate compilation proofs.
-
-The census excludes 247 names with no declaration or no code of their own.
-
-Among the green results, 8,499 have extra memory conditions and
-3,871 require callbacks supplied by the caller to run correctly.
-A function can have both conditions.
+| Proof | What Lean checked | Coverage |
+| --- | --- | --- |
+| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | Every function in the census |
+| Level 2 · Lean source → C | The C terminates and returns the result of the original Lean definition on every input the proof covers. | [A subset of the census](https://robertboy18.github.io/CertiLean/source.html) |
+| Level 3 · Lean source → assembly | The compiled entry returns the expected result in the x86-64 model. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |
 
 <!-- /census -->
+
+### Which parts of Lean did we check?
+
+| Library or tool | What it contains | Coverage |
+| --- | --- | --- |
+| `Init` | Lean’s core library, including natural numbers, lists and arrays | Included in the census |
+| `Std` | The standard library, including maps, time and HTTP | Included in the census |
+| `Lean` | The elaborator, tactics and compiler implementation | Outside the census |
+| `Lake` | Lean’s build tool | Outside the census |
+
+The [census](docs/COVERAGE.md) tracks a fixed set of functions. It excludes names without
+a declaration or code of their own. Some proofs require particular memory states or
+callbacks that behave correctly. [Look up a function](https://robertboy18.github.io/CertiLean/search.html)
+to see its conditions.
+
+### How does this compare with CertiRocq?
+
+| | [CertiRocq](https://github.com/CertiRocq/certirocq) | CertiLean |
+| --- | --- | --- |
+| Compiler | Its own compiler for Gallina | The compiler that ships with Lean |
+| What gets proved? | A general theorem covers successful compilations under its hypotheses. | Lean checks a certificate for each compilation. One proof can cover every input to a function. |
+| Where does the proof start? | A supported source program in Rocq | Optimized Lean at Level 1, the original Lean definition at Level 2 |
+| How does it reach assembly? | CompCert carries the Clight result to assembly. | For supported calls we prove the entry point agrees with the function and check compilation with CompCert4Lean. |
+
+Checking the compilation of the compiler’s own functions would tell us how their C behaves.
+Proving that the compiler preserves every input program’s meaning is a different theorem.
+[Compare the proof paths](https://robertboy18.github.io/CertiLean/compare.html).
 
 [Coverage plot](#how-far-does-it-get-on-init-and-std) · [Find a function](https://robertboy18.github.io/CertiLean/progress.html) · [Replace `native_decide`](#what-does-certified_decide-prove)
 
@@ -462,14 +481,11 @@ comparison, lowering and runtime assumptions.
 that a run which returns meets its specification. A proof of that property in
 the source model alone says nothing about the generated C or termination.
 
-## How far does it get on Init and Std?
+## How do I read a result?
 
-**Green means at least Level 1.** We use a fixed list
-of functions from Init and Std. Dark green shows the [Level 2 subset](https://robertboy18.github.io/CertiLean/source.html)
-where we proved that C returns the Lean result. Each function counts once.
-Level 3 covers selected calls and has its own compilation checks.
-
-![Level 1 and Level 2 coverage by area of Init and Std](docs/figures/coverage.svg)
+Green means at least Level 1. The [coverage chart](https://robertboy18.github.io/CertiLean/progress.html#plot-coverage)
+shows where the proof also covers the original Lean definition. Assembly proofs apply to
+specific entry points and have separate compilation checks.
 
 Compare [`Char.isDigit`](https://robertboy18.github.io/CertiLean/progress-Init.Data.Char.html#Char.isDigit)
 with [`Array.allDiff`](https://robertboy18.github.io/CertiLean/progress-Init.Data.Array.html#Array.allDiff).
@@ -672,10 +688,9 @@ that program are outside the proof. `certified_decide +native` trusts them for o
 - `CertiLean.Lockstep.clightAgrees` connects the two Clight semantics. The
   [emitted C path](packages/Asm/CertiLeanAsm/FrontEnd/Emitted.lean) also checks reader coverage and agreement
   at RTL, and uses the full C compiler (`transf_c_program`).
-- **Assembly examples.** The [assembly package](packages/Asm/README.md) has 32 worked examples and an additional
-  random sample of 80 functions. The Lean 4.37 source retains **246 distinct Init and Std witness targets**
-  from the baseline corpus. Two rows dropped out, one missing declaration and one unsupported cold call.
-  This inventory counts targets in source. They aren’t part of the progress census.
+- **Assembly examples.** The [assembly package](packages/Asm/README.md) includes proofs for individual
+  calls and families of inputs. [Coverage](https://robertboy18.github.io/CertiLean/progress.html#assembly-coverage)
+  distinguishes worked examples from the inventory of assembly targets.
 - [Open work](docs/ROADMAP.md) includes external calls such as `malloc`, general heap objects
   and returning a full 64-bit word in one assembly execution.
 

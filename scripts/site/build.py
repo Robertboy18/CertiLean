@@ -181,18 +181,6 @@ class Build:
         return (f"<p>Of the green functions, {n('given')} require callbacks supplied by the caller to run correctly "
                 f"and {n('memory')} have extra memory conditions. A function can appear in both groups.</p>" + worlds)
 
-    def stats(self):
-        n = self.site.num
-        tiles = (("", "green", "Green"),
-                 ("open", "assumed", "Under registered assumptions"),
-                 ("open", "initializers", "Awaiting initializer proofs"),
-                 ("open", "conditional", "Other conditions remain"),
-                 ("left", "red", "No certificate"),
-                 ("", "unmeasured", "Missing from reports"))
-        return ('<div class="stats">' + "".join(
-            f'<div class="stat {cls}"><div class="n">{n(key)}</div><div class="l">{label}</div></div>'
-            for cls, key, label in tiles) + "</div>" + self.green_conditions())
-
     def counts_row(self, prefix, head, extra=""):
         cells = "".join(f'<td class="num">{self.site.num(prefix + c)}</td>' for c, _ in COLUMNS)
         share = self.site.pct(prefix + "green", prefix + "names")
@@ -222,18 +210,16 @@ class Build:
 
     # Pages.
 
+    @staticmethod
+    def plot(name, svg):
+        return (f'<figure class="fig plot" id="plot-{name}"><div class="scroll" '
+                f'tabindex="0">{svg}</div></figure>')
+
     def index(self):
-        pending = ""
-        if self.census.facts["unreported"]:
-            pending = f" The denominator includes {self.site.num('unreported')} names still waiting for a module report."
-        blocks = {"stats": self.stats(), "census": self.census_link(), "pending": pending}
-        plots = {"coverage": snapshot.figure(self.census.facts.__getitem__, self.census.area_modules,
-                                             self.census_commit)}
+        blocks = {}
         for name in ("goals", "replacement", "timing", "paired"):
-            plots[name] = document(self.repo, self.commit, f"audit/decide/native/{name}.svg")
-        for name, svg in plots.items():
-            blocks[name] = (f'<figure class="fig plot" id="plot-{name}"><div class="scroll" '
-                            f'tabindex="0">{svg}</div></figure>')
+            svg = document(self.repo, self.commit, f"audit/decide/native/{name}.svg")
+            blocks[name] = self.plot(name, svg)
         body = self.fill((HERE / "pages/index.html").read_text(), blocks)
         self.add("index.html", "CertiLean", body, wide=True)
 
@@ -241,7 +227,7 @@ class Build:
         return f'<a href="{REPO}/commit/{self.census_commit}"><code>{self.census_commit[:7]}</code></a>'
 
     def template(self, name, title, wide=False, extra=None):
-        blocks = {"stats": self.stats(), "date": esc(day(self.census_date)), "census": self.census_link(),
+        blocks = {"date": esc(day(self.census_date)), "census": self.census_link(),
                   "lean": esc(self.lean), **(extra or {})}
         self.add(name, title, self.fill((HERE / "pages" / name).read_text(), blocks), wide)
 
@@ -266,19 +252,35 @@ class Build:
 
     def progress(self, out):
         n = self.site.num
-        parts = ['<h1 class="page-title">Init and Std coverage</h1>',
+        complete = self.census.facts["green"] == self.census.facts["names"] > 0
+        group = "the functions we checked" if complete else f"the {n('names')} functions in our census"
+        chart = snapshot.figure(self.census.facts.__getitem__, self.census.area_modules, self.census_commit)
+        parts = ['<h1 class="page-title">Coverage of Lean’s core and standard libraries</h1>',
                  f'<p class="page-sub">Lean {esc(self.lean)} · {self.census_link()} · {esc(day(self.census_date))}</p>',
-                 f"<p><strong>{self.site.pct('green', 'names')} of the {n('names')} eligible functions "
-                 "have a proof that the generated C matches optimized Lean.</strong> Of these, "
-                 f"<a href='#source-c'>{n('green_source')} reach Level 2 (Lean source → C)</a>. We count each function once, "
-                 f"even when the checker proves several theorems about it.</p>",
+                 '<p>We check a fixed list of functions in <code>Init</code> (core) and <code>Std</code> (standard library). '
+                 'The compiler and elaborator in <code>Lean</code>, the Lake build tool and third-party libraries are outside this count.</p>',
+                 '<dl class="levels">',
+                 '<dt>Level 1 · Optimized Lean → C</dt>',
+                 f"<dd><strong>{self.site.pct('green', 'names')} of {group}</strong>. The C can match each terminating run "
+                 "of optimized Lean under the theorem’s conditions.</dd>",
+                 '<dt>Level 2 · Lean source → C</dt>',
+                 f'<dd><a href="source.html">{n("green_source")} functions</a> also have a proof that the C terminates '
+                 'and returns the result of the original Lean definition on every input covered by the proof.</dd>',
+                 '<dt id="assembly-coverage">Level 3 · Lean source → assembly</dt>',
+                 f'<dd><a href="assembly.html">Selected calls</a>. The assembly package has {n("src:worked_examples")} '
+                 f'worked examples. Its source lists {n("src:witness_targets")} distinct targets from the two libraries. '
+                 'Those targets count entries in the source tree. They do not measure how many functions have an '
+                 'assembly proof for every input.</dd></dl>',
+                 '<h2>Coverage by library area</h2>',
+                 '<p>We count each function once. Dark green shows the Level 2 subset of Level 1. '
+                 'Assembly proofs are separate.</p>', self.plot("coverage", chart),
                  '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
                  '<p><a href="names-A.html">Find a function</a> · <a href="source.html">See Level 2 functions</a> · '
                  '<a href="#areas">Browse by area</a> · '
                  '<a href="#graph">See dependencies</a> · <a href="census.tsv">Download the census</a></p>',
                  '<h2 id="categories">Reading the results</h2>', self.categories_table(), self.green_conditions(),
                  f"<p>The census spans {n('modules')} modules. The reports omit {n('unmeasured')} eligible names. "
-                 f"Another <a href=\"never.html\">{n('never')} names fall outside the census denominator</a>.</p>"]
+                 f"Another <a href=\"never.html\">{n('never')} names have no declaration or no code of their own</a>.</p>"]
         parts += self.assumptions_section()
         parts += self.source_section()
         parts += self.changes_section()
@@ -288,7 +290,7 @@ class Build:
             parts += self.classes_section()
         if self.census.facts["conditional"]:
             parts += self.premises_section()
-        self.add("progress.html", "Progress", "\n".join(parts), wide=True)
+        self.add("progress.html", "Coverage", "\n".join(parts), wide=True)
 
     def assumptions_section(self):
         c, n = self.census, self.site.num
@@ -323,11 +325,11 @@ class Build:
         areas = sorted(by_area)
         parts = ['<p class="crumb"><a href="progress.html">Coverage</a></p>',
                  '<h1 class="page-title">Level 2 · Lean source → C</h1>',
-                 f'<p class="page-sub">{self.site.num("green_source")} green functions in Init and Std · '
+                 '<p class="page-sub">Core and standard libraries · '
                  f'{self.census_link()}</p>',
                  '<p>For each name here, the modeled C call terminates and returns the Lean result for '
                  'every represented input under the stated conditions. Choose a function to see its verdict. '
-                 'Check the <a href="how.html#verdicts">runtime and caller conditions</a> before using the proof.</p>',
+                 'Check the <a href="how.html#verdicts">runtime and caller conditions</a> before using the proof. A <a href="assembly.html#bridge">Level 3 proof</a> also checks a specific compilation to assembly.</p>',
                  '<nav class="letters" aria-label="Areas">' +
                  "".join(f'<a href="#area-{esc(a)}">{esc(a)}</a>' for a in areas) + "</nav>"]
         for a in areas:

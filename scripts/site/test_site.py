@@ -156,13 +156,16 @@ class Synthetic(unittest.TestCase):
         self.assertIn(scopes[1], self.pages["progress-Init.Data.Array.html"])
 
     def test_green_and_assumed_apart(self):
-        for page in ("index.html", "how.html", "progress.html"):
-            self.assertEqual(self.fact(page, "green"), "4")
-            self.assertEqual(self.fact(page, "assumed"), "3")
+        for page in ("index.html", "how.html"):
+            for key in ("green", "assumed", "given", "initializers", "green_source"):
+                self.assertNotIn(f'data-k="{key}"', self.pages[page])
+            self.assertNotIn('id="plot-coverage"', self.pages[page])
+        self.assertEqual(self.fact("progress.html", "green"), "4")
+        self.assertEqual(self.fact("progress.html", "assumed"), "3")
         self.assertEqual(self.fact("progress.html", "green/names"), f"{100 * 4 / 14:.2f}", "of the names that can be proved")
 
     def test_given_and_initializers(self):
-        self.assertEqual(self.fact("index.html", "given"), "unknown")
+        self.assertEqual(self.fact("progress.html", "given"), "unknown")
         rows = ROWS + [row("Init.Core", "Once.value", "red", "initializers")]
         tsv = self.tmp / "extended.tsv"
         flags = ["1" if r[1] in ("Array.map", "Once.value") else "0" for r in rows]
@@ -175,10 +178,9 @@ class Synthetic(unittest.TestCase):
         write()
         site = build_site(tsv, "HEAD", self.tmp / "extended")
         self.assertEqual(check.Checker(site, tsv, REPO).run(), [])
-        for name in ("index.html", "how.html", "progress.html"):
-            html = (site / name).read_text()
-            for key, count in (("green", 4), ("given", 1), ("initializers", 1)):
-                self.assertIn(f'<data value="{count}" data-k="{key}">', html)
+        html = (site / "progress.html").read_text()
+        for key, count in (("green", 4), ("given", 1), ("initializers", 1)):
+            self.assertIn(f'<data value="{count}" data-k="{key}">', html)
         self.assertIn("1 initializers", (site / "progress.html").read_text())
         self.assertIn("Once.value", (site / "progress-Init.Core.html").read_text())
         flags[1] = ""
@@ -195,7 +197,7 @@ class Synthetic(unittest.TestCase):
 
     def test_claims_over_worlds(self):
         self.assertEqual(Census(read_rows(self.tsv)).facts["given:worlds"], "unknown")
-        self.assertNotIn("given:worlds", (self.site / "index.html").read_text())
+        self.assertNotIn("given:worlds", (self.site / "progress.html").read_text())
         rows = ROWS + [row("Init.Core", "Array.any", "red", "green")]
         tsv = self.tmp / "worlds.tsv"
         given = ["1" if r[1] in ("Array.map", "Array.any") else "0" for r in rows]
@@ -210,7 +212,7 @@ class Synthetic(unittest.TestCase):
         write()
         site = build_site(tsv, "HEAD", self.tmp / "worlds")
         self.assertEqual(check.Checker(site, tsv, REPO).run(), [])
-        html = (site / "index.html").read_text()
+        html = (site / "progress.html").read_text()
         self.assertIn('<data value="2" data-k="given">', html)
         self.assertIn('<data value="1" data-k="given:worlds">', html)
         worlds[given.index("1")] = ""
@@ -237,7 +239,7 @@ class Synthetic(unittest.TestCase):
         write()
         site = build_site(tsv, "HEAD", self.tmp / "callbacks")
         self.assertEqual(check.Checker(site, tsv, REPO).run(), [])
-        html = (site / "index.html").read_text()
+        html = (site / "progress.html").read_text()
         for key, count in (("given", 5), ("given:worlds", 5), ("given:certified", 2), ("given:program", 1)):
             self.assertIn(f'<data value="{count}" data-k="{key}">', html)
         core = (site / "progress-Init.Core.html").read_text()
@@ -247,7 +249,7 @@ class Synthetic(unittest.TestCase):
         write()
         self.assertEqual(Census(read_rows(tsv)).facts["given:certified"], "unknown")
         self.assertTrue(any("given:certified" in p for p in check.Checker(site, tsv, REPO).run()))
-        self.assertNotIn("given:certified", (build_site(tsv, "HEAD", self.tmp / "unknown") / "index.html").read_text())
+        self.assertNotIn("given:certified", (build_site(tsv, "HEAD", self.tmp / "unknown") / "progress.html").read_text())
         write(worlds="0")
         with self.assertRaisesRegex(ValueError, "callbacks"):
             read_rows(tsv)
@@ -275,7 +277,7 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(self.fact("progress-Init.Core.html", "g:Init.Core:names"), "6")
 
     def test_source_index(self):
-        self.assertEqual(self.fact("source.html", "green_source"), "3")
+        self.assertEqual(self.fact("progress.html", "green_source"), "3")
         page = self.pages["source.html"]
         for name in ("Array.map", "_private.Init.Core.0.secret", "Std.HashMap.empty"):
             self.assertIn(f'#{name}"', page)
@@ -521,7 +523,7 @@ class Broken(unittest.TestCase):
         self.assertFinds("progress.html", 'class="green" style="width:', 'class="green" style="width:1', "bar")
 
     def test_figure(self):
-        self.assertFinds("index.html", ">All areas</text>", ">Some areas</text>", "coverage figure")
+        self.assertFinds("progress.html", ">All areas</text>", ">Some areas</text>", "coverage figure")
         self.assertFinds("index.html", ">decide +kernel</text>", ">decide</text>", "goals figure")
 
     def test_source_index(self):

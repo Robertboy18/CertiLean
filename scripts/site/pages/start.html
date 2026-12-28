@@ -29,6 +29,7 @@
 <p><strong>Level 1 · Optimized Lean → C.</strong> Look for <code>HeaderRouteModuleCallRefines</code> on both loops. The proof covers each terminating execution of the optimized code under its memory and runtime conditions. The command generates these proofs automatically.</p>
 <p><strong>Level 2 · Lean source → C.</strong> Look for <code>TotalCorrect</code> on <code>outOfOrder</code>. For any pair of inputs, the C comparison terminates and gives the same answer as <code>a &gt; b</code>.</p>
 <p>The full sort needs another step. We prove how <a href="{{blob:CertiLeanExamples/BubbleSort/Body.lean}}">each loop handles one list cell</a>. The <a href="{{blob:CertiLeanExamples/BubbleSort/Correctness.lean}}">proof you imported above</a> uses those rules for lists of any length.</p>
+<p><strong>Level 3 · Lean source → assembly.</strong> The separate <a href="assembly.html#sort">assembly proof</a> covers the comparison for every pair of inputs. The proof for the whole sort ends at C.</p>
 <h3 id="use-proof">Prove when the compiled comparison signals a swap</h3>
 <p>Append this theorem to <code>BubbleSort.lean</code> and rerun <code>lake env lean BubbleSort.lean</code>.</p>
 {{example:returns.lean}}

@@ -108,6 +108,22 @@ Check both calls and the intermediate closure release. Require a proof with
 
 ### From definitions to results
 
+Reuse the Level 1 proof. For a call-free scalar function,
+[`totalCorrect_of_refines_denote`](../CertiLean/EndToEnd/Certify/Total.lean) already turns
+refinement and an equation for the optimized body into a Level 2 proof. Extend that pattern
+to families of functions.
+
+1. Group the remaining reports by `totalReason`. Start with mismatches between Lean parameters
+   and compiled arguments. Prove how erasure, specialization and unboxing map the inputs.
+   Require a proof for every omitted argument that can affect the result.
+2. Prove once how a call uses an existing callee theorem. Check the representation of inputs,
+   returned objects and the memory the caller keeps. Reuse the proof across callers.
+3. For each group of mutually recursive functions, prove the loop invariant and termination
+   together. For callbacks, state exactly what the caller must prove.
+4. Recount only functions with a kernel-checked result for the original definition. Keep
+   opaque calls without a source equation separate. A terminating execution on one input
+   cannot supply that equation.
+
 - **Heap results.** The [tagged result rule](../CertiLean/Tactic/Certify/Total/NatParam.lean)
   recovers a value from its numeric payload. The [retained input rule](../CertiLean/Tactic/Certify/Retained.lean)
   handles identities and projections on supported heap images. Extend Lean source → C correctness to a
