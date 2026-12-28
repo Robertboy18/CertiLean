@@ -19,12 +19,12 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLean.Passes">CertiLean.Passes</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Passes/JoinCongruence.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/CertiLean/Passes/JoinCongruence.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Passes.JoinCongruence</code></h1>
 <div class="api-import"><code>import CertiLean.Passes.JoinCongruence</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Replacing join bodies in impure LCNF</h3><p>A jump can loop back to its own declaration. Induction on a terminating run
 lets us change environments before invoking the body proof at the destination.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../api/CertiLean/Impure/Semantics.html"><code>CertiLean.Impure.Semantics</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../api/CertiLean/Passes/CoalesceRC/Increments.html"><code>CertiLean.Passes.CoalesceRC.Increments</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Exec.joinPoint_congr">Exec.joinPoint_congr</a></li></ul></details></div>
-<article id="d-CertiLean.Exec.joinPoint_congr" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Exec.joinPoint_congr"><code>CertiLean.Exec.joinPoint_congr</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Passes/JoinCongruence.lean#L63-L74">Source ↗</a></h2><div class="lean-doc"><p>Rewrite both a join body and its continuation, even when the body recurs.</p></div><pre class="type"><code>CertiLean.Exec.joinPoint_congr {rt : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+<article id="d-CertiLean.Exec.joinPoint_congr" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Exec.joinPoint_congr"><code>CertiLean.Exec.joinPoint_congr</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/CertiLean/Passes/JoinCongruence.lean#L63-L74">Source ↗</a></h2><div class="lean-doc"><p>Rewrite both a join body and its continuation, even when the body recurs.</p></div><pre class="type"><code>CertiLean.Exec.joinPoint_congr {rt : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
   {d e : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
   {k l : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
   (id : d.fvarId = e.fvarId) (params : d.params = e.params)
@@ -39,8 +39,8 @@ lets us change environments before invoking the body proof at the destination.</
     <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> rt j s (Lean.Compiler.LCNF.Code.jp e l) r</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/460f4d05409066d75616a498726ac91a8160de6a"><code>460f4d054090</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/bcaa1b9b1365d30e96b27039953985a401f31f2c"><code>bcaa1b9b1365</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

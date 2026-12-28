@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Tactic/Certify/Closure/Result.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/CertiLean/Tactic/Certify/Closure/Result.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.Closure.Result</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.Closure.Result</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Branching on the result of the forwarded call</h3><p><code>caseProof</code> proves the case of the forwarding route in which the wrapper binds one scalar
@@ -30,15 +30,15 @@ increments or releases without binding them itself are the external roots of the
 each listed once. The call is checked by the ordinary call validator and the branches by the
 counted tails proof (<code>Counted.tailsReady</code>) without the premise that closure applications return
 constructors; the result goes to <code>proveAccumulator</code>.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Closure/Accumulator.html"><code>CertiLean.Tactic.Certify.Closure.Accumulator</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Closure/Forward.html"><code>CertiLean.Tactic.Certify.Closure.Forward</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.Forward.caseProof">Tactic.Certify.Forward.caseProof</a></li></ul></details></div>
-<article id="d-CertiLean.Tactic.Certify.Forward.caseProof" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Forward.caseProof"><code>CertiLean.Tactic.Certify.Forward.caseProof</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Tactic/Certify/Closure/Result.lean#L71-L121">Source ↗</a></h2><div class="lean-doc"><p>Instantiate the call-and-cases rule. Reuse the loop&#x27;s certified runtime,
+<article id="d-CertiLean.Tactic.Certify.Forward.caseProof" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Forward.caseProof"><code>CertiLean.Tactic.Certify.Forward.caseProof</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/CertiLean/Tactic/Certify/Closure/Result.lean#L71-L121">Source ↗</a></h2><div class="lean-doc"><p>Instantiate the call-and-cases rule. Reuse the loop&#x27;s certified runtime,
 the ordinary call validator and the ownership checker for the branch bodies.
 Each external root occurs once, even if several branches use it.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Forward.caseProof (common : Array Lean.Expr)
   (profile table init d args k shape target sameBase pointers built : Lean.Expr)
   (xs : Array Lean.Expr) : Lean.Elab.Term.TermElabM Lean.Expr</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/460f4d05409066d75616a498726ac91a8160de6a"><code>460f4d054090</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/bcaa1b9b1365d30e96b27039953985a401f31f2c"><code>bcaa1b9b1365</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/bcaa1b9b1365d30e96b27039953985a401f31f2c/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

@@ -114,7 +114,7 @@ code { font-family: var(--code); font-size: 0.88em; background: #eef3f0; padding
 .code .pre-label { font-size: 12.5px; color: var(--muted); padding: 7px 14px 0; letter-spacing: 0.02em; }
 pre { margin: 0; padding: 12px 16px 14px; overflow-x: auto; font: 13.5px/1.55 var(--code); white-space: pre-wrap; overflow-wrap: break-word; }
 pre code { background: none; padding: 0; font-size: inherit; }
-.kw { color: var(--accent); font-weight: 600; }
+.kw { color: #b42335; font-weight: 600; }
 .cm { color: var(--muted); font-style: italic; }
 .nu { color: #9a5b13; }
 .fig { margin: 2em 0 2.2em; }
