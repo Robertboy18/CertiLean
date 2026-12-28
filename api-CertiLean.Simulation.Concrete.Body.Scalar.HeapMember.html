@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/Simulation/Concrete/Body/Scalar/HeapMember.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/CertiLean/Simulation/Concrete/Body/Scalar/HeapMember.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Simulation.Concrete.Body.Scalar.HeapMember</code></h1>
 <div class="api-import"><code>import CertiLean.Simulation.Concrete.Body.Scalar.HeapMember</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Call tables of members with member claims</h3><p>A call table whose functions refine the bodies of the members of a module from and to an invariant
@@ -30,7 +30,7 @@ the call refinement that the call <code>let</code>s of a body with join points a
   module with its name (<code>members</code>), the typed closed calls of the module refine at <code>good</code>. A closed
   call of such a name runs the body of a declaration of the module (<code>Source.closedCall_cases</code>),
   whose claim gives the run of the function.</p><p>The results hold for every program, runtime, primitives, invariant, module and call table.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Body.Scalar.Member.html"><code>CertiLean.Simulation.Concrete.Body.Scalar.Member</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Jump.Shaped.html"><code>CertiLean.Simulation.Concrete.Jump.Shaped</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Scalar.PrefixMembers.html"><code>CertiLean.EndToEnd.Closing.Scalar.PrefixMembers</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.MemberCallRefinesWith.callsRefineAt">CompCert.V318.Concrete.Runtime.MemberCallRefinesWith.callsRefineAt</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.MemberCallRefinesWith.callsRefineAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.MemberCallRefinesWith.callsRefineAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.MemberCallRefinesWith.callsRefineAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/Simulation/Concrete/Body/Scalar/HeapMember.lean#L43-L95">Source ↗</a></h2><div class="lean-doc"><p>**A call table of member claims refines the closed calls of the module.** Let no call of
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.MemberCallRefinesWith.callsRefineAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.MemberCallRefinesWith.callsRefineAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.MemberCallRefinesWith.callsRefineAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/CertiLean/Simulation/Concrete/Body/Scalar/HeapMember.lean#L43-L95">Source ↗</a></h2><div class="lean-doc"><p>**A call table of member claims refines the closed calls of the module.** Let no call of
 <code>primitives</code> answer a name that the call table <code>functions</code> maps (<code>notPrimitive</code>), and let the
 function <code>functions</code> gives a name refine the body of every declaration of the module <code>P</code> with that
 name from and to <code>good</code>, at the shape context without shapes and the claim context without claims
@@ -71,8 +71,8 @@ primitives, invariant, module and call table.</p></div><pre class="type"><code>C
     projectionIds P functions (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P primitives).call</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/84339dd0dc27ee19cab31a259d0e3e92600aabf0"><code>84339dd0dc27</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/e28c2da989a881916743558dd369311c612cbc0b"><code>e28c2da989a8</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

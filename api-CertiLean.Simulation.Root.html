@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/Simulation/Root.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/CertiLean/Simulation/Root.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Simulation.Root</code></h1>
 <div class="api-import"><code>import CertiLean.Simulation.Root</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Root occurrence</h3><p>The root occurrence of a generated function&#x27;s code in the complete program, derived
@@ -30,7 +30,7 @@ freshness facts from the exact emitter:</p><p>* the automatic unpack prefix cont
 * the reserved <code>_start</code> label cannot occur inside recursively generated LCNF
   code.</p><p>The resulting region is indexed by the exact singleton body lowering and
 therefore exposes the real recursive basic-block state and nested-join tail.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Region.html"><code>CertiLean.Simulation.Region</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Root.html"><code>CertiLean.Simulation.Concrete.Root</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.Simulation.SingletonEmittedCodeLowering.rootRegion">EmitC.Simulation.SingletonEmittedCodeLowering.rootRegion</a></li></ul></details></div>
-<article id="d-CertiLean.EmitC.Simulation.SingletonEmittedCodeLowering.rootRegion" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.SingletonEmittedCodeLowering.rootRegion"><code>CertiLean.EmitC.Simulation.SingletonEmittedCodeLowering.rootRegion</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/Simulation/Root.lean#L44-L265">Source ↗</a></h2><div class="lean-doc"><p>Locate the exact lowered body under the emitted <code>_start</code> label.</p><p>The region continuation is the CompCert call continuation used by <code>goto</code>
+<article id="d-CertiLean.EmitC.Simulation.SingletonEmittedCodeLowering.rootRegion" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.SingletonEmittedCodeLowering.rootRegion"><code>CertiLean.EmitC.Simulation.SingletonEmittedCodeLowering.rootRegion</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/CertiLean/Simulation/Root.lean#L44-L265">Source ↗</a></h2><div class="lean-doc"><p>Locate the exact lowered body under the emitted <code>_start</code> label.</p><p>The region continuation is the CompCert call continuation used by <code>goto</code>
 lookup. It is intentionally distinct from the normal function-entry
 continuation, which keeps the certificate valid for arbitrary callers.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.SingletonEmittedCodeLowering.rootRegion
   {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
@@ -75,8 +75,8 @@ continuation, which keeps the certificate valid for arbitrary callers.</p></div>
     continuation.callContinuation code singleton.lowering.clightJoins</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/84339dd0dc27ee19cab31a259d0e3e92600aabf0"><code>84339dd0dc27</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/e28c2da989a881916743558dd369311c612cbc0b"><code>e28c2da989a8</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

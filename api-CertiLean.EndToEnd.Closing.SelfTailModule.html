@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/EndToEnd/Closing/SelfTailModule.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/CertiLean/EndToEnd/Closing/SelfTailModule.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Closing.SelfTailModule</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Closing.SelfTailModule</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Self tail recursive bodies in a module</h3><p>This module takes self tail recursive bodies in a module, alone or with other declarations, each
@@ -28,7 +28,7 @@ callee by <code>ModuleCallee.ofSelfTailIn</code>, whose knot is the induction ov
 module that refines the calls of the other declarations and runs the self tail recursive ones from
 the start of their functions at once (<code>SelfTailCallee.moduleCallRun_of_closedCall</code>), and the
 bodies of the module refine by <code>bodiesRefine_of_selfTail</code>.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Module.html"><code>CertiLean.EndToEnd.Closing.Module</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.SelfTail.ModuleKnot.html"><code>CertiLean.Simulation.Concrete.SelfTail.ModuleKnot</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Tactic.Certify.SelfTail.html"><code>CertiLean.Tactic.Certify.SelfTail</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.selfTailsModuleCallRefines_at">EndToEnd.Closing.selfTailsModuleCallRefines_at</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.Closing.selfTailsModuleCallRefines_at" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.selfTailsModuleCallRefines_at"><code>CertiLean.EndToEnd.Closing.selfTailsModuleCallRefines_at</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/EndToEnd/Closing/SelfTailModule.lean#L37-L173">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module with self tail recursive members refine under its closed calls, in
+<article id="d-CertiLean.EndToEnd.Closing.selfTailsModuleCallRefines_at" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.selfTailsModuleCallRefines_at"><code>CertiLean.EndToEnd.Closing.selfTailsModuleCallRefines_at</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/CertiLean/EndToEnd/Closing/SelfTailModule.lean#L37-L173">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module with self tail recursive members refine under its closed calls, in
 every runtime interface (compiler IR → C refinement).**</p><p>Let <code>members</code> be inputs of C definitions whose programs and program certificates are those of
 <code>input</code> (as for inputs of one evaluation), with pairwise different names (<code>namesNodup</code>), <code>links</code> a
 list of extern names with Clight functions, each the function of a header-table body or of a
@@ -110,8 +110,8 @@ linked map as in <code>moduleCallRefines_linked_at</code>.</p></div><pre class="
     member.declaration member.code</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/84339dd0dc27ee19cab31a259d0e3e92600aabf0"><code>84339dd0dc27</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/e28c2da989a881916743558dd369311c612cbc0b"><code>e28c2da989a8</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

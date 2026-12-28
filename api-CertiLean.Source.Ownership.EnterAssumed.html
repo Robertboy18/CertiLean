@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Source">CertiLean.Source</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/Source/Ownership/EnterAssumed.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/CertiLean/Source/Ownership/EnterAssumed.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Source.Ownership.EnterAssumed</code></h1>
 <div class="api-import"><code>import CertiLean.Source.Ownership.EnterAssumed</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The callee contract from assumed parameter constructors</h3><p><code>OwningStep.ofLiftAssumed</code>: the callee contract <code>OwningStep.ofLift</code> from a body lift that starts
@@ -30,7 +30,7 @@ program that the checker accepts while it checks at the calls of the bodies the 
 it assumes of the parameters (<code>Ownership.check P W ctors ctors</code>), at the calls whose values are
 cells of these constructors (<code>CtorsAt</code>), with no premise on the values bound to the parameters:
 the bodies ask the contract of a call only at such values.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Source.Ownership.Enter.html"><code>CertiLean.Source.Ownership.Enter</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.html"><code>CertiLean</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Ownership.Invariant.OwningStep.ofLiftAssumed">Source.Ownership.Invariant.OwningStep.ofLiftAssumed</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.OwningCall.closedCheckedCtors">Source.Ownership.Invariant.OwningCall.closedCheckedCtors</a></li></ul></details></div>
-<article id="d-CertiLean.Source.Ownership.Invariant.OwningStep.ofLiftAssumed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.OwningStep.ofLiftAssumed"><code>CertiLean.Source.Ownership.Invariant.OwningStep.ofLiftAssumed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/Source/Ownership/EnterAssumed.lean#L33-L73">Source ↗</a></h2><div class="lean-doc"><p><code>OwningStep.ofLift</code> for a body lift from the checker&#x27;s entry state with the constructors that
+<article id="d-CertiLean.Source.Ownership.Invariant.OwningStep.ofLiftAssumed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.OwningStep.ofLiftAssumed"><code>CertiLean.Source.Ownership.Invariant.OwningStep.ofLiftAssumed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/CertiLean/Source/Ownership/EnterAssumed.lean#L33-L73">Source ↗</a></h2><div class="lean-doc"><p><code>OwningStep.ofLift</code> for a body lift from the checker&#x27;s entry state with the constructors that
 <code>ctors</code> assumes of the parameters (<code>assumedState params ctors</code>), for every callee and every
 caller: when the values bound to the parameters point to cells of these constructors in the
 bound logical state (<code>AssumedCtors params ctors bound bound</code>), every counted entry state that
@@ -96,7 +96,7 @@ bound logical state (<code>AssumedCtors params ctors bound bound</code>), every 
       (fun entry =&gt;
         if entry.fst.borrow = Bool.true then Option.some entry.snd else Option.none)
       (params.zip values))
-    logical (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> logical final) result</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.OwningCall.closedCheckedCtors" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.OwningCall.closedCheckedCtors"><code>CertiLean.Source.Ownership.Invariant.OwningCall.closedCheckedCtors</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/Source/Ownership/EnterAssumed.lean#L75-L158">Source ↗</a></h2><div class="lean-doc"><p><code>OwningCall.closedChecked</code> for a program that the checker accepts while it checks at the calls
+    logical (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> logical final) result</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.OwningCall.closedCheckedCtors" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.OwningCall.closedCheckedCtors"><code>CertiLean.Source.Ownership.Invariant.OwningCall.closedCheckedCtors</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/CertiLean/Source/Ownership/EnterAssumed.lean#L75-L158">Source ↗</a></h2><div class="lean-doc"><p><code>OwningCall.closedChecked</code> for a program that the checker accepts while it checks at the calls
 of the bodies the constructors <code>ctors</code> that it assumes of the parameters (`Ownership.check P W ctors
 ctors`), for every program whose parameters have distinct names: the calls are those that meet a
 condition <code>inv</code> and whose values are cells of the constructors assumed of the callee&#x27;s parameters
@@ -350,8 +350,8 @@ calls; every call that a body makes gets them from the checker.</p></div><pre cl
           Q function values state state&#x27; result</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/84339dd0dc27ee19cab31a259d0e3e92600aabf0"><code>84339dd0dc27</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/e28c2da989a881916743558dd369311c612cbc0b"><code>e28c2da989a8</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
