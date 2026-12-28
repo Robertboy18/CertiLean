@@ -68,9 +68,10 @@ Not checked:
   recording takes them from the compilation of the elaborated source, and only for declarations
   whose kernel declaration and compiled code agree with the build of `M`.
 
-The source of `M` (`source?`) is `M.lean` under the source search path (`LEAN_SRC_PATH`, then the
-toolchain's sources, where `Init`, `Std` and `Lean` live). Otherwise, when the first entry of the
-search path (`LEAN_PATH`) that holds `M.olean` is the build directory `<root>/.lake/build/lib/lean`
+The source of `M` (`source?`) is `M.lean` under Lean's source search path. A standalone executable
+also looks under the active toolchain's `src/lean` for a module loaded from its `lib/lean`.
+When the first entry of the search path (`LEAN_PATH`) that holds `M.olean` is the
+build directory `<root>/.lake/build/lib/lean`
 of a Lake package, it is the one existing file among `<root>/M.lean` and `<root>/<d>/M.lean` for
 the subdirectories `d` of `<root>` whose names do not start with `.`. This finds the modules of a
 library whose source directory is the package root (Lake's default) or one directory below it
@@ -97,20 +98,25 @@ namespace CertiLean.Tactic.Certify.Imported
 open Lean Elab Command
 open CertiLean.EndToEnd CertiLean.EmitC CertiLean.Tactic.Certify
 
-/-- The source file of the module `m`: the file `m.lean` under the source search path
-(`getSrcSearchPath`: `LEAN_SRC_PATH`, then the toolchain's sources) when there is one; otherwise,
-when the first entry of the search path (`LEAN_PATH`) that holds `m.olean` is the build directory
-`<root>/.lake/build/lib/lean` of a Lake package, the one existing file among `<root>/m.lean` and
-`<root>/<d>/m.lean`, for the subdirectories `d` of `<root>` whose names do not start with `.`
-(`.lake`, `.git`). `none` when there is no such file or no such entry; fails, naming the files
-relative to `<root>` (`m.lean` first, then by the name `d`), when several of them exist. -/
+/-- Look up `m.lean` on Lean's source path, then use the first directory holding `m.olean`.
+For the toolchain library, search its installed sources. For a Lake build directory
+`<root>/.lake/build/lib/lean`, look for `<root>/m.lean` and `<root>/<d>/m.lean` for each
+subdirectory `d` whose name does not start with `.`. Return `none` if no file matches.
+If several match, report their paths relative to `<root>`, starting with `m.lean` and
+then in order of subdirectory name. -/
 def source? (m : Name) : IO (Option System.FilePath) := do
   if let some path ← (← getSrcSearchPath).findModuleWithExt "lean" m then
     return some path
   let some dir ← (← searchPathRef.get).findM? fun dir => (modToFilePath dir m "olean").pathExists
     | return none
   let parts := dir.components
-  unless parts.reverse.take 4 == ["lean", "lib", "build", ".lake"] do return none
+  unless parts.reverse.take 4 == ["lean", "lib", "build", ".lake"] do
+    -- Lean appends sources relative to the running executable. For `lake exe certify`
+    -- that is the project's build directory. Only use the toolchain that owns the import.
+    let sysroot ← findSysroot
+    unless dir == (← getLibDir sysroot) do return none
+    let src := sysroot / "src" / "lean"
+    return ← Lean.SearchPath.findModuleWithExt [src / "lake", src] "lean" m
   let root := System.mkFilePath (parts.take (parts.length - 4))
   let file := System.mkFilePath (m.components.map (·.toString (escape := false)))
     |>.addExtension "lean"

@@ -8,9 +8,9 @@
 <div class="buttons"><a class="btn primary" href="start.html">Try it in your project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/">GitHub</a></div>
 </div>
 <aside class="coverage-lead" aria-label="Coverage of Lean’s core and standard libraries">
-<p>Lean’s core and standard libraries</p>
-<div class="share">{{pct:green/names}}</div>
-<p><strong>{{num:green}} of {{num:names}} eligible functions</strong> have a proof from optimized Lean to C under the stated conditions.</p>
+<p>Level 1 · Optimized Lean → C</p>
+<div class="share">{{pct:green/names}} verified</div>
+<p>For <strong>{{num:green}} eligible functions</strong> in our Init and Std census, we proved that the generated C matches optimized Lean under each theorem’s conditions.</p>
 <p>For <a href="source.html">{{num:green_source}} of these functions</a>, we’ve proved the full path from the original Lean definition to C.</p>
 <a href="#now">See the three proof levels ↓</a>
 </aside>
@@ -61,7 +61,7 @@
 <h3>Level 3 · Lean source → assembly</h3>
 <p>Take the <a href="assembly.html#sort">comparison inside the sort</a>. For every pair of values, the entry that calls it compiles to x86-64. The assembly model returns <code>1</code> when the left value is larger and <code>0</code> otherwise. Assembling and linking a binary remain outside the proof.</p>
 </div>
-<p class="threshold"><strong>What would 100% green mean?</strong> Every eligible function in Init and Std would have at least Level 1. We track Level 2 separately. Level 3 covers selected calls and families of calls.</p>
+<p class="threshold"><strong>Which guarantee do I get?</strong> Green starts at Level 1. To use a proof about your Lean definition, look for Level 2. For a specific assembly entry, check the <a href="assembly.html">Level 3 theorem</a>.</p>
 <p class="source-note">Init and Std at {{block:census}} · <a href="how.html#verdicts">Caller and runtime conditions</a> · <a href="#what-does-certified_decide-prove">Replacing <code>native_decide</code></a></p>
 </section>
 
@@ -106,7 +106,7 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <h2 id="init-std">How far does it get on Init and Std?</h2>
 <p>The green part of each bar shows functions with at least a Level 1 proof under their stated conditions. Dark green marks the Level 2 subset. We count each function once.</p>
 {{block:coverage}}
-<p>Of the {{num:names}} eligible names, {{pct:green/names}} are green.{{block:pending}} The <a href="never.html">{{num:never}} excluded names</a> have no declaration or no code of their own. The chart shows the largest areas by number of eligible names. The <a href="progress.html#areas">full table</a> lists each area.</p>
+<p>We track a fixed list of {{num:names}} eligible functions.{{block:pending}} The <a href="never.html">{{num:never}} excluded names</a> have no declaration or no code of their own. The chart shows the largest areas by number of eligible names. The <a href="progress.html#areas">full table</a> lists each area.</p>
 <details class="more"><summary>See all verdicts and conditions at {{block:census}}</summary>
 {{block:stats}}
 <p><a href="how.html#verdicts">How to read the results</a> · <a href="progress.html#graph">See module dependencies</a> · <a href="census.tsv">Download the table</a></p>

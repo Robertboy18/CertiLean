@@ -403,7 +403,13 @@ class Checker:
                     continue
                 if value != want:
                     self.problem(name, f"{key} is {value}, the census says {want}")
-                if text.strip() not in (shown(want), want + "%"):
+                labels = (shown(want), want + "%")
+                if "/" in key and not key.startswith(("premise:", "assumption:")):
+                    part, whole = key.split("/")
+                    # A percentage can round up even when a function is missing.
+                    if count(part) == count(whole) > 0:
+                        labels = ("All",)
+                if text.strip() not in labels:
                     self.problem(name, f"{key} shows {text!r} for {value}")
             for prefix, segments in page.bars:
                 self.bar(name, count, prefix, segments)

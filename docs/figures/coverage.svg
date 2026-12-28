@@ -1,75 +1,73 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="461" viewBox="0 0 800 461" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>Compiler verification in Init and Std</title>
-<desc>Census at 3c2cfc2aab. Each row shows all green claims and the subset with a Level 2 proof from Lean source to C. All areas: 11,396 of 11,470 green, including 919 at Level 2. Init.Data: 3,674 of 3,685 green, including 444 at Level 2. Std.Data: 2,535 of 2,542 green, including 7 at Level 2. Std.Time: 1,245 of 1,248 green, including 152 at Level 2. Std.Http: 770 of 779 green, including 73 at Level 2. Init.Prelude: 355 of 355 green, including 78 at Level 2. Std.Tactic: 280 of 289 green, including 20 at Level 2. Other areas: 2,537 of 2,572 green, including 145 at Level 2.</desc>
+<desc>Census at ce8b9dcdd8. Each row shows all green claims and the subset with a Level 2 proof from Lean source to C. All areas: 11,470 of 11,470 green, including 1,753 at Level 2. Init.Data: 3,685 of 3,685 green, including 734 at Level 2. Std.Data: 2,542 of 2,542 green, including 179 at Level 2. Std.Time: 1,248 of 1,248 green, including 320 at Level 2. Std.Http: 779 of 779 green, including 99 at Level 2. Init.Prelude: 355 of 355 green, including 100 at Level 2. Std.Tactic: 289 of 289 green, including 36 at Level 2. Other areas: 2,572 of 2,572 green, including 285 at Level 2.</desc>
 <rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
 <text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">Compiler verification in Init and Std</text>
-<text x="776" y="38" font-size="15" fill="#455e6b" text-anchor="end" font-weight="400">3c2cfc2aab</text>
+<text x="776" y="38" font-size="15" fill="#455e6b" text-anchor="end" font-weight="400">ce8b9dcdd8</text>
 <rect x="24" y="58" width="15" height="15" rx="2" fill="#08664f"/>
 <text x="47" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Level 2 · Lean source → C</text>
 <rect x="271" y="58" width="15" height="15" rx="2" fill="#75b6a5"/>
 <text x="294" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Level 1 only</text>
-<rect x="496" y="58" width="15" height="15" rx="2" fill="#dce5eb"/>
-<text x="519" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Still open</text>
 <text x="24" y="109" font-size="14" fill="#455e6b" text-anchor="start" font-weight="400">Area</text>
-<text x="573" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Green / eligible</text>
-<text x="664" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Green</text>
+<text x="510" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Eligible</text>
+<text x="664" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Optimized Lean → C</text>
 <text x="776" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Source → C</text>
 <text x="24" y="141" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">All areas</text>
 <rect x="149" y="127" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="127" width="283.16" height="16" fill="#75b6a5"/>
-<rect x="149" y="127" width="22.83" height="16" fill="#08664f"/>
-<text x="573" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">11,396 / 11,470</text>
-<text x="664" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">99.35%</text>
-<text x="776" y="141" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">919</text>
+<rect x="149" y="127" width="285.00" height="16" fill="#75b6a5"/>
+<rect x="149" y="127" width="43.56" height="16" fill="#08664f"/>
+<text x="510" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">11,470</text>
+<text x="664" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">11,470</text>
+<text x="776" y="141" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">1,753</text>
 <text x="24" y="185" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Init.Data</text>
 <rect x="149" y="171" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="171" width="284.15" height="16" fill="#75b6a5"/>
-<rect x="149" y="171" width="34.34" height="16" fill="#08664f"/>
-<text x="573" y="185" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">3,674 / 3,685</text>
-<text x="664" y="185" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.70%</text>
-<text x="776" y="185" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">444</text>
+<rect x="149" y="171" width="285.00" height="16" fill="#75b6a5"/>
+<rect x="149" y="171" width="56.77" height="16" fill="#08664f"/>
+<text x="510" y="185" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">3,685</text>
+<text x="664" y="185" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">3,685</text>
+<text x="776" y="185" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">734</text>
 <text x="24" y="220" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Data</text>
 <rect x="149" y="206" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="206" width="284.22" height="16" fill="#75b6a5"/>
-<rect x="149" y="206" width="0.78" height="16" fill="#08664f"/>
-<text x="573" y="220" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,535 / 2,542</text>
-<text x="664" y="220" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.72%</text>
-<text x="776" y="220" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">7</text>
+<rect x="149" y="206" width="285.00" height="16" fill="#75b6a5"/>
+<rect x="149" y="206" width="20.07" height="16" fill="#08664f"/>
+<text x="510" y="220" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,542</text>
+<text x="664" y="220" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,542</text>
+<text x="776" y="220" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">179</text>
 <text x="24" y="255" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Time</text>
 <rect x="149" y="241" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="241" width="284.31" height="16" fill="#75b6a5"/>
-<rect x="149" y="241" width="34.71" height="16" fill="#08664f"/>
-<text x="573" y="255" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">1,245 / 1,248</text>
-<text x="664" y="255" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.76%</text>
-<text x="776" y="255" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">152</text>
+<rect x="149" y="241" width="285.00" height="16" fill="#75b6a5"/>
+<rect x="149" y="241" width="73.08" height="16" fill="#08664f"/>
+<text x="510" y="255" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">1,248</text>
+<text x="664" y="255" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">1,248</text>
+<text x="776" y="255" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">320</text>
 <text x="24" y="290" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Http</text>
 <rect x="149" y="276" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="276" width="281.71" height="16" fill="#75b6a5"/>
-<rect x="149" y="276" width="26.71" height="16" fill="#08664f"/>
-<text x="573" y="290" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">770 / 779</text>
-<text x="664" y="290" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">98.84%</text>
-<text x="776" y="290" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">73</text>
+<rect x="149" y="276" width="285.00" height="16" fill="#75b6a5"/>
+<rect x="149" y="276" width="36.22" height="16" fill="#08664f"/>
+<text x="510" y="290" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">779</text>
+<text x="664" y="290" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">779</text>
+<text x="776" y="290" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">99</text>
 <text x="24" y="325" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Init.Prelude</text>
 <rect x="149" y="311" width="285.00" height="16" fill="#dce5eb"/>
 <rect x="149" y="311" width="285.00" height="16" fill="#75b6a5"/>
-<rect x="149" y="311" width="62.62" height="16" fill="#08664f"/>
-<text x="573" y="325" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">355 / 355</text>
-<text x="664" y="325" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">100.00%</text>
-<text x="776" y="325" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">78</text>
+<rect x="149" y="311" width="80.28" height="16" fill="#08664f"/>
+<text x="510" y="325" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">355</text>
+<text x="664" y="325" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">355</text>
+<text x="776" y="325" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">100</text>
 <text x="24" y="360" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Tactic</text>
 <rect x="149" y="346" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="346" width="276.12" height="16" fill="#75b6a5"/>
-<rect x="149" y="346" width="19.72" height="16" fill="#08664f"/>
-<text x="573" y="360" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">280 / 289</text>
-<text x="664" y="360" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">96.89%</text>
-<text x="776" y="360" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">20</text>
+<rect x="149" y="346" width="285.00" height="16" fill="#75b6a5"/>
+<rect x="149" y="346" width="35.50" height="16" fill="#08664f"/>
+<text x="510" y="360" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">289</text>
+<text x="664" y="360" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">289</text>
+<text x="776" y="360" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">36</text>
 <text x="24" y="395" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Other areas</text>
 <rect x="149" y="381" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="381" width="281.12" height="16" fill="#75b6a5"/>
-<rect x="149" y="381" width="16.07" height="16" fill="#08664f"/>
-<text x="573" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,537 / 2,572</text>
-<text x="664" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">98.64%</text>
-<text x="776" y="395" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">145</text>
+<rect x="149" y="381" width="285.00" height="16" fill="#75b6a5"/>
+<rect x="149" y="381" width="31.58" height="16" fill="#08664f"/>
+<text x="510" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,572</text>
+<text x="664" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,572</text>
+<text x="776" y="395" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">285</text>
 <path d="M24 156H776" stroke="#dce5eb"/>
 <text x="24" y="437" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Green counts all functions at Level 1 or higher. Dark green shows the Level 2 subset.</text>
 </svg>

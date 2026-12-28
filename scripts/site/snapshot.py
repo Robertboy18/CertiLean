@@ -36,12 +36,14 @@ def figure(count, areas, commit):
     desc = [f"Census at {commit[:10]}. Each row shows all green claims and the subset "
             "with a Level 2 proof from Lean source to C."]
     body = [text(24, 38, title, 22, weight=700), text(776, 38, commit[:10], 15, MUTED, end=True)]
-    for x, label, color in ((24, "Level 2 · Lean source → C", GREEN), (271, "Level 1 only", LIGHT),
-                            (496, "Still open", RULE)):
+    legend = [(24, "Level 2 · Lean source → C", GREEN), (271, "Level 1 only", LIGHT)]
+    if count("green") < count("names"):
+        legend.append((496, "Still open", RULE))
+    for x, label, color in legend:
         body += [f'<rect x="{x}" y="58" width="15" height="15" rx="2" fill="{color}"/>',
                  text(x + 23, 71, label, 15)]
-    body += [text(24, 109, "Area", 14, MUTED), text(573, 109, "Green / eligible", 14, MUTED, True),
-             text(664, 109, "Green", 14, MUTED, True), text(776, 109, "Source → C", 14, MUTED, True)]
+    body += [text(24, 109, "Area", 14, MUTED), text(510, 109, "Eligible", 14, MUTED, True),
+             text(664, 109, "Optimized Lean → C", 14, MUTED, True), text(776, 109, "Source → C", 14, MUTED, True)]
     for i, (name, (green, source, n)) in enumerate(rows):
         y = 141 + i * 35 + (9 if i else 0)
         weight = 400 if i else 700
@@ -51,8 +53,8 @@ def figure(count, areas, commit):
             if value:
                 body.append(f'<rect x="149" y="{y-14}" width="{285 * value / n:.2f}" '
                             f'height="16" fill="{color}"/>')
-        body += [text(573, y, f"{green:,} / {n:,}", 15, INK, True, weight),
-                 text(664, y, percent(green, n), 15, INK, True, weight),
+        body += [text(510, y, f"{n:,}", 15, INK, True, weight),
+                 text(664, y, f"{green:,}", 15, INK, True, weight),
                  text(776, y, f"{source:,}", 16, GREEN, True, 700)]
     bottom = 157 + 35 * len(rows)
     body += [f'<path d="M24 156H776" stroke="{RULE}"/>',
@@ -68,11 +70,13 @@ def figure(count, areas, commit):
 def summary(facts, commit, lean, detail):
     f = facts
     link = f"[{commit[:10]}](https://github.com/Robertboy18/CertiLean/commit/{commit})"
-    share = percent(f["green"], f["names"])
+    covered = (f"all {f['names']:,}" if f["green"] == f["names"] > 0
+               else f"{f['green']:,} of {f['names']:,}")
     source_share = percent(f["green_source"], f["names"])
     out = [f"**Compiler verification in Init and Std · Lean {lean} · {link}**", "",
-           f"- **Level 1 · Optimized Lean → C.** We verified **{f['green']:,} of {f['names']:,} eligible functions ({share})**",
-           "  under their stated conditions. Each terminating run of the optimized code has a matching run in the C model.",
+           f"- **Level 1 · Optimized Lean → C.** We verified the generated C for **{covered} eligible functions**",
+           "  in our Init and Std census. Under each theorem’s conditions, every terminating run of",
+           "  the optimized Lean code has a matching run in the C model.",
            f"- **Level 2 · Lean source → C.** For **{f['green_source']:,} of those functions** ({source_share} of all eligible functions),",
            "  we proved the C terminates and returns the Lean result on every input the theorem covers.",
            "- **Level 3 · Lean source → assembly.** We verify selected calls down to the x86-64 model.",

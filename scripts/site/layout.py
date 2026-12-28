@@ -57,10 +57,11 @@ class Site:
         return f'<data value="{esc(value)}" data-k="{esc(key)}">{esc(fmt(value))}</data>'
 
     def pct(self, part, whole):
-        """The percentage `part` of `whole`, two decimals, marked with both keys."""
+        """Show exact coverage as All. Keep the percentage and both keys for the checker."""
         a, b = self.facts[part], self.facts[whole]
         value = f"{100 * a / b:.2f}" if b else "0.00"
-        return f'<data value="{value}" data-k="{esc(part)}/{esc(whole)}">{value}%</data>'
+        label = "All" if a == b > 0 else f"{value}%"
+        return f'<data value="{value}" data-k="{esc(part)}/{esc(whole)}">{label}</data>'
 
     def bar(self, prefix, big=False):
         """The bar of the counts `prefix:<column>` over `prefix:names`, one segment per column."""

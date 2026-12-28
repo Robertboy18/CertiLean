@@ -11,19 +11,20 @@ and that you can use in another proof.
 
 <!-- census -->
 
-**Compiler verification in Init and Std · Lean 4.37.0 · [3c2cfc2aab](https://github.com/Robertboy18/CertiLean/commit/3c2cfc2aab305afbc1d3893e60bc1c3ea2472935)**
+**Compiler verification in Init and Std · Lean 4.37.0 · [ce8b9dcdd8](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)**
 
-- **Level 1 · Optimized Lean → C.** We verified **11,396 of 11,470 eligible functions (99.35%)**
-  under their stated conditions. Each terminating run of the optimized code has a matching run in the C model.
-- **Level 2 · Lean source → C.** For **919 of those functions** (8.01% of all eligible functions),
+- **Level 1 · Optimized Lean → C.** We verified the generated C for **all 11,470 eligible functions**
+  in our Init and Std census. Under each theorem’s conditions, every terminating run of
+  the optimized Lean code has a matching run in the C model.
+- **Level 2 · Lean source → C.** For **1,753 of those functions** (15.28% of all eligible functions),
   we proved the C terminates and returns the Lean result on every input the theorem covers.
 - **Level 3 · Lean source → assembly.** We verify selected calls down to the x86-64 model.
   These have separate compilation proofs.
 
 The census excludes 247 names with no declaration or no code of their own.
 
-Among the green results, 8,430 have extra memory conditions and
-3,835 require callbacks supplied by the caller to run correctly.
+Among the green results, 8,499 have extra memory conditions and
+3,871 require callbacks supplied by the caller to run correctly.
 A function can have both conditions.
 
 <!-- /census -->
@@ -463,9 +464,10 @@ the source model alone says nothing about the generated C or termination.
 
 ## How far does it get on Init and Std?
 
-**What would 100% green mean?** At least Level 1 for every eligible function, under the
-conditions of its theorem. The dark part of each bar counts the [Level 2 functions](https://robertboy18.github.io/CertiLean/source.html)
-within that total. Level 3 covers selected calls and has its own compilation checks.
+**Green means at least Level 1.** We use a fixed list
+of functions from Init and Std. Dark green shows the [Level 2 subset](https://robertboy18.github.io/CertiLean/source.html)
+where we proved that C returns the Lean result. Each function counts once.
+Level 3 covers selected calls and has its own compilation checks.
 
 ![Level 1 and Level 2 coverage by area of Init and Std](docs/figures/coverage.svg)
 

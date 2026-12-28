@@ -271,7 +271,10 @@
   });
 
   controls.hidden = false;
-  filter.disabled = !edges.length;
+  // A module can have a pending call within its group, invisible in the overview.
+  filter.disabled = !edges.some(path => Number(path.dataset.open)) &&
+    !records.some(([, , calls]) => calls.some(([, , pending]) => pending));
+  if (filter.disabled) filter.checked = false;
   refreshTotals();
   select(null);
   const ratio = view.clientWidth / width;

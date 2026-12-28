@@ -200,7 +200,7 @@ class Build:
                 f'<td class="num">{self.site.num(prefix + "names")}</td>{cells}{extra}</tr>')
 
     def counts_head(self, first, extra=""):
-        return (f"<thead><tr><th>{first}</th><th></th><th>% green</th><th>Names</th>"
+        return (f"<thead><tr><th>{first}</th><th></th><th>Coverage</th><th>Names</th>"
                 + "".join(f"<th>{esc(COLUMN_TITLES[c])}</th>" for c, _ in COLUMNS) + f"{extra}</tr></thead>")
 
     def categories_table(self):
@@ -268,8 +268,8 @@ class Build:
         n = self.site.num
         parts = ['<h1 class="page-title">Init and Std coverage</h1>',
                  f'<p class="page-sub">Lean {esc(self.lean)} · {self.census_link()} · {esc(day(self.census_date))}</p>',
-                 f"<p><strong>{n('green')} of {n('names')} eligible functions are green "
-                 f"({self.site.pct('green', 'names')}).</strong> Of these green results, "
+                 f"<p><strong>{self.site.pct('green', 'names')} of the {n('names')} eligible functions "
+                 "have a proof that the generated C matches optimized Lean.</strong> Of these, "
                  f"<a href='#source-c'>{n('green_source')} reach Level 2 (Lean source → C)</a>. We count each function once, "
                  f"even when the checker proves several theorems about it.</p>",
                  '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
@@ -284,8 +284,10 @@ class Build:
         parts += self.changes_section()
         parts += self.areas_section()
         parts += self.graph_section(out)
-        parts += self.classes_section()
-        parts += self.premises_section()
+        if self.census.facts["red"]:
+            parts += self.classes_section()
+        if self.census.facts["conditional"]:
+            parts += self.premises_section()
         self.add("progress.html", "Progress", "\n".join(parts), wide=True)
 
     def assumptions_section(self):
@@ -471,8 +473,8 @@ class Build:
                      f'<p class="overall-n">{self.site.pct(prefix + "green", prefix + "names")} green · '
                      f"{self.site.num(prefix + 'names')} names · {self.site.num(prefix + 'modules')} "
                      f"module{'s' if len(modules) > 1 else ''} · {esc(day(self.census_date))}</p>{self.site.legend()}</div>",
-                     "<p>Select a module to see its functions. Red results come first, with the blockers "
-                     'reported by <code>certify</code>. <a href="progress.html#categories">Read the verdicts</a>.</p>',
+                     "<p>Select a module to see each function’s result. "
+                     '<a href="progress.html#categories">Read the verdicts</a>.</p>',
                      f'<div class="scroll"><table class="t">{self.counts_head("Module")}<tbody>'
                      + "".join(self.counts_row(f"m:{m}:", f'<a href="#module-{esc(m)}"><code>{esc(m)}</code></a>')
                                for m in modules) + "</tbody></table></div>"]

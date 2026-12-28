@@ -2,11 +2,12 @@
 
 <!-- census -->
 
-**Compiler verification in Init and Std · Lean 4.37.0 · [3c2cfc2aab](https://github.com/Robertboy18/CertiLean/commit/3c2cfc2aab305afbc1d3893e60bc1c3ea2472935)**
+**Compiler verification in Init and Std · Lean 4.37.0 · [ce8b9dcdd8](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)**
 
-- **Level 1 · Optimized Lean → C.** We verified **11,396 of 11,470 eligible functions (99.35%)**
-  under their stated conditions. Each terminating run of the optimized code has a matching run in the C model.
-- **Level 2 · Lean source → C.** For **919 of those functions** (8.01% of all eligible functions),
+- **Level 1 · Optimized Lean → C.** We verified the generated C for **all 11,470 eligible functions**
+  in our Init and Std census. Under each theorem’s conditions, every terminating run of
+  the optimized Lean code has a matching run in the C model.
+- **Level 2 · Lean source → C.** For **1,753 of those functions** (15.28% of all eligible functions),
   we proved the C terminates and returns the Lean result on every input the theorem covers.
 - **Level 3 · Lean source → assembly.** We verify selected calls down to the x86-64 model.
   These have separate compilation proofs.
@@ -15,16 +16,16 @@ The census excludes 247 names with no declaration or no code of their own.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 11,396 | Lean checked the claim under its stated conditions |
-| Initializers | 1 | Initialization must terminate |
+| Green | 11,470 | Lean checked the claim under its stated conditions |
+| Initializers | 0 | Initialization must terminate |
 | Assumed | 0 | One or more registered assumptions |
-| Conditional | 23 | Further premises or an unclassified claim |
-| Red | 50 | No certificate |
+| Conditional | 0 | Further premises or an unclassified claim |
+| Red | 0 | No certificate |
 | Missing | 0 | Name absent from a completed report |
 | Unreported | 0 | No report for the module |
 
-Among the green results, 8,430 have extra memory conditions and
-3,835 require callbacks supplied by the caller to run correctly.
+Among the green results, 8,499 have extra memory conditions and
+3,871 require callbacks supplied by the caller to run correctly.
 A function can have both conditions.
 
 <!-- /census -->
@@ -45,7 +46,7 @@ these restrictions in [`argumentDomains`](TRUST.md#premises).
 
 A function can have several theorems. For the principal claim, we count a callback
 condition in its premises or a caller-supplied closure marked `reported` in
-`closuresRun`. At `3c2cfc2aab`, five green functions had such a condition only on
+`closuresRun`. At `ce8b9dcdd8`, five green functions had such a condition only on
 another theorem. Counting every theorem together would overstate what those five
 principal claims require.
 
@@ -257,6 +258,44 @@ with these bodies when those need more of the caller.
   of reports with a list of the known ones.
 - A rejection gives the phase and reason. A function may have several blockers,
   so adding blocker counts can count the same function more than once.
+
+### Check the generated proofs
+
+At [`ce8b9dcdd8`](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)
+we checked 693 modules. Three more on the original list have no source in Lean 4.37.0.
+We split 40 modules into parallel runs. Before combining the reports, we checked the
+revision and the module name. [The joiner](../scripts/join_shards.py) checks that
+the pieces cover every function once and restores their order.
+
+To link the standard error writer and the random number generator’s initializer, the
+checker at that revision needs the toolchain sources on `LEAN_SRC_PATH`. We repeated
+`Init.Util`, `Init.Data.Random`, `Std.Async.Select`, `Std.Sync.StreamMap` and part 1 of 7
+of `Std.Http.Server.Connection` with that setting. The generated C digests matched in
+each pair of runs. The checker now finds these sources from the installed library.
+
+We raised the limits for two other parts. To reproduce the five source lookups and
+the two runs with higher limits at that revision, use
+
+```sh
+lake build CertiLean CertiLeanCertify certify
+export LEAN_SRC_PATH="$(lean --print-prefix)/src/lean"
+for module in Init.Util Init.Data.Random Std.Async.Select Std.Sync.StreamMap
+do
+  lake exe certify --json --blockers "$module"
+done
+lake exe certify --json --blockers --shard 1/7 Std.Http.Server.Connection
+for part in 1/2:Init.Data.UInt.Lemmas 1/3:Std.Tactic.BVDecide.Reflect
+do
+  lake exe certify --large-recordings --linked-heartbeats 9000000 \
+    --kernel-heartbeats 600000 --json --blockers --shard "${part%:*}" "${part#*:}"
+done
+```
+
+All other parts used the default limits. These options let the checker record longer
+functions and spend more time constructing and checking their proofs. The
+[driver](../scripts/run_census.py) can run a fresh census of the modules installed
+with a toolchain. The published comparison keeps a fixed list so that new or removed
+definitions do not change the denominator.
 
 ### Recount the published results
 
