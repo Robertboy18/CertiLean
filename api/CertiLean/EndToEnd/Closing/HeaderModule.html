@@ -19,14 +19,14 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Closing/HeaderModule.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/EndToEnd/Closing/HeaderModule.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Closing.HeaderModule</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Closing.HeaderModule</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The module theorem at the inline-closure header</h3><p>The counted route evaluates every C file with the inline-closure header. <code>Input.moduleCallRefines_header</code> is the module
 theorem <code>moduleCallRefines_linked_at</code> for such an input, over the program and the runtime of the profile
 <code>BodyProfile.header</code>. The claim has no premise on the memory of the caller: the validator takes the bodies without a
 count, a shape or a contract.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Module.html"><code>CertiLean.EndToEnd.Closing.Module</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Shaped.html"><code>CertiLean.EndToEnd.Closing.Shaped</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Module.html"><code>CertiLean.Tactic.Certify.Module</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.Input.moduleCallRefines_header">EndToEnd.Closing.Input.moduleCallRefines_header</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.Closing.Input.moduleCallRefines_header" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.moduleCallRefines_header"><code>CertiLean.EndToEnd.Closing.Input.moduleCallRefines_header</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Closing/HeaderModule.lean#L32-L54">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module of plain bodies refine under the closed calls of the module at the inline-closure header
+<article id="d-CertiLean.EndToEnd.Closing.Input.moduleCallRefines_header" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.moduleCallRefines_header"><code>CertiLean.EndToEnd.Closing.Input.moduleCallRefines_header</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/EndToEnd/Closing/HeaderModule.lean#L32-L54">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module of plain bodies refine under the closed calls of the module at the inline-closure header
 (compiler IR → C refinement).** Every member is a <code>ReadyCallee</code> of the module over the program and the runtime of that
 header (<code>callees</code>), the names in <code>links</code> have the functions of <code>lean.h</code> that their header rows and conversions describe
 (<code>linked</code>), and no member is named by a modeled extern (<code>notExtern</code>). Then every terminating run of the body of a member
@@ -67,8 +67,8 @@ is a run of its Clight function, from every memory that holds the arguments.</p>
     member.declaration member.code</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/460f4d05409066d75616a498726ac91a8160de6a"><code>460f4d054090</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

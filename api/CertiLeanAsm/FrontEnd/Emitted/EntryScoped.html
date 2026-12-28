@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLeanAsm">CertiLeanAsm</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/packages/Asm/CertiLeanAsm/FrontEnd/Emitted/EntryScoped.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/packages/Asm/CertiLeanAsm/FrontEnd/Emitted/EntryScoped.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLeanAsm.FrontEnd.Emitted.EntryScoped</code></h1>
 <div class="api-import"><code>import CertiLeanAsm.FrontEnd.Emitted.EntryScoped</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Emitter-facing instances of CertiLeanAsm.FrontEnd.Witness.EntryScoped</h3><p><code>emitted_witness</code> (<a href="../../../../api/CertiLeanAsm/FrontEnd/Emitted.html"><code>CertiLeanAsm.FrontEnd.Emitted</code></a>) at each witness of
@@ -28,7 +28,7 @@ reading of the C unit that Lean&#x27;s emitter prints for the recording (evaluat
 <code>behavesE</code>, the statement of its <code>behaves</code> proved by <code>Emitted.headline</code> (<code>Emitted.headlineCalls</code> for
 an entry checked with calls) at <code>readSource</code> and <code>covered</code>. Each instance covers one program:
 - <code>EntryScoped.behavesE</code>.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLeanAsm/FrontEnd/Emitted.html"><code>CertiLeanAsm.FrontEnd.Emitted</code></a></li><li><a href="../../../../api/CertiLeanAsm/FrontEnd/Witness/EntryScoped.html"><code>CertiLeanAsm.FrontEnd.Witness.EntryScoped</code></a></li><li><code>Init</code></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EntryScoped.behavesE">EntryScoped.behavesE</a></li><li><a href="#d-CertiLean.EntryScoped.covered">EntryScoped.covered</a></li></ul></details></div>
-<article id="d-CertiLean.EntryScoped.behavesE" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EntryScoped.behavesE"><code>CertiLean.EntryScoped.behavesE</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/packages/Asm/CertiLeanAsm/FrontEnd/Emitted/EntryScoped.lean#L22">Source ↗</a></h2><div class="lean-doc"><p><code>behaves</code> from the compilation by CompCert&#x27;s C compiler of <code>source</code>, the program that
+<article id="d-CertiLean.EntryScoped.behavesE" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EntryScoped.behavesE"><code>CertiLean.EntryScoped.behavesE</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/packages/Asm/CertiLeanAsm/FrontEnd/Emitted/EntryScoped.lean#L22">Source ↗</a></h2><div class="lean-doc"><p><code>behaves</code> from the compilation by CompCert&#x27;s C compiler of <code>source</code>, the program that
 the reader and elaborator give from the emitter&#x27;s print of the recording, whose reading
 passes the coverage check (one example).</p></div><pre class="type"><code>CertiLean.EntryScoped.behavesE (xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls)
   (b : CompCert4Lean.Common.Behaviors.program_behavior) :
@@ -38,7 +38,7 @@ passes the coverage check (one example).</p></div><pre class="type"><code>CertiL
       b ↔
     b =
       CompCert4Lean.Common.Behaviors.program_behavior.Terminates
-        CompCert4Lean.Common.Events.E0 (<a href="../../../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> 3)</code></pre></article><article id="d-CertiLean.EntryScoped.covered" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EntryScoped.covered"><code>CertiLean.EntryScoped.covered</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/packages/Asm/CertiLeanAsm/FrontEnd/Emitted/EntryScoped.lean#L22">Source ↗</a></h2><div class="lean-doc"><p>The reading of the print of the recording passes the coverage check (one example).</p></div><pre class="type"><code>CertiLean.EntryScoped.covered :
+        CompCert4Lean.Common.Events.E0 (<a href="../../../../api/CertiLeanAsm/Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> 3)</code></pre></article><article id="d-CertiLean.EntryScoped.covered" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EntryScoped.covered"><code>CertiLean.EntryScoped.covered</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/packages/Asm/CertiLeanAsm/FrontEnd/Emitted/EntryScoped.lean#L22">Source ↗</a></h2><div class="lean-doc"><p>The reading of the print of the recording passes the coverage check (one example).</p></div><pre class="type"><code>CertiLean.EntryScoped.covered :
   <a href="../../../../api/CertiLeanAsm/FrontEnd/Emitted.html#d-CertiLean.FrontEnd.Emitted.coverage">CertiLean.FrontEnd.Emitted.coverage</a>
       (<a href="../../../../api/CertiLeanAsm/FrontEnd/Witness.html#d-CertiLean.FrontEnd.table">CertiLean.FrontEnd.table</a> CertiLean.EntryScoped.certificate.inlineClosure)
       (<a href="../../../../api/CertiLeanAsm/FrontEnd/Witness.html#d-CertiLean.FrontEnd.unitOf">CertiLean.FrontEnd.unitOf</a> <a href="../../../../api/CertiLeanAsm/Witness/EntryScoped.html#d-CertiLean.EntryScoped.recording">CertiLean.EntryScoped.recording</a>
@@ -47,8 +47,8 @@ passes the coverage check (one example).</p></div><pre class="type"><code>CertiL
     Bool.true</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/460f4d05409066d75616a498726ac91a8160de6a"><code>460f4d054090</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

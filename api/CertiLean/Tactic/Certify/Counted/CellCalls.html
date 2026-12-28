@@ -19,13 +19,13 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Tactic/Certify/Counted/CellCalls.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Tactic/Certify/Counted/CellCalls.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.Counted.CellCalls</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.Counted.CellCalls</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Closure applications outside the executed path of an initializer</h3><p>A source replay that never applies a closure stays valid when the
 initializer is certified with the full closure semantics. Its caller
 may initialize a branch without justifying callbacks on other paths.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/OrderedBuilder.html"><code>CertiLean.EndToEnd.Closing.Route.OrderedBuilder</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/RefCount/RunWithin.html"><code>CertiLean.Simulation.RefCount.RunWithin</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Counted/Route.html"><code>CertiLean.Tactic.Certify.Counted.Route</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/TargetWord/Generate.html"><code>CertiLean.Tactic.Certify.TargetWord.Generate</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.CellBuilder.withoutApplications">EndToEnd.CellBuilder.withoutApplications</a></li><li><a href="#d-CertiLean.EndToEnd.CellBuilder.oneLayer">EndToEnd.CellBuilder.oneLayer</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.CellBuilder.withoutApplications" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CellBuilder.withoutApplications"><code>CertiLean.EndToEnd.CellBuilder.withoutApplications</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Tactic/Certify/Counted/CellCalls.lean#L69-L96">Source ↗</a></h2><div class="lean-doc"><p>Restrict the closure theorem to the checked source runs that use no
+<article id="d-CertiLean.EndToEnd.CellBuilder.withoutApplications" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CellBuilder.withoutApplications"><code>CertiLean.EndToEnd.CellBuilder.withoutApplications</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Tactic/Certify/Counted/CellCalls.lean#L69-L96">Source ↗</a></h2><div class="lean-doc"><p>Restrict the closure theorem to the checked source runs that use no
 applications, including recursive local calls with unreachable applications.
 The foreign-call relation is empty and discharges its own premise.</p></div><pre class="type"><code>CertiLean.EndToEnd.CellBuilder.withoutApplications
   {codes : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
@@ -59,7 +59,7 @@ The foreign-call relation is empty and discharges its own premise.</p></div><pre
     ((<a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.routePrims">CertiLean.Source.Model.routePrims</a> externs small).withWarmCells
       (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> statics cells values))
     (<a href="../../../../../api/CertiLean/EndToEnd/Closing/Warm/Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members program.input statics cells values)
-    program ids P fn decl body</code></pre></article><article id="d-CertiLean.EndToEnd.CellBuilder.oneLayer" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CellBuilder.oneLayer"><code>CertiLean.EndToEnd.CellBuilder.oneLayer</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Tactic/Certify/Counted/CellCalls.lean#L98-L119">Source ↗</a></h2><div class="lean-doc"><p>Ordinary initializer calls also run over the extended closure runtime.
+    program ids P fn decl body</code></pre></article><article id="d-CertiLean.EndToEnd.CellBuilder.oneLayer" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CellBuilder.oneLayer"><code>CertiLean.EndToEnd.CellBuilder.oneLayer</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Tactic/Certify/Counted/CellCalls.lean#L98-L119">Source ↗</a></h2><div class="lean-doc"><p>Ordinary initializer calls also run over the extended closure runtime.
 The extension keeps the original trace, result and final memory.</p></div><pre class="type"><code>CertiLean.EndToEnd.CellBuilder.oneLayer
   {codes : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
   {globals : <a href="../../../../../api/CertiLean/Impure/Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
@@ -86,8 +86,8 @@ The extension keeps the original trace, result and final memory.</p></div><pre c
     decl body</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/460f4d05409066d75616a498726ac91a8160de6a"><code>460f4d054090</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

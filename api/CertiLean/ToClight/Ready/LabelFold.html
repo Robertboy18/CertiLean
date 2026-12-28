@@ -19,25 +19,25 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.ToClight">CertiLean.ToClight</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/ToClight/Ready/LabelFold.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/ToClight/Ready/LabelFold.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.ToClight.Ready.LabelFold</code></h1>
 <div class="api-import"><code>import CertiLean.ToClight.Ready.LabelFold</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>A structural fold for emitted labels</h3><p>The two lists contain the labels in the basic block and its deferred
 join points, respectively. The proof in <code>Ready.Labels</code> identifies both
 with the emitter&#x27;s original inventories for every direct context.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/EmitC/Direct/Basic.html"><code>CertiLean.EmitC.Direct.Basic</code></a></li><li><a href="../../../../api/CertiLean/EmitC/NumberTrie.html"><code>CertiLean.EmitC.NumberTrie</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/ToClight/Ready/Labels.html"><code>CertiLean.ToClight.Ready.Labels</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.GeneratedLabelReadiness.inventory">EmitC.GeneratedLabelReadiness.inventory</a></li><li><a href="#d-CertiLean.EmitC.GeneratedLabelReadiness.number_nodup">EmitC.GeneratedLabelReadiness.number_nodup</a></li></ul></details></div>
-<article id="d-CertiLean.EmitC.GeneratedLabelReadiness.inventory" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedLabelReadiness.inventory"><code>CertiLean.EmitC.GeneratedLabelReadiness.inventory</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/ToClight/Ready/LabelFold.lean#L24-L61">Source ↗</a></h2><div class="lean-doc"><p>Compute the basic-block labels and the labels of its deferred joins in
+<article id="d-CertiLean.EmitC.GeneratedLabelReadiness.inventory" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedLabelReadiness.inventory"><code>CertiLean.EmitC.GeneratedLabelReadiness.inventory</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/ToClight/Ready/LabelFold.lean#L24-L61">Source ↗</a></h2><div class="lean-doc"><p>Compute the basic-block labels and the labels of its deferred joins in
 one walk. A join contributes its own label followed by both parts of its
 body, then the remaining suffix. A self tail call ends in a return,
 so its continuation adds no labels in any context.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedLabelReadiness.inventory :
-  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → List String × List String</code></pre></article><article id="d-CertiLean.EmitC.GeneratedLabelReadiness.number_nodup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedLabelReadiness.number_nodup"><code>CertiLean.EmitC.GeneratedLabelReadiness.number_nodup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/ToClight/Ready/LabelFold.lean#L63-L72">Source ↗</a></h2><div class="lean-doc"><p>The UTF-8 integer encodes every byte and the length. Distinct label
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → List String × List String</code></pre></article><article id="d-CertiLean.EmitC.GeneratedLabelReadiness.number_nodup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedLabelReadiness.number_nodup"><code>CertiLean.EmitC.GeneratedLabelReadiness.number_nodup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/ToClight/Ready/LabelFold.lean#L63-L72">Source ↗</a></h2><div class="lean-doc"><p>The UTF-8 integer encodes every byte and the length. Distinct label
 names therefore have distinct numbers and conversely.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedLabelReadiness.number_nodup (xs : List String) :
   (List.map (fun s =&gt; <a href="../../../../api/CertiLean/Base/Utf8.html#d-CertiLean.EmitC.Utf8.number">CertiLean.EmitC.Utf8.number</a> (<a href="../../../../api/CertiLean/Base/Utf8.html#d-CertiLean.EmitC.Utf8.bytes">CertiLean.EmitC.Utf8.bytes</a> s))
         xs).Nodup ↔
     xs.Nodup</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/460f4d05409066d75616a498726ac91a8160de6a"><code>460f4d054090</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

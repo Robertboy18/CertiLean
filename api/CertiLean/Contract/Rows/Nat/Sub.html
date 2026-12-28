@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Contract/Rows/Nat/Sub.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Contract/Rows/Nat/Sub.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Contract.Rows.Nat.Sub</code></h1>
 <div class="api-import"><code>import CertiLean.Contract.Rows.Nat.Sub</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The execution of <code>lean_nat_sub</code> on two small <code>Nat</code>s</h3><p><code>computes_natSub_small</code> states that the Clight1 <code>lean_nat_sub</code>
@@ -39,7 +39,7 @@ tagged words. On a heap argument the theorem says nothing: that is the runtime&#
 memory there exists a final memory preserving its existing blocks such that, for every continuation,
 some finite execution returns the stated value to <code>continuation.callContinuation</code> in that final
 memory. Nothing is said about the other executions.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Rows/Int/Arith.html"><code>CertiLean.Contract.Rows.Int.Arith</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Rows/UnboxCall.html"><code>CertiLean.Contract.Rows.UnboxCall</code></a></li><li><a href="../../../../../api/CertiLean/Runtime/Header/Inline/Nat/SubDefinitions.html"><code>CertiLean.Runtime.Header.Inline.Nat.SubDefinitions</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Contract/Rows/Nat/ArithFast.html"><code>CertiLean.Contract.Rows.Nat.ArithFast</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.NatSub.computes_natSub_small">Tactic.Header.NatSub.computes_natSub_small</a></li></ul></details></div>
-<article id="d-CertiLean.Tactic.Header.NatSub.computes_natSub_small" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatSub.computes_natSub_small"><code>CertiLean.Tactic.Header.NatSub.computes_natSub_small</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Contract/Rows/Nat/Sub.lean#L55-L217">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_nat_sub</code> on two small <code>Nat</code>s.** In every program whose <code>lean_is_scalar</code> at
+<article id="d-CertiLean.Tactic.Header.NatSub.computes_natSub_small" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatSub.computes_natSub_small"><code>CertiLean.Tactic.Header.NatSub.computes_natSub_small</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Contract/Rows/Nat/Sub.lean#L55-L217">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_nat_sub</code> on two small <code>Nat</code>s.** In every program whose <code>lean_is_scalar</code> at
 <code>ids.isScalar</code> is the adapted external (<code>ExternalTarget</code>), whose <code>lean_unbox</code> at <code>ids.unbox</code> is the
 inline header&#x27;s body or the contract header&#x27;s external (<code>Unbox.UnboxCall</code>) and whose <code>lean_box</code> at
 <code>ids.box</code> is the Clight1 <code>lean_box</code> of LP64 (<code>CallTarget</code>), over the <code>lean_object *</code> of <code>headerIds</code>
@@ -98,8 +98,8 @@ stated value to <code>continuation.callContinuation</code> in that final memory.
       (<a href="../../../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> (a - b)))</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/460f4d05409066d75616a498726ac91a8160de6a"><code>460f4d054090</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

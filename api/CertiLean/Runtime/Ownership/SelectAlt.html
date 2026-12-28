@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Runtime">CertiLean.Runtime</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Runtime/Ownership/SelectAlt.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Runtime/Ownership/SelectAlt.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Runtime.Ownership.SelectAlt</code></h1>
 <div class="api-import"><code>import CertiLean.Runtime.Ownership.SelectAlt</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The alternative that <code>selectAlt?</code> selects</h3><p><code>selectAlt? tag alts</code> runs the first constructor alternative of tag <code>tag</code>, else the default
@@ -27,7 +27,7 @@ alternative. These lemmas give the alternative together with that fact about its
   alternative of tag <code>tag</code>.
 * <code>selectAlt?_alt</code>: the code that <code>selectAlt? tag</code> selects is the code of an alternative that is
   the default alternative or a constructor alternative of tag <code>tag</code>.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Impure/Semantics.html"><code>CertiLean.Impure.Semantics</code></a></li><li><code>Init</code></li><li><code>Lean.Compiler.LCNF.Basic</code></li></ul></details><details><summary>Imported by <code>5</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Concrete/Closure/OwnedPapCases.html"><code>CertiLean.EndToEnd.Concrete.Closure.OwnedPapCases</code></a></li><li><a href="../../../../api/CertiLean/Runtime/SetGuard.html"><code>CertiLean.Runtime.SetGuard</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Shape.html"><code>CertiLean.Simulation.Concrete.Heap.Shape</code></a></li><li><a href="../../../../api/CertiLean/Source/Ownership/CasesLayout.html"><code>CertiLean.Source.Ownership.CasesLayout</code></a></li><li><a href="../../../../api/CertiLean/Source/Ownership/TreeFacts.html"><code>CertiLean.Source.Ownership.TreeFacts</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Ownership.Invariant.findCtorBody%3F_cidx">Source.Ownership.Invariant.findCtorBody?_cidx</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.selectAlt%3F_alt">Source.Ownership.Invariant.selectAlt?_alt</a></li></ul></details></div>
-<article id="d-CertiLean.Source.Ownership.Invariant.findCtorBody?_cidx" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.findCtorBody%3F_cidx"><code>CertiLean.Source.Ownership.Invariant.findCtorBody?_cidx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Runtime/Ownership/SelectAlt.lean#L31-L48">Source ↗</a></h2><div class="lean-doc"><p>A constructor alternative&#x27;s code that <code>findCtorBody? tag</code> finds is the code of a constructor
+<article id="d-CertiLean.Source.Ownership.Invariant.findCtorBody?_cidx" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.findCtorBody%3F_cidx"><code>CertiLean.Source.Ownership.Invariant.findCtorBody?_cidx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Runtime/Ownership/SelectAlt.lean#L31-L48">Source ↗</a></h2><div class="lean-doc"><p>A constructor alternative&#x27;s code that <code>findCtorBody? tag</code> finds is the code of a constructor
 alternative of tag <code>tag</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.findCtorBody?_cidx {tag : Nat}
   {alts : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)}
   {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
@@ -36,7 +36,7 @@ alternative of tag <code>tag</code>.</p></div><pre class="type"><code>CertiLean.
       Lean.Compiler.LCNF.Alt.ctorAlt info code
             CertiLean.Source.Ownership.Invariant.findCtorBody?_cidx._proof_1 ∈
           alts ∧
-        info.cidx = tag</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.selectAlt?_alt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.selectAlt%3F_alt"><code>CertiLean.Source.Ownership.Invariant.selectAlt?_alt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/Runtime/Ownership/SelectAlt.lean#L50-L61">Source ↗</a></h2><div class="lean-doc"><p>The code that <code>selectAlt? tag</code> selects is the code of an alternative that is the default
+        info.cidx = tag</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.selectAlt?_alt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.selectAlt%3F_alt"><code>CertiLean.Source.Ownership.Invariant.selectAlt?_alt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/Runtime/Ownership/SelectAlt.lean#L50-L61">Source ↗</a></h2><div class="lean-doc"><p>The code that <code>selectAlt? tag</code> selects is the code of an alternative that is the default
 alternative or a constructor alternative of tag <code>tag</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.selectAlt?_alt {tag : Nat}
   {alts : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)}
   {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
@@ -52,8 +52,8 @@ alternative or a constructor alternative of tag <code>tag</code>.</p></div><pre 
             info.cidx = tag</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/460f4d05409066d75616a498726ac91a8160de6a"><code>460f4d054090</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

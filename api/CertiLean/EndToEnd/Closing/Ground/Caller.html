@@ -19,14 +19,14 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Closing/Ground/Caller.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/EndToEnd/Closing/Ground/Caller.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Ground.Caller</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Closing.Ground.Caller</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Calls after the caller has allocated its arguments</h3><p>The initial world of a ground reader need not have room for a caller&#x27;s objects.
 Keep the initialized blocks and allow any number of new blocks, with arbitrary contents
 and permissions. The original globals still point to the same objects in the larger world.
 The call needs only the usual correspondence between its source state, arguments and C memory.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Ground.html"><code>CertiLean.EndToEnd.Closing.Ground</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Verdict/BodyClaim.html"><code>CertiLean.Tactic.Certify.Verdict.BodyClaim</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.GroundCallerRefines">EndToEnd.GroundCallerRefines</a></li><li><a href="#d-CertiLean.EndToEnd.GroundInitialRefines.caller">EndToEnd.GroundInitialRefines.caller</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.GroundCallerRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.GroundCallerRefines"><code>CertiLean.EndToEnd.GroundCallerRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Closing/Ground/Caller.lean#L28-L43">Source ↗</a></h2><div class="lean-doc"><p>The program has an initial memory and an allocation for its statics. The refinement
+<article id="d-CertiLean.EndToEnd.GroundCallerRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.GroundCallerRefines"><code>CertiLean.EndToEnd.GroundCallerRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/EndToEnd/Closing/Ground/Caller.lean#L28-L43">Source ↗</a></h2><div class="lean-doc"><p>The program has an initial memory and an allocation for its statics. The refinement
 holds after any extension of that allocation and memory that keeps the original blocks.
 The fresh blocks can hold caller objects of any kind. The call relates their arguments
 by the same <code>ArgumentsRelation</code> and <code>ArgumentsCasted</code> as at program entry.</p></div><pre class="type"><code>CertiLean.EndToEnd.GroundCallerRefines
@@ -34,7 +34,7 @@ by the same <code>ArgumentsRelation</code> and <code>ArgumentsCasted</code> as a
   (pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
   (function : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
   (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
-  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.GroundInitialRefines.caller" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.GroundInitialRefines.caller"><code>CertiLean.EndToEnd.GroundInitialRefines.caller</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Closing/Ground/Caller.lean#L45-L58">Source ↗</a></h2><div class="lean-doc"><p>The initial memory supplies the placement proof once. Extending the allocation preserves
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.GroundInitialRefines.caller" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.GroundInitialRefines.caller"><code>CertiLean.EndToEnd.GroundInitialRefines.caller</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/EndToEnd/Closing/Ground/Caller.lean#L45-L58">Source ↗</a></h2><div class="lean-doc"><p>The initial memory supplies the placement proof once. Extending the allocation preserves
 the meaning of the addresses, and keeping the old blocks preserves each pointer load.</p></div><pre class="type"><code>CertiLean.EndToEnd.GroundInitialRefines.caller
   {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
   {pointers : List (Lean.Name × <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
@@ -50,8 +50,8 @@ the meaning of the addresses, and keeping the old blocks preserves each pointer 
   <a href="../../../../../api/CertiLean/EndToEnd/Closing/Ground/Caller.html#d-CertiLean.EndToEnd.GroundCallerRefines">CertiLean.EndToEnd.GroundCallerRefines</a> program pointers function declaration code</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/460f4d05409066d75616a498726ac91a8160de6a"><code>460f4d054090</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

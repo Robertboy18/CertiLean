@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Closing/Closure/ReachedSteps.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/EndToEnd/Closing/Closure/ReachedSteps.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Closure.ReachedSteps</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Closing.Closure.ReachedSteps</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The steps of the reached closure memories</h3><p><code>ClosureEntryReached</code> has one step for each emitted closure placement (<code>place</code>) and one for each
@@ -33,7 +33,7 @@ every object of a reached source state has the count 1
 (<code>ClosureEntryReached.heap_singleThreaded_one</code>). After a call, <code>ClosureReachedRun</code> gives the
 caller conditions <code>ClosureCallerReady</code> at the final memory (readiness, not reachability), from
 which the next certified call runs by <code>ClosureCallerReady.call</code>.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/Reached.html"><code>CertiLean.EndToEnd.Closing.Closure.Reached</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/RootsReached.html"><code>CertiLean.EndToEnd.Closing.Closure.RootsReached</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.exists_construct">EndToEnd.ClosureEntryReached.exists_construct</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.exists_place">EndToEnd.ClosureEntryReached.exists_place</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.ClosureEntryReached.exists_construct" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.exists_construct"><code>CertiLean.EndToEnd.ClosureEntryReached.exists_construct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Closing/Closure/ReachedSteps.lean#L39-L59">Source ↗</a></h2><div class="lean-doc"><p>**A constructor object can be allocated at every reached memory.** From every reached world,
+<article id="d-CertiLean.EndToEnd.ClosureEntryReached.exists_construct" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.exists_construct"><code>CertiLean.EndToEnd.ClosureEntryReached.exists_construct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/EndToEnd/Closing/Closure/ReachedSteps.lean#L39-L59">Source ↗</a></h2><div class="lean-doc"><p>**A constructor object can be allocated at every reached memory.** From every reached world,
 source state and memory, the memory of the emitted <code>lean_alloc_ctor</code> of a constructor within the
 runtime limits and of the stores of object fields related to their targets is reached, with the
 source state of <code>state.allocateConstructor info fields</code> (<code>ClosureEntryReached.construct</code>), since
@@ -59,7 +59,7 @@ For every program and code map.</p></div><pre class="type"><code>CertiLean.EndTo
   (objects : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.allObjectValues">CertiLean.Runtime.allObjectValues</a> fields) :
   ∃ finalMemory,
     <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation.extend
-      (state.allocateConstructor info fields).fst finalMemory</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.exists_place" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.exists_place"><code>CertiLean.EndToEnd.ClosureEntryReached.exists_place</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/CertiLean/EndToEnd/Closing/Closure/ReachedSteps.lean#L61-L90">Source ↗</a></h2><div class="lean-doc"><p>**A closure can be placed at every reached memory.** From every reached world, source state
+      (state.allocateConstructor info fields).fst finalMemory</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.exists_place" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.exists_place"><code>CertiLean.EndToEnd.ClosureEntryReached.exists_place</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/CertiLean/EndToEnd/Closing/Closure/ReachedSteps.lean#L61-L90">Source ↗</a></h2><div class="lean-doc"><p>**A closure can be placed at every reached memory.** From every reached world, source state
 and memory, the memory of the emitted <code>lean_alloc_closure(code function, arity, n)</code> and of the
 <code>n</code> stores of fixed-argument targets related to the fixed arguments is reached, with the source
 state of <code>state.allocateClosure function arity fixedArgs</code> (<code>ClosureEntryReached.place</code>), for a
@@ -94,8 +94,8 @@ program and code map.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closur
       (state.allocateClosure function arity fixedArgs).fst finalMemory</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/28e56c8064a88d2eca00b8d7368d0b05039fa454"><code>28e56c8064a8</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/28e56c8064a88d2eca00b8d7368d0b05039fa454/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/460f4d05409066d75616a498726ac91a8160de6a"><code>460f4d054090</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/460f4d05409066d75616a498726ac91a8160de6a/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
