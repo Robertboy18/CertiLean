@@ -19,14 +19,14 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/CertiLean/EndToEnd/Evaluation/ByteIndexRefinement.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/EndToEnd/Evaluation/ByteIndexRefinement.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Evaluation.ByteIndexRefinement</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Evaluation.ByteIndexRefinement</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Refinement of the byte-index caller</h3><p><code>Prepared.refines_of_byteTagSound</code> proves <code>Refines</code> for the selected lowered function and the code
 of the recorded declaration, for every primitive interface satisfying <code>Source.Model.ByteTagSound</code>
 (the box, tag read and release laws on bytes). Its premises are the <code>Candidate.Checked</code> checks and
 the <code>SourceBody</code> shape of the declaration. It is not a refinement for arbitrary primitives.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Evaluation.ByteIndexSource.html"><code>CertiLean.EndToEnd.Evaluation.ByteIndexSource</code></a></li><li><a href="api-CertiLean.EndToEnd.FramedByteRefinement.html"><code>CertiLean.EndToEnd.FramedByteRefinement</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Tactic.Certify.Byte.IndexProof.html"><code>CertiLean.Tactic.Certify.Byte.IndexProof</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.ByteIndex.Prepared.refines_of_byteTagSound">EndToEnd.ByteIndex.Prepared.refines_of_byteTagSound</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.ByteIndex.Prepared.refines_of_byteTagSound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ByteIndex.Prepared.refines_of_byteTagSound"><code>CertiLean.EndToEnd.ByteIndex.Prepared.refines_of_byteTagSound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/CertiLean/EndToEnd/Evaluation/ByteIndexRefinement.lean#L24-L32">Source ↗</a></h2><div class="lean-doc"><p>Raw-code refinement for the recorded body under the three byte-operation laws. This is
+<article id="d-CertiLean.EndToEnd.ByteIndex.Prepared.refines_of_byteTagSound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ByteIndex.Prepared.refines_of_byteTagSound"><code>CertiLean.EndToEnd.ByteIndex.Prepared.refines_of_byteTagSound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/EndToEnd/Evaluation/ByteIndexRefinement.lean#L24-L32">Source ↗</a></h2><div class="lean-doc"><p>Raw-code refinement for the recorded body under the three byte-operation laws. This is
 not refinement for arbitrary primitives satisfying a literal-only contract.</p></div><pre class="type"><code>CertiLean.EndToEnd.ByteIndex.Prepared.refines_of_byteTagSound
   {recording : <a href="api-CertiLean.EndToEnd.Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>} {root : Lean.Name}
   (prepared : <a href="api-CertiLean.EndToEnd.Evaluation.ByteIndex.html#d-CertiLean.EndToEnd.ByteIndex.Prepared">CertiLean.EndToEnd.ByteIndex.Prepared</a> recording root)
@@ -41,8 +41,8 @@ not refinement for arbitrary primitives satisfying a literal-only contract.</p><
     <a href="api-CertiLean.Source.ByteTag.html#d-CertiLean.Source.Model.ByteTagSound">CertiLean.Source.Model.ByteTagSound</a></code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/24d4fae592370cbab8edef19abc5414185df9f68"><code>24d4fae59237</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/84339dd0dc27ee19cab31a259d0e3e92600aabf0"><code>84339dd0dc27</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

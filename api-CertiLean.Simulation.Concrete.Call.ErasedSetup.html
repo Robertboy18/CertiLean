@@ -19,14 +19,14 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/CertiLean/Simulation/Concrete/Call/ErasedSetup.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/Simulation/Concrete/Call/ErasedSetup.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Simulation.Concrete.Call.ErasedSetup</code></h1>
 <div class="api-import"><code>import CertiLean.Simulation.Concrete.Call.ErasedSetup</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The setup of the arguments of a call in a generated function</h3><p>An erased argument is <code>lean_box(0)</code> in the emitted C: a call before the call that takes it.
 <code>JoinedCallee.argumentsSetups</code> gives the setup of every list of variables and erased arguments in the
 body of a generated function (<code>CallArgumentsSetups</code>). Only an erased argument asks for the header
 with <code>lean_box</code>.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Call.Callee.html"><code>CertiLean.Simulation.Concrete.Call.Callee</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Call.Let.html"><code>CertiLean.Simulation.Concrete.Call.Let</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.Contract.Counted.Run.html"><code>CertiLean.Contract.Counted.Run</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Closure.BodyReady.html"><code>CertiLean.Simulation.Concrete.Closure.BodyReady</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.argumentsSetups">CompCert.V318.Concrete.Runtime.JoinedCallee.argumentsSetups</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.argumentsSetups" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.argumentsSetups"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.argumentsSetups</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/CertiLean/Simulation/Concrete/Call/ErasedSetup.lean#L34-L76">Source ↗</a></h2><div class="lean-doc"><p>The arguments <code>arguments</code> of a call in the body of the generated function of <code>callee</code>, with the
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.argumentsSetups" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.argumentsSetups"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.argumentsSetups</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/CertiLean/Simulation/Concrete/Call/ErasedSetup.lean#L34-L76">Source ↗</a></h2><div class="lean-doc"><p>The arguments <code>arguments</code> of a call in the body of the generated function of <code>callee</code>, with the
 parameter types <code>types</code>, have their setup at every source state: one call <code>lean_box(0)</code> for each
 erased argument, and nothing when every argument is a variable. The certified program resolves
 <code>lean_box</code> by its header (<code>erasedBox</code>), and no local of a generated function has this name.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.argumentsSetups
@@ -68,8 +68,8 @@ erased argument, and nothing when every argument is a variable. The certified pr
     projectionIds callee.directContext targetLocals arguments types</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/24d4fae592370cbab8edef19abc5414185df9f68"><code>24d4fae59237</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/84339dd0dc27ee19cab31a259d0e3e92600aabf0"><code>84339dd0dc27</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/84339dd0dc27ee19cab31a259d0e3e92600aabf0/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

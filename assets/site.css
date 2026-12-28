@@ -46,7 +46,7 @@ main { max-width: 780px; margin: 0 auto; padding: 8px 24px 64px; overflow-wrap: 
 }
 .coverage-lead p:first-child { margin-bottom: 0; font-weight: 550; color: #b7d9d0; }
 .coverage-lead .share {
-  font-size: clamp(3.4rem, 6.6vw, 5.25rem); font-weight: 690; line-height: 1.15;
+  font-size: clamp(2.1rem, 4.6vw, 3.75rem); font-weight: 690; line-height: 1.15;
   color: #a1f0d3; letter-spacing: -.05em; margin: 4px 0 10px;
 }
 .coverage-lead a { color: #a1f0d3; }
