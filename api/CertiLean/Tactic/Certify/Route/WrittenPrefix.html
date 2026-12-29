@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Route.WrittenPrefix · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Route.WrittenPrefix · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Route.WrittenPrefix</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Route.WrittenPrefix</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Prepare immediate and constructed operands for a scalar store</h3><p>Track object images and scalar values separately. An assignment masks the
+old local in both maps, and every allocated object preserves the older
+cells needed for nested field readback.</p></div><div class="api-edges"><details><summary>Imports <code>6</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Claim/Retained/Binding.html"><code>CertiLean.EndToEnd.Claim.Retained.Binding</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Claim/Retained/Traversal.html"><code>CertiLean.EndToEnd.Claim.Retained.Traversal</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/FieldExecution.html"><code>CertiLean.Tactic.Certify.Route.FieldExecution</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html"><code>CertiLean.Tactic.Certify.Route.WrittenExecution</code></a></li><li><code>Init</code></li><li><code>Lean.Compiler.LCNF.Basic</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenResult.html"><code>CertiLean.Tactic.Certify.Route.WrittenResult</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Written.Slot.convert">EndToEnd.Written.Slot.convert</a></li><li><a href="#d-CertiLean.EndToEnd.Written.splitSite">EndToEnd.Written.splitSite</a></li><li><a href="#d-CertiLean.EndToEnd.Written.prepared">EndToEnd.Written.prepared</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain">EndToEnd.Written.Chain</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.mk">EndToEnd.Written.Chain.mk</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.safe">EndToEnd.Written.Chain.safe</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.shape">EndToEnd.Written.Chain.shape</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.ctor">EndToEnd.Written.Chain.ctor</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.store">EndToEnd.Written.Chain.store</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.operands">EndToEnd.Written.Chain.operands</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.distinct">EndToEnd.Written.Chain.distinct</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.type">EndToEnd.Written.Chain.type</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.size">EndToEnd.Written.Chain.size</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.area">EndToEnd.Written.Chain.area</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.noWords">EndToEnd.Written.Chain.noWords</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.present">EndToEnd.Written.Chain.present</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.small">EndToEnd.Written.Chain.small</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.tag">EndToEnd.Written.Chain.tag</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Chain.exec">EndToEnd.Written.Chain.exec</a></li><li><a href="#d-CertiLean.EndToEnd.Written.Checked.chain">EndToEnd.Written.Checked.chain</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Written.Slot.convert" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Slot.convert"><code>CertiLean.EndToEnd.Written.Slot.convert</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L28-L38">Source ↗</a></h2><div class="lean-doc"><p>Reuse the existing scalar encoder&#x27;s injectivity for a finite enumeration,
+a character, or a wrapper represented by the stored word.</p></div><pre class="type"><code>CertiLean.EndToEnd.Written.Slot.convert.{u, v} {A : Type u} {S : Type v}
+  (base : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenData.html#d-CertiLean.EndToEnd.Written.Slot">CertiLean.EndToEnd.Written.Slot</a> A) (f : S → A)
+  (inj :
+    ∀ (a b : S),
+      <a href="../../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (base.scalar (f a)) =
+          <a href="../../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (base.scalar (f b)) →
+        a = b) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenData.html#d-CertiLean.EndToEnd.Written.Slot">CertiLean.EndToEnd.Written.Slot</a> S</code></pre></article><article id="d-CertiLean.EndToEnd.Written.splitSite" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.splitSite"><code>CertiLean.EndToEnd.Written.splitSite</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L188-L196">Source ↗</a></h2><div class="lean-doc"><p>Collect the declarations before the allocation with a scalar store.
+The separate shape equation checks the complete body.</p></div><pre class="type"><code>CertiLean.EndToEnd.Written.splitSite :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+    List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) ×
+      <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a></code></pre></article><article id="d-CertiLean.EndToEnd.Written.prepared" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.prepared"><code>CertiLean.EndToEnd.Written.prepared</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L198-L203">Source ↗</a></h2><div class="lean-doc"><p>Read both sets of operands at the same point of the computation.</p></div><pre class="type"><code>CertiLean.EndToEnd.Written.prepared
+  (params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>) (roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>)
+  (ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure))
+  (loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>) :
+  Option (List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a> × <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>)</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain"><code>CertiLean.EndToEnd.Written.Chain</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L205-L223">Source ↗</a></h2><div class="lean-doc"><p>A checked preparation followed by the exact final allocation and store.</p></div><pre class="type"><code>CertiLean.EndToEnd.Written.Chain
+  (params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>) (roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>)
+  (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure))
+  (loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>) (tag : Nat)
+  (images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>) (scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>)
+  (width : Nat) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.mk"><code>CertiLean.EndToEnd.Written.Chain.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L206">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.mk
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat} (safe : ds.all <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenCall.html#d-CertiLean.EndToEnd.Written.preparable">CertiLean.EndToEnd.Written.preparable</a> = Bool.true)
+  (shape :
+    body =
+      <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenCall.html#d-CertiLean.EndToEnd.Written.prepend">CertiLean.EndToEnd.Written.prepend</a> ds
+        (<a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenCall.html#d-CertiLean.EndToEnd.Written.code">CertiLean.EndToEnd.Written.code</a> loc.decl loc.info.size loc.scalar loc.type))
+  (ctor :
+    loc.decl.value =
+      Lean.Compiler.LCNF.LetValue.ctor loc.info loc.args
+        CertiLean.EndToEnd.Written.splitSite._proof_1)
+  (store :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetChain.strip">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetChain.strip</a> loc.decl.fvarId
+        (Lean.Compiler.LCNF.Code.sset loc.decl.fvarId loc.info.size 0 loc.scalar loc.type
+          (Lean.Compiler.LCNF.Code.return loc.decl.fvarId)
+          CertiLean.EndToEnd.Written.splitSite._proof_1) =
+      Lean.Compiler.LCNF.Code.return loc.decl.fvarId)
+  (operands :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.prepared">CertiLean.EndToEnd.Written.prepared</a> params slots roots ds loc =
+      Option.some (images, scalar))
+  (distinct : Decidable.decide (loc.scalar.name ≠ loc.decl.fvarId.name) = Bool.true)
+  (type : scalar.impureType = loc.type) (size : loc.info.size = images.length)
+  (area : loc.info.ssize = width) (noWords : loc.info.usize = 0)
+  (present : Decidable.decide (0 &lt; loc.info.ssize) = Bool.true)
+  (small : Decidable.decide (loc.info.ssize &lt; 8) = Bool.true) :
+  loc.info.cidx = tag →
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.safe" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.safe"><code>CertiLean.EndToEnd.Written.Chain.safe</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L209">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.safe
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  ds.all <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenCall.html#d-CertiLean.EndToEnd.Written.preparable">CertiLean.EndToEnd.Written.preparable</a> = Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.shape" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.shape"><code>CertiLean.EndToEnd.Written.Chain.shape</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L210">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.shape
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  body =
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenCall.html#d-CertiLean.EndToEnd.Written.prepend">CertiLean.EndToEnd.Written.prepend</a> ds
+      (<a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenCall.html#d-CertiLean.EndToEnd.Written.code">CertiLean.EndToEnd.Written.code</a> loc.decl loc.info.size loc.scalar loc.type)</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.ctor" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.ctor"><code>CertiLean.EndToEnd.Written.Chain.ctor</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L211">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.ctor
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  loc.decl.value =
+    Lean.Compiler.LCNF.LetValue.ctor loc.info loc.args
+      CertiLean.EndToEnd.Written.splitSite._proof_1</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.store" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.store"><code>CertiLean.EndToEnd.Written.Chain.store</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L212">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.store
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  <a href="../../../../../api/CertiLean/Simulation/Concrete/Data/ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetChain.strip">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetChain.strip</a> loc.decl.fvarId
+      (Lean.Compiler.LCNF.Code.sset loc.decl.fvarId loc.info.size 0 loc.scalar loc.type
+        (Lean.Compiler.LCNF.Code.return loc.decl.fvarId)
+        CertiLean.EndToEnd.Written.splitSite._proof_1) =
+    Lean.Compiler.LCNF.Code.return loc.decl.fvarId</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.operands" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.operands"><code>CertiLean.EndToEnd.Written.Chain.operands</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L215">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.operands
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.prepared">CertiLean.EndToEnd.Written.prepared</a> params slots roots ds loc =
+    Option.some (images, scalar)</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.distinct" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.distinct"><code>CertiLean.EndToEnd.Written.Chain.distinct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L216">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.distinct
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  Decidable.decide (loc.scalar.name ≠ loc.decl.fvarId.name) = Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.type" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.type"><code>CertiLean.EndToEnd.Written.Chain.type</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L217">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.type
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  scalar.impureType = loc.type</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.size" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.size"><code>CertiLean.EndToEnd.Written.Chain.size</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L218">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.size
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  loc.info.size = images.length</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.area" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.area"><code>CertiLean.EndToEnd.Written.Chain.area</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L219">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.area
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  loc.info.ssize = width</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.noWords" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.noWords"><code>CertiLean.EndToEnd.Written.Chain.noWords</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L220">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.noWords
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  loc.info.usize = 0</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.present" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.present"><code>CertiLean.EndToEnd.Written.Chain.present</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L221">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.present
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  Decidable.decide (0 &lt; loc.info.ssize) = Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.small" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.small"><code>CertiLean.EndToEnd.Written.Chain.small</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L222">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.small
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  Decidable.decide (loc.info.ssize &lt; 8) = Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.tag" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.tag"><code>CertiLean.EndToEnd.Written.Chain.tag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L223">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.tag
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (self :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images scalar
+      width) :
+  loc.info.cidx = tag</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Chain.exec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Chain.exec"><code>CertiLean.EndToEnd.Written.Chain.exec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L225-L250">Source ↗</a></h2><div class="lean-doc"><p>The preparation computes the actual operands, including any nested
+constructors. All such objects survive the final allocation and store.</p></div><pre class="type"><code>CertiLean.EndToEnd.Written.Chain.exec.{u} {S : Type u}
+  {slot : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenData.html#d-CertiLean.EndToEnd.Written.Slot">CertiLean.EndToEnd.Written.Slot</a> S} {z : S}
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>}
+  {ds : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>}
+  {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {state entry : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {args : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (valid :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body ds loc tag images
+      (slot.scalar z) slot.size)
+  (layout :
+    <a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/RootsReached.html#d-CertiLean.EndToEnd.InitialLayout">CertiLean.EndToEnd.InitialLayout</a> program
+      (List.map <a href="../../../../../api/CertiLean/EndToEnd/Claim/Retained/Layout.html#d-CertiLean.Source.Claim.Image.tree">CertiLean.Source.Claim.Image.tree</a>
+        (<a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.rootImages">CertiLean.Source.Claim.rootImages</a> roots))
+      state args)
+  (bound :
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>) params
+        (<a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.inject">CertiLean.EndToEnd.Mixed.inject</a> slots args)
+        (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entry) :
+  ∃ v last,
+    <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="../../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>)
+        <a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entry body (<a href="../../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> v last) ∧
+      <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenData.html#d-CertiLean.EndToEnd.Written.SourceRead">CertiLean.EndToEnd.Written.SourceRead</a> tag images (slot.bytes z)
+        (<a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state last) v</code></pre></article><article id="d-CertiLean.EndToEnd.Written.Checked.chain" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Written.Checked.chain"><code>CertiLean.EndToEnd.Written.Checked.chain</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/WrittenPrefix.lean#L253-L278">Source ↗</a></h2><div class="lean-doc"><p>A direct allocation has the empty preparation.</p></div><pre class="type"><code>CertiLean.EndToEnd.Written.Checked.chain
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>} {roots : List <a href="../../../../../api/CertiLean/EndToEnd/Claim/Constructor.html#d-CertiLean.Source.Claim.RootImage">CertiLean.Source.Claim.RootImage</a>}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {loc : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Site">CertiLean.EndToEnd.Written.Site</a>} {index tag : Nat}
+  {images : List <a href="../../../../../api/CertiLean/Source/Claim/Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {width : Nat}
+  (valid :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenExecution.html#d-CertiLean.EndToEnd.Written.Checked">CertiLean.EndToEnd.Written.Checked</a> params slots roots body loc index tag images scalar
+      width) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/WrittenPrefix.html#d-CertiLean.EndToEnd.Written.Chain">CertiLean.EndToEnd.Written.Chain</a> params slots roots body [] loc tag images scalar width</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

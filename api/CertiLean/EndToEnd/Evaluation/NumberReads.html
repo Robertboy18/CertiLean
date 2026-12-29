@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Evaluation.NumberReads · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Evaluation.NumberReads · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/NumberReads.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Evaluation.NumberReads</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Evaluation.NumberReads</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Projecting a list of numerical fields</h3><p>Execute every getter and keep the resulting numbers available in the
+corresponding caller locals. A second such sequence, for another argument,
+can preserve all words loaded by the first.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html"><code>CertiLean.EndToEnd.Evaluation.NumberSlots</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/ArithmeticFields.html"><code>CertiLean.EndToEnd.Evaluation.ArithmeticFields</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/FieldEquality.html"><code>CertiLean.EndToEnd.Evaluation.FieldEquality</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.NumberSlots.setup">EmitC.NumberSlots.setup</a></li><li><a href="#d-CertiLean.EmitC.NumberSlots.LoadedWith">EmitC.NumberSlots.LoadedWith</a></li><li><a href="#d-CertiLean.EmitC.NumberSlots.Loaded">EmitC.NumberSlots.Loaded</a></li><li><a href="#d-CertiLean.EmitC.NumberSlots.Valid">EmitC.NumberSlots.Valid</a></li><li><a href="#d-CertiLean.EmitC.NumberSlots.Valid.mk">EmitC.NumberSlots.Valid.mk</a></li><li><a href="#d-CertiLean.EmitC.NumberSlots.Valid.distinct">EmitC.NumberSlots.Valid.distinct</a></li><li><a href="#d-CertiLean.EmitC.NumberSlots.Valid.fresh">EmitC.NumberSlots.Valid.fresh</a></li><li><a href="#d-CertiLean.EmitC.NumberSlots.Valid.dst">EmitC.NumberSlots.Valid.dst</a></li><li><a href="#d-CertiLean.EmitC.NumberSlots.prepareFrom">EmitC.NumberSlots.prepareFrom</a></li><li><a href="#d-CertiLean.EmitC.NumberSlots.prepare">EmitC.NumberSlots.prepare</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.NumberSlots.setup" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.NumberSlots.setup"><code>CertiLean.EmitC.NumberSlots.setup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/NumberReads.lean#L28-L31">Source ↗</a></h2><div class="lean-doc"><p>Project all the selected positions from one parameter.</p></div><pre class="type"><code>CertiLean.EmitC.NumberSlots.setup (arg : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Retain.html#d-CertiLean.EmitC.Keep.Layout">CertiLean.EmitC.Keep.Layout</a>)
+  (rest : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) :
+  List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot">CertiLean.EmitC.NaturalOperands.Slot</a> → <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a></code></pre></article><article id="d-CertiLean.EmitC.NumberSlots.LoadedWith" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.NumberSlots.LoadedWith"><code>CertiLean.EmitC.NumberSlots.LoadedWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/NumberReads.lean#L33-L39">Source ↗</a></h2><div class="lean-doc"><p>The represented numbers in caller locals. The ghost reads their
+values in the original heap, which may contain shared blocks.</p></div><pre class="type"><code>CertiLean.EmitC.NumberSlots.LoadedWith
+  (g : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+  (p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (locals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt))
+  (m current : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (fs : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.Field">CertiLean.EmitC.NumberSlots.Field</a>) : Prop</code></pre></article><article id="d-CertiLean.EmitC.NumberSlots.Loaded" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.NumberSlots.Loaded"><code>CertiLean.EmitC.NumberSlots.Loaded</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/NumberReads.lean#L41-L44">Source ↗</a></h2><div class="lean-doc"><p>The extent reader used by field comparison and direct numeric operations.</p></div><pre class="type"><code>CertiLean.EmitC.NumberSlots.Loaded (p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (locals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt))
+  (m current : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (fs : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.Field">CertiLean.EmitC.NumberSlots.Field</a>) : Prop</code></pre></article><article id="d-CertiLean.EmitC.NumberSlots.Valid" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.NumberSlots.Valid"><code>CertiLean.EmitC.NumberSlots.Valid</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/NumberReads.lean#L46-L50">Source ↗</a></h2><div class="lean-doc"><p>No getter overwrites the parameter or a previous projection.</p></div><pre class="type"><code>CertiLean.EmitC.NumberSlots.Valid (fn : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (arg : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Retain.html#d-CertiLean.EmitC.Keep.Layout">CertiLean.EmitC.Keep.Layout</a>)
+  (slots : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot">CertiLean.EmitC.NaturalOperands.Slot</a>) : Prop</code></pre></article><article id="d-CertiLean.EmitC.NumberSlots.Valid.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.NumberSlots.Valid.mk"><code>CertiLean.EmitC.NumberSlots.Valid.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/NumberReads.lean#L47">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.NumberSlots.Valid.mk {fn : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {arg : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Retain.html#d-CertiLean.EmitC.Keep.Layout">CertiLean.EmitC.Keep.Layout</a>} {slots : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot">CertiLean.EmitC.NaturalOperands.Slot</a>}
+  (distinct : (List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot.dst">CertiLean.EmitC.NaturalOperands.Slot.dst</a> slots).Nodup)
+  (fresh : ¬arg.argument ∈ List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot.dst">CertiLean.EmitC.NaturalOperands.Slot.dst</a> slots)
+  (dst :
+    ∀ (s : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot">CertiLean.EmitC.NaturalOperands.Slot</a>),
+      s ∈ slots →
+        (s.dst, <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a>) ∈
+          fn.parameters ++ fn.variables) :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberReads.html#d-CertiLean.EmitC.NumberSlots.Valid">CertiLean.EmitC.NumberSlots.Valid</a> fn arg slots</code></pre></article><article id="d-CertiLean.EmitC.NumberSlots.Valid.distinct" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.NumberSlots.Valid.distinct"><code>CertiLean.EmitC.NumberSlots.Valid.distinct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/NumberReads.lean#L48">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.NumberSlots.Valid.distinct {fn : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {arg : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Retain.html#d-CertiLean.EmitC.Keep.Layout">CertiLean.EmitC.Keep.Layout</a>} {slots : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot">CertiLean.EmitC.NaturalOperands.Slot</a>}
+  (self : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberReads.html#d-CertiLean.EmitC.NumberSlots.Valid">CertiLean.EmitC.NumberSlots.Valid</a> fn arg slots) :
+  (List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot.dst">CertiLean.EmitC.NaturalOperands.Slot.dst</a> slots).Nodup</code></pre></article><article id="d-CertiLean.EmitC.NumberSlots.Valid.fresh" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.NumberSlots.Valid.fresh"><code>CertiLean.EmitC.NumberSlots.Valid.fresh</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/NumberReads.lean#L49">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.NumberSlots.Valid.fresh {fn : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {arg : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Retain.html#d-CertiLean.EmitC.Keep.Layout">CertiLean.EmitC.Keep.Layout</a>} {slots : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot">CertiLean.EmitC.NaturalOperands.Slot</a>}
+  (self : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberReads.html#d-CertiLean.EmitC.NumberSlots.Valid">CertiLean.EmitC.NumberSlots.Valid</a> fn arg slots) :
+  ¬arg.argument ∈ List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot.dst">CertiLean.EmitC.NaturalOperands.Slot.dst</a> slots</code></pre></article><article id="d-CertiLean.EmitC.NumberSlots.Valid.dst" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.NumberSlots.Valid.dst"><code>CertiLean.EmitC.NumberSlots.Valid.dst</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/NumberReads.lean#L50">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.NumberSlots.Valid.dst {fn : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {arg : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Retain.html#d-CertiLean.EmitC.Keep.Layout">CertiLean.EmitC.Keep.Layout</a>} {slots : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot">CertiLean.EmitC.NaturalOperands.Slot</a>}
+  (self : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberReads.html#d-CertiLean.EmitC.NumberSlots.Valid">CertiLean.EmitC.NumberSlots.Valid</a> fn arg slots)
+  (s : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot">CertiLean.EmitC.NaturalOperands.Slot</a>) :
+  s ∈ slots →
+    (s.dst, <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a>) ∈
+      fn.parameters ++ fn.variables</code></pre></article><article id="d-CertiLean.EmitC.NumberSlots.prepareFrom" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.NumberSlots.prepareFrom"><code>CertiLean.EmitC.NumberSlots.prepareFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/NumberReads.lean#L52-L99">Source ↗</a></h2><div class="lean-doc"><p>Execute a sequence from any active frame, keeping all object locals
+whose names lie outside the sequence of destinations.</p></div><pre class="type"><code>CertiLean.EmitC.NumberSlots.prepareFrom
+  {ghost : <a href="../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {fn : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {locals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> i.program rt)}
+  {temps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> i.program rt)}
+  {m initial current : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {xs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {block : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {rest : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {fields : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.Field">CertiLean.EmitC.NumberSlots.Field</a>} {arg : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Retain.html#d-CertiLean.EmitC.Keep.Layout">CertiLean.EmitC.Keep.Layout</a>}
+  (inline : i.inlineClosure = Bool.true)
+  (getter :
+    ¬CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection.objectGet ∈
+        List.map Prod.fst (fn.parameters ++ fn.variables))
+  (ok :
+    <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberReads.html#d-CertiLean.EmitC.NumberSlots.Valid">CertiLean.EmitC.NumberSlots.Valid</a> fn arg
+      (List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.Field.slot">CertiLean.EmitC.NumberSlots.Field.slot</a> fields))
+  (data : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.PlacedWith">CertiLean.EmitC.NumberSlots.PlacedWith</a> ghost fields m block)
+  (entry :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> i.program rt fn xs m locals
+      temps initial)
+  (frame :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/ActiveLocals.html#d-CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals">CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals</a> i.program rt locals m current)
+  (src :
+    <a href="../../../../api/CertiLean/EndToEnd/Evaluation/CompareBranch.html#d-CertiLean.EmitC.CompareBranch.Reads">CertiLean.EmitC.CompareBranch.Reads</a> i.program rt locals current arg.argument
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>))
+  (latest :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> i.program rt)) :
+  ∃ stored ts,
+    <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> current.nextBlock ≤
+        <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> stored.nextBlock ∧
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/ActiveLocals.html#d-CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals">CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals</a> i.program rt locals m stored ∧
+        <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberReads.html#d-CertiLean.EmitC.NumberSlots.LoadedWith">CertiLean.EmitC.NumberSlots.LoadedWith</a> ghost i.program rt locals m stored fields ∧
+          (∀ {x : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+              {w : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>},
+              ¬x ∈
+                    List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot.dst">CertiLean.EmitC.NaturalOperands.Slot.dst</a>
+                      (List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.Field.slot">CertiLean.EmitC.NumberSlots.Field.slot</a> fields) →
+                <a href="../../../../api/CertiLean/EndToEnd/Evaluation/CompareBranch.html#d-CertiLean.EmitC.CompareBranch.Reads">CertiLean.EmitC.CompareBranch.Reads</a> i.program rt locals current x w →
+                  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/CompareBranch.html#d-CertiLean.EmitC.CompareBranch.Reads">CertiLean.EmitC.CompareBranch.Reads</a> i.program rt locals stored x w) ∧
+            ∃ tr,
+              <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+                (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> i.program rt)
+                (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> i.program rt)
+                (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> fn
+                  (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberReads.html#d-CertiLean.EmitC.NumberSlots.setup">CertiLean.EmitC.NumberSlots.setup</a> arg rest
+                    (List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.Field.slot">CertiLean.EmitC.NumberSlots.Field.slot</a> fields))
+                  <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> locals latest
+                  current)
+                tr
+                (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> fn rest
+                  <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> locals ts
+                  stored)</code></pre></article><article id="d-CertiLean.EmitC.NumberSlots.prepare" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.NumberSlots.prepare"><code>CertiLean.EmitC.NumberSlots.prepare</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/NumberReads.lean#L101-L128">Source ↗</a></h2><div class="lean-doc"><p>Execute the same sequence with the extent reader and forget the frontier.</p></div><pre class="type"><code>CertiLean.EmitC.NumberSlots.prepare {i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {fn : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {locals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> i.program rt)}
+  {temps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> i.program rt)}
+  {m initial current : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {xs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {block : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {rest : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {fields : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.Field">CertiLean.EmitC.NumberSlots.Field</a>} {arg : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Retain.html#d-CertiLean.EmitC.Keep.Layout">CertiLean.EmitC.Keep.Layout</a>}
+  (inline : i.inlineClosure = Bool.true)
+  (getter :
+    ¬CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection.objectGet ∈
+        List.map Prod.fst (fn.parameters ++ fn.variables))
+  (ok :
+    <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberReads.html#d-CertiLean.EmitC.NumberSlots.Valid">CertiLean.EmitC.NumberSlots.Valid</a> fn arg
+      (List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.Field.slot">CertiLean.EmitC.NumberSlots.Field.slot</a> fields))
+  (data : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.Placed">CertiLean.EmitC.NumberSlots.Placed</a> fields m block)
+  (entry :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> i.program rt fn xs m locals
+      temps initial)
+  (frame :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/ActiveLocals.html#d-CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals">CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals</a> i.program rt locals m current)
+  (src :
+    <a href="../../../../api/CertiLean/EndToEnd/Evaluation/CompareBranch.html#d-CertiLean.EmitC.CompareBranch.Reads">CertiLean.EmitC.CompareBranch.Reads</a> i.program rt locals current arg.argument
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>))
+  (latest :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> i.program rt)) :
+  ∃ stored ts,
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/ActiveLocals.html#d-CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals">CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals</a> i.program rt locals m stored ∧
+      <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberReads.html#d-CertiLean.EmitC.NumberSlots.Loaded">CertiLean.EmitC.NumberSlots.Loaded</a> i.program rt locals m stored fields ∧
+        (∀ {x : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+            {w : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>},
+            ¬x ∈
+                  List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NaturalOperands.html#d-CertiLean.EmitC.NaturalOperands.Slot.dst">CertiLean.EmitC.NaturalOperands.Slot.dst</a>
+                    (List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.Field.slot">CertiLean.EmitC.NumberSlots.Field.slot</a> fields) →
+              <a href="../../../../api/CertiLean/EndToEnd/Evaluation/CompareBranch.html#d-CertiLean.EmitC.CompareBranch.Reads">CertiLean.EmitC.CompareBranch.Reads</a> i.program rt locals current x w →
+                <a href="../../../../api/CertiLean/EndToEnd/Evaluation/CompareBranch.html#d-CertiLean.EmitC.CompareBranch.Reads">CertiLean.EmitC.CompareBranch.Reads</a> i.program rt locals stored x w) ∧
+          ∃ tr,
+            <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+              (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> i.program rt)
+              (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> i.program rt)
+              (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> fn
+                (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberReads.html#d-CertiLean.EmitC.NumberSlots.setup">CertiLean.EmitC.NumberSlots.setup</a> arg rest
+                  (List.map <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NumberSlots.html#d-CertiLean.EmitC.NumberSlots.Field.slot">CertiLean.EmitC.NumberSlots.Field.slot</a> fields))
+                <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> locals latest
+                current)
+              tr
+              (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> fn rest
+                <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> locals ts
+                stored)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

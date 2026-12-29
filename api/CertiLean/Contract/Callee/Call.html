@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Contract/Callee/Call.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Contract/Callee/Call.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Contract.Callee.Call</code></h1>
 <div class="api-import"><code>import CertiLean.Contract.Callee.Call</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>A contract callee as a call target of its callers</h3><p>The contract module route (<code>Contract/Module.lean</code>) states the refinement of a declaration
@@ -35,7 +35,7 @@ of the caller that has no declaration named <code>g</code>, and every entry worl
   <code>MpzTied</code> of the contract route and its runtime <code>ContractLayer.extend</code>.</p><p>A caller whose source model answers the calls of <code>g</code> by <code>calleeCalls Q g code</code> (its primitives
 with this call relation joined) takes <code>g</code> as a call target by <code>CallsRefineAt.or</code>, as it takes the
 primitive calls.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Module.html"><code>CertiLean.Contract.Module</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Callee/Table.html"><code>CertiLean.Contract.Callee.Table</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.calleeCalls">EndToEnd.calleeCalls</a></li><li><a href="#d-CertiLean.EndToEnd.ContractModuleCallRefinesTied.callsRefineAt">EndToEnd.ContractModuleCallRefinesTied.callsRefineAt</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.calleeCalls" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.calleeCalls"><code>CertiLean.EndToEnd.calleeCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Contract/Callee/Call.lean#L46-L59">Source ↗</a></h2><div class="lean-doc"><p>The source calls of the declaration <code>g</code> of the module <code>Q</code> with the body <code>code</code>: a call of the
+<article id="d-CertiLean.EndToEnd.calleeCalls" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.calleeCalls"><code>CertiLean.EndToEnd.calleeCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Contract/Callee/Call.lean#L46-L59">Source ↗</a></h2><div class="lean-doc"><p>The source calls of the declaration <code>g</code> of the module <code>Q</code> with the body <code>code</code>: a call of the
 name of <code>g</code> with argument values of its parameter types whose body run, bound in the frame
 <code>Source.Model.enter state</code> in the model with the calls of <code>Q</code> closed, returns <code>result</code> in a final
 state <code>bodyState</code>, and whose state after the call is <code>Source.Model.leave state bodyState</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.calleeCalls
@@ -43,7 +43,7 @@ state <code>bodyState</code>, and whose state after the call is <code>Source.Mod
   (g : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
   (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (name : Lean.Name)
   (arguments : List <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state finalState : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
-  (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ContractModuleCallRefinesTied.callsRefineAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ContractModuleCallRefinesTied.callsRefineAt"><code>CertiLean.EndToEnd.ContractModuleCallRefinesTied.callsRefineAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Contract/Callee/Call.lean#L61-L84">Source ↗</a></h2><div class="lean-doc"><p>**A contract callee composes into every caller.** If the Clight function <code>function</code> refines
+  (result : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ContractModuleCallRefinesTied.callsRefineAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ContractModuleCallRefinesTied.callsRefineAt"><code>CertiLean.EndToEnd.ContractModuleCallRefinesTied.callsRefineAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Contract/Callee/Call.lean#L61-L84">Source ↗</a></h2><div class="lean-doc"><p>**A contract callee composes into every caller.** If the Clight function <code>function</code> refines
 the body <code>code</code> of the declaration <code>g</code> of the module <code>Q</code> under the contracts
 (<code>ContractModuleCallRefinesTied</code>), then for every entry world <code>entry</code> and entry heap <code>entryHeap</code>
 and every module <code>P</code> with no declaration named <code>g</code>, the calls of <code>g</code> (<code>calleeCalls Q g code</code>)
@@ -77,8 +77,8 @@ keeps every local read of the caller and is a <code>ClightCallRunAt</code> of <c
     (<a href="../../../../api/CertiLean/Contract/Callee/Call.html#d-CertiLean.EndToEnd.calleeCalls">CertiLean.EndToEnd.calleeCalls</a> Q g code)</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/11fa5f7e7b88c36f71537ccb69b3733d73264932"><code>11fa5f7e7b88</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Route.BoxRuns · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Route.BoxRuns · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../assets/reference.css">
+<script defer src="../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../index.html">Overview</a><a href="../../../../../start.html">Get started</a><a href="../../../../../how.html">How it works</a><a href="../../../../../progress.html">Coverage</a><a href="../../../../../assembly.html">Assembly</a><a href="../../../../../compare.html">Comparison</a><a href="../../../../../roadmap.html">Roadmap</a><a href="../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Route.BoxRuns</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Route.BoxRuns</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Projected tag tests at a direct or forwarded entry point</h3><p>A wrapper can forward its last parameter to a unary worker. Prove
+that the real worker belongs to the closed module, bind the argument
+in its fresh frame and execute its code. Any other parameter can vary
+freely at its declared generated type.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/FieldSwitch.html"><code>CertiLean.Tactic.Certify.Route.FieldSwitch</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/Images.html"><code>CertiLean.Tactic.Certify.Route.Images</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/LayoutReads.html"><code>CertiLean.Tactic.Certify.Route.LayoutReads</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/ScalarPath.html"><code>CertiLean.Tactic.Certify.Route.ScalarPath</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Route/ShapedTest.html"><code>CertiLean.Tactic.Certify.Route.ShapedTest</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.ProjectTest.forwards">EndToEnd.ProjectTest.forwards</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.Entry">EndToEnd.ProjectTest.Entry</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.Entry.direct">EndToEnd.ProjectTest.Entry.direct</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.Entry.forward">EndToEnd.ProjectTest.Entry.forward</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.Frame">EndToEnd.ProjectTest.Frame</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.Frame.mk">EndToEnd.ProjectTest.Frame.mk</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.Frame.params">EndToEnd.ProjectTest.Frame.params</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.Frame.arity">EndToEnd.ProjectTest.Frame.arity</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.Frame.sig">EndToEnd.ProjectTest.Frame.sig</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.Rep">EndToEnd.ProjectTest.Rep</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.inputs">EndToEnd.ProjectTest.inputs</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.inputs_of_complete">EndToEnd.ProjectTest.inputs_of_complete</a></li><li><a href="#d-CertiLean.EndToEnd.ProjectTest.total">EndToEnd.ProjectTest.total</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.ProjectTest.forwards" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.forwards"><code>CertiLean.EndToEnd.ProjectTest.forwards</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L27-L31">Source ↗</a></h2><div class="lean-doc"><p>The wrapper calls a unary worker with exactly the selected object
+and returns the local bound by the worker call.</p></div><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.forwards (worker : Lean.Name) (x : Lean.FVarId) :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.Entry" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.Entry"><code>CertiLean.EndToEnd.ProjectTest.Entry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L33-L39">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.Entry
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (path : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.Path">CertiLean.EndToEnd.ProjectTest.Path</a>) (scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>)
+  (x : Lean.FVarId) (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.Entry.direct" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.Entry.direct"><code>CertiLean.EndToEnd.ProjectTest.Entry.direct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L35">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.Entry.direct
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {path : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.Path">CertiLean.EndToEnd.ProjectTest.Path</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {x : Lean.FVarId} {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (read : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.check">CertiLean.EndToEnd.ProjectTest.check</a> scalar path x code) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.Entry">CertiLean.EndToEnd.ProjectTest.Entry</a> P path scalar x code</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.Entry.forward" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.Entry.forward"><code>CertiLean.EndToEnd.ProjectTest.Entry.forward</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L36-L39">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.Entry.forward
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {path : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.Path">CertiLean.EndToEnd.ProjectTest.Path</a>} {scalar : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {x : Lean.FVarId} {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (worker : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+  (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (member : worker ∈ P)
+  (params : worker.params.toList = [param])
+  (definition : worker.value = Lean.Compiler.LCNF.DeclValue.code body)
+  (link : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.forwards">CertiLean.EndToEnd.ProjectTest.forwards</a> worker.name x code)
+  (read : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.check">CertiLean.EndToEnd.ProjectTest.check</a> scalar path param.fvarId body) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.Entry">CertiLean.EndToEnd.ProjectTest.Entry</a> P path scalar x code</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.Frame" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.Frame"><code>CertiLean.EndToEnd.ProjectTest.Frame</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L70-L75">Source ↗</a></h2><div class="lean-doc"><p>The signature is checked even for parameters not read by the body.</p></div><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.Frame (i : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (ps : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (last : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+  (slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.Frame.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.Frame.mk"><code>CertiLean.EndToEnd.ProjectTest.Frame.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L71">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.Frame.mk {i : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {ps : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {last : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>}
+  (params : i.declaration.params.toList = ps ++ [last])
+  (arity : List.length slots = ps.length)
+  (sig : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.signature">CertiLean.EndToEnd.Mixed.signature</a> i (slots ++ [Option.none])) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.Frame">CertiLean.EndToEnd.ProjectTest.Frame</a> i ps last slots</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.Frame.params" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.Frame.params"><code>CertiLean.EndToEnd.ProjectTest.Frame.params</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L73">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.Frame.params {i : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {ps : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {last : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>}
+  (self : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.Frame">CertiLean.EndToEnd.ProjectTest.Frame</a> i ps last slots) :
+  i.declaration.params.toList = ps ++ [last]</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.Frame.arity" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.Frame.arity"><code>CertiLean.EndToEnd.ProjectTest.Frame.arity</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L74">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.Frame.arity {i : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {ps : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {last : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>}
+  (self : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.Frame">CertiLean.EndToEnd.ProjectTest.Frame</a> i ps last slots) :
+  List.length slots = ps.length</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.Frame.sig" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.Frame.sig"><code>CertiLean.EndToEnd.ProjectTest.Frame.sig</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L75">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.Frame.sig {i : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {ps : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {last : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>}
+  (self : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.Frame">CertiLean.EndToEnd.ProjectTest.Frame</a> i ps last slots) :
+  <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.signature">CertiLean.EndToEnd.Mixed.signature</a> i (slots ++ [Option.none])</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.Rep" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.Rep"><code>CertiLean.EndToEnd.ProjectTest.Rep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L91-L100">Source ↗</a></h2><div class="lean-doc"><p>The execution guarantee observes exactly the fields used by the test.</p></div><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.Rep (i : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>)
+  (path : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.Path">CertiLean.EndToEnd.ProjectTest.Path</a>)
+  (ps : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (x : <a href="../../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> i.program i.treeRuntime) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.inputs" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.inputs"><code>CertiLean.EndToEnd.ProjectTest.inputs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L130-L139">Source ↗</a></h2><div class="lean-doc"><p>A complete caller image witnesses coverage. At an actual call
+only the used fields and the ordinary memory contract are required.</p></div><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.inputs (i : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>)
+  (path : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.Path">CertiLean.EndToEnd.ProjectTest.Path</a>)
+  (ok : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.valid">CertiLean.EndToEnd.ProjectTest.valid</a> path = Bool.true)
+  {ps : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {last : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>}
+  (frame : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.Frame">CertiLean.EndToEnd.ProjectTest.Frame</a> i ps last slots) :
+  <a href="../../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.Inputs">CertiLean.Source.Claim.Inputs</a> Unit
+    (<a href="../../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> i.program i.treeRuntime)</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.inputs_of_complete" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.inputs_of_complete"><code>CertiLean.EndToEnd.ProjectTest.inputs_of_complete</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L141-L149">Source ↗</a></h2><div class="lean-doc"><p>Supply any complete constructor image for the last argument, with
+ordinary typed representatives for the unused leading arguments.</p></div><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.inputs_of_complete (i : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>)
+  (path : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.Path">CertiLean.EndToEnd.ProjectTest.Path</a>)
+  (ok : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.valid">CertiLean.EndToEnd.ProjectTest.valid</a> path = Bool.true)
+  {ps : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {last : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>}
+  (frame : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.Frame">CertiLean.EndToEnd.ProjectTest.Frame</a> i ps last slots)
+  (initial : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  {image : <a href="../../../../../api/CertiLean/Simulation/Concrete/HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage</a>}
+  {root : <a href="../../../../../api/CertiLean/Simulation/Concrete/HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>}
+  (complete : image.WellFormed)
+  (rootOk :
+    <a href="../../../../../api/CertiLean/Simulation/Concrete/HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed</a> (List.length image)
+      root)
+  (source : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/LayoutReads.html#d-CertiLean.EndToEnd.ProjectTest.Complete">CertiLean.EndToEnd.ProjectTest.Complete</a> image.source.heap path root.source) :
+  ∃ args,
+    (<a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.inputs">CertiLean.EndToEnd.ProjectTest.inputs</a> i need path ok frame).Rep ()
+      { arguments := args, memory := (image.target initial).fst,
+        continuation := <a href="../../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> }</code></pre></article><article id="d-CertiLean.EndToEnd.ProjectTest.total" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.total"><code>CertiLean.EndToEnd.ProjectTest.total</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean#L151-L192">Source ↗</a></h2><div class="lean-doc"><p>Every typed call obeying the projected observations terminates.
+Use the existing counted refinement with the actual small-tag mode.</p></div><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.total (i : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (graph : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Closed">CertiLean.EndToEnd.Mixed.Closed</a> i)
+  (need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) (small : Bool)
+  (claim :
+    <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Claim.html#d-CertiLean.EndToEnd.HeaderRouteModuleCallRefines">CertiLean.EndToEnd.HeaderRouteModuleCallRefines</a> { toRouteNeeds := need } i.program P
+      i.function i.declaration i.code <a href="../../../../../api/CertiLean/Source/Claim/AllTables.html#d-CertiLean.Source.Model.Externs.none">CertiLean.Source.Model.Externs.none</a> small)
+  (ps : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (last : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+  (slots : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/MixedTrees.html#d-CertiLean.EndToEnd.Mixed.Slots">CertiLean.EndToEnd.Mixed.Slots</a>)
+  (frame : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.Frame">CertiLean.EndToEnd.ProjectTest.Frame</a> i ps last slots) {B : Type}
+  (enc : B → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>)
+  (inj :
+    ∀ (b b&#x27; : B),
+      <a href="../../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (enc b) = <a href="../../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (enc b&#x27;) →
+        b = b&#x27;)
+  (result : B) (path : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.Path">CertiLean.EndToEnd.ProjectTest.Path</a>)
+  (ok : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxPath.html#d-CertiLean.EndToEnd.ProjectTest.valid">CertiLean.EndToEnd.ProjectTest.valid</a> path = Bool.true)
+  (entry : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.Entry">CertiLean.EndToEnd.ProjectTest.Entry</a> P path (enc result) last.fvarId i.code) :
+  <a href="../../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="../../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> i.program i.treeRuntime i.function)
+    ((<a href="../../../../../api/CertiLean/Tactic/Certify/Route/BoxRuns.html#d-CertiLean.EndToEnd.ProjectTest.inputs">CertiLean.EndToEnd.ProjectTest.inputs</a> i need path ok frame).atCalls ⋯)
+    (<a href="../../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.clightOutputs">CertiLean.Source.Claim.clightOutputs</a> i.program i.treeRuntime
+      (fun b =&gt; <a href="../../../../../api/CertiLean/EndToEnd/Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (enc b)) inj)
+    fun x =&gt; result</code></pre></article><details class="api-generated"><summary>Generated declarations <code>1</code></summary><article id="d-CertiLean.EndToEnd.ProjectTest.forwards.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ProjectTest.forwards.match_1.congr_eq_2"><code>CertiLean.EndToEnd.ProjectTest.forwards.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Route/BoxRuns.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.ProjectTest.forwards.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (l : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (y : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.Code.let l (Lean.Compiler.LCNF.Code.return y)))
+  (h_2 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = x✝¹) :
+  (∀ (l : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) (y : Lean.FVarId),
+      x✝¹ = Lean.Compiler.LCNF.Code.let l (Lean.Compiler.LCNF.Code.return y) → False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.Code.let l (Lean.Compiler.LCNF.Code.return y) =&gt; h_1 l y
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

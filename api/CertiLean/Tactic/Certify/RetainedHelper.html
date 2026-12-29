@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Tactic/Certify/RetainedHelper.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/RetainedHelper.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.RetainedHelper</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.RetainedHelper</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3><code>Computes</code> theorems of the other roots of a joint recording</h3><p><code>RetainedHelper.add</code> extends the certificate of the primary root <code>primary</code> of a joint recording
@@ -34,15 +34,15 @@ with <code>Computes</code> theorems for its other explicit roots <code>roots</co
   with a tagged result. The theorem is stated at the dispatcher when there are dispatcher nodes.
 * A root without such a derivation is skipped. The axioms of each added theorem must be in
   <code>Axioms.defaultAllowed</code>.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Call/Route.html"><code>CertiLean.Tactic.Certify.Call.Route</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Declaration.html"><code>CertiLean.Tactic.Certify.Declaration</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.RetainedHelper.add">Tactic.Certify.RetainedHelper.add</a></li></ul></details></div>
-<article id="d-CertiLean.Tactic.Certify.RetainedHelper.add" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.RetainedHelper.add"><code>CertiLean.Tactic.Certify.RetainedHelper.add</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Tactic/Certify/RetainedHelper.lean#L72-L139">Source ↗</a></h2><div class="lean-doc"><p>Extend a joint certificate with the independent leaf proofs that can be derived for its
+<article id="d-CertiLean.Tactic.Certify.RetainedHelper.add" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.RetainedHelper.add"><code>CertiLean.Tactic.Certify.RetainedHelper.add</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/RetainedHelper.lean#L72-L139">Source ↗</a></h2><div class="lean-doc"><p>Extend a joint certificate with the independent leaf proofs that can be derived for its
 distinct explicit roots. A missing derivation does not invalidate the module certificate.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.RetainedHelper.add (primary : Lean.Name)
   (recording : <a href="../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>) (roots : List Lean.Name)
   (result : <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Certified">CertiLean.Tactic.Certify.Certified</a>) :
   Lean.Elab.Term.TermElabM <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Certified">CertiLean.Tactic.Certify.Certified</a></code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/11fa5f7e7b88c36f71537ccb69b3733d73264932"><code>11fa5f7e7b88</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

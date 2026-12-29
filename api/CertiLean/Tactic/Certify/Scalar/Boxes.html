@@ -19,13 +19,13 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Tactic/Certify/Scalar/Boxes.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Scalar/Boxes.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.Scalar.Boxes</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.Scalar.Boxes</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Boxing a scalar returned by a read</h3><p>A wide scalar occupies a fresh constructor with no object fields. It cannot
 be a large integer or a scalar array. In particular, an optional read can
 allocate the box for its payload before allocating the option itself.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/Runtime/Box.html"><code>CertiLean.Runtime.Box</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Table/Rules.html"><code>CertiLean.Tactic.Certify.Table.Rules</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Scalar/Index.html"><code>CertiLean.Tactic.Certify.Scalar.Index</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.ScalarTable.boxes">EndToEnd.ScalarTable.boxes</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.ScalarTable.boxes" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ScalarTable.boxes"><code>CertiLean.EndToEnd.ScalarTable.boxes</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Tactic/Certify/Scalar/Boxes.lean#L59-L70">Source ↗</a></h2><div class="lean-doc"><p>Tagged inputs leave the heap intact. For all four wide types, preserve
+<article id="d-CertiLean.EndToEnd.ScalarTable.boxes" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ScalarTable.boxes"><code>CertiLean.EndToEnd.ScalarTable.boxes</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Scalar/Boxes.lean#L59-L70">Source ↗</a></h2><div class="lean-doc"><p>Tagged inputs leave the heap intact. For all four wide types, preserve
 the two representations through the fresh constructor allocation.</p></div><pre class="type"><code>CertiLean.EndToEnd.ScalarTable.boxes (k : <a href="../../../../../api/CertiLean/Source/Claim/ScalarArray.html#d-CertiLean.Source.Model.ScalarKind">CertiLean.Source.Model.ScalarKind</a>)
   {ghost : <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
   {entry : <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
@@ -34,8 +34,8 @@ the two representations through the fresh constructor allocation.</p></div><pre 
     (<a href="../../../../../api/CertiLean/Tactic/Certify/Closing/Float.html#d-CertiLean.EndToEnd.ScalarTable.Tied">CertiLean.EndToEnd.ScalarTable.Tied</a> k ghost entry) Bool.true</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/11fa5f7e7b88c36f71537ccb69b3733d73264932"><code>11fa5f7e7b88</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
