@@ -677,7 +677,7 @@ def Entry.replacedBy (entry : Entry) (isOpaque : Bool) (replacement : Entry) : E
         name := f, implementation?
         verdict := .certified { certified with
           returns? := none, returnsAtCalls? := none, returnsValue? := none, returnsReason? := none,
-          total? := none, totalScope? := none
+          total? := none, totalScope? := none, extraTotals := #[]
           totalReason? := some <| if isOpaque then
               s!"no total correctness claim: implemented_by: {f} is an opaque constant, whose value no theorem \
                 gives; Lean's compiler runs the code of {g} for it"
@@ -754,6 +754,8 @@ def Entry.line (entry : Entry) : String :=
           | some total => if total == certified.refines then "" else s!", {nameText total}"
           | none => ""}\
         {match certified.totalScope? with | some scope => s!" [{scope.text}]" | none => ""}\
+        {String.join (certified.extraTotals.toList.map fun (name, scope) =>
+          s!", {nameText name} [{scope.text}]")}\
         {match entry.warmTotal? with
           | some warm => s!", {nameText warm} [{entry.warmScope?.getD "initialized memory"}]"
           | none => ""}\
@@ -987,12 +989,15 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
             (fun n => n != certified.refines && entry.countedClaim? != some n) ++
           entry.staticClaim?.toArray ++ entry.staticReadback?.toArray ++
           certified.returns?.toArray ++
-          certified.returnsAtCalls?.toArray).map toString)),
+          certified.returnsAtCalls?.toArray ++ certified.extraTotals.map Prod.fst).map toString)),
         ("total", toJson (certified.total?.map toString)),
         ("level3Scope", (certified.totalScope?.map TotalScope.toJson).getD Json.null),
         ("totalReason", toJson certified.totalReason?),
         ("returnsValue", toJson (certified.returnsValue?.map toString))]
       Json.mkObj <| fields ++
+        (if certified.extraTotals.isEmpty then [] else
+          [("extraTotals", toJson (certified.extraTotals.map fun (name, scope) =>
+            Json.mkObj [("theorem", toJson name.toString), ("scope", scope.toJson)]))]) ++
         (entry.reported?.map fun claim => ("reported", toJson claim.toString)).toList ++
         (certified.returnsReason?.map fun reason => ("returnsReason", toJson reason)).toList ++
         reachedFields entry.reachedMemories? ++

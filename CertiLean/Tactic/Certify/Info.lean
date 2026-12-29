@@ -3,6 +3,7 @@
 module
 
 public import CertiLeanCertify.Blockers
+public import CertiLean.Tactic.Certify.Capture
 
 /-!
 # One Infoview report per function
@@ -25,7 +26,7 @@ private def assembly : MessageData :=
 
 /-- Keep the theorem links live in Infoview. A computation theorem need not involve LCNF. -/
 private def report (f : Name) (c : Certified) (used : Array Name)
-    (readback? : Option Name) : MessageData := Id.run do
+    (readback? : Option Name) (captures : Array Name) : MessageData := Id.run do
   let mut lines := #[m!"{f} · under the conditions of each theorem"]
   let claim := fun (n : Name) => MessageData.ofConst (mkConst n)
   let ir := m!"Level 1 · Optimized Lean → C"
@@ -34,12 +35,25 @@ private def report (f : Name) (c : Certified) (used : Array Name)
     else m!"{ir}   no separate refinement theorem")
   if let some n := c.total? then
     lines := lines.push m!"{source}   proved by {claim n}"
+    if c.totalScope?.any (fun s => s.runtime matches .callback) then
+      lines := lines.push m!"Requires the runtime to implement the callback on represented inputs"
+    if let some scope := c.totalScope? then
+      if !c.extraTotals.isEmpty || scope.inputs.contains .storedInteger then
+        lines := lines.push m!"  {scope.text}"
+    if !c.extraTotals.isEmpty then
+      for (name, scope) in c.extraTotals do
+        lines := lines.push m!"  {claim name} [{scope.text}]"
   else if let some read := readback? then
     lines := lines.push m!"{source}   static data proved by {claim read}"
   else if c.fragment == groundConstantFragment then
     lines := lines.push m!"{source}   static data, no function call"
   else
     lines := lines.push m!"{source}   no total correctness proof"
+  if let some n := captures[0]? then
+    lines := lines.push m!"Closure   target and fixed arguments proved by {claim n}"
+    if let some eq := captures[1]? then
+      lines := lines.push m!"Source payload   {claim eq}"
+    lines := lines.push m!"Application of the returned function still requires a callee proof"
   lines := lines.push assembly
   if c.kind == .computes then lines := lines.push m!"C computation   {claim c.refines}"
   for n in [c.returns?, c.returnsAtCalls?, c.returnsValue?].filterMap id do
@@ -73,7 +87,22 @@ private def failure (f : Name) (env : Environment) (reason : MessageData) : Mess
     let readback? := if cert.fragment == groundConstantFragment then
         staticReadback? env f
       else none
-    logInfo (report f cert used readback?)
+    -- A layout or payload theorem is optional. A failing audit may discard
+    -- this extension, never the refinement that has already passed its audit.
+    let (captures, used) ← try
+        let captures ← liftTermElabM <| Capture.generate f cert
+        if captures.isEmpty then
+          pure (captures, used)
+        else
+          let (bad, extra) ← liftCoreM (Axioms.audit captures Axioms.defaultAllowed)
+          unless bad.isEmpty do Axioms.assertAxioms captures Axioms.defaultAllowed
+          pure (captures, (used ++ extra).toList.eraseDups.toArray)
+      catch error =>
+        if error.isInterrupt || error.isRuntime then throw error
+        setEnv env
+        liftCoreM <| claimFails (f ++ `certified.closure) error
+        pure (#[], used)
+    logInfo (report f cert used readback? captures)
   catch e =>
     let .error _ reason := e | throw e
     setEnv saved

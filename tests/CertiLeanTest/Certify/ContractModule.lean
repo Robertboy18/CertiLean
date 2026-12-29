@@ -79,9 +79,10 @@ example :
 /-- Two calls of `sameInt`. -/
 def sameTwice (a b c : Int) : Bool := sameInt a b && sameInt b c
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean sameInt
+#assert_axioms sameInt.certified.refines sameInt.certified.total_numbers
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

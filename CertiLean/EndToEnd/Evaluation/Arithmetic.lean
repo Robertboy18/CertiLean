@@ -196,35 +196,31 @@ private theorem divisionPair (op : IntArithClight.Division) {args : List Int} {r
   rcases args with _ | ⟨a, _ | ⟨b, _ | _⟩⟩ <;> cases op <;>
     first | exact ⟨_, _, rfl, Option.some.inj eqn⟩ | cases eqn
 
-/-- Signed negation and binary arithmetic, including both conventions for
-division and their remainders, applied at the checked parameter positions. -/
-theorem signed (k : IntArithClight.Kind) (args : List Int) {s : Slots args.length}
-    (ok : Checked i l s (.internal (IntArithRun.lp64Function k)) fs)
-    (slice : IntArithRun.SliceCore i.program k)
-    (view : B → Int) (inj : Function.Injective view) (result : B)
-    (eqn : (IntArithRun.intOp k).eval args = some (view result)) :
-    Computes i int args s int view inj result := by
-  refine total ok view inj result
-    (fun read => Contract.NatComparison.cast_of_read (c := .intEq) read) ?_
-  intro m vs body reads enter
-  have scalar : IsScalarRuntimeLayer.Includes (chosenBase i.program MpzGhost.ofExtent) :=
+/-- An arithmetic header reads its operands in memory. They can come from
+parameters, a stored constant, or the result of an earlier computation. -/
+theorem signedOutcome (k : IntArithClight.Kind) {args : List Int} {answer : Int}
+    (slice : IntArithRun.SliceCore p k)
+    (eqn : (IntArithRun.intOp k).eval args = some answer)
+    (reads : Args int MpzGhost.ofExtent m vs args) (enter : m.PreservesExistingBlocks body) :
+    Outcome p (IntArithRun.lp64Function k) vs m body int answer := by
+  have scalar : IsScalarRuntimeLayer.Includes (chosenBase p MpzGhost.ofExtent) :=
     ((DataRuntimeIncludes.dataRuntime _ _ _).lift _).isScalar
-  have layer := Code.registry i.program MpzGhost.ofExtent
-  have arithmetic := IntArith.contracts i.program MpzGhost.ofExtent
+  have layer := Code.registry p MpzGhost.ofExtent
+  have arithmetic := IntArith.contracts p MpzGhost.ofExtent
   by_cases builds : k.builds = true
-  · have targets : IntArithRun.Slice i.program k := ⟨slice, builds⟩
+  · have targets : IntArithRun.Slice p k := ⟨slice, builds⟩
     exact builtInt enter (targets.returnsEval scalar layer arithmetic extent.framed body eqn
       fun later h => ⟨Contract.IntArith.family.admits_of_satisfiable (extent.ready later),
         reads.values extent.framed (enter.trans h)⟩)
   rcases k with _ | _ | op
   · exact absurd rfl builds
   · exact absurd rfl builds
-  obtain ⟨a, b, rfl, answer⟩ := divisionPair op eqn
+  obtain ⟨a, b, rfl, resultEq⟩ := divisionPair op eqn
   obtain ⟨x, y, rfl, left, right⟩ := reads.pair
   have targets := slice.divisionTargets layer
   have names := IntArithRun.divisionNames_nodup op
   have retains : op.quotient = false := by cases op <;> first | rfl | contradiction
-  rw [← answer]
+  rw [← resultEq]
   refine remainder Contract.IntArith.family enter left right (zero := 0) ?_ ?_ ?_
     (IntRemainder.intRemainder_retainsApply op retains names targets.isScalarTarget
       targets.bigTarget scalar arithmetic)
@@ -237,5 +233,17 @@ theorem signed (k : IntArithClight.Kind) (args : List Int) {s : Slots args.lengt
       fun later h => ⟨Contract.IntArith.family.admits_of_satisfiable (extent.ready later),
         (left.preserved extent.framed (enter.trans h)).value,
         (right.preserved extent.framed (enter.trans h)).value⟩)
+
+/-- Signed negation and binary arithmetic, including both conventions for
+division and their remainders, applied at the checked parameter positions. -/
+theorem signed (k : IntArithClight.Kind) (args : List Int) {s : Slots args.length}
+    (ok : Checked i l s (.internal (IntArithRun.lp64Function k)) fs)
+    (slice : IntArithRun.SliceCore i.program k)
+    (view : B → Int) (inj : Function.Injective view) (result : B)
+    (eqn : (IntArithRun.intOp k).eval args = some (view result)) :
+    Computes i int args s int view inj result := by
+  refine total ok view inj result
+    (fun read => Contract.NatComparison.cast_of_read (c := .intEq) read) ?_
+  exact fun _ _ _ reads enter => signedOutcome k slice eqn reads enter
 
 end CertiLean.EmitC.Arithmetic

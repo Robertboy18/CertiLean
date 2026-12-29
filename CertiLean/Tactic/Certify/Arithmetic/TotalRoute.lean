@@ -35,7 +35,7 @@ open CertiLean.Tactic.Header WarmBinary IntArithRun
 
 /-- Extract just the variable names. The kernel checks the complete body against
 the original program, including the global arguments, types and continuations. -/
-private def site? (fn : Clight.Function) (read : Once.Read) : Option Expr := do
+def site? (fn : Clight.Function) (read : Once.Read) : Option Expr := do
   let [(a,_)] := fn.parameters | none
   let [(b,_),(c,_)] := fn.variables | none
   let .label label (.sequence (.sequence (.sequence _ (.call (some t) _ _)) _)
@@ -47,7 +47,7 @@ private def site? (fn : Clight.Function) (read : Once.Read) : Option Expr := do
 
 /-- Discharge the layout conditions in field order. For equations use the small
 side as the reflexivity witness so the kernel reduces the compiler output once. -/
-private def readyProof (context : Module.Context) (input program fn site : Expr)
+def readyProof (evaluation : Evaluation) (input program fn site : Expr)
     (kind : IntArithClight.Kind) (once : Expr) : MetaM Expr := do
   let ids := mkApp2 (mkConst ``lp64OnceIds) (toExpr "lean_obj_once") (toExpr "lean_obj_once_cold")
   let callee := mkApp (mkConst ``lp64Function) (Calls.quoteIntKind kind)
@@ -55,7 +55,7 @@ private def readyProof (context : Module.Context) (input program fn site : Expr)
   for _ in getStructureFields (← getEnv) ``Ready do
     let .forallE field dom _ _ ← inferType proof | throwError "incomplete layout"
     let arg ← if field == `target then
-        Calls.targetProof context.evaluation input (← Calls.namesNodup input)
+        Calls.targetProof evaluation input (← Calls.namesNodup input)
           (LP64ClightContext.sourceIdentifier kind.symbol) dom
       else if field == `once then pure once
       else if let some (_, _, rhs) := dom.eq? then mkEqRefl rhs
@@ -82,7 +82,7 @@ def totalProof? (context : Module.Context) (input : Expr) (reads : List Once.Rea
   let some site := site? fn read | return none
   let some (_, once) ← Calls.dispatcherMember? context.evaluation input (source read.once) | return none
   let some (slice, unbox, det) ← dispatcherProofs? context input program function kind | return none
-  let ready ← readyProof context input program function site kind once
+  let ready ← readyProof context.evaluation input program function site kind once
   let start := mkAppN (mkConst ``total) (args ++ #[mkConst warm, site, toExpr read.name])
   let .forallE _ member _ _ ← inferType start | return none
   let start := mkApp start (← mkDecideProof member)

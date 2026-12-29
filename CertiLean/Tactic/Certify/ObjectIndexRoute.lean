@@ -193,7 +193,7 @@ def uniqueTag (result : Expr) (n : Nat) : MetaM (Expr × Expr) := do
 
 /-- A representation of the input with a proof that it covers every
 source value. Only used for quotients and single-field wrappers of them. -/
-private structure Representatives where
+structure Representatives where
   type : Expr
   pack : Expr
   onto : Expr
@@ -201,7 +201,7 @@ private structure Representatives where
 /-- Use `Quot.exists_rep` at a quotient. A single-field structure lifts
 the result by composing with its constructor, whose right inverse is the
 field projection. Multiple fields or recursion end the search. -/
-private partial def representatives? (type : Expr) : MetaM (Option Representatives) := do
+partial def representatives? (type : Expr) : MetaM (Option Representatives) := do
   let t ← whnf type
   let .const name levels := t.getAppFn | return none
   let args := t.getAppArgs
@@ -347,8 +347,11 @@ new proof and keep all the axioms recorded for the underlying claims.
 Failure restores the environment and leaves the refinement intact. -/
 def withObjectTotal (spec : Name) (result : Certified) (phase : String)
     (scope : TotalScope) (add : TermElabM KernelCost)
-    (failure? : Option String := none) : DecisionM Certified := do
-  let total := spec ++ `certified.total
+    (failure? : Option String := none) (extra? : Option Name := none) : DecisionM Certified := do
+  let total := extra?.getD (spec ++ `certified.total)
+  if extra?.isSome then
+    if result.total?.isNone || result.total? == some total ||
+        result.extraTotals.any (·.1 == total) || (← getEnv).contains total then return result
   let mark ← Mark.now
   let original ← getEnv
   let cost ← tryCatchThe Exception (some <$> add) fun error => do
@@ -357,16 +360,28 @@ def withObjectTotal (spec : Name) (result : Certified) (phase : String)
     claimFails total error
     return none
   let some checked := cost | do
+    if extra?.isSome then return result
     let some reason := failure? | return result
     return { result with totalReason? := some reason }
   let step ← StepCost.since mark phase [total] checked
-  let used ← auditedAxioms [result.refines, total]
-  let axioms := result.axioms.foldl (fun xs n => if xs.contains n then xs else xs.push n) used
-  return { result with
-    total? := some total, totalReason? := none, axioms
-    totalScope? := some scope
-    kernelHeartbeats := result.kernelHeartbeats.push ("total", checked.heartbeats)
-    costs := result.costs.push step }
+  -- A source equation can depend on an axiom absent from the IR claim.
+  -- Roll back the entire optional extension and audit the surviving refinement.
+  tryCatchThe Rejection (do
+    let used ← auditedAxioms [result.refines, total]
+    let axioms := result.axioms.foldl (fun xs n => if xs.contains n then xs else xs.push n) used
+    let stepName := if extra?.isSome then phase else "total"
+    let recorded := { result with
+      axioms
+      kernelHeartbeats := result.kernelHeartbeats.push (stepName, checked.heartbeats)
+      costs := result.costs.push step }
+    if extra?.isSome then
+      return { recorded with extraTotals := result.extraTotals.push (total, scope) }
+    return { recorded with total? := some total, totalReason? := none, totalScope? := some scope }) fun why => do
+    setEnv original
+    discard <| auditedAxioms [result.refines]
+    noteDropped total why.summary
+    if extra?.isSome then return result
+    return { result with totalReason? := some why.summary }
 
 /-- The boxed natural number the compiler assigns to each constructor. -/
 def objectIndexTotal (spec : Name) (result : Certified) : DecisionM Certified :=

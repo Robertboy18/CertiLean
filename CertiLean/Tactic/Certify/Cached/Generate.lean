@@ -7,6 +7,7 @@ module
 public import CertiLean.EndToEnd.Evaluation.Cached.LeanData
 public import CertiLean.Tactic.Certify.Cached.Claim
 public import CertiLean.Tactic.Certify.Cached.Startup
+public import CertiLean.Tactic.Certify.GroundReader
 public import CertiLean.Tactic.Certify.Initializer
 public import CertiLean.Tactic.Certify.ObjectIndexRoute
 public import CertiLean.Tactic.Certify.Route.Claim
@@ -64,14 +65,13 @@ private def replayParts (input read ran fuel : Expr) : MetaM (Expr × (Expr → 
 /-- Reuse the checker's replay fuel. Successful decoding supplies a kernel
 equation with the named Lean definition as its right hand side. -/
 def add (spec : Name) (functions : Resolve.FunctionTable) (code : Code .impure)
-    (decoder : Name) : TermElabM KernelCost := do
+    (decode : Expr) : TermElabM KernelCost := do
   let ns := spec ++ `certified
   let read ← addRead ns functions code
   let input := mkConst (ns ++ `input)
   let value := mkConst spec
   let sourceType ← inferType value
   let fuel := mkRawNatLit 512
-  let decode := mkApp2 (mkConst decoder) fuel (← mkListLit (mkConst ``Edge) [])
   let replayName := ns ++ `cached_replay
   let key := ns ++ `cached_readback
   let body ← getter ns read
@@ -147,13 +147,13 @@ def total (spec root : Name) (recording : Recording) (result : Certified) :
   unless env.contains (ns ++ `refines_initial_cells) && env.contains (ns ++ `refines) do
     return result
   let some info := env.find? spec | return result
-  let some (decoder, output) :=
-      (if info.type.isConstOf ``Lean.Syntax then some (``syntaxValue, TotalRepresentation.cachedSyntax)
-      else if info.type.isConstOf ``Lean.ParserDescr then some (``parser, .cachedParser)
-      else none) | return result
   let some d := recording.internalized.declarations.find? (·.name == root) | return result
   unless d.params.isEmpty do return result
   let .code code := d.value | return result
+  let some decoder ← objectDecoder? info | return result
+  let output := if info.type.isConstOf ``Lean.Syntax then TotalRepresentation.cachedSyntax
+    else if info.type.isConstOf ``Lean.ParserDescr then .cachedParser
+    else .cachedData
   let .ok functions := Resolve.resolveFunctionTable recording.emitEnvironment
       recording.internalized.declarations recording.otherModuleDeclarations | return result
   let result ← withObjectTotal spec result "cachedTotal" { runtime := .every, inputs := [], output }

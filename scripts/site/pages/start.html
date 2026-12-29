@@ -34,7 +34,7 @@ lake build @certiLean/CertiLean</code></pre></div>
 {{example:kernel.sh}}
 <p>The theorem covers every <code>UInt32</code> input, including wraparound. <code>con-leche</code> checks the source-to-C theorem and its dependencies in verified mode. The guarantee ends at the C model.</p>
 <p>Replace <code>Shop</code> and the theorem name with yours from Infoview. A <code>.certified.refines</code> theorem starts at optimized Lean. Any Lean kernel that reads <code>leanexport</code> NDJSON and supports the features used in the proof can check it without running CertiLean. <a href="{{blob:audit/comparator/README.md}}">Comparator</a> also checks the statement and allowed axioms.</p>
-<p>To replay the same export with Lean4Lean or con-ron, choose either command below. Both checks are optional.</p>
+<p><a href="https://github.com/leanprover/con-leche">con-leche</a> has a machine-checked consistency proof. <a href="https://github.com/leanprover/con-ron">con-ron</a> proves the corresponding result for a model of its Rust checker. <a href="https://lean-lang.org/doc/reference/4.37.0/External-Kernels/">Lean4Lean</a> verifies substantial parts of the checker. To replay the same export with Lean4Lean or con-ron, choose either command below.</p>
 {{example:replay.sh}}
 <p>If an AI rewrites the implementation, keep the original specification in a separate test. <a href="{{blob:docs/PROOF_PLAN.md}}#a-workflow-for-ai-written-changes">Check that the new proof still covers your inputs and error cases</a>.</p>
 <h2 id="compare">Catch proof regressions in CI</h2>

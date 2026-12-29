@@ -178,9 +178,14 @@ example : Refines (Source.Model.ExactOp.table.Step .int) MpzTied (ExactDivision.
 example : (ExactDivision.code .int).ComputesExactQuotient Numbers.int Int.divExact :=
   Int.divExact.certified.total
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean USize.ofNat
+
+/-- The source theorem covers every natural, with the original LP64 premise. -/
+example (width : System.Platform.numBits = 64) :
+    (OfNat.code .nat .usize).Converts Numbers.nat id (Word.output USize) USize.ofNat :=
+  USize.ofNat.certified.total width
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -107,6 +107,12 @@ instance : Word.Faithful USize where
   inj {a b} h := USize.toNat_inj.mp
     (a.toNat_toUInt64.symm.trans ((congrArg UInt64.toNat h).trans b.toNat_toUInt64))
 
+instance : Word.Faithful ISize where
+  inj {a b} h := by
+    cases a
+    cases b
+    exact congrArg USize.toISize (USize.toUInt64_inj.mp h)
+
 namespace OfNat
 
 /-- The signed and unsigned casts have one big-number helper each and

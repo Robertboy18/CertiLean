@@ -20,17 +20,26 @@ open CertiLean.Runtime.Header.Inline
 open Tactic.Header.Inline.ObjectBody (object)
 open EndToEnd Source.Claim
 
-/-- Extract the names in the call. The full wrapper and the argument
-positions are checked independently in the kernel. -/
-def inspect (fn : Clight.Function) : Option Layout := do
+/-- Extract a candidate with a caller-supplied interpretation of the
+operands. The kernel checks the entire function against that candidate. -/
+def inspectWith {α : Type} (fn : Clight.Function)
+    (read : List Clight.Expr → Option (List Clight.Ident × α)) : Option (Layout × α) := do
   let [(dst, _)] := fn.variables | none
-  let [(tmp, _)] := fn.temporaries | none
+  let (tmp, _) :: _ := fn.temporaries | none
   let .label start (.sequence (.sequence (.sequence _
     (.call _ (.variable callee _) args)) _) _) := fn.body | none
-  let names ← args.mapM fun arg => do
-    let .variable name _ := arg | none
-    return name
-  return ⟨fn.parameters, names, callee, start, dst, tmp⟩
+  let (names, extra) ← read args
+  return (⟨fn.parameters, names, callee, start, dst, tmp⟩, extra)
+
+/-- The argument-free setup uses only named parameters and the result temporary. -/
+def inspect (fn : Clight.Function) : Option Layout := do
+  guard (fn.temporaries.length == 1)
+  let (l, ()) ← inspectWith fn fun args => do
+    let names ← args.mapM fun arg => do
+      let .variable name _ := arg | none
+      return name
+    return (names, ())
+  return l
 
 /-- Exactly `n` different parameter positions, in the order passed to the callee. -/
 structure Slots (n : Nat) where

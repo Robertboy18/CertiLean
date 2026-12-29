@@ -23,6 +23,8 @@ public import CertiLean.Tactic.Certify.Fresh
 public import CertiLean.Tactic.Certify.Project
 public import CertiLean.Tactic.Certify.GroundVerdict
 public import CertiLean.Tactic.Certify.DirectCall
+public import CertiLean.Tactic.Certify.Callback
+public import CertiLean.Tactic.Certify.Arithmetic.Stored
 public import CertiLean.Tactic.Certify.Independent
 public import CertiLean.Tactic.Certify.OwnAccount
 public import CertiLean.Tactic.Certify.RetainedHelper
@@ -936,8 +938,9 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   if !memberRoots.isEmpty then return result
   if result.fragment == "objectIndex" && noTotal?.isNone then
     return ← objectIndexTotal (specName (← getEnv) f) result
-  if result.total?.isSome || noTotal?.isSome then return result
+  if noTotal?.isSome then return result
   let spec := specName (← getEnv) f
+  if result.total?.isSome then return ← widerNumericTotal spec f recording result
   let result ← if result.fragment == "shaped" then
     objectTestTotal spec f recording result
   else pure result
@@ -945,6 +948,10 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   let result ← independentTotal spec f recording result
   if result.total?.isSome then return result
   let result ← retainTotal spec f recording result
+  if result.total?.isSome then return result
+  let result ← Stored.total spec f recording result
+  if result.total?.isSome then return result
+  let result ← callbackTotal spec f recording result
   if result.total?.isSome then return result
   let result ← directCallTotal spec f recording result
   let result ← stateTotal spec f recording result

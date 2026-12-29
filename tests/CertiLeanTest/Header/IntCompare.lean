@@ -10,7 +10,8 @@ import CertiLeanTest.Certify.CheckContract
 # Integer comparison certificates
 
 For the three Boolean comparisons, check the default dispatcher theorem on
-pairs of small signed integers. Then request the LP64 contract for those same
+pairs of small signed integers and the numeric theorem on arbitrary integers.
+Then request the LP64 contract for those same
 functions. The contract covers the slow paths through the big-integer runtime
 under `MpzTied`, with an external `lean_unbox` for order comparisons. The
 `Offset` instances exercise contract selection through a type alias.
@@ -26,7 +27,17 @@ local elab "check_int_total " id:ident : command => do
   try
     let cert ← CertiLean.Tactic.Certify.certifyCommand (← `(certilean $id))
     let some total := cert.total? | throwError "missing comparison total"
+    let #[(wide, _)] := cert.extraTotals | throwError "missing full-width comparison"
     liftTermElabM do
+      -- Keep the dispatcher statement below, and check the second theorem on arbitrary integers.
+      Meta.forallTelescope (← getConstInfo wide).type fun args body => do
+        let (``CertiLean.EmitC.BinaryTest.Computes, #[ty, _, _, codec, a, b, answer]) := body.getAppFnArgs
+          | throwError "unexpected comparison statement {body}"
+        let source ← Term.elabTerm id none
+        unless ty.isConstOf ``Int && codec.isConstOf ``CertiLean.Tactic.Header.Inline.Numbers.int &&
+            args.size == 2 && args[0]! == a && args[1]! == b &&
+            (← Meta.isDefEq answer (mkApp2 source a b)) do
+          throwError "expected both source operands in {body}"
       let type := (← getConstInfo total).type
       let expected ← Term.elabTerm (← `(fun a : Subtype CertiLean.Source.Model.IntSmall ×
           Subtype CertiLean.Source.Model.IntSmall => $id a.1.val a.2.val)) none
@@ -42,7 +53,7 @@ local elab "check_int_total " id:ident : command => do
 /-- `a == b` on `Int`. -/
 def intEq (a b : Int) : Bool := a == b
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 check_int_total intEq
 
@@ -59,7 +70,7 @@ theorem intEq_contractCallRefines :
 /-- `a < b` on `Int`. -/
 def intLt (a b : Int) : Bool := decide (a < b)
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 check_int_total intLt
 
@@ -79,7 +90,7 @@ example : intLt.certified.input.inlineClosure = false := rfl
 /-- `a ≤ b` on `Int`. -/
 def intLe (a b : Int) : Bool := decide (a ≤ b)
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 check_int_total intLe
 

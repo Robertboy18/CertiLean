@@ -118,6 +118,15 @@ def inlineTotal? (f : Name) (found : Header.Inline.Found) :
     MetaM (Option (Expr × Expr × TotalScope)) := do
   if f == found.row.function then
     if let some total ← readTotal? f found then return some total
+  -- Preserve the platform premise of the registered claim in both the
+  -- generated statement and its proof. No other parameter can be erased.
+  if let .forallE _ ty body _ := found.statement then
+    unless f == found.row.function && Header.isPlatformPremise ty do return none
+    return ← withLocalDeclD `width ty fun h => do
+      let (``Header.Inline.Refines, #[step, _, code]) := (body.instantiate1 h).getAppFnArgs
+        | return none
+      let some (claim, proof, scope) ← conversionTotal? f step code (some h) | return none
+      return some (← mkForallFVars #[h] claim, ← mkLambdaFVars #[h] proof, scope)
   let (``Header.Inline.Refines, #[step, _, code]) := found.statement.getAppFnArgs | return none
   if found.row.claim == ``Compare.refines then
     let some k := found.row.member? | return none

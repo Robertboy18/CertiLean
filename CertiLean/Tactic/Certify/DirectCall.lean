@@ -11,6 +11,7 @@ public import CertiLean.Tactic.Certify.Arithmetic
 public import CertiLean.Tactic.Certify.Comparison
 public import CertiLean.Tactic.Certify.NumericField
 public import CertiLean.Tactic.Certify.WordCall
+public import CertiLean.Tactic.Certify.PlatformWord
 
 /-!
 # Source proofs for a single call
@@ -56,10 +57,9 @@ open Concrete.Runtime.Contract
 
 /-- Check the direct call, including hidden helpers beneath the consuming conversion. -/
 private def check (ns : Name) (recording : Recording) (arity : Nat) (positions : Array Nat)
-    (kind : Source.ScalarKind) (op : NarrowCall.Operation) : TermElabM Expr := do
+    (kind : Source.ScalarKind) (op : NarrowCall.Operation) : TermElabM (Expr × Option Expr) := do
   let name := ns ++ `total
-  let inline ← isDefEq (mkApp (mkConst ``Closing.Input.inlineClosure) (mkConst (ns ++ `input)))
-    (mkConst ``Bool.true)
+  let inline ← Direct.inlineHelpers ns
   let config := if inline then Config.lp64InlineClosure else Config.lp64
   let .ok e := evaluate config recording | throwError "could not lower the conversion"
   let unit := mkCIdent (ns ++ `input)
@@ -99,10 +99,22 @@ private def check (ns : Name) (recording : Recording) (arity : Nat) (positions :
   let member ← exprToSyntax member
   let a := Syntax.mkNumLit (toString arity)
   let ps ← exprToSyntax (Calls.quote positions.toList)
-  elabClosed name (← `((⟨⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩,
+  let ok ← elabClosed name (← `((⟨⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩,
     ⟨rfl, rfl⟩, $member, rfl, by decide +kernel, by decide +kernel, $slice⟩ :
     NarrowCall.Checked $input ((DirectCall.inspect $fn).get (by decide +kernel))
       (⟨$a, $ps, rfl, by decide +kernel, by decide +kernel⟩ : DirectCall.Slots 1) $k $o $fs)))
+
+  match op with
+  | .signed | .integer =>
+    let helper ← elabClosed name (← `((by rfl : NarrowCall.HasBig ($input).program $k)))
+    return (ok, some helper)
+  | .borrowed =>
+    let helper ← if inline then
+      elabClosed name (← `((⟨.inl rfl, rfl⟩ : NarrowCall.HasUnsigned ($input).program $k)))
+    else
+      elabClosed name (← `((⟨.inr rfl, rfl⟩ : NarrowCall.HasUnsigned ($input).program $k)))
+    return (ok, some helper)
+  | .owned => return (ok, none)
 
 /-- Recover a finite bound from the original source parameter. The conversion
 may be nested under several wrappers. The theorem keeps an explicit bound when the type alone does not suffice. -/
@@ -124,35 +136,45 @@ theorem in the full original telescope. -/
 def total (spec : Name) (recording : Recording) (d : Decl .impure)
     (kind : Source.ScalarKind) (op : NarrowCall.Operation) (result : Certified) : DecisionM Certified := do
   let some ps := Direct.positions? d | return result
-  if let .usize := kind then
-    let .owned := op | return result
   let integer := match op with | .integer => true | _ => false
+  let repr := match op with
+    | .signed | .borrowed => TotalRepresentation.natural
+    | .integer => .integer
+    | _ => .taggedNat
   withObjectTotal spec result "narrowTotal"
-    { runtime := .chosen, inputs := [if integer then .smallInt else .taggedNat], output := .scalar } do
-    let checked ← check (spec ++ `certified) recording d.params.size ps kind op
+    { runtime := .chosen, inputs := [repr], output := .scalar } do
+    let (checked, helper?) ← check (spec ++ `certified) recording d.params.size ps kind op
     Direct.add spec d.params.size ps (mkConst (if integer then ``Int else ``Nat)) fun fields value => do
       let #[n] := fields | throwError "expected one numerical operand"
       let (view, inj) ← Direct.resultView (LeanScalar.row kind).leanType value
-      if integer then
-        withLocalDeclD `small (mkApp (mkConst ``Source.Model.IntSmall) n) fun h => do
-          let proof ← Direct.agree (← mkAppM ``NarrowCall.integer #[checked, n, view, inj, value, h])
-          mkLambdaFVars #[h] proof
+      let (bits, inj) ← if let .usize := kind then do
+          let wide ← mkAppM ``NarrowCall.sizeView #[view, inj]
+          pure ((← inferType wide).appArg!, wide)
+        else pure (view, inj)
+      if let some helper := helper? then
+        let proof ← if let .borrowed := op then
+            mkAppM ``NarrowCall.unsigned #[checked, helper, n, bits, inj, value]
+          else do
+            let source ← mkAppM (if integer then ``NarrowCall.SourceNumber.integer
+              else ``NarrowCall.SourceNumber.natural) #[n]
+            mkAppM ``NarrowCall.signed #[checked, helper, source, bits, inj, value]
+        let convert := mkApp3 (mkConst ``Header.Inline.OfNat.word_of_int)
+          (Calls.quoteScalarKind kind) (mkApp bits value) n
+        if let .usize := kind then
+          -- A platform word is an LP64 word only under the explicit target equation.
+          let width ← mkEq (mkConst ``System.Platform.numBits) (mkRawNatLit 64)
+          return ← withLocalDeclD `width width fun h => do
+            let eqn ← mkAppM (if integer then ``Header.Inline.OfNat.isize_ofInt
+              else ``Header.Inline.OfNat.usize_ofNat) #[h, n]
+            mkLambdaFVars #[h] (mkApp proof (if integer then mkApp convert eqn else eqn))
+        if integer then return mkApp proof (← Direct.agree convert)
+        Direct.agree proof
       else
         let apply (h : Expr) := do
-          if let .owned := op then
-            if let .usize := kind then
-              let wide ← mkAppM ``NarrowCall.sizeView #[view, inj]
-              let extended := (← inferType wide).appArg!
-              let proof ← mkAppM ``NarrowCall.finite #[checked, n, extended, wide, value, h]
-              let eqn ← mkAppM ``USize.toNat_toUInt64 #[mkApp view value]
-              return mkApp proof eqn
-            Direct.agree (← mkAppM ``NarrowCall.finite #[checked, n, view, inj, value, h])
-          else
-            let cast := match op with
-              | .signed => ``NarrowCall.Cast.signed
-              | _ => ``NarrowCall.Cast.borrowed
-            Direct.agree (← mkAppM ``NarrowCall.total
-              #[checked, view, inj, value, ← mkAppM cast #[h]])
+          let proof ← mkAppM ``NarrowCall.finite #[checked, n, bits, inj, value, h]
+          if let .usize := kind then
+            return mkApp proof (← mkAppM ``USize.toNat_toUInt64 #[mkApp view value])
+          Direct.agree proof
         if let some h ← small? n then apply h
         else withLocalDeclD `small (LeanScalar.smallNatBoundOf n) fun h => do
           mkLambdaFVars #[h] (← apply h)
@@ -168,13 +190,15 @@ def directCallTotal (spec root : Name) (recording : Recording) (result : Certifi
     return result
   if let some (arg, index) := NumericFieldCall.position? d then
     return ← numericFieldTotal spec d.params.size arg index result
-  let .code (.let v (.return _)) := d.value | return result
-  if let some k := WordCall.kind? d then return ← WordCall.total spec k result
+  let .code (.let v (.return _)) := d.value | return ← PlatformWord.total spec recording d result
+  if let some k := WordCall.kind? d then
+    let some #[index] := Direct.positions? d | return result
+    return ← WordCall.total spec k result d.params.size index
   if let some k := measureKind? d then return ← measureTotal spec d k result
   if let some op := NumericCall.operation? d then return ← arithmeticTotal spec recording d op result
   let result ← Comparison.fromDecl spec d recording result
   if result.total?.isSome then return result
-  -- Prefer all existing proofs before a result restricted to tagged inputs.
+  -- Prefer all existing proofs before the dedicated conversion rule.
   let .fap target _ := v.value | return result
   if let some k := Concrete.Runtime.Contract.OfBitVec.ofBitVecSource? target then
     return ← Narrow.total spec recording d k .owned result
@@ -184,6 +208,23 @@ def directCallTotal (spec root : Name) (recording : Recording) (result : Certifi
     return ← Narrow.total spec recording d k .signed result
   if let some k := Concrete.Runtime.Contract.OfNat.ofIntSource? target then
     return ← Narrow.total spec recording d k .integer result
-  return result
+  PlatformWord.total spec recording d result
+
+/-- A dispatcher proof for small tagged arguments remains useful even when the
+same body also admits arbitrary natural or signed operands at the MPZ runtime.
+Keep both claims, and spend no extra proof effort on unbounded arguments. -/
+def widerNumericTotal (spec root : Name) (recording : Recording) (result : Certified) :
+    DecisionM Certified := do
+  let some scope := result.totalScope? | return result
+  unless scope.inputs.any (fun rep => rep matches
+      .natToInt | .restrictedNatToInt | .smallInt | .additiveInt | .taggedNat) do return result
+  let some d := recording.internalized.declarations.find? (·.name == root) | return result
+  let ns := spec ++ `certified
+  unless (← getEnv).contains (ns ++ `input) && (← getEnv).contains (ns ++ `function) do
+    return result
+  let extra := some (ns ++ `total_numbers)
+  if let some op := NumericCall.operation? d then
+    return ← arithmeticTotal spec recording d op result extra
+  Comparison.fromDecl spec d recording result extra
 
 end CertiLean.Tactic.Certify

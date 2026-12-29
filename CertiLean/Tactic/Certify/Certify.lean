@@ -159,7 +159,7 @@ syntax (name := certifyForRefinement) "certilean " ident &" for_refinement" : co
 /-- The public claims checked together by both forms of the command. -/
 private def certificateNames (c : Certified) : Array Name :=
   #[c.refines] ++ c.returns?.toArray ++ c.total?.toArray ++
-    c.returnsAtCalls?.toArray ++ c.returnsValue?.toArray
+    c.returnsAtCalls?.toArray ++ c.returnsValue?.toArray ++ c.extraTotals.map Prod.fst
 
 /-- Elaborate and audit the command, returning the same certificate for reporting. -/
 def certifyAudited (stx : Syntax) (linkLimit? : Option Nat := none) :

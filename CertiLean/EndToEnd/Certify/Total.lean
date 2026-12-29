@@ -367,6 +367,8 @@ inductive TotalRuntime where
   /-- A single result at each external call of the contract runtime with the
   extent interpretation of MPZ objects. -/
   | chosen
+  /-- Every runtime implementing the supplied callback on its represented arguments. -/
+  | callback
   deriving Repr
 
 /-- How a statement `f.certified.total` represents an argument or the result of `f` at Clight. -/
@@ -430,12 +432,22 @@ inductive TotalRepresentation where
   | naturalField
   /-- A live constructor with a readable integer field, tagged or MPZ. -/
   | integerField
+  /-- An initialized constructor path with the selected scalar field at its LP64 offset. -/
+  | scalarField
   /-- The entire syntax tree reached through a warm object slot. -/
   | cachedSyntax
   /-- The parser description reached through a warm object slot. -/
   | cachedParser
   /-- The compiled body returns the same result for all argument values. -/
   | ignored
+  /-- A function parameter implemented by a closure under its application contract. -/
+  | closure
+  /-- An argument or result of a callback, in its specified representation. -/
+  | callbackValue
+  /-- An object decoded from the published graph of a cached getter. -/
+  | cachedData
+  /-- A signed integer in an extension of the initialized memory for a stored operand. -/
+  | storedInteger
   deriving BEq, Repr
 
 /-- The scope of a statement `f.certified.total`: its runtime interfaces, and the representations of
@@ -452,6 +464,7 @@ structure TotalScope where
 def TotalRuntime.text : TotalRuntime → String
   | .every => "every runtime interface"
   | .chosen => "generated runtime with selected MPZ contract outcomes"
+  | .callback => "runtime satisfying the callback contract for lean_apply_n"
   | .dispatcher => "EndToEnd.dispatcher"
   | .generatedRuntime => "GeneratedRuntime"
   | .headerDispatcher => "GeneratedRuntime over the empty base with inline header identifiers"
@@ -460,10 +473,13 @@ def TotalRuntime.text : TotalRuntime → String
 /-- A representation as the report prints it. -/
 def TotalRepresentation.text : TotalRepresentation → String
   | .ignored => "any value (unused)"
+  | .closure => "closure implementing the source function"
+  | .callbackValue => "value in the callback representation"
   | .scalar => "scalar"
   | .taggedNat => "tagged Nat < 2^63"
   | .natural => "Nat (tagged or MPZ)"
   | .integer => "Int (tagged or MPZ)"
+  | .storedInteger => "Int (tagged or MPZ) with the constant operand initialized"
   | .shiftExponent => "Nat exponent below 2^32 or with a zero shift result"
   | .boxedCount => "live object with a stored count, result below 2^63"
   | .indexedArray => "live scalar array within its LP64 capacity limit, index in bounds"
@@ -479,7 +495,10 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .stringObject => "live UTF-8 string object, byte size + 33 < 2^64"
   | .naturalField => "live constructor with a retainable Nat field (tagged or MPZ)"
   | .integerField => "live constructor with a retainable Int field (tagged or MPZ)"
+  | .scalarField => "live object with the scalar field initialized and ownership for any release"
   | .cachedSyntax => "Lean.Syntax in final memory after graph placement and once publication \
+      from initial globals (cold initialization separate)"
+  | .cachedData => "decoded object in final memory after graph placement and once publication \
       from initial globals (cold initialization separate)"
   | .cachedParser => "Lean.ParserDescr in final memory after graph placement and once publication \
       from initial globals (cold initialization separate)"

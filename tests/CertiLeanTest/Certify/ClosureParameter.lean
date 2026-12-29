@@ -82,14 +82,14 @@ namespace CertiLean.Tactic.ClosureParameterTests
 /-- A closure parameter applied to one argument. -/
 def applyParam (f : Nat → Nat) (a : Nat) : Nat := f a
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean applyParam
 
 /-- A closure parameter applied to two arguments. -/
 def applyTwo (f : Nat → Nat → Nat) (a b : Nat) : Nat := f a b
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean applyTwo
 
@@ -126,7 +126,7 @@ example {code : Name → Value}
 /-- A `BaseIO` action run on the world token: the closure `x` applied at a void parameter. -/
 def runWorld (x : BaseIO Nat) : BaseIO Nat := x
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean runWorld
 
@@ -171,14 +171,14 @@ def applySixteen (f : Nat → Nat → Nat → Nat → Nat → Nat → Nat → Na
     Nat → Nat → Nat → Nat → Nat) (a b c d e g h i j k l m n o p q : Nat) : Nat :=
   f a b c d e g h i j k l m n o p q
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean applySixteen
 
 /-- A closure parameter applied to an erased type argument and a variable (`f ◾ a`). -/
 def applyErased (f : (α : Type) → α → α) (a : Nat) : Nat := f Nat a
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean applyErased
 
@@ -195,7 +195,7 @@ are a relation and proofs, all erased, so the result has the impure type `tagged
     Lean.Order.CCPO (Option Nat) :=
   inst Nat
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean applyTagged
 
@@ -381,5 +381,14 @@ info: 'CertiLean.Tactic.ClosureParameterTests.entryCountedRefines_of_closureAppl
 -/
 #guard_msgs (drop warning, all) in
 #print axioms entryCountedRefines_of_closureApplication
+
+-- Keep the refinement and check the precise source theorem, including the
+-- callback condition. The audit count alone cannot distinguish proof shapes.
+run_meta do
+  for f in [``applyParam, ``applyTwo, ``runWorld, ``applySixteen, ``applyErased, ``applyTagged] do
+    discard <| Lean.getConstInfo (f ++ `certified.refines)
+    let info ← Lean.getConstInfo (f ++ `certified.total)
+    unless info.type.getForallBody.isAppOf ``CertiLean.EmitC.Callback.Computes do
+      throwError "missing callback theorem for {f}"
 
 end CertiLean.Tactic.ClosureParameterTests

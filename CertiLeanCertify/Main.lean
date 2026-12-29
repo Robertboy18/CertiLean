@@ -649,8 +649,10 @@ private def cachedClaim (context : Context) (moduleEnv : Environment)
   let keep := (verdict, after)
   let (.certified c, some start, some env) := (verdict, before, after) | return keep
   if c.total?.isSome || codeName moduleEnv name != name then return keep
+  -- Skip opening a retained environment for declarations that cannot be
+  -- closed, monomorphic data. The decoder checks the actual constructor layout.
   let some info := moduleEnv.find? name | return keep
-  unless info.type.isConstOf ``Lean.Syntax || info.type.isConstOf ``Lean.ParserDescr do return keep
+  unless info.levelParams.isEmpty && !info.isUnsafe && !info.type.isForall do return keep
   let ns := name ++ `certified
   for suffix in [`record, `refines, `refines_initial_cells] do
     let key := ns ++ suffix

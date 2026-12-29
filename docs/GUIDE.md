@@ -451,6 +451,18 @@ It does not change the time CertiLean spends finding the proof.
 [Export a proof from your project](../README.md#check-compilation-with-a-verified-kernel) or follow
 the [timed example](../audit/comparator/README.md#checking-a-compiler-theorem).
 
+For a checker verified down to x86 assembly, we also replayed the README’s
+`Shop.advance.certified.total` proof with [con-agua](https://github.com/leanprover/con-agua/tree/1ecf4ce9ff6fbab2cfca4af623abe3b150e7ca56).
+After building it with `make`, run its checker on the same export.
+
+```sh
+/path/to/con-agua/checker .lake/advance.ndjson
+```
+
+The assembly proof covers the checker. The exported theorem still covers
+`Shop.advance` through C. The checker relies on its input driver and the
+[Kraken x86 semantics](https://github.com/AeneasVerif/kraken).
+
 [Try the replacements in Comparator](../audit/comparator/README.md). On Lean 4.37.0, all six checkers
 accepted [all 122 proofs](../audit/comparator/results.json) of the default mode, and all 122 of
 `+fast`, for 116 Lean test goals and six goals from five public projects, against statements proved

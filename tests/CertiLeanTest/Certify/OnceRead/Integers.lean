@@ -77,9 +77,10 @@ end OnceRead
 #guard_msgs (drop warning, all) in
 certilean OnceRead.onceThenMul
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean OnceRead.onceThenDiv
+#assert_axioms OnceRead.onceThenDiv.certified.refines OnceRead.onceThenDiv.certified.total
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

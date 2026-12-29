@@ -237,9 +237,10 @@ def Tree.minKey {α β : Type} : (t : Tree α β) → t.isEmpty = false → α
   | .inner _ k _ .leaf _, _ => k
   | .inner _ _ _ l@(.inner ..) _, _ => l.minKey (by simp_all [Tree.isEmpty])
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Tree.minKey
+#assert_axioms Tree.minKey.certified.refines Tree.minKey.certified.total
 
 example := (Tree.minKey.certified.refines : CountedShapedModuleCallRefines _ _ _ _ _ _ _ _ _)
 
@@ -248,9 +249,10 @@ def Tree.maxKey {α β : Type} : (t : Tree α β) → t.isEmpty = false → α
   | .inner _ k _ _ .leaf, _ => k
   | .inner _ _ _ _ r@(.inner ..), _ => r.maxKey (by simp_all [Tree.isEmpty])
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Tree.maxKey
+#assert_axioms Tree.maxKey.certified.refines Tree.maxKey.certified.total
 
 example := (Tree.maxKey.certified.refines : CountedShapedModuleCallRefines _ _ _ _ _ _ _ _ _)
 
@@ -274,9 +276,10 @@ def Tree.minKeyD {α β : Type} : Tree α β → α → α
   | .inner _ k _ .leaf _, _ => k
   | .inner _ _ _ l@(.inner ..) _, d => l.minKeyD d
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Tree.minKeyD
+#assert_axioms Tree.minKeyD.certified.refines Tree.minKeyD.certified.total
 
 example := (Tree.minKeyD.certified.refines : CountedShapedModuleCallRefines _ _ _ _ _ _ _ _ _)
 
@@ -286,9 +289,10 @@ def lastD {α : Type} : List α → α → α
   | [a], _ => a
   | _ :: b :: as, d => lastD (b :: as) d
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean lastD
+#assert_axioms lastD.certified.refines lastD.certified.total
 
 example := (lastD.certified.refines : CountedShapedModuleCallRefines _ _ _ _ _ _ _ _ _)
 

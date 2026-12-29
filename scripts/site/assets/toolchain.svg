@@ -65,8 +65,7 @@
   <text x="817" y="330">Lean’s kernel</text><text x="817" y="355">checks the proofs</text>
   <text class="hint" x="868" y="425">Optional</text>
   <text x="817" y="496">Export a theorem</text>
-  <text x="817" y="594">Independent kernels</text>
-  <text class="hint" x="817" y="624">con-leche --verified</text>
-  <text class="hint" x="817" y="648">con-ron --verified</text>
-  <text class="hint" x="817" y="672">Lean4Lean</text>
+  <text x="817" y="617">Any verified kernel</text>
+  <text class="hint" x="817" y="646">Check the exported proof</text>
+  <text class="hint" x="817" y="668">and its dependencies</text>
 </svg>

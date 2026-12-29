@@ -145,9 +145,15 @@ def add (spec : Name) (arity index : Nat) (check : Bool) : TermElabM KernelCost 
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)))
   let info ← getConstInfo spec
   let fn := mkConst spec (info.levelParams.map Level.param)
-  let proof ← forallTelescope (← inferType fn) fun xs _ => do
+  let proof ← withParameterBinders (← inferType fn) arity fun xs resultType => do
     unless xs.size == arity do throwError "parameter lists differ"
     let value := mkAppN fn xs
+    -- A saturated ST action has one more argument than its C entry.
+    -- Recover it only when the source returns that very token.
+    if resultType.isAppOfArity ``ST.Out 2 then
+      if let some proof ← observing? (do
+          mkAppM ``Keep.state #[checked, xs[index]!, xs.back!, value, ← mkEqRefl value]) then
+        return ← mkLambdaFVars xs (← instantiateMVars proof)
     let result ← match ← observing? (agreement checked xs[index]! value) with
       | some ok => pure ok
       | none =>

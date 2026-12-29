@@ -21,10 +21,16 @@ open Lean Meta Header.Inline
 
 /-- Build the word equation for a conversion. On a size word, widening to
 a natural also uses the equality between the two readings of its bits. -/
-private def wordEquation? (ty : Expr) : MetaM (Option Expr) :=
+private def wordEquation? (ty : Expr) (width? : Option Expr) : MetaM (Option Expr) :=
   forallTelescope ty fun xs goal => do
     let some (_, a, b) := goal.eq? | return none
     if ← isDefEq a b then return some (← mkLambdaFVars xs (← mkEqRefl a))
+    -- Platform-dependent rows already quantify over the target width.
+    -- Use that exact premise and check the full source equation, including the word kind.
+    if let some width := width? then
+      for lemmaName in [``OfNat.usize_ofNat, ``OfNat.isize_ofInt, ``ToInt.isize_toInt] do
+        let proof := mkApp (mkConst lemmaName) width
+        if ← isDefEq (← inferType proof) ty then return some proof
     let #[x] := xs | return none
     unless (← inferType x).isConstOf ``USize do return none
     let eq ← mkEqSymm (mkApp (mkConst ``USize.toNat_toUInt64) x)
@@ -34,7 +40,7 @@ private def wordEquation? (ty : Expr) : MetaM (Option Expr) :=
 /-- Infer the theorem from the checked body of the conversion. For a
 guarded function the record update drops the proof parameter and keeps
 the same C definition. -/
-def conversionTotal? (f : Name) (step code : Expr) :
+def conversionTotal? (f : Name) (step code : Expr) (width? : Option Expr := none) :
     MetaM (Option (Expr × Expr × TotalScope)) := do
   let bounded := step.isAppOf ``Step.guarded
   let body := match code with
@@ -51,7 +57,7 @@ def conversionTotal? (f : Name) (step code : Expr) :
     | (``ToNat.code, #[_]) => pure (← mkAppM ``ToNat.widens #[fn], .scalar, .natural)
     | _ => return none
   let .forallE _ equation _ _ ← inferType rule | return none
-  let some eq ← wordEquation? equation | return none
+  let some eq ← wordEquation? equation width? | return none
   let proof := mkApp rule eq
   let type ← inferType proof
   -- Both family theorems put the code after three implicit arguments.

@@ -126,9 +126,10 @@ theorem toWide_contractCallRefines :
 cast. -/
 def toSize (n : Nat) : USize := n.toUSize
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toSize
+#assert_axioms toSize.certified.refines toSize.certified.total
 
 /-- The claim of `toSize`: its Clight function refines its body under the contracts. -/
 theorem toSize_contractCallRefines :
@@ -213,9 +214,10 @@ theorem toInt64_contractCallRefines :
 /-- `n` as an `ISize`, a 64-bit `ptrdiff_t` on LP64. -/
 def toISize (n : Nat) : ISize := n.toISize
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toISize
+#assert_axioms toISize.certified.refines toISize.certified.total
 
 /-- The claim of `toISize`: its Clight function refines its body under the contracts. -/
 theorem toISize_contractCallRefines :
@@ -304,9 +306,10 @@ theorem fromInt64_contractCallRefines :
 /-- `i` as an `ISize`, a 64-bit `ptrdiff_t` on LP64. -/
 def fromISize (i : Int) : ISize := i.toISize
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean fromISize
+#assert_axioms fromISize.certified.refines fromISize.certified.total
 
 /-- The claim of `fromISize`: its Clight function refines its body under the contracts. -/
 theorem fromISize_contractCallRefines :

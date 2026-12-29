@@ -120,9 +120,10 @@ set_option compiler.postponeCompile false in
 /-- The array argument in `BaseIO`, an object that the body returns. -/
 def nowArray (a : Array UInt8) : BaseIO (Array UInt8) := pure a
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean nowArray
+#assert_axioms nowArray.certified.refines nowArray.certified.total
 
 open CertiLean.EndToEnd CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
   CertiLean.CompCert.V318.Concrete.Runtime Lean.Compiler.LCNF in

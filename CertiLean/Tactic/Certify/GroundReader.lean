@@ -77,13 +77,17 @@ private partial def objectReader? (type : Expr) (fuel : Expr) : MetaM (Option Ex
     return some (← mkAppM ``readArray #[read])
   | _ => fromLayout? (objectReader? · fuel) t
 
+/-- Build the same root decoder for static data and once cells. The caller
+must prove the result of decoding its own graph equal to the Lean value. -/
+def objectDecoder? (info : ConstantInfo) : MetaM (Option Expr) := do
+  unless info.levelParams.isEmpty && !info.isUnsafe do return none
+  let some (some reader) ← observing? (objectReader? info.type (mkRawNatLit 512)) | return none
+  return some (mkApp reader (← mkListLit (mkConst ``Edge) []))
+
 /-- Select a decoder only when the literal static graph already computes
 to the definition in the kernel. A failed match leaves refinement intact. -/
 def groundDecoder? (x : Name) (graph : Expr) : MetaM (Option Expr) := do
-  let info ← getConstInfo x
-  unless info.levelParams.isEmpty && !info.isUnsafe do return none
-  let some (some reader) ← observing? (objectReader? info.type (mkRawNatLit 512)) | return none
-  let decode := mkApp reader (← mkListLit (mkConst ``Edge) [])
+  let some decode ← objectDecoder? (← getConstInfo x) | return none
   let result ← mkAppM ``Decoder.run #[decode, mkApp (mkConst ``groundView) graph]
   let answer ← mkAppM ``Option.some #[mkConst x]
   if let .ok true := Kernel.isDefEq (← getEnv) {} result answer then return some decode

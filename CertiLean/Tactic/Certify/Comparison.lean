@@ -41,7 +41,7 @@ Only the wrapper and helpers used by this call need a closed call graph. -/
 def checked (ns : Name) (recording : Recording) (c : NatComparison) :
     TermElabM Expr := do
   let name := ns ++ `total
-  let inline := (← getEnv).contains (ns ++ `inline_closure)
+  let inline ← Direct.inlineHelpers ns
   let config := if inline then Config.lp64InlineClosure else Config.lp64
   let .ok e := evaluate config recording | throwError "could not lower the comparison"
   let i := mkConst (ns ++ `input)
@@ -102,8 +102,8 @@ private def agree (spec : Name) (arg other field goal : Expr) : TermElabM Expr :
     instantiateMVars proof
 
 /-- Keep all the source binders, including indices erased by the compiler. -/
-private def addFor (spec : Name) (type : Expr) (checkedTest : TermElabM Expr) : TermElabM KernelCost := do
-  let name := spec ++ `certified.total
+private def addFor (spec : Name) (type : Expr) (checkedTest : TermElabM Expr)
+    (name : Name := spec ++ `certified.total) : TermElabM KernelCost := do
   let lemma ← checkedTest
   let info ← getConstInfo spec
   let fn := mkConst spec (info.levelParams.map Level.param)
@@ -125,22 +125,24 @@ private def addFor (spec : Name) (type : Expr) (checkedTest : TermElabM Expr) : 
     s!"The compiled test returns the Lean result of {spec} on all represented operands."
 
 /-- The numerical representation is determined by the registered operation. -/
-def add (spec : Name) (recording : Recording) (c : NatComparison) : TermElabM KernelCost :=
+def add (spec : Name) (recording : Recording) (c : NatComparison)
+    (name : Name := spec ++ `certified.total) : TermElabM KernelCost :=
   let type := match c.domain with
     | .int => mkConst ``Int
     | .nat => mkConst ``Nat
-  addFor spec type (checked (spec ++ `certified) recording c)
+  addFor spec type (checked (spec ++ `certified) recording c) name
 
 /-- Prove the Boolean result from the actual target. Callers with the declaration
 in hand can use it directly, without searching the recording again. -/
-def fromDecl (spec : Name) (d : Decl .impure) (recording : Recording) (result : Certified) :
-    DecisionM Certified := do
+def fromDecl (spec : Name) (d : Decl .impure) (recording : Recording) (result : Certified)
+    (extra? : Option Name := none) : DecisionM Certified := do
   let (rep, check) ← if let some c := test? d then
       let rep := match c.domain with
         | .int => TotalRepresentation.integer
         | .nat => TotalRepresentation.natural
-      pure (rep, add spec recording c)
+      pure (rep, add spec recording c (extra?.getD (spec ++ `certified.total)))
     else do
+      if extra?.isSome then return result
       let some target := target? d | return result
       let k ← if target == ``String.decEq then pure ``TextTest.Kind.eq
         else if target == ``String.decidableLT then pure ``TextTest.Kind.lt
@@ -148,7 +150,7 @@ def fromDecl (spec : Name) (d : Decl .impure) (recording : Recording) (result : 
       pure (TotalRepresentation.stringObject,
         addFor spec (mkConst ``String) (checkedText (spec ++ `certified) k))
   withObjectTotal spec result "comparisonTotal"
-    { runtime := .chosen, inputs := [rep, rep], output := .scalar } check
+    { runtime := .chosen, inputs := [rep, rep], output := .scalar } check (extra? := extra?)
 
 end Comparison
 

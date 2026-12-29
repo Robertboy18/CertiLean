@@ -36,7 +36,7 @@ private instance : DecidableEq FVarId := fun ⟨a⟩ ⟨b⟩ =>
   if eq : a = b then isTrue (by cases eq; rfl) else isFalse (by intro h; cases h; exact eq rfl)
 
 /-- An unchecked retain on a tagged value has no runtime step. -/
-private def retain? (check persistent : Bool) (i : Image) : Option Image :=
+def retain? (check persistent : Bool) (i : Image) : Option Image :=
   if check || persistent then some i else
     match i with
     | .tagged _ => none

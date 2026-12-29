@@ -146,15 +146,17 @@ certilean sizeOr
 example := (sizeOr.certified.refines : ScalarShapedCallRefines _ _ _ _ _ _ _ _ _ _)
 example := (sizeOr.certified.typed : ScalarTypedCallRefinesWith _ _ _ _ _ _ _ _ _ _ _)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean portValue
+#assert_axioms portValue.certified.refines portValue.certified.total
 example := (portValue.certified.refines : ScalarShapedCallRefines _ _ _ _ _ _ _ _ _ _)
 example := (portValue.certified.typed : ScalarTypedCallRefinesWith _ _ _ _ _ _ _ _ _ _ _)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean endpointPort
+#assert_axioms endpointPort.certified.refines endpointPort.certified.total
 example := (endpointPort.certified.refines : ScalarShapedCallRefines _ _ _ _ _ _ _ _ _ _)
 example := (endpointPort.certified.typed : ScalarTypedCallRefinesWith _ _ _ _ _ _ _ _ _ _ _)
 

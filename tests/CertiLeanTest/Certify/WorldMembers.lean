@@ -92,9 +92,10 @@ def choose (f : List Nat → List Nat) (now : Bool) (xs : List Nat) : List Nat :
 def late (f : List Nat → List Nat) (now : Bool) (xs : List Nat) : List Nat :=
   if now then f xs else xs
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean alone
+#assert_axioms alone.certified.refines alone.certified.total
 
 /-- error: certilean_world: CertiLeanTest.Certify.WorldMembers.alone.certified.refines is not the claim of the counted route for a module that applies closures -/
 #guard_msgs in

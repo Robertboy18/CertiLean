@@ -62,6 +62,47 @@ structure Ready (p : CheckedProgram) (fn callee : Clight.Function)
   once : (ids.once, .function (.internal (OnceHeaderClight.clight1Function ids))) ∈ p.input.definitions
   symbol : ((Global.ofProgram p.input).findSymbol s.init).isSome = true
 
+/-- Allocate the frame and execute the actual once read. The initial memory
+may have been extended to represent an arbitrary caller-supplied operand. -/
+theorem Ready.enter {p : CheckedProgram} {fn callee : Clight.Function}
+    {s : Site} {ids : OnceHeaderClight.Identifiers} (ready : Ready p fn callee s ids)
+    {r : Runtime.Interface} {initial memory start : Memory.State}
+    {statics : OnceStatics} {reserved : Block → Prop} {allocation : BlockAllocation}
+    {name : Lean.Name} {payload : Nat} {a : Value}
+    (warm : statics.Warm p.input reserved allocation memory)
+    (member : (name, s.slot, s.cell) ∈ statics.cells)
+    (stored : statics.value name = .tagged payload)
+    (names : (p.input.definitions.map Prod.fst).Nodup)
+    (initialized : Global.initialMemory p.input = some initial)
+    (frontier : memory.nextBlock = initial.nextBlock)
+    (loaded : memory.PreservesExistingBlocks start)
+    (cast : CastedValue (clightModel p r) ptr a) :
+    ∃ locals temps entered after,
+      FunctionEntry1 (clightModel p r) (allocator p r) fn [a] start locals temps entered ∧
+      FrameMemory p r locals start after (declaredParameterValue? fn.parameters [a]) ∧
+      ∀ k, ∃ traces, Steps (clightModel p r) (Clight1FunctionEntry p r)
+        (.executing fn (.sequence .skip (typedOnceReadCall ids
+          (OnceHeaderClight.objectPointerType ids) s.slot s.cell s.init s.first))
+          k locals temps entered) traces
+        (.executing fn .skip k locals (temps.set s.first (.long (taggedWord payload))) after) := by
+  have byValue : ∀ x ∈ fn.parameters, ByValueType x.2 := by
+    rw [ready.params]
+    intro x h
+    obtain rfl := List.mem_singleton.mp h
+    exact .pointer _ _
+  have casted : ParametersCasted (clightModel p r) fn.parameters [a] := by
+    rw [ready.params]
+    exact ⟨cast, trivial⟩
+  obtain ⟨locals, temps, entered, entry⟩ := functionEntry_nonempty p r fn [a] start
+    ready.unique byValue (by rw [ready.params]; rfl)
+  have frame := FrameMemory.ofFunctionEntry entry byValue casted member_of_declaredParameterValue?
+  obtain ⟨block, symbol⟩ := Option.isSome_iff_exists.mp ready.symbol
+  obtain ⟨after, kept, read⟩ := warm.taggedStatement (runtime := r) (caller := fn)
+    (temporary := s.first) (temps := temps) (locals := locals) member stored names initialized
+    frontier (loaded.trans frame.preserves) ready.separated ready.offset ready.once symbol
+    (fun id h => FunctionEntry1.localAbsent entry (ready.absent id h))
+  exact ⟨_, _, _, _, entry, frame.preserved kept, read⟩
+
 /-- Enter the actual function, read the already initialized constant, then run
 the two assignments and the arithmetic call in the same caller frame. -/
 theorem Ready.execute {p : CheckedProgram} {fn callee : Clight.Function}
@@ -78,28 +119,15 @@ theorem Ready.execute {p : CheckedProgram} {fn callee : Clight.Function}
     (compute : Computes p r callee [.long a, .long (taggedWord payload)] (.long c)) :
     ∃ t m, Steps (clightModel p r) (Clight1FunctionEntry p r)
       (.calling (.internal fn) [.long a] .stop memory) t (.returning (.long c) .stop m) := by
-  have byValue : ∀ x ∈ fn.parameters, ByValueType x.2 := by
-    rw [ready.params]
-    intro x h
-    obtain rfl := List.mem_singleton.mp h
-    exact .pointer _ _
-  have casted : ParametersCasted (clightModel p r) fn.parameters [.long a] := by
-    rw [ready.params]
-    exact ⟨fun _ => rfl, trivial⟩
-  obtain ⟨locals, temps, entered, entry⟩ := functionEntry_nonempty p r fn [.long a] memory
-    ready.unique byValue (by rw [ready.params]; rfl)
-  have frame := FrameMemory.ofFunctionEntry entry byValue casted member_of_declaredParameterValue?
-  obtain ⟨block, symbol⟩ := Option.isSome_iff_exists.mp ready.symbol
-  obtain ⟨after, kept, read⟩ := warm.taggedStatement (runtime := r) (caller := fn)
-    (temporary := s.first) (temps := temps) (locals := locals) member stored names initialized
-    frontier frame.preserves ready.separated ready.offset ready.once symbol
-    (fun id h => FunctionEntry1.localAbsent entry (ready.absent id h))
+  obtain ⟨locals, temps, entered, after, entry, frame, read⟩ :=
+    ready.enter (r := r) (a := .long a) warm member stored names initialized frontier
+      (.refl _) (fun _ => rfl)
   have sep : s.arg ≠ s.saved := by
     have h := ready.unique
     simp [ready.params, ready.vars] at h
     exact h.1.1
   obtain ⟨final, _, finish⟩ := (suffix_returns s.toLayout ready.params ready.vars ready.ret
-    sep ready.target ready.types _ _ _ compute temps).steps entry (frame.preserved kept)
+    sep ready.target ready.types _ _ _ compute temps).steps entry frame
   obtain ⟨_, rest⟩ := finish .stop
   obtain ⟨_, first⟩ := read (pendingContinuation [save s.saved s.first, suffix s.toLayout callee] .stop)
   have bodyRun : ∃ t, Steps (clightModel p r) (Clight1FunctionEntry p r)

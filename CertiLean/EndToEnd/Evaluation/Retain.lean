@@ -261,6 +261,16 @@ theorem total {i : Closing.Input} {c : Layout} (run : Returns i c)
   · rintro rfl
     rwa [agree]
 
+/-- Retaining a word can implement a state action. Read the value through
+the ordinary payload representation. The source equation independently
+accounts for the final world token, which the C result omits. -/
+theorem state {i : Closing.Input} {c : Layout} {α σ : Type} (run : Returns i c)
+    (payload : α) (token : ST.Internal.Void σ) (result : ST.Out σ α)
+    (agree : result = ⟨payload, token⟩) :
+    Computes i c payload id result.val ∧ result.state = token := by
+  subst result
+  exact ⟨total run payload id Function.injective_id payload rfl, rfl⟩
+
 /-- A quotient reads back the class of the original payload. Representatives
 need only determine a class; the representation can depend on the heap. -/
 def RepresentsClass {X : Sort u} (r : X → X → Prop)

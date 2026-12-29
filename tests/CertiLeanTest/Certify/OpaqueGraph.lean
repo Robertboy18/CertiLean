@@ -251,10 +251,11 @@ def Later.task : Later → Task Nat
   | .now value => .pure value
   | .later task => task
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 set_option certified.callerHeaps true in
 certilean twice
+#assert_axioms twice.certified.refines twice.certified.total
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

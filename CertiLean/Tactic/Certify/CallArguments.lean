@@ -30,16 +30,25 @@ def payload (x type : Expr) : MetaM Expr := do
     if ← isDefEq (← inferType e) type then return e
   throwError "no {type} payload for {x}"
 
-/-- All the operands come directly from distinct parameter positions. -/
-def positions? (d : Decl .impure) : Option (Array Nat) := do
+/-- The wrapper returns the result of its only instruction. -/
+def returned? (d : Decl .impure) : Option (LetValue .impure) := do
   let .code (.let val (.return out)) := d.value | none
-  let .fap _ args := val.value | none
   guard (out == val.fvarId)
+  return val.value
+
+/-- Check that the operands, including the closure for an indirect call,
+come directly from distinct parameter positions. -/
+def parameterSlots? (d : Decl .impure) (args : Array (Arg .impure)) : Option (Array Nat) := do
   let positions ← args.mapM fun arg => do
     let .fvar id := arg | none
     d.params.findIdx? (·.fvarId == id)
   guard positions.toList.Nodup
   return positions
+
+/-- Operand positions of a direct call to a named function. -/
+def positions? (d : Decl .impure) : Option (Array Nat) := do
+  let .fap _ args ← returned? d | none
+  parameterSlots? d args
 
 /-- Check the actual call shape, parameter selection, target, membership
 and closed call graph. No equations for the source are assumed here. -/
@@ -69,10 +78,16 @@ def resultView (type value : Expr) : TermElabM (Expr × Expr) := do
     let view ← mkLambdaFVars #[y] field
     return (view, ← Retain.payloadInjection y field)
 
+/-- Consult the actual input when choosing the helper bodies for a numeric proof.
+The call route may inline helpers without producing a separate inline closure claim. -/
+def inlineHelpers (ns : Name) : MetaM Bool :=
+  isDefEq (mkApp (mkConst ``Closing.Input.inlineClosure) (mkConst (ns ++ `input)))
+    (mkConst ``Bool.true)
+
 /-- Preserve every binder of the Lean constant in the new source theorem. -/
 def add (spec : Name) (arity : Nat) (positions : Array Nat) (type : Expr)
-    (apply : Array Expr → Expr → TermElabM Expr) : TermElabM KernelCost := do
-  let name := spec ++ `certified.total
+    (apply : Array Expr → Expr → TermElabM Expr)
+    (name : Name := spec ++ `certified.total) : TermElabM KernelCost := do
   let info ← getConstInfo spec
   let fn := mkConst spec (info.levelParams.map Level.param)
   let proof ← forallTelescopeReducing (← inferType fn) fun xs _ => do

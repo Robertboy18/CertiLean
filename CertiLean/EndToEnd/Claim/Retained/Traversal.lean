@@ -5,14 +5,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import CertiLean.EndToEnd.Claim.Retained.Binding
+import all CertiLean.EndToEnd.Claim.Retained.Binding
+import CertiLean.Simulation.Concrete.SelfTail.Let
 
 /-!
 # Reading constructor trees through recursive calls
 
 `Traversal.step?` computes one pass through a compiled function body. It follows
 constructor alternatives and field projections, checks retains and stops at a
-return or a unary tail call. Its fuel bounds a single pass through the syntax.
-`Traversal.recursive` proves termination for every input by a separate decreasing
+return or a tail call. Its fuel bounds a single pass through the syntax.
+`Traversal.recursiveArgs` proves termination for every input by a separate decreasing
 measure on the source values. The input size and number of calls have no fixed bound.
 -/
 
@@ -28,6 +30,12 @@ attribute [local instance high] EmitC.Utf8.Name.bytesDecEq
 inductive Exit where
   | done (image : Image)
   | call (name : Name) (arg : Image)
+  | many (name : Name) (args : List Image)
+
+/-- Use the unary result directly for one-argument workers. -/
+def Exit.invoke (f : Name) : List Image → Exit
+  | [i] => .call f i
+  | is => .many f is
 
 /-- Store a projected field without losing earlier bindings used by sibling projections. -/
 private def put (get : FVarId → Option Image) (x : FVarId) (i : Image) (y : FVarId) :=
@@ -43,12 +51,17 @@ private def heapCell : Image → Bool
   | .tagged _ => false
   | .ctor .. => true
 
+/-- Recover arguments in the order in which the caller passes them. -/
+private def arguments (get : FVarId → Option Image) : List (Arg .impure) → Option (List Image)
+  | [] => some []
+  | .fvar x :: xs => do return (← get x) :: (← arguments get xs)
+  | _ => none
+
 /-- Accept a call only if the very next instruction returns the value it binds. -/
 private def tail? (get : FVarId → Option Image) (f : Name) (args : Array (Arg .impure))
     (x : FVarId) (next : Code .impure) : Option Exit := do
-  let [.fvar arg] := args.toList | none
   let .return y := next | none
-  if y.name = x.name then return .call f (← get arg) else none
+  if y.name = x.name then Exit.invoke f <$> arguments get args.toList else none
 
 /-- Follow a single finite path in the emitted body. Case selection uses the same
 alternative lookup as `Exec.cases`, including the default alternative. -/
@@ -76,12 +89,34 @@ private def walk (get : FVarId → Option Image) : Nat → Code .impure → Opti
 @[no_expose] def step? (fuel : Nat) (params : List (Param .impure)) (images : List Image) :=
   walk (fun x => do images[← parameterSlot x params]?) fuel
 
+/-- Readbacks in a call need not have a common depth. -/
+def Runs (p : Primitives) (expected : Image) (f : Name) (is : List Image) : Prop :=
+  ∀ (s : State) vs, List.Forall₂ (fun v i => ∃ n, Image.read? n s v = some i) vs is →
+    ∃ t r m, p.call f vs s t r ∧ Image.read? m t r = some expected
+
 /-- A returned image must match the source result. A call must actually run
 from every state holding the indicated argument and return the required image. -/
 def Returns (p : Primitives) (expected : Image) : Exit → Prop
   | .done i => i = expected
   | .call f i => ∀ (s : State) v n, Image.read? n s v = some i →
       ∃ t r m, p.call f [v] s t r ∧ Image.read? m t r = some expected
+  | .many f is => Runs p expected f is
+
+/-- A single call contract for both unary and general tail calls. -/
+theorem returns_invoke (p : Primitives) (expected : Image) (f : Name) (is : List Image) :
+    Returns p expected (.invoke f is) ↔ Runs p expected f is := by
+  match is with
+  | [] | _ :: _ :: _ => rfl
+  | [i] =>
+    constructor
+    · intro run s vs hv
+      cases hv with
+      | cons hi hs =>
+        cases hs
+        obtain ⟨d, read⟩ := hi
+        exact run s _ d read
+    · intro run s v n read
+      exact run s [v] (.cons ⟨n, read⟩ .nil)
 
 /-- Each image in the local map is a readback of the corresponding runtime value. -/
 private def Reads (s : State) (get : FVarId → Option Image) : Prop :=
@@ -135,6 +170,23 @@ private theorem Reads.inc {count : Nat} {check persistent : Bool} {t : State}
   exact ⟨w, m, (Increment.preserves_read _ _ _ _ _ _ inc y).trans localRead,
     (congrFun (Image.read?_increment inc m) w).trans held⟩
 
+/-- Each computed argument image is read from its actual call operand. -/
+private theorem eval_arguments {args : List (Arg .impure)} {is : List Image}
+    (reads : Reads s get) (step : arguments get args = some is) :
+    ∃ vs, EvalArgs (model p) s args vs ∧
+      List.Forall₂ (fun v i => ∃ n, Image.read? n s v = some i) vs is := by
+  induction args generalizing is with
+  | nil => cases step; exact ⟨[], .nil, .nil⟩
+  | cons a args ih =>
+    cases a <;> try contradiction
+    rename_i x
+    obtain ⟨i, found, tail⟩ := Option.bind_eq_some_iff.mp step
+    obtain ⟨js, rest, eq⟩ := Option.bind_eq_some_iff.mp tail
+    cases eq
+    obtain ⟨v, n, bound, held⟩ := reads x i found
+    obtain ⟨vs, args, related⟩ := ih rest
+    exact ⟨v :: vs, .cons (.fvar bound) args, .cons ⟨n, held⟩ related⟩
+
 /-- Enter the actual tail call. The result is returned in the caller's frame
 even if the callee changed the heap. -/
 private theorem tail_exec {f : Name} {args : Array (Arg .impure)} {k : Code .impure}
@@ -145,18 +197,12 @@ private theorem tail_exec {f : Name} {args : Array (Arg .impure)} {k : Code .imp
       Image.read? m t r = some expected := by
   unfold tail? at step
   split at step <;> try contradiction
-  rename_i arg as
-  split at step <;> try contradiction
   rename_i y
   split at step <;> try contradiction
   rename_i eq
-  obtain ⟨image, found, done⟩ := Option.bind_eq_some_iff.mp step
-  cases done
-  obtain ⟨a, depth, bound, read⟩ := reads arg image found
-  obtain ⟨t, r, m, call, held⟩ := ok s a depth read
-  have eval : EvalArgs (model p) s args.toList [a] := by
-    rw [as]
-    exact .cons (.fvar bound) .nil
+  obtain ⟨is, found, rfl⟩ := Option.map_eq_some_iff.mp step
+  obtain ⟨vs, eval, read⟩ := eval_arguments (p := p) reads found
+  obtain ⟨t, r, m, call, held⟩ := (returns_invoke ..).mp ok s vs read
   have load : EvalLet (model p) s d.type d.value t r := by
     rw [matchCall]
     exact .fullApply eval call
@@ -246,6 +292,58 @@ theorem exec_step {program : CompCert.V318.Concrete.CheckedProgram}
   exact ⟨r, t, run, n, (congrFun
     (Image.read?_heap_eq (s := t) (t := Model.leave state t) rfl n) r).trans held⟩
 
+/-- Read one argument of a recursive invocation at its bound slot. -/
+private theorem slot_read {vs : List Value} {is : List Image} {k : Nat}
+    (all : List.Forall₂ (fun v j => ∃ n, Image.read? n s v = some j) vs is)
+    (hit : is[k]? = some i) : ∃ v n, vs[k]? = some v ∧ Image.read? n s v = some i := by
+  induction all generalizing k with
+  | nil => simp at hit
+  | cons head _ ih =>
+    cases k with
+    | zero => cases hit; obtain ⟨n, read⟩ := head; exact ⟨_, n, rfl, read⟩
+    | succ k => exact ih (k := k) hit
+
+/-- Recursive calls may change any number of arguments. A single step must
+return the specified image or preserve it while decreasing the source rank. -/
+theorem recursiveArgs {A : Type} {members : List (Decl .impure)}
+    {d : Decl .impure} {code : Code .impure} (member : d ∈ members)
+    (body : d.value = .code code) (fuel : Nat) (input : A → List Image) (output : A → Image)
+    (rank : A → Nat) (arity : ∀ a, d.params.toList.length = (input a).length)
+    (step : ∀ a, step? fuel d.params.toList (input a) code = some (.done (output a)) ∨
+      ∃ b, rank b < rank a ∧ output b = output a ∧
+        step? fuel d.params.toList (input a) code = some (.invoke d.name (input b))) (a : A) :
+    Returns (p.closeCalls members) (output a) (.invoke d.name (input a)) := by
+  induction a using (measure rank).wf.induction with
+  | h a ih =>
+    have finish : ∃ e, step? fuel d.params.toList (input a) code = some e ∧
+        Returns (p.closeCalls members) (output a) e := by
+      rcases step a with done | ⟨b, smaller, same, again⟩
+      · exact ⟨_, done, rfl⟩
+      · refine ⟨_, again, ?_⟩
+        rw [← same]
+        exact ih b smaller
+    obtain ⟨e, computed, ok⟩ := finish
+    rw [returns_invoke]
+    intro state vs held
+    obtain ⟨entry, bound⟩ := CompCert.V318.Concrete.Runtime.bindParams_exists_of_length_eq
+      (rt := model (p.withPartialApply (GlobalInfo.ofDecls members)))
+      (sourceState := Model.enter state)
+      ((arity a).trans held.length_eq.symm)
+    have reads : Reads entry (fun x => do (input a)[← parameterSlot x d.params.toList]?) := by
+      intro x i found
+      obtain ⟨k, slot, selected⟩ := Option.bind_eq_some_iff.mp found
+      obtain ⟨v, n, hit, read⟩ := slot_read held selected
+      obtain ⟨heap, localRead⟩ := binding bound x
+      rw [slot] at localRead
+      exact ⟨v, n, localRead.trans hit,
+        (congrFun (Image.read?_heap_eq (s := state) (t := entry) heap n) v).trans read⟩
+    obtain ⟨r, t, m, run, result⟩ := walk_exec reads computed ok
+    refine ⟨Model.leave state t, r, m, ?_,
+      (congrFun (Image.read?_heap_eq (s := t) (t := Model.leave state t) rfl m) r).trans result⟩
+    refine Source.closedCall_body (rt := model (p.withPartialApply (GlobalInfo.ofDecls members)))
+      (prim := p.call) (enter := Model.enter) (leave := Model.leave) member body ?_ run
+    exact bound
+
 /-- Unbounded unary recursion through projected fields. The declarations and
 body equation come from the certified module. Each pass either returns the
 source image or makes the same call on a smaller input with the same result. -/
@@ -257,34 +355,6 @@ theorem recursive {A : Type} {members : List (Decl .impure)}
       ∃ b, rank b < rank a ∧ output b = output a ∧
         step? fuel d.params.toList [input a] code = some (.call d.name (input b))) (a : A) :
     Returns (p.closeCalls members) (output a) (.call d.name (input a)) := by
-  induction a using (measure rank).wf.induction with
-  | h a ih =>
-    have finish : ∃ e, step? fuel d.params.toList [input a] code = some e ∧
-        Returns (p.closeCalls members) (output a) e := by
-      rcases step a with done | ⟨b, smaller, same, again⟩
-      · exact ⟨_, done, rfl⟩
-      · refine ⟨_, again, ?_⟩
-        rw [← same]
-        exact ih b smaller
-    obtain ⟨e, computed, ok⟩ := finish
-    obtain ⟨parameter, params⟩ := List.length_eq_one_iff.mp unary
-    intro state value depth held
-    let entry := (Model.enter state).write parameter.fvarId value
-    have reads : Reads entry (fun x => do ([input a] : List Image)[← parameterSlot x d.params.toList]?) := by
-      intro x i found
-      rw [params] at found
-      by_cases eq : x.name = parameter.fvarId.name
-      · simp [parameterSlot, eq] at found
-        subst i
-        exact ⟨value, depth, by simp [entry, State.read, State.write, eq],
-          (congrFun (Image.read?_heap_eq (s := state) (t := entry) rfl depth) value).trans held⟩
-      · simp [parameterSlot, eq] at found
-    obtain ⟨r, t, m, run, result⟩ := walk_exec reads computed ok
-    refine ⟨Model.leave state t, r, m, ?_,
-      (congrFun (Image.read?_heap_eq (s := t) (t := Model.leave state t) rfl m) r).trans result⟩
-    refine Source.closedCall_body (rt := model (p.withPartialApply (GlobalInfo.ofDecls members)))
-      (prim := p.call) (enter := Model.enter) (leave := Model.leave) member body ?_ run
-    rw [params]
-    rfl
+  exact recursiveArgs member body fuel (fun x => [input x]) output rank (fun _ => unary) step a
 
 end CertiLean.Source.Claim.Traversal

@@ -279,6 +279,7 @@ public import CertiLean.Simulation.RefCount.RunFrame
 public import CertiLean.Source.Claim.ArrayCall
 public import CertiLean.Source.Claim.ArrayToListStep
 public import CertiLean.Source.Claim.Transfer
+public import CertiLean.Source.Claim.Erasure
 public import CertiLean.Source.Claim.ExactCall
 public import CertiLean.Source.Claim.NumberSteps
 public import CertiLean.Source.Claim.Cut

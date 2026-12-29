@@ -34,9 +34,10 @@ open Lean CertiLeanCertify
 #guard_msgs in
 certilean Bool.beq
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean instDecidableEqNat
+#assert_axioms instDecidableEqNat.certified.refines instDecidableEqNat.certified.total_numbers
 
 /-- The premises and the scope that the report reads for the claim `claim` of `f`. -/
 def report (f claim : Name) : CoreM (Option (Array String) × String) := do

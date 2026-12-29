@@ -47,7 +47,7 @@ def operation? (d : Decl .impure) : Option Operation := do
 Unboxing may be external, depending on the header used for this declaration. -/
 def checks (ns : Name) (recording : Recording) (arity : Nat) (positions : Array Nat)
     (op : Operation) : TermElabM (Expr × Expr) := do
-  let inline := (← getEnv).contains (ns ++ `inline_closure)
+  let inline ← Direct.inlineHelpers ns
   let config := if inline then Config.lp64InlineClosure else Config.lp64
   let .ok e := evaluate config recording | throwError "could not lower the arithmetic call"
   let i := mkConst (ns ++ `input)
@@ -79,11 +79,11 @@ def checks (ns : Name) (recording : Recording) (arity : Nat) (positions : Array 
 /-- Read back the arithmetic expression on the actual source arguments and
 check its equation with the result of the original Lean function. -/
 def add (spec : Name) (recording : Recording) (arity : Nat) (positions : Array Nat)
-    (op : Operation) : TermElabM KernelCost := do
+    (op : Operation) (name : Name := spec ++ `certified.total) : TermElabM KernelCost := do
   let (checked, slice) ← checks (spec ++ `certified) recording arity positions op
   let type := mkConst (match op with | .int _ => ``Int | _ => ``Nat)
   let target := mkConst (match op with | .nat _ => ``Nat | _ => ``Int)
-  Direct.add spec arity positions type fun fields result => do
+  Direct.add spec arity positions type (name := name) fun fields result => do
     let (view, inj) ← Direct.resultView target result
     let applied ← match op with
       | .nat k => do
@@ -105,7 +105,8 @@ end NumericCall
 
 /-- A direct arithmetic call can have extra indices or proof arguments. -/
 def arithmeticTotal (spec : Name) (recording : Recording) (d : Decl .impure)
-    (op : NumericCall.Operation) (result : Certified) : DecisionM Certified := do
+    (op : NumericCall.Operation) (result : Certified)
+    (extra? : Option Name := none) : DecisionM Certified := do
   let some positions := Direct.positions? d | return result
   let inputs : List TotalRepresentation := match op with
     | .int _ => List.replicate positions.size .integer
@@ -114,6 +115,7 @@ def arithmeticTotal (spec : Name) (recording : Recording) (d : Decl .impure)
   let output := match op with | .nat _ => TotalRepresentation.natural | _ => .integer
   withObjectTotal spec result "arithmeticTotal"
     { runtime := .chosen, inputs, output }
-    (NumericCall.add spec recording d.params.size positions op)
+    (NumericCall.add spec recording d.params.size positions op (extra?.getD (spec ++ `certified.total)))
+    (extra? := extra?)
 
 end CertiLean.Tactic.Certify

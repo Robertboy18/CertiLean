@@ -1778,8 +1778,8 @@ CertiLean.Tactic.Certify.RouteEverywhere.buildClosures.build: deleted from the p
 CertiLean.Tactic.Certify.Shaped.fieldPath?.projections: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.projectionPath?.back: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.scalarWitness.go: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
-CertiLean.Tactic.Certify.TotalRepresentation: describe a retained object word, the domain of an indexed scalar array read, the count fields for boxed and LP64 size results, the bound on shift exponents, tagged and heap-allocated integers, UTF-8 strings projected natural or integer fields, and decoded syntax trees and parser descriptions in the final memory. The additional ignored case records parameters admitted at every value. All existing representations keep their meaning.
-CertiLean.Tactic.Certify.TotalRuntime: identify the chosen contract runtime in reports. No proof premise or existing runtime changes.
+CertiLean.Tactic.Certify.TotalRepresentation: Report callback arguments, closure values, cached data, stored integers and scalar fields separately from existing representations.
+CertiLean.Tactic.Certify.TotalRuntime: Report that a callback proof ranges over runtimes implementing the callback on its represented inputs. Existing runtime descriptions remain.
 CertiLean.Tactic.Certify.Verdict.Last.Stage.passes: the new keepApplied flag defaults to false. It preserves a checked closure result when choosing which certification pass to run first.
 CertiLean.Tactic.Certify.WholeModule.abstractNames.visit: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.WholeModule.namesOf.visit: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
@@ -1810,3 +1810,19 @@ CertiLean.Tactic.Header.Inline.ToNat.uint64_returned.preserved_of_returns: delet
 CertiLean.Tactic.Header.Inline.ToNat.uint64_returned.returnsNat_of_returns: deleted from the statement list as a private local helper. The kernel checked its type against the original.
 CertiLean.findCtorBody?_rec: the kernel checked definitional equality of the original type and body after module conversion.
 CertiLean.selectAlt?_rec: the kernel checked definitional equality of the original type and body after module conversion.
+CertiLean.EmitC.DirectCall.Layout.Check: The former wrapper is CheckPrepared with skip, no extra temporaries and no updates. It checks the same full function, uniqueness, callee visibility and by-value parameters.
+CertiLean.EmitC.WidenCall.Checked: An optional parameter selection generalizes the single-argument wrapper. Its default still requires precisely the original parameter, target, member, signature and closed-call checks.
+CertiLean.EmitC.WidenCall.total: The check uses its default single-word argument. The input, projection equality, runtime and total correctness conclusion are unchanged. The separate totalAt handles unused parameters.
+CertiLean.Source.Claim.ImageProof: Add constructors for checked immediate values and packed fields. Each supplies an execution proof in the same interpreter. Existing constructors are unchanged.
+CertiLean.Source.Claim.Traversal.Exit: Represent a recursive call on a list of images. The existing unary and direct exits keep their meanings.
+CertiLean.Source.Claim.Traversal.Returns: Keep both existing clauses and require a successful call reading back the specified image for the new list of recursive operands.
+CertiLean.Tactic.Certify.CachedRoute.add: Take the decoder expression for the result type instead of a function name. Cached replay still proves that decoding gives the original definition.
+CertiLean.Tactic.Certify.Certified.mk: Record additional total correctness theorems together with their scopes. The primary theorem and all its fields remain available.
+CertiLean.Tactic.Certify.Comparison.add: Choose a theorem name for a comparison on full-width operands. The default is still certified.total.
+CertiLean.Tactic.Certify.Comparison.fromDecl: Optionally generate a separate theorem for arbitrary numbers while preserving the existing total and its conditions.
+CertiLean.Tactic.Certify.Direct.add: Allow another name for the emitted proof. The default generates the same total correctness theorem.
+CertiLean.Tactic.Certify.NumericCall.add: Allow the caller to name a second numeric proof. Keep the primary total by default.
+CertiLean.Tactic.Certify.WordCall.total: Check the position and arity of the actual word operand. The default remains position zero in a unary function.
+CertiLean.Tactic.Certify.arithmeticTotal: Give a second arithmetic theorem a distinct name when a tagged proof already exists. Retain both scopes.
+CertiLean.Tactic.Certify.conversionTotal?: Pass the optional platform width hypothesis through to the proof for conversions requiring it. The original conversions need none.
+CertiLean.Tactic.Certify.withObjectTotal: Publish additional proofs and their input and runtime descriptions without replacing the primary total or its scope.

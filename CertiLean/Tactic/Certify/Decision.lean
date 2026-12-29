@@ -341,6 +341,9 @@ structure Certified where
   (`withFilledCells`). The step has its own account outside `costs` and the decision limit.
   When no claims are added, `kernel` and `size` are zero. -/
   cells? : Option StepCost := none
+  /-- Further total-correctness theorems with their own runtime and representation
+  scopes. They supplement the primary total, whose name and scope stay unchanged. -/
+  extraTotals : Array (Name × TotalScope) := #[]
 
 /-- The costs as the reports print them (`StepCost.report`), and after them the cost of the step for
 the additional counted claims, which their total does not include (`Certified.cells?`). -/

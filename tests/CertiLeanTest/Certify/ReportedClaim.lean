@@ -108,9 +108,10 @@ info: first refines, read refines
 /-- A call of a function of the caller on a number. -/
 def applyAt (f : Nat → Nat) (n : Nat) : Nat := f n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean applyAt
+#assert_axioms applyAt.certified.refines applyAt.certified.total
 
 /--
 info: first refines, read refines
@@ -164,9 +165,10 @@ info: first refines, read refines
 /-- A call of a function of the caller on an array. -/
 def applyTo (f : Array Nat → Nat) (xs : Array Nat) : Nat := f xs
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean applyTo
+#assert_axioms applyTo.certified.refines applyTo.certified.total
 
 /--
 info: first refines, read refines

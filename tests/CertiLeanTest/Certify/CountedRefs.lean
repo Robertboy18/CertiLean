@@ -347,9 +347,10 @@ def rest : List Nat → List Nat
   | [] => []
   | _ :: xs => xs
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean rest
+#assert_axioms rest.certified.refines rest.certified.total
 
 /-- The premise of a call at which other threads can write a reference, at a memory that is not one of the
 program. -/

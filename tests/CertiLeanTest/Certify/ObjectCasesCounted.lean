@@ -54,9 +54,10 @@ def tailWords (xs : List UInt32) : List UInt32 :=
   | [] => []
   | _ :: rest => rest
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean tailWords
+#assert_axioms tailWords.certified.refines tailWords.certified.total
 
 example := (tailWords.certified.refines : CountedShapedCallRefines _ _ _ _ _ _ _ _)
 example := (tailWords.certified.typed : CountedTypedCallRefines _ _ _ _ _ _ _ _)
@@ -67,9 +68,10 @@ def headOrNat (xs : List Nat) : Nat :=
   | [] => 0
   | x :: _ => x
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean headOrNat
+#assert_axioms headOrNat.certified.refines headOrNat.certified.total
 
 example := (headOrNat.certified.refines : CountedShapedCallRefines _ _ _ _ _ _ _ _)
 example := (headOrNat.certified.typed : CountedTypedCallRefines _ _ _ _ _ _ _ _)
@@ -80,9 +82,10 @@ def tailOr (xs ys : List Nat) : List Nat :=
   | [] => ys
   | _ :: rest => rest
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean tailOr
+#assert_axioms tailOr.certified.refines tailOr.certified.total
 
 example := (tailOr.certified.refines : CountedShapedCallRefines _ _ _ _ _ _ _ _)
 example := (tailOr.certified.typed : CountedTypedCallRefines _ _ _ _ _ _ _ _)
@@ -127,9 +130,10 @@ def squareSide (s : Shape) : Nat :=
   | .square side => side
   | .rect _ _ => 1
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean squareSide
+#assert_axioms squareSide.certified.refines squareSide.certified.total
 
 example := (squareSide.certified.refines : CountedShapedCallRefines _ _ _ _ _ _ _ _)
 example := (squareSide.certified.typed : CountedTypedCallRefines _ _ _ _ _ _ _ _)
@@ -153,9 +157,10 @@ def tailAny {α : Type} (xs : List α) : List α :=
   | [] => []
   | _ :: rest => rest
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean tailAny
+#assert_axioms tailAny.certified.refines tailAny.certified.total
 
 example := (tailAny.certified.refines : CountedShapedCallRefines _ _ _ _ _ _ _ _)
 example := (tailAny.certified.typed : CountedTypedCallRefines _ _ _ _ _ _ _ _)

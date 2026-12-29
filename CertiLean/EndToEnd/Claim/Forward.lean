@@ -5,7 +5,7 @@ module
 import all CertiLean.EndToEnd.Claim.Constructor
 import all CertiLean.EndToEnd.Claim.Focus
 import all CertiLean.EndToEnd.Claim.Retained.Binding
-public import CertiLean.EndToEnd.Claim.Focus
+public import CertiLean.EndToEnd.Claim.Packed
 public import CertiLean.Simulation.Concrete.SelfTail.Let
 
 /-! # Projections through helpers with erased arguments removed -/
@@ -82,7 +82,8 @@ private theorem exec_forward {program : CompCert.V318.Concrete.CheckedProgram}
     (CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf alloc.sourceNext objects)
   rw [laid] at relates
   obtain ⟨vs, eval, _, read⟩ := operands_read (s := Model.enter state)
-    (p := p) (R := fun flag v => flag = true → Observes state i focus.path v) bound relates sent
+    (p := p) (R := fun flag v => flag = true → Observes state i focus.path v)
+    bound (cur := entry) (fun _ => rfl) relates sent
   obtain ⟨frame, bound'⟩ := CompCert.V318.Concrete.Runtime.bindParams_exists_of_length_eq
     (rt := model p) (sourceState := Model.enter entry) (arity.trans eval.length_eq.symm)
   have preserved : frame.heap = entry.heap ∧ frame.next = entry.next :=
@@ -172,8 +173,15 @@ checks membership in the current closed environment. -/
 inductive ImageProof : Primitives → List (Param .impure) → Forest → Code .impure → Image → Prop
   | construct {p ps images fit code value} (eq : constructed? ps images code = some value) :
       ImageProof p ps (.images images fit) code value
+  | immediate {p : Primitives} {ps images fit code value}
+      (literal : p.literal = LiteralEvaluation RuntimeLimits.lean64)
+      (eq : constructorResult? true ps images code = some value) :
+      ImageProof p ps (.images images fit) code value
   | project {p ps i} (x : Focus i) (pre post : List RootImage) {code value}
       (eq : Focus.walk i (fun y => parameterSlot y ps == some pre.length) x.path code = some value) :
+      ImageProof p ps (x.forest pre post) code value
+  | pack {p ps i} (x : Focus i) (pre post : List RootImage) {code value}
+      (eq : Focus.pack i (fun y => parameterSlot y ps == some pre.length) x.path code = some value) :
       ImageProof p ps (x.forest pre post) code value
   | forward {base P ps i} (x : Focus i) (pre post : List RootImage) {code value}
       (eq : forwarded? P ps x pre post code = some value) :
@@ -193,7 +201,12 @@ theorem ImageProof.exec {program : CompCert.V318.Concrete.CheckedProgram}
   | @construct _ _ images fit _ _ h =>
     obtain ⟨n, ok⟩ := Image.fits_all fit
     exact exec_constructed ok h layout bound
+  | @immediate _ _ images fit _ _ literal h =>
+    obtain ⟨n, ok⟩ := Image.fits_all fit
+    exact exec_from (depth := n+1) (literals := true) (fun _ => literal) (by omega)
+      (fun i hi => (ok i hi).mono (by omega)) h layout bound entry (fun _ => rfl) rfl (fun _ => rfl)
   | project x pre post h => exact x.exec pre post h layout bound
+  | pack x pre post h => exact x.exec_pack pre post h layout bound
   | forward x pre post h => exact exec_forwarded x h layout bound
 
 end CertiLean.Source.Claim

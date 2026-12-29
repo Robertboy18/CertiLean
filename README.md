@@ -14,7 +14,7 @@ and machine code generation for any Lean project, including Lean itself.
 - **Verify Lake itself.** We proved [how Lake decides to reuse build outputs](docs/TOOLCHAIN.md#lakes-decision-to-reuse-an-output), which files it checks and when a mix of cached and rebuilt targets agrees with a clean build.
 - **Replace `native_decide` with checked proofs.** In our [benchmark](#how-often-can-certified_decide-replace-native_decide), `certified_decide` proved every sampled goal at 290 of 344 locations without trusting the native result.
 - **Follow selected calls to [x86-64](https://robertboy18.github.io/CertiLean/assembly.html).** CompCert4Lean connects checked C programs to modeled assembly.
-- **Choose your proof checker.** [Replay exported proofs](#check-compilation-with-a-verified-kernel) with con-leche, con-ron, Lean4Lean or any compatible Lean kernel.
+- **Choose your proof checker.** [Replay exported proofs](#check-compilation-with-a-verified-kernel) with any verified kernel that supports your Lean proof export.
 
 ## How the proofs fit together
 
@@ -40,14 +40,13 @@ flowchart TD
     A --> T
     B --> T
     T -->|Optional export| X["Independent proof checking"]
-    X --> V["Verified mode · con-leche or con-ron"]
-    X --> Q["Lean4Lean or another compatible kernel"]
+    X --> V["Any verified kernel"]
     classDef source fill:#e5f3ed,stroke:#32806a,color:#163f36
     classDef target fill:#e7effb,stroke:#406b99,color:#193c62
     classDef check fill:#f0edfc,stroke:#7868ad,color:#403579
     class U,L,K,F,B source
     class I,P,A target
-    class T,X,V,Q check
+    class T,X,V check
 ```
 
 For example, the [compiler proof](audit/Compiler.lean) follows Lean’s external
@@ -185,8 +184,10 @@ and supports the Lean features used by the proof can check it without running
 CertiLean. [Comparator](audit/comparator/README.md) also checks the statement and allowed axioms.
 Check each function you rely on and review its assumptions before describing a whole project as verified.
 
-Lean 4.37 also lets you replay the same export directly with Lean4Lean or
-con-ron. These checks are optional.
+[con-leche](https://github.com/leanprover/con-leche) has a machine-checked consistency proof.
+[con-ron](https://github.com/leanprover/con-ron) proves the corresponding result for a model
+of its Rust checker. [Lean4Lean](https://lean-lang.org/doc/reference/4.37.0/External-Kernels/)
+has proofs for substantial parts of its checker. You can also [use a checker verified down to x86 assembly](docs/GUIDE.md#can-i-check-the-proofs-independently).
 
 <!-- example replay.sh -->
 ```bash
@@ -220,8 +221,8 @@ Review changed statements against your specification. [Comparison rules](docs/GU
 | --- | --- | --- |
 | `Init` | Lean’s core library, including natural numbers, lists and arrays | All functions in scope |
 | `Std` | The standard library, including maps, time and HTTP | All functions in scope |
-| `Lean` | The elaborator, tactics and compiler | [Verified functions](docs/TOOLCHAIN.md#lean-itself) · measurement in progress |
-| `Lake` | Lean’s build tool | [All modules measured](docs/TOOLCHAIN.md#lake-compilation-coverage) · [trace and reuse proofs](docs/TOOLCHAIN.md#lakes-decision-to-reuse-an-output) |
+| `Lean` | The elaborator, tactics and compiler | [Verified functions in all three](docs/TOOLCHAIN.md#lean-itself) · More modules under review |
+| `Lake` | Lean’s build tool | [Checked all 166 modules](docs/TOOLCHAIN.md#lake-compilation-coverage) · [Proved when build outputs can be reused](docs/TOOLCHAIN.md#lakes-decision-to-reuse-an-output) |
 
 [Look up a function](https://robertboy18.github.io/CertiLean/search.html) to see what Lean proved
 and what the caller must guarantee. The [coverage report](docs/COVERAGE.md) explains which

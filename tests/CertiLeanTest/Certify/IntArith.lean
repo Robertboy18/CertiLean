@@ -262,9 +262,20 @@ theorem negOr_countedIntArithCallRefines :
       negOr.certified.declaration negOr.certified.code :=
   negOr.certified.refines
 
+/-- This operand lives in an initialized cell. An arbitrary argument or its
+product can exceed the tagged range. Keep the dispatcher theorem as well. -/
+def scale (x : Int) : Int := x * 60
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean scale
+
+example (x : Int) := scale.certified.total x
+
 -- Check both headers and every arithmetic selection exercised above at the entry
 -- digit table. The statements at the entry-heap model are checked separately.
 #assert_axioms
+  scale.certified.total scale.certified.total_warm
   addOf.certified.refines_digits subOf.certified.refines_digits mulOf.certified.refines_digits
   width.certified.refines_digits negOf.certified.refines_digits negStart.certified.refines_digits
   addOrSub.certified.refines_digits divOf.certified.refines_digits tdivOf.certified.refines_digits
