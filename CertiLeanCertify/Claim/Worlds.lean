@@ -6,8 +6,8 @@ Authors: Robert Joseph George
 
 module
 
-public import CertiLean.Tactic.Certify.Route.Everywhere
-public import CertiLeanCertify.Claim.Form
+public import CertiLean.Tactic.Certify.Report.Runtime
+public import CertiLean.Tactic.Certify.Report.Claim.Form
 public import CertiLeanCertify.Context
 
 /-!
@@ -150,6 +150,8 @@ def EveryWorldClaim.callers (every : EveryWorldClaim) : String :=
 
 /-- The claim of a function over all worlds of certified functions. -/
 structure WorldsClaim where
+  /-- The two audited conclusions at an arbitrary runtime, when present. -/
+  outcomes? : Option RuntimeClaims := none
   /-- The theorem (`EndToEnd.RouteFunction.RefinesOverWorlds`). -/
   claim : Name
   /-- The theorem that the function may itself be in a world
@@ -305,18 +307,13 @@ def WorldsClaim.roles (worlds : WorldsClaim) : List (String × Name) :=
   let every := worlds.everyWorld.toOption.toList
   ("worlds", worlds.claim) :: worlds.member?.toList.map (("worldsMember", ·)) ++
     every.map (("worldsEvery", ·.base)) ++
-    (every.filterMap (·.closedTerms.claim?)).map (("worldsEveryState", ·))
+    (every.filterMap (·.closedTerms.claim?)).map (("worldsEveryState", ·)) ++
+    worlds.outcomes?.toList.flatMap fun runs =>
+      [("runsIn", runs.caller), ("runsOverWorlds", runs.worlds)]
 
 /-- The premises of the claim, in words: those of its statement and those in front of it. -/
 def WorldsClaim.premises (worlds : WorldsClaim) : Array String :=
   WorldsClaim.common ++ worlds.stated
-
-/-- The claim of the counted route with a premise on closures that the certification of a function
-with the certificate names `ns` added (`added`): the source of the claims over worlds
-(`RouteEverywhere.closureSource?`). -/
-def closureClaim? (ns : Name) (added : Array Name) : CoreM (Option Name) :=
-  ([`refines, `refines_counted, `again.refines].map (ns ++ ·) |>.filter added.contains).findSomeM?
-    RouteEverywhere.closureSource?
 
 /-- The functions and constants from which the closures in the closed terms `terms` can come, by the
 declarations `declarations` of a C file. The definition of a closed term is followed through the
@@ -414,8 +411,11 @@ def worldsClaim? (context : Context) (env : Environment) (code ns : Name) (added
       | .domain reason => RouteEverywhere.ClosedTermsClaim.domain
           s!"There is no claim with the closed terms as the program computes them: {reason}"
       | other => other
+    let some outcomes := runtimeClaims? env checked dest
+      | return .error s!"missing checked runtime consequences of {claim}"
     return .ok ({
       claim
+      outcomes? := some outcomes
       everyWorld := if everyWorld then
           .ok { base := dest ++ `refines_over_every_world, closedTerms,
                 needs := closedTerms.needs?.getD needs }

@@ -1778,8 +1778,8 @@ CertiLean.Tactic.Certify.RouteEverywhere.buildClosures.build: deleted from the p
 CertiLean.Tactic.Certify.Shaped.fieldPath?.projections: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.projectionPath?.back: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.scalarWitness.go: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
-CertiLean.Tactic.Certify.TotalRepresentation: Distinguish captured, stored and projected values in reports. Existing representation cases are unchanged.
-CertiLean.Tactic.Certify.TotalRuntime: Distinguish calls that preserve the initialized globals from calls valid with arbitrary initial memory.
+CertiLean.Tactic.Certify.TotalRepresentation: Distinguish measured fields, consuming switches, record fields, static tags, stored integers and tag-dependent numbers in the report.
+CertiLean.Tactic.Certify.TotalRuntime: Report chosenDigits separately so a proof at the selected digit runtime cannot be read as a theorem for every interface.
 CertiLean.Tactic.Certify.Verdict.Last.Stage.passes: the new keepApplied flag defaults to false. It preserves a checked closure result when choosing which certification pass to run first.
 CertiLean.Tactic.Certify.WholeModule.abstractNames.visit: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.WholeModule.namesOf.visit: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
@@ -1828,7 +1828,7 @@ CertiLean.Tactic.Certify.conversionTotal?: Pass the optional platform width hypo
 CertiLean.Tactic.Certify.withObjectTotal: Publish additional proofs and their input and runtime descriptions without replacing the primary total or its scope.
 CertiLean.EndToEnd.Field.test?: deleted the combined recognizer. selected? checks the discriminant and selected body, then literal? checks the returned variable and its literal. The new path also supports field loads.
 CertiLean.EndToEnd.Field.Access: Keep the original direct projection rules. A branch requires a tag check as well as a projection and cannot pass as an ordinary access.
-CertiLean.EndToEnd.Field.DirectLoad: Reject a branch as a direct load. Only a load at the root can use the original ownership rule.
+CertiLean.EndToEnd.Field.DirectLoad: deleted the load-only predicate. AtRoot also permits owned tag observations and branches while ruling out steps through an object field.
 CertiLean.EndToEnd.Field.Fits: Add a constructor with evidence for the selected tag, object layout and byte bounds.
 CertiLean.EndToEnd.Field.Getter.borrow: Observe.direct uses exactly the original stored bytes and Access evidence. Observe.test also validates a byte computation.
 CertiLean.EndToEnd.Field.Getter.test: Split selection from the chosen arm. The literal arm uses the original check and withScalars supplies the shaped refinement with no field claims.
@@ -1854,3 +1854,57 @@ CertiLean.Source.Claim.Spine.total: Accept compound results and computed default
 CertiLean.Tactic.Certify.Descent.Candidate.mk: Track additional column, optional result and fallback choices during proof search. The kernel checks the selected path.
 CertiLean.Source.Claim.Spine.Path.brecOn.eq: Lean regenerated the course-of-values equation for last and more because both constructors now use Entry. Entry.single lifts the original field.
 CertiLean.Source.Claim.Spine.Path.brecOn.go: Lean regenerated the auxiliary recursion principle for the same Path constructors with Entry in place of a bare object argument.
+CertiLean.CompCert.V318.ClightSemantics.Model.Calls.mk: deleted the second constructor. Model.Calls uses the same three fields in Model.Events and exports Events.mk.
+CertiLean.EmitC.GroundLoad.FunctionResult: deleted the duplicated predicate. Cached.Entry with GroundLoad.Loaded records the same load, symbol, arity, erased arguments, injective view and source equality.
+CertiLean.EmitC.GroundLoad.function: deleted the specialized proof. Cached.entry takes GroundLoad.Loaded as its read predicate and proves the same result. It also handles placement without a call.
+CertiLean.EmitC.GroundSwitch.Checked.canonical: deleted the single pivot cast. Path.Agrees checks this cast at each selected branch.
+CertiLean.EmitC.GroundSwitch.Checked.parameters: deleted the one-parameter field. Checked.params and Checked.actual tie the entire parameter list to the input bytes.
+CertiLean.EmitC.GroundSwitch.Checked.pivot: deleted the single pivot type check. Path.Agrees requires a valid integer literal at every pivot.
+CertiLean.EmitC.GroundSwitch.Checked.selected: deleted the single arm projection. Path.Agrees checks the selected body recursively, including jumps to shared labels.
+CertiLean.EmitC.GroundSwitch.Layout.arg: deleted the single parameter. Layout.env pairs every parameter identifier with its byte.
+CertiLean.EmitC.GroundSwitch.Layout.test: deleted the single test. Layout.path records the sequence of selected tests and jumps.
+CertiLean.EndToEnd.ProjectTest.byteArm: deleted the separate arm recognizer. ProjectTest.leaf checks the live local or a literal after saving the loaded byte.
+CertiLean.CompCert.V318.ClightSemantics.Model.Calls: Use Model.Events for both call-free execution and completed runs. Both records have exactly the trace type, empty trace and external-call relation.
+CertiLean.CompCert.V318.ClightSemantics.Model.Calls.Trace: Project the trace type from the shared events record.
+CertiLean.CompCert.V318.ClightSemantics.Model.Calls.emptyTrace: Project the same empty trace from Model.Events.
+CertiLean.CompCert.V318.ClightSemantics.Model.Calls.externalCall: Project the unchanged external-call relation from Model.Events.
+CertiLean.EmitC.ForwardingTest.Run: Specialize RunWith to MpzGhost.ofExtent. The execution and result conditions are unchanged.
+CertiLean.EmitC.GroundSwitch.Checked: Validate every byte parameter of the actual function. Path.Agrees supplies the cast, literal and selection checks for each branch.
+CertiLean.EmitC.GroundSwitch.Checked.body: Match the body reconstructed from the whole path. One branch ending in a load gives the single-test body.
+CertiLean.EmitC.GroundSwitch.Checked.closed: Keep the same closed-call check, indexed by the list of supplied bytes.
+CertiLean.EmitC.GroundSwitch.Checked.computes: Use one argument list for the checked body, the execution and the final result. For one byte, Path.Agrees contains the single-arm checks. The generated proof discharges these checks.
+CertiLean.EmitC.GroundSwitch.Checked.dst: Retain the destination lookup at every argument list.
+CertiLean.EmitC.GroundSwitch.Checked.executes: Check the path for the current model, including the selected arm and casts at each step. A singleton byte and a single branch give the same execution result.
+CertiLean.EmitC.GroundSwitch.Checked.free: Check that the loaded global is distinct from every parameter and local.
+CertiLean.EmitC.GroundSwitch.Checked.member: Require membership of the actual function for every byte list.
+CertiLean.EmitC.GroundSwitch.Checked.mk: Construct the signature and global checks for a list. The caller proves every path check in Path.Agrees.
+CertiLean.EmitC.GroundSwitch.Checked.returns: Keep the object result type at every arity.
+CertiLean.EmitC.GroundSwitch.Checked.targets: Keep the empty set of external targets for the entire byte list.
+CertiLean.EmitC.GroundSwitch.Checked.unique: Keep the distinctness check over all parameter and local identifiers.
+CertiLean.EmitC.GroundSwitch.Computes: Quantify over the supplied byte list. A singleton reproduces the one-argument call, with its full termination and decoding conclusion.
+CertiLean.EmitC.GroundSwitch.Layout.body: Reconstruct all selected branches, including the final read of the named global.
+CertiLean.EmitC.GroundSwitch.Layout.mk: Record the parameter bindings and the selected path in place of one parameter and one test.
+CertiLean.EmitC.GroundSwitch.inputs: Represent the entire byte list in order. Singleton lists retain exactly the one-byte input relation.
+CertiLean.EmitC.GroundSwitch.inspect: Follow successive tests and jumps with bounded search. All found paths require separately checked evidence.
+CertiLean.EmitC.NumberSlots.Loaded: Specialize LoadedWith to MpzGhost.ofExtent. The saved slots have the same representation.
+CertiLean.EndToEnd.Closing.Input.TreeCheck.checked: Use the generated runtime's external function list. Each possible call must still have a unique successful result.
+CertiLean.EndToEnd.Closing.Input.TreeCheck.literalGraph: Use the generated runtime's determinism proof for the checked externals and retain the literal slow-path check. The Sound conclusion is unchanged.
+CertiLean.EndToEnd.Closing.Input.TreeCheck.mk: Check inclusion in the runtime function list, including all callees of the tree.
+CertiLean.EndToEnd.Field.Drops: Specialize CheckedDrop to false for direct loads. A known field count requires independent evidence.
+CertiLean.EndToEnd.Field.Getter: Allow a checked consuming branch on a root tag. The constructor includes the execution, chosen arm and release evidence.
+CertiLean.EndToEnd.Field.Getter.direct: Prove that all consuming reads stay at the root. The take constructor still fixes the path to a direct load. The consume constructor checks a tag or branch at the root.
+CertiLean.EndToEnd.Field.inputs: Use the root observation to justify release. The same argument placement, representation and readiness checks apply to a direct load.
+CertiLean.EndToEnd.Mixed.Closed.checked: Check the generated runtime's list and keep the extra fallback calls specific to the input.
+CertiLean.EndToEnd.Mixed.Closed.mk: Retain the closed graph check. All calls must belong to the generated runtime list or to the checked fallbacks.
+CertiLean.EndToEnd.ProjectTest.Complete: Add a constructor that proves the selected siblings are complete in the same input heap.
+CertiLean.EndToEnd.ProjectTest.Complete.brecOn: Lean regenerated the recursion principle for completeness with the sibling constructor.
+CertiLean.EndToEnd.ProjectTest.Path: Allow sibling accesses to a single object. Each field read uses its checked offset and the saved locals.
+CertiLean.EndToEnd.ProjectTest.Path.brecOn.eq: Lean regenerated the path induction equation for sibling reads.
+CertiLean.EndToEnd.ProjectTest.Path.brecOn.go: Lean regenerated the path induction helper for sibling reads.
+CertiLean.EndToEnd.ProjectTest.answer: Check each returned local against an environment of proven values. Saving only the just-loaded byte gives the single-read rule.
+CertiLean.EndToEnd.ProjectTest.check: Start checkWith with no saved locals. All later uses must follow checked field reads.
+CertiLean.EndToEnd.ProjectTest.load: Thread proven local values through byte loads, updating the saved environment at each binding.
+CertiLean.Tactic.Certify.BodySelection.mk: Store the reusable section context with the selected body. The emitted proof is still checked for the concrete program.
+CertiLean.Tactic.Certify.MeasureCall.total: Pass optional forwarding information to measure calls. Omitting it selects the direct check.
+CertiLean.Tactic.Certify.Module.Context.mk: Share the section context between the module and body selection. The module still verifies the same declarations.
+CertiLean.Tactic.Certify.NaturalCall.total: Pass optional forwarding information to numeric calls. The default keeps the ordinary direct entry.

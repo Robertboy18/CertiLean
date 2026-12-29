@@ -62,19 +62,19 @@ def onSecond (f : Int → List Nat → List Nat) (xs : List Nat) : List Nat :=
 def everything (f : Array Nat → List Nat → List Nat) (g h : Int → List Nat → List Nat)
     (xs : List Nat) : List Nat := onSevens f (onFirst g (onSecond h xs))
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere onSevens
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere onFirst
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere onSecond
 
-/-- info: #assert_axioms: checked 12, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 20, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere everything
 

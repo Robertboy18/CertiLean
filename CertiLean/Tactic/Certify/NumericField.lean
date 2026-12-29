@@ -89,7 +89,7 @@ partial def field (x : Expr) (index : Nat) (result source : Expr)
 
 /-- Prove the readback equation in the source telescope. When the source
 uses a match, check each constructor of the argument separately. -/
-private def agree (applied arg : Expr) : MetaM Expr := do
+def agree (applied arg : Expr) : MetaM Expr := do
   let goal := (← whnf (← inferType applied)).bindingDomain!
   let some (_, lhs, rhs) := goal.eq? | throwError "expected a source equation"
   if ← isDefEq lhs rhs then return mkApp applied (← mkEqRefl lhs)
@@ -151,7 +151,7 @@ def numericFieldTotal (spec : Name) (arity arg index : Nat) (result : Certified)
       (TotalRepresentation.naturalField, TotalRepresentation.natural)
     else (TotalRepresentation.integerField, TotalRepresentation.integer)
   withObjectTotal spec result "numericFieldTotal"
-    { runtime := .chosen, inputs := [input], output }
+    { runtime := .chosen, inputs := Direct.inputScope arity [(arg, input)], output }
     (NumericFieldCall.add spec arity arg index kind)
 
 end CertiLean.Tactic.Certify

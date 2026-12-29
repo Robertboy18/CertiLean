@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 module
 
+public meta import CertiLean.EndToEnd.Closing.PapLine
+
 public import CertiLean.EndToEnd.Closing.PapLine
 public import CertiLean.Tactic.Certify.Module
 
@@ -26,6 +28,25 @@ namespace CertiLean.Tactic.Certify.Module
 
 open Lean Meta Elab
 open CertiLean.EndToEnd
+
+/-- Check all callee bodies before asking the kernel to prove readiness for the first one.
+Each alternative tests a necessary part of the corresponding `Closing.Input` check. A late
+rejection would otherwise discard every proof built so far, once per attempted route. Success
+only admits the candidates to `addMemberReady`, which checks the full proof as usual. -/
+def checkMemberBodies (ctx : Context) (papLine : Bool) : TermElabM Unit := do
+  let some sectionCtx := ctx.sectionContext? | return
+  for j in ctx.members.tail do
+    let some fn := ctx.evaluation.definitions[j]? | continue
+    let .code body := fn.declaration.value | continue
+    let direct := EmitC.FunctionContext.forDeclaration sectionCtx fn.declaration
+    let params := fn.declaration.params.toList.filter fun p => !EmitC.Utf8.Expr.bytesIsVoid p.type
+    let bound := params.map (·.fvarId)
+    let globals := Closing.lineGlobals direct body
+    let self := Closing.selfCallsCheck direct.currentFunction direct.currentParameters.toList body
+    if self && Closing.lineCheck globals bound body then continue
+    if Closing.ProjectedLineReady.check direct body then continue
+    if papLine && self && Closing.papCasesCheck globals bound body then continue
+    throwError "the member {fn.declaration.name} is of neither the line nor the validator route"
 
 /--
 The input `f.certified.callee.g.input` of the member `g` at the index `j` of the evaluation of the

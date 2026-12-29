@@ -32,39 +32,38 @@ NOCODE = "no code of its own: Lean marks it noncomputable and compiles no code f
 GONE = "not in Lean 4.37: Lean 4.37 has no declaration with this name."
 
 
-def row(module, name, dec19, now, level3="", nolevel3="", memory="", assumptions=(), premises=(), blockers=(),
-        calls=(), reason=""):
+def row(module, name, now, source="", equation="", memory="", assumptions=(), premises=(), blockers=(),
+        calls=(), reason="", direct=False):
     lists = [json.dumps(list(x)) if x else "" for x in (assumptions, premises, blockers, calls)]
-    return [module, name, dec19, now, level3, nolevel3, memory, *lists, reason]
+    proof = "computes" if direct else "refines" if now in {"green", "conditional", "assumed", "initializers"} else ""
+    return [module, name, proof, now, source, equation, memory, *lists, reason]
 
 
-# Every category, assumptions (one stated by a conditional name too), the regressions (to
-# conditional and to green under assumptions), the two classes of names that can never be proved, and calls between groups in
-# both directions.
+# Every verdict, shared assumptions, missing code and calls in both directions.
 ROWS = [
-    row("Init.Data.Array.Basic", "Array.allDiff", "red", "red", blockers=["closedRead"], calls=["Init.Core"],
+    row("Init.Data.Array.Basic", "Array.allDiff", "red", blockers=["closedRead"], calls=["Init.Core"],
         reason=VALIDATOR),
-    row("Init.Data.Array.Basic", "Array.map", "green", "green", level3="1"),
-    row("Init.Data.Array.Basic", "Array.foldl", "red", "assumed", assumptions=["ExternSpec lean_array_fget",
+    row("Init.Data.Array.Basic", "Array.map", "green", source="1"),
+    row("Init.Data.Array.Basic", "Array.foldl", "assumed", assumptions=["ExternSpec lean_array_fget",
                                                                                "NoOverflow"]),
-    row("Init.Data.Array.Basic", "Array.push", "green", "assumed", assumptions=["NoOverflow"]),
-    row("Init.Data.Array.Basic", "Array.back", "conditional", "assumed", assumptions=["NoOverflow"]),
-    row("Init.Data.Array.Lemmas", "Array.size_push", "noSource", "never", reason=NOCODE),
-    row("Init.Core", "Nat.add", "green", "conditional", assumptions=["NoOverflow"],
+    row("Init.Data.Array.Basic", "Array.push", "assumed", assumptions=["NoOverflow"]),
+    row("Init.Data.Array.Basic", "Array.back", "assumed", assumptions=["NoOverflow"]),
+    row("Init.Data.Array.Lemmas", "Array.size_push", "never", reason=NOCODE),
+    row("Init.Core", "Nat.add", "conditional", assumptions=["NoOverflow"],
         premises=["OnceStatics.Warm caller", "1 + n < 2 ^ 31"], calls=["Std.Data.HashMap.Basic"]),
-    row("Init.Core", "Function.comp", "red", "conditional", calls=["Std.Data.HashMap.Basic"]),
-    row("Init.Core", "id", "red", "green", nolevel3="opaque", memory="1"),
-    row("Init.Core", "Prod.map", "red", "red", blockers=["rc", "jp"], calls=["Init.Data.Array.Basic"]),
-    row("Init.Core", "Task.bind", "red", "red", reason="extern: implemented by the C function lean_task_bind"),
-    row("Init.Core", "_private.Init.Core.0.secret", "green", "green", level3="1"),
-    row("Init.Core", "«term_∘_»", "noSource", "never", reason=NOCODE),
-    row("Init.Core", "Nat.oldName", "red", "never", reason=GONE),
-    row("Std.Data.HashMap.Basic", "Std.HashMap.insert", "missing", "missing"),
-    row("Std.Data.HashMap.Basic", "Std.HashMap.erase", "unreported", "unreported"),
-    row("Std.Data.HashMap.Basic", "Std.HashMap.empty", "green", "green", level3="1", memory="1"),
-    row("Std.Old.Gone", "Std.Old.thing", "green", "never", reason=GONE),
-    row("Std.Old.Gone", "Std.Old.other", "noSource", "never", reason=GONE),
-    row("Init.Data.Float", "Float.old", "red", "never", reason=GONE),
+    row("Init.Core", "Function.comp", "conditional", calls=["Std.Data.HashMap.Basic"]),
+    row("Init.Core", "id", "green", equation="opaque", memory="1"),
+    row("Init.Core", "Prod.map", "red", blockers=["rc", "jp"], calls=["Init.Data.Array.Basic"]),
+    row("Init.Core", "Task.bind", "red", reason="extern: implemented by the C function lean_task_bind"),
+    row("Init.Core", "_private.Init.Core.0.secret", "green", source="1", direct=True),
+    row("Init.Core", "«term_∘_»", "never", reason=NOCODE),
+    row("Init.Core", "Nat.oldName", "never", reason=GONE),
+    row("Std.Data.HashMap.Basic", "Std.HashMap.insert", "missing"),
+    row("Std.Data.HashMap.Basic", "Std.HashMap.erase", "unreported"),
+    row("Std.Data.HashMap.Basic", "Std.HashMap.empty", "green", source="1", memory="1"),
+    row("Std.Old.Gone", "Std.Old.thing", "never", reason=GONE),
+    row("Std.Old.Gone", "Std.Old.other", "never", reason=GONE),
+    row("Init.Data.Float", "Float.old", "never", reason=GONE),
 ]
 
 
@@ -157,11 +156,13 @@ class Synthetic(unittest.TestCase):
         self.assertIn(scopes[1], self.pages["coverage/Init/Data/Array.html"])
 
     def test_green_does_not_imply_a_refinement_theorem(self):
-        # The table has a source flag but no per-name refinement flag.
+        # A direct source proof and a refinement can both receive the green verdict.
         core = self.pages["coverage/Init/Core.html"]
-        self.assertIn("Green claim · check the module report for the theorem type", core)
-        self.assertNotIn("Level 1 · Optimized Lean → C", core)
-        self.assertIn("Level 2 · Lean source → C", core)
+        direct = core.split('id="_private.Init.Core.0.secret"', 1)[1].split("</li>", 1)[0]
+        self.assertNotIn("Level 1", direct)
+        self.assertIn("Level 2 · Lean source → C", direct)
+        self.assertIn("Level 1 · Optimized Lean → C", core)
+        self.assertEqual(self.fact("progress.html", "direct"), "1")
         self.assertNotIn("Level 1 only", self.pages["progress.html"])
         census = Census(read_rows(self.tsv))
         for detail in (False, True):
@@ -169,7 +170,8 @@ class Synthetic(unittest.TestCase):
             level1 = next(line for line in guide.splitlines() if line.startswith("| Level 1"))
             self.assertIn("`refines`", level1)
             self.assertNotIn("%", level1)
-            self.assertIn("28.57% of functions in scope", guide)
+            self.assertIn("**64.29%** of compilation targets have a proof", guide)
+            self.assertIn("**28.57%** are green", guide)
 
     def test_green_and_assumed_apart(self):
         for page in ("index.html", "how.html"):
@@ -182,7 +184,7 @@ class Synthetic(unittest.TestCase):
 
     def test_given_and_initializers(self):
         self.assertEqual(self.fact("progress.html", "given"), "unknown")
-        rows = ROWS + [row("Init.Core", "Once.value", "red", "initializers")]
+        rows = ROWS + [row("Init.Core", "Once.value", "initializers")]
         tsv = self.tmp / "extended.tsv"
         flags = ["1" if r[1] in ("Array.map", "Once.value") else "0" for r in rows]
 
@@ -214,7 +216,7 @@ class Synthetic(unittest.TestCase):
     def test_claims_over_worlds(self):
         self.assertEqual(Census(read_rows(self.tsv)).facts["given:worlds"], "unknown")
         self.assertNotIn("given:worlds", (self.site / "progress.html").read_text())
-        rows = ROWS + [row("Init.Core", "Array.any", "red", "green")]
+        rows = ROWS + [row("Init.Core", "Array.any", "green")]
         tsv = self.tmp / "worlds.tsv"
         given = ["1" if r[1] in ("Array.map", "Array.any") else "0" for r in rows]
         worlds = ["1" if r[1] == "Array.map" else "0" for r in rows]
@@ -241,7 +243,7 @@ class Synthetic(unittest.TestCase):
             read_rows(tsv)
 
     def test_kinds_of_callbacks(self):
-        rows = ROWS + [row("Init.Core", f"Array.{name}", "red", "green") for name in ("any", "all", "find", "count")]
+        rows = ROWS + [row("Init.Core", f"Array.{name}", "green") for name in ("any", "all", "find", "count")]
         kinds = {"Array.map": "certified", "Array.any": "program", "Array.all": "needs", "Array.find": "certified",
                  "Array.count": "domain", "id": "program"}
         tsv = self.tmp / "callbacks.tsv"
@@ -287,8 +289,8 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(self.fact("progress.html", "never"), "6")
         self.assertEqual(self.fact("progress.html", "names"), "14")
         self.assertEqual(self.fact("progress.html", "unmeasured"), "2")
-        self.assertEqual(self.fact("progress.html", "level3"), "3")
-        self.assertEqual(self.fact("progress.html", "nolevel3"), "1")
+        self.assertEqual(self.fact("progress.html", "source"), "3")
+        self.assertEqual(self.fact("progress.html", "equation"), "1")
         self.assertEqual(self.fact("progress.html", "memory"), "2")
         self.assertEqual(self.fact("coverage/Init/Core.html", "g:Init.Core:names"), "6")
 
@@ -299,12 +301,12 @@ class Synthetic(unittest.TestCase):
             self.assertIn(f'#{name}"', page)
         for name in ("Array.push", "Nat.oldName", "id"):
             self.assertNotIn(f'#{name}"', page)
-        assumed = ROWS + [row("Init.Core", "FromAssumption", "red", "assumed",
-                              assumptions=["NoOverflow"], level3="1")]
+        assumed = ROWS + [row("Init.Core", "FromAssumption", "assumed",
+                              assumptions=["NoOverflow"], source="1")]
         path = self.tmp / "source.tsv"
         write_tsv(path, assumed)
         c = Census(read_rows(path))
-        self.assertEqual((c.facts["green_source"], c.facts["level3"]), (3, 4))
+        self.assertEqual((c.facts["green_source"], c.facts["source"]), (3, 4))
         self.assertEqual(c.facts["a:Init.Core:green_source"], 1)
 
     def test_readme_examples(self):
@@ -327,7 +329,7 @@ class Synthetic(unittest.TestCase):
 
     def test_areas(self):
         path = self.tmp / "areas.tsv"
-        write_tsv(path, ROWS + [row(f"Init.N{i}", f"Fn{i}", "green", "green", level3="1")
+        write_tsv(path, ROWS + [row(f"Init.N{i}", f"Fn{i}", "green", source="1")
                                 for i in range(10)])
         c = Census(read_rows(path))
         rows = list(snapshot.area_counts(c.facts.__getitem__, c.area_modules))
@@ -346,10 +348,10 @@ class Synthetic(unittest.TestCase):
 
     def test_regressions(self):
         census = Census(read_rows(self.tsv))
-        self.assertEqual(census.facts["regressions"], 2)
-        self.assertEqual(census.facts["gained"], 1)
-        self.assertEqual(census.facts["gained:assumed"], 2)
-        regressions = {r.name for r in census.regressions}
+        baseline = {"Array.push", "Nat.add", "Std.Old.thing", "_private.Init.Core.0.secret"}
+        regressions = {r.name for r in census.rows if r.name in baseline and r.now != "green"}
+        self.assertNotIn("regressions", census.facts)
+        self.assertNotIn("change", FIELDS)
         self.assertNotIn("changes.html", self.pages)
         for html in self.pages.values():
             self.assertNotIn("December 19", html)
@@ -365,7 +367,7 @@ class Synthetic(unittest.TestCase):
             self.assertEqual(self.fact("never.html", f"never:{why}"), str(count))
             self.assertEqual(page.count(text), count)
         tsv = self.tmp / "not-done-yet.tsv"
-        write_tsv(tsv, ROWS + [row("Init.Core", "hard", "red", "never", reason="too hard: nobody has done it yet")])
+        write_tsv(tsv, ROWS + [row("Init.Core", "hard", "never", reason="too hard: nobody has done it yet")])
         with self.assertRaisesRegex(ValueError, "class of reasons"):
             read_rows(tsv)
         for name in ("Array.size_push", "«term_∘_»", "Nat.oldName", "Std.Old.thing", "Std.Old.other", "Float.old", "id"):
@@ -405,11 +407,11 @@ class Synthetic(unittest.TestCase):
 
     def test_graph_all_calls_and_groups(self):
         rows = ROWS + [
-            row("Init.Core", "More", "red", "red",
+            row("Init.Core", "More", "red",
                 calls=["Init.Meta", "Init.Meta", "Init.Data.Array.Basic", "Init.Core", "Other.Unlisted"]),
-            row("Init.Core", "Extra", "green", "assumed", calls=["Init.Meta"]),
-            row("Init.Meta", "Meta", "green", "green", calls=["Init.Core"]),
-            row("Std.Async", "Async", "green", "green")]
+            row("Init.Core", "Extra", "assumed", calls=["Init.Meta"]),
+            row("Init.Meta", "Meta", "green", calls=["Init.Core"]),
+            row("Std.Async", "Async", "green")]
         table = self.tmp / "all-calls.tsv"
         write_tsv(table, rows)
         census = Census(read_rows(table))
@@ -428,8 +430,8 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(lines_over_boxes(svg), [])
 
     def test_graph_two_directions(self):
-        rows = [row("Init.Core", "Caller", "green", "green", calls=["Init.Meta"]),
-                row("Init.Meta", "Callee", "green", "green", calls=["Init.Core"])]
+        rows = [row("Init.Core", "Caller", "green", calls=["Init.Meta"]),
+                row("Init.Meta", "Callee", "green", calls=["Init.Core"])]
         table = self.tmp / "cycle.tsv"
         write_tsv(table, rows)
         svg, _, arrows, rest = graph.svg(Census(read_rows(table)))

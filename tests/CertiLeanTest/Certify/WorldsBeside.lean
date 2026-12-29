@@ -231,118 +231,30 @@ def withUnknown (f : (List Nat → List Nat) → List Nat) (ys : List Nat) : Lis
   f (callsUnknown ys)
 
 /--
-info: none: certified.worlds.refines_over_worlds, member some (certified.worlds.certified_in),
-needs [CertiLeanTest.Certify.WorldsBeside.callsUnknown], stored some ([]), small tags
-false, tables false, stated []
+info: none: certified.worlds.refines_over_worlds, member some (certified.worlds.certified_in), needs [CertiLeanTest.Certify.WorldsBeside.callsUnknown], stored some ([]), small tags false, tables false, stated []
 ---
-info: {"callbacks":"the world has to have functions that this certificate does not certify:
-CertiLeanTest.Certify.WorldsBeside.callsUnknown","callbacksClaim":"CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.refines_over_every_world","callbacksDomain":"callbacks
-are closures of certified functions: every closure that the arguments, the closed terms of this
-function, the closed terms of the functions of the world and the values that other threads store
-reach, at any depth of fields and captured values and applied or not, is one of a function of one
-closed world of certified functions of the program, or of a function that the module of this
-function partially applies, which this certificate certifies or that the world has. Certified is
-the function that a closure calls: the boxed version, for a function that has
-one","callbacksNeeds":["CertiLeanTest.Certify.WorldsBeside.callsUnknown"],"callbacksNeedsComponents":[["CertiLeanTest","Certify","WorldsBeside","callsUnknown"]],"callbacksScope":"Every
-terminating source run of the function, in every program that contains the C file of this
-certificate and has an initial memory, for every world of certified functions of this program that
-has each function which the modules of its functions partially apply and that has
-CertiLeanTest.Certify.WorldsBeside.callsUnknown, which this certificate does not certify. The
-world need not have the other functions which the module of this function partially applies, for
-this certificate certifies them. The other domains are those of the claim over all worlds. So are
-the premises, with one difference: the further calls of other functions have neither the name of a
-function of the world nor that of a function which the module of this function partially applies.
-A program contains the file when it has each definition of the file up to local names, with two
-exceptions. It may define what the file only declares, except functions of the Lean runtime. And a
-function of the form `lean_object* f(uint8_t builtin)` may have another body in the program: the
-function that initializes the module has this form, and the C function of a Lean declaration never
-has it. Up to local names: for each function one bijection of names renames all its parameters,
-local variables, temporaries and labels, and leaves the name of every definition of the whole
-program alone, also of those from other files. certify does not check that the C file which Lean
-writes for the whole module contains this file. The commands `certilean_module` and
-`certilean_in_module` prove it for the C file that Lean writes for the elaborated source of the
-module. No hypothesis on the runs of closures. Runtime: lean_apply_n at every nesting depth of
-closure calls, over every runtime with the data layers of the generated main
-(EndToEnd.RouteRuntime), without any assumed contract; a
-function of the world asks for the contracts of its own
-certificate","closedTerms":"none","closedTermsText":"none in the module of this certificate"}
+info: {"callbacks":"the world has to have functions that this certificate does not certify: CertiLeanTest.Certify.WorldsBeside.callsUnknown","callbacksClaim":"CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.refines_over_every_world","callbacksDomain":"callbacks are closures of certified functions: every closure that the arguments, the closed terms of this function, the closed terms of the functions of the world and the values that other threads store reach, at any depth of fields and captured values and applied or not, is one of a function of one closed world of certified functions of the program, or of a function that the module of this function partially applies, which this certificate certifies or that the world has. Certified is the function that a closure calls: the boxed version, for a function that has one","callbacksNeeds":["CertiLeanTest.Certify.WorldsBeside.callsUnknown"],"callbacksNeedsComponents":[["CertiLeanTest","Certify","WorldsBeside","callsUnknown"]],"callbacksScope":"Every terminating source run of the function, in every program that contains the C file of this certificate and has an initial memory, for every world of certified functions of this program that has each function which the modules of its functions partially apply and that has CertiLeanTest.Certify.WorldsBeside.callsUnknown, which this certificate does not certify. The world need not have the other functions which the module of this function partially applies, for this certificate certifies them. The other domains are those of the claim over all worlds. So are the premises, with one difference: the further calls of other functions have neither the name of a function of the world nor that of a function which the module of this function partially applies. A program contains the file when it has each definition of the file up to local names, with two exceptions. It may define what the file only declares, except functions of the Lean runtime. And a function of the form `lean_object* f(uint8_t builtin)` may have another body in the program: the function that initializes the module has this form, and the C function of a Lean declaration never has it. Up to local names: for each function one bijection of names renames all its parameters, local variables, temporaries and labels, and leaves the name of every definition of the whole program alone, also of those from other files. certify does not check that the C file which Lean writes for the whole module contains this file. The commands `certilean_module` and `certilean_in_module` prove it for the C file that Lean writes for the elaborated source of the module. No hypothesis on the runs of closures. Runtime: lean_apply_n at every nesting depth of closure calls, over every runtime with the data layers of the generated main (EndToEnd.RouteRuntime), without any assumed contract; a function of the world asks for the contracts of its own certificate","closedTerms":"none","closedTermsText":"none in the module of this certificate"}
 ---
-info:   worlds claim:
-CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.refines_over_worlds
-    worlds domain: callbacks are closures of certified functions: every closure that the
-arguments, the closed terms of this function, the closed terms of the functions of the world and the
-values that other threads store reach, at any depth of fields and captured values and applied or
-not, is one of a function of one closed world of certified functions of the program
-    worlds domain: applications are complete: the claim is silent on a run that applies a closure
-to fewer or to more arguments than it still needs, one of more than 16 arguments in all, or one
-shared between threads with a single reference left
-    worlds domain: callbacks run in the source models of their own certificates, so the domains of
-these certificates apply to their runs: when the certificate of a function of the world bounds the
-tags (a `cases` with a default arm is taken only on tags below 2 ^ 32), the claim is silent on a
-run in which a closure of this function reads a larger tag there
-    worlds premise: CodePointers for the program, at one code map for this function and all
-functions of the world
-    worlds premise: The closed terms of this function and of the functions of the world are stored
-in the memory of the caller, each with the value at which its function is certified. A condition
-`warm` on the memory and its reserved blocks, which the caller meets, gives this in every memory
-where it holds. It passes to every later memory that keeps the reserved blocks (WarmTransport) and
-holds with more reserved blocks too (WarmMono). The storage of these closed terms alone is such a
-condition
-    worlds premise: The source runs may have any further calls of other functions, but none with
-the name of a function of the world
+info:   worlds claim: CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.refines_over_worlds
+    worlds domain: callbacks are closures of certified functions: every closure that the arguments, the closed terms of this function, the closed terms of the functions of the world and the values that other threads store reach, at any depth of fields and captured values and applied or not, is one of a function of one closed world of certified functions of the program
+    worlds domain: applications are complete: the claim is silent on a run that applies a closure to fewer or to more arguments than it still needs, one of more than 16 arguments in all, or one shared between threads with a single reference left
+    worlds domain: callbacks run in the source models of their own certificates, so the domains of these certificates apply to their runs: when the certificate of a function of the world bounds the tags (a `cases` with a default arm is taken only on tags below 2 ^ 32), the claim is silent on a run in which a closure of this function reads a larger tag there
+    worlds premise: CodePointers for the program, at one code map for this function and all functions of the world
+    worlds premise: The closed terms of this function and of the functions of the world are stored in the memory of the caller, each with the value at which its function is certified. A condition `warm` on the memory and its reserved blocks, which the caller meets, gives this in every memory where it holds. It passes to every later memory that keeps the reserved blocks (WarmTransport) and holds with more reserved blocks too (WarmMono). The storage of these closed terms alone is such a condition
+    worlds premise: The source runs may have any further calls of other functions, but none with the name of a function of the world
     worlds premise: WithCounts 0 and RouteTie at switches that extend those of the function
     worlds premise: AllocationStateRelation and valid reserved blocks
     worlds premise: Typed and bound source arguments with related, cast C arguments
-    worlds scope: Every terminating source run of the function, in every program that contains the
-C file of this certificate and has an initial memory, for every world of certified functions of
-this program that has each function which the modules of its functions and of this function
-partially apply. A program contains the file when it has each definition of the file up to local
-names, with two exceptions. It may define what the file only declares, except functions of the
-Lean runtime. And a function of the form `lean_object* f(uint8_t builtin)` may have another body
-in the program: the function that initializes the module has this form, and the C function of a
-Lean declaration never has it. Up to local names: for each function one bijection of names renames
-all its parameters, local variables, temporaries and labels, and leaves the name of every
-definition of the whole program alone, also of those from other files. certify does not check that
-the C file which Lean writes for the whole module contains this file. The commands
-`certilean_module` and `certilean_in_module` prove it for the C file that Lean writes for the
-elaborated source of the module. No hypothesis on the runs of closures. Runtime: lean_apply_n at
-every nesting depth of closure calls, over every runtime with the data layers of the generated main
-(EndToEnd.RouteRuntime), without any assumed contract; a function of the world asks for the
-contracts of its own certificate
+    worlds scope: Every terminating source run of the function, in every program that contains the C file of this certificate and has an initial memory, for every world of certified functions of this program that has each function which the modules of its functions and of this function partially apply. A program contains the file when it has each definition of the file up to local names, with two exceptions. It may define what the file only declares, except functions of the Lean runtime. And a function of the form `lean_object* f(uint8_t builtin)` may have another body in the program: the function that initializes the module has this form, and the C function of a Lean declaration never has it. Up to local names: for each function one bijection of names renames all its parameters, local variables, temporaries and labels, and leaves the name of every definition of the whole program alone, also of those from other files. certify does not check that the C file which Lean writes for the whole module contains this file. The commands `certilean_module` and `certilean_in_module` prove it for the C file that Lean writes for the elaborated source of the module. No hypothesis on the runs of closures. Runtime: lean_apply_n at every nesting depth of closure calls, over every runtime with the data layers of the generated main (EndToEnd.RouteRuntime), without any assumed contract; a function of the world asks for the contracts of its own certificate
     worlds needs: CertiLeanTest.Certify.WorldsBeside.callsUnknown
     worlds member: CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.certified_in
-    worlds callbacks: the world has to have functions that this certificate does not certify:
-CertiLeanTest.Certify.WorldsBeside.callsUnknown:
-CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.refines_over_every_world
-    worlds callbacks domain: callbacks are closures of certified functions: every closure that the
-arguments, the closed terms of this function, the closed terms of the functions of the world and
-the values that other threads store reach, at any depth of fields and captured values and applied
-or not, is one of a function of one closed world of certified functions of the program, or of a
-function that the module of this function partially applies, which this certificate certifies or
-that the world has. Certified is the function that a closure calls: the boxed version, for a
-function that has one
-    worlds callbacks scope: Every terminating source run of the function, in every program that
-contains the C file of this certificate and has an initial memory, for every world of certified
-functions of this program that has each function which the modules of its functions partially
-apply and that has CertiLeanTest.Certify.WorldsBeside.callsUnknown, which this certificate does
-not certify. The world need not have the other functions which the module of this function
-partially applies, for this certificate certifies them. The other domains are those of the claim
-over all worlds. So are the premises, with one difference: the further calls of other functions
-have neither the name of a function of the world nor that of a function which the module of this
-function partially applies. A program contains the file when it has each definition of the file up
-to local names, with two exceptions. It may define what the file only declares, except functions
-of the Lean runtime. And a function of the form `lean_object* f(uint8_t builtin)` may have another
-body in the program: the function that initializes the module has this form, and the C function of
-a Lean declaration never has it. Up to local names: for each function one bijection of names
-renames all its parameters, local variables, temporaries and labels, and leaves the name of every
-definition of the whole program alone, also of those from other files. certify does not check that
-the C file which Lean writes for the whole module contains this file. The commands
-`certilean_module` and `certilean_in_module` prove it for the C file that Lean writes for the
-elaborated source of the module. No hypothesis on the runs of closures. Runtime: lean_apply_n at
-every nesting depth of closure calls, over every runtime with the data layers of the generated main
-(EndToEnd.RouteRuntime), without any assumed contract; a function of the world asks for the
-contracts of its own certificate
+    worlds callbacks: the world has to have functions that this certificate does not certify: CertiLeanTest.Certify.WorldsBeside.callsUnknown: CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.refines_over_every_world
+    worlds callbacks domain: callbacks are closures of certified functions: every closure that the arguments, the closed terms of this function, the closed terms of the functions of the world and the values that other threads store reach, at any depth of fields and captured values and applied or not, is one of a function of one closed world of certified functions of the program, or of a function that the module of this function partially applies, which this certificate certifies or that the world has. Certified is the function that a closure calls: the boxed version, for a function that has one
+    worlds callbacks scope: Every terminating source run of the function, in every program that contains the C file of this certificate and has an initial memory, for every world of certified functions of this program that has each function which the modules of its functions partially apply and that has CertiLeanTest.Certify.WorldsBeside.callsUnknown, which this certificate does not certify. The world need not have the other functions which the module of this function partially applies, for this certificate certifies them. The other domains are those of the claim over all worlds. So are the premises, with one difference: the further calls of other functions have neither the name of a function of the world nor that of a function which the module of this function partially applies. A program contains the file when it has each definition of the file up to local names, with two exceptions. It may define what the file only declares, except functions of the Lean runtime. And a function of the form `lean_object* f(uint8_t builtin)` may have another body in the program: the function that initializes the module has this form, and the C function of a Lean declaration never has it. Up to local names: for each function one bijection of names renames all its parameters, local variables, temporaries and labels, and leaves the name of every definition of the whole program alone, also of those from other files. certify does not check that the C file which Lean writes for the whole module contains this file. The commands `certilean_module` and `certilean_in_module` prove it for the C file that Lean writes for the elaborated source of the module. No hypothesis on the runs of closures. Runtime: lean_apply_n at every nesting depth of closure calls, over every runtime with the data layers of the generated main (EndToEnd.RouteRuntime), without any assumed contract; a function of the world asks for the contracts of its own certificate
     worlds closed terms: none in the module of this certificate
+  any runtime: A covered source run has a matching silent C return or reaches an external call missing a required silent outcome.
+    with the caller’s closure condition: CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.runs_in
+    over a closed world of certified functions: CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.runs_over_worlds
 ---
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
 -/

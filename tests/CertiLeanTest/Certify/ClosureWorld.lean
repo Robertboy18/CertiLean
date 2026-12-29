@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.ApplicationDepth
 import CertiLean.Tactic.Certify.Route.World
-import CertiLeanCertify.ClosureRuns
+import CertiLean.Tactic.Certify.Report.ClosureRuns
 import CertiLeanTest.Certify.CountedClosures
 import CertiLeanTest.Heap.CountedJoins
 

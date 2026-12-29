@@ -3,7 +3,7 @@
 import Std.Http.Test.Helpers
 import CertiLean.Tactic.Certify.Imported
 import CertiLean.Tactic.Axioms
-import CertiLeanCertify.Claim.Form
+import CertiLean.Tactic.Certify.Report.Claim.Form
 
 /-! # A linked timer in a recursive reader with initialized numeric cells -/
 

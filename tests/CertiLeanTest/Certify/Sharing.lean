@@ -3,8 +3,8 @@
 import CertiLean.Tactic.Certify.Imported
 import CertiLean.Tactic.Certify.CheckedTable.Dispatch
 import CertiLean.Tactic.Axioms
-import CertiLeanCertify.Claim.Report
-import CertiLeanCertify.ClosureRuns
+import CertiLean.Tactic.Certify.Report.Claim.Report
+import CertiLean.Tactic.Certify.Report.ClosureRuns
 import Init.ShareCommon
 
 /-!

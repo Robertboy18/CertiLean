@@ -21,7 +21,7 @@ public import CertiLean.Contract.Rows.Claim
 public import CertiLean.EndToEnd.Certify.CodeName
 public import CertiLean.EndToEnd.Claim.ObjectCall
 public import CertiLean.Simulation.Claim.TotalNat
-public import CertiLean.Tactic.Certify.Payload
+public import CertiLean.EndToEnd.Certify.Payload
 
 /-!
 # Lean source → C correctness for the certified scalar bodies and module results
@@ -306,6 +306,50 @@ theorem argumentsCasted_of_entryCheck (input : Closing.Input)
 
 end CertiLean.Source.Claim
 
+namespace CertiLean.EndToEnd
+
+open Lean Lean.Compiler.LCNF
+open CertiLean.Source Source.Claim
+
+/-- The run of a body of the module `P` that its readback equation gives: when the denotation of
+`declaration` under the closed summaries of `P` answers the call on `arguments` from the empty
+state with `result`, the body terminates with `result` from the bound arguments. -/
+theorem exec_of_declDenote {P : List (Decl .impure)} {declaration : Decl .impure}
+    {code : Code .impure} (mem : declaration ∈ P) (value : declaration.value = .code code)
+    (joinsScoped : ∀ d ∈ P, ∀ body, d.value = .code body → Guard.scopedOk [] body = true)
+    {arguments : List CertiLean.Runtime.Value} {n : Nat} {result : CertiLean.Runtime.Value}
+    {finalState : CertiLean.Runtime.State}
+    (answered :
+      Readback.declDenote
+          (Readback.closedSummaries P (closeCallsSummaries P) Source.Model.enter Source.Model.leave n)
+          Source.Model.enter Source.Model.leave declaration arguments
+          CertiLean.Runtime.State.empty = some (finalState, result)) :
+    ∃ entryState bodyState,
+      bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCalls P))
+        declaration.params.toList arguments (Source.Model.enter .empty) = some entryState ∧
+      Exec (CertiLean.Runtime.model (Source.Model.prims.closeCalls P)) .empty entryState code
+        (.returned result bodyState) ∧
+      Source.Model.leave .empty bodyState = finalState := by
+  erw [Readback.declDenote_code
+    (rt := CertiLean.Runtime.model (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
+    (enter := Source.Model.enter) (leave := Source.Model.leave) _ declaration value] at answered
+  obtain ⟨entryState, bound, hrun⟩ := Option.bind_eq_some_iff.1 answered
+  obtain ⟨⟨r, bodyState⟩, hdenote, hpair⟩ := Option.map_eq_some_iff.1 hrun
+  cases hpair
+  refine ⟨entryState, bodyState, (Source.bindParams_withCall
+      (rt := CertiLean.Runtime.model (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
+      (Source.Model.prims.closeCalls P).call _ _ _).trans bound, ?_, rfl⟩
+  exact Readback.denote_sound
+    (σ := Readback.closedSummaries P (closeCallsSummaries P) Source.Model.enter Source.Model.leave n)
+    (c := (Source.Model.prims.closeCalls P).call)
+    (fun _ _ _ _ h =>
+      Source.Model.literal?_iff.1 (by erw [Readback.closedSummaries_literal] at h; exact h))
+    (fun _ _ _ _ _ h => closeCallsSummaries_sound joinsScoped n h)
+    (Guard.scopedOk_sound [] code (joinsScoped declaration mem code value))
+    (Readback.JoinsRealize.nil _ _ _) hdenote
+
+end CertiLean.EndToEnd
+
 namespace CertiLean.Tactic.Certify
 
 meta section
@@ -371,6 +415,9 @@ inductive TotalRuntime where
   | callback
   /-- Every runtime interface, on callers preserving the program's initial blocks. -/
   | preserved
+  /-- Selected contract outcomes for every table of MPZ digits, with the
+  runtime header required for releasing a heap number. -/
+  | chosenDigits
   deriving Repr
 
 /-- How a statement `f.certified.total` represents an argument or the result of `f` at Clight. -/
@@ -467,8 +514,22 @@ inductive TotalRepresentation where
   | shapedTests
   /-- An object decoded from global data in the program's initial memory. -/
   | groundData
+  /-- An owned constructor with the source tag and any selected field bytes.
+  The reached state must permit the release of the root. -/
+  | ownedSwitch
   /-- A live constructor with the selected natural and integer fields. -/
   | numericFields
+  /-- A tag observed without changing the global data needed for the result. -/
+  | staticTag
+  /-- A checked constructor with the tested field and buildable child images.
+  An unchecked retain requires its selected child to be allocated. -/
+  | recordFields
+  /-- The observed constructor tag, with a represented numerical slot when tested. -/
+  | tagNumeric
+  /-- A measured collection field and a separate numerical field. -/
+  | measuredFields
+  /-- A projected signed operand and a second integer from an initialized cell. -/
+  | storedIntegerField
   deriving BEq, Repr
 
 /-- The scope of a statement `f.certified.total`: its runtime interfaces, and the representations of
@@ -486,6 +547,7 @@ def TotalRuntime.text : TotalRuntime → String
   | .every => "every runtime interface"
   | .preserved => "every runtime, on memories preserving the initial program blocks"
   | .chosen => "generated runtime with selected MPZ contract outcomes"
+  | .chosenDigits => "selected MPZ contract outcomes for every digit table, with malloc headers"
   | .callback => "runtime satisfying the callback contract for lean_apply_n"
   | .dispatcher => "EndToEnd.dispatcher"
   | .generatedRuntime => "GeneratedRuntime"
@@ -495,6 +557,7 @@ def TotalRuntime.text : TotalRuntime → String
 /-- A representation as the report prints it. -/
 def TotalRepresentation.text : TotalRepresentation → String
   | .ignored => "any value (unused)"
+  | .ownedSwitch => "owned constructor with its source tag, any selected scalar field and release permissions"
   | .groundData => "object decoded from the initial program's global data"
   | .closure => "closure implementing the source function"
   | .callbackValue => "value in the callback representation"
@@ -504,6 +567,8 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .taggedNat => "tagged Nat < 2^63"
   | .natural => "Nat (tagged or MPZ)"
   | .integer => "Int (tagged or MPZ)"
+  | .storedIntegerField => "live constructor path to Int (tagged or MPZ), \
+      with the constant operand initialized"
   | .storedInteger => "Int (tagged or MPZ) with the constant operand initialized"
   | .shiftExponent => "Nat exponent below 2^32 or with a zero shift result"
   | .boxedCount => "represented object or field with count below 2^63"
@@ -520,6 +585,10 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .stringObject => "live UTF-8 string object, byte size + 33 < 2^64"
   | .naturalField => "live constructor with selected retainable Nat fields (tagged or MPZ)"
   | .integerField => "live constructor with selected retainable Int fields (tagged or MPZ)"
+  | .staticTag => "constructor tag read at a live pointer or bounded immediate, in memory \
+      preserving the initial program blocks"
+  | .measuredFields => "live constructor with LP64 collection bounds, count below 2^63, \
+      and a retainable Nat field (tagged or MPZ)"
   | .numericFields => "live constructor with selected Nat and Int fields (tagged or MPZ)"
   | .scalarField => "live object with the scalar field initialized and ownership for any release"
   | .cachedSyntax => "Lean.Syntax in final memory after graph placement and once publication \
@@ -537,6 +606,9 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .booleanFields => "one live object with all selected Boolean fields initialized at their paths"
   | .tagImage => "constructor image with the tested tags, bounded immediates and unshared owned roots"
   | .projectedTags => "live object path with the observed tags and any selected boxed byte"
+  | .tagNumeric => "observed constructor tag and each selected numeric field (tagged or MPZ)"
+  | .recordFields => "constructor layout with the tested scalar initialized and buildable child \
+      images, including an allocated child for each unchecked retain"
   | .shapedTests => "observed tags and bytes under the checked constructor layouts and field claims"
 
 /-- The scope as the plain report prints it after `f.certified.total`:

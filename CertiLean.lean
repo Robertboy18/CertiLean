@@ -101,6 +101,8 @@ public import CertiLean.EndToEnd.Closing.CellStaticReached
 public import CertiLean.EndToEnd.Closing.ChosenDecimal
 public import CertiLean.EndToEnd.Closing.Closure.Certificates
 public import CertiLean.EndToEnd.Closing.Closure.Completed
+public import CertiLean.EndToEnd.Closing.Closure.DirectApplications
+public import CertiLean.EndToEnd.Closing.Closure.DirectBuilt
 public import CertiLean.EndToEnd.Closing.Closure.ContractsShared
 public import CertiLean.EndToEnd.Closing.Closure.Counted
 public import CertiLean.EndToEnd.Closing.Closure.KeepsReady
@@ -162,6 +164,7 @@ public import CertiLean.EndToEnd.Contract.HeaderWarmShapedTails
 public import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
 public import CertiLean.EndToEnd.Contract.TablesInitial
 public import CertiLean.EndToEnd.EntryCheck.CallSteps
+public import CertiLean.EndToEnd.Evaluation.PartialPrefix
 public import CertiLean.EndToEnd.Replay.Completeness
 public import CertiLean.EndToEnd.Replay.Dispatcher
 public import CertiLean.EndToEnd.Rows.OwnedInitial
@@ -209,10 +212,13 @@ public import CertiLean.Simulation.Concrete.Cases.ObjTagHeader
 public import CertiLean.Simulation.Concrete.Cases.ObjTagNat
 public import CertiLean.Simulation.Concrete.Closure.ApplyNode
 public import CertiLean.Simulation.Concrete.Closure.Counts
+public import CertiLean.Simulation.Concrete.Closure.DirectWith
 public import CertiLean.Simulation.Concrete.Closure.KindedEntry
 public import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
 public import CertiLean.Simulation.Concrete.Closure.OwnedBodyAt
 public import CertiLean.Simulation.Concrete.Closure.SpineShaped
+public import CertiLean.Simulation.Concrete.Closure.OverApplication
+public import CertiLean.Simulation.Concrete.Closure.ReturnedPointer
 public import CertiLean.Simulation.Concrete.Closure.VariableLetStep
 public import CertiLean.Simulation.Concrete.Data.Body
 public import CertiLean.Simulation.Concrete.Data.UnboxScalar
@@ -282,6 +288,7 @@ public import CertiLean.Source.Claim.Transfer
 public import CertiLean.Source.Claim.Erasure
 public import CertiLean.Source.Claim.ExactCall
 public import CertiLean.Source.Claim.NumberSteps
+public import CertiLean.Source.Claim.Contract
 public import CertiLean.Source.Claim.Cut
 public import CertiLean.Source.Claim.ScalarPayload
 public import CertiLean.Source.Claim.StringWriteResult
@@ -326,6 +333,7 @@ public import CertiLean.Tactic.Certify.PushPublication
 public import CertiLean.Tactic.Certify.ReadDrops
 public import CertiLean.Tactic.Certify.ReadyReleases
 public import CertiLean.Tactic.Certify.RecordingOf
+public import CertiLean.Tactic.Certify.Route.DirectMove
 public import CertiLean.Tactic.Certify.Route.EntryDigits
 public import CertiLean.Tactic.Certify.Route.Everywhere
 public import CertiLean.Tactic.Certify.Route.ListEntry

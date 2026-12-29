@@ -38,9 +38,13 @@ instance hostInst : Inhabited Host := ⟨host⟩
 /-- Reads the globals of `bytes` and `host`. -/
 def pair : Array UInt8 × Host := (bytes, host)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean bytes
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms bytes.certified.refines bytes.certified.total
 
 example : ∃ read path, ChainReturns bytes.certified.input read path :=
   ⟨_, _, bytes.certified.refines_published_chain ⟨fun _ _ => none⟩⟩

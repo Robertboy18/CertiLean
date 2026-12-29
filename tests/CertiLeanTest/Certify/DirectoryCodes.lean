@@ -3,7 +3,7 @@
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Tactic.Certify.CheckedTable.Dispatch
 import CertiLean.Tactic.Axioms
-import CertiLeanCertify.Claim.Report
+import CertiLean.Tactic.Certify.Report.Claim.Report
 import Init.System.IO
 
 /-!

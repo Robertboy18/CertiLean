@@ -92,7 +92,6 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
         reads) []
   if statics.isEmpty && reads.isEmpty then
     throwError "counted read: the members read no static and no once cell"
-  let mut costs : Array (Name × Nat) := #[]
   -- The members with the readiness structure of each: `f` is of the route of the type of
   -- `f.certified.ready` (`Closing.Input.LineCalleeReady` or `Closing.Input.PapLineCalleeReady`), the
   -- others of one of the routes of `Module.addMemberReady`.
@@ -107,9 +106,9 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
   -- must refer to that same checked program, including its header.
   let inline ← Module.inputInline members[0]!.input
   let mut routes : Array Name := #[route]
-  for j in context.members.tail do
-    let (member, route, heartbeats) ← Module.addMemberReady hooks context inline true j
-    costs := costs.push (member.ready.constName, heartbeats)
+  let (callees, readyCosts) ← Counted.addMembers hooks context inline (papLine := true)
+  let mut costs := readyCosts
+  for (member, route) in callees do
     members := members.push member
     routes := routes.push route
   let staticsName := ns ++ `tables_statics

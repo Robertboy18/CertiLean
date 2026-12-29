@@ -119,10 +119,21 @@ structure Valid (p : CheckedProgram) (fn : Clight.Function) (t : Test) (c : NatC
   member : (t.dec, .function (.internal
     (NatCompareClight.clight1DecFunction object ids))) ∈ p.input.definitions
 
-/-- A comparison changes its own byte local and preserves all object
-locals. The selected arm can return that byte or inspect other fields. -/
-theorem branchRead {t : Test} {c : NatComparison} {ids : Identifiers}
-    {x y : Clight.Ident} {a b : Int} {u v : Value} {o : UInt8}
+/-- The selected continuation returns a specified word. Its postcondition
+may describe an updated count when the word is retained. -/
+def Completes (p : CheckedProgram) (rt : Interface) (fn : Clight.Function)
+    (locals : LocalEnvironment (clightModel p rt))
+    (s : Clight.Statement) (ts : TempEnvironment (clightModel p rt))
+    (current : Memory.State) (answer : Value) (post : Memory.State → Prop) : Prop :=
+  ∃ final, post final ∧ ∃ tr,
+    Steps (clightModel p rt) (Laws.Clight1FunctionEntry p rt)
+      (.executing fn s .stop locals ts current) tr (.returning answer .stop final)
+
+/-- The test itself preserves earlier blocks and all object locals.
+The selected continuation establishes the remaining effects. -/
+theorem branchThen {t : Test} {c : NatComparison} {ids : Identifiers}
+    {x y : Clight.Ident} {a b : Int} {u v : Value} {answer : Value}
+    {post : Memory.State → Prop}
     {yes no : Clight.Statement}
     (ok : Valid p fn t c ids)
     (scalar : IsScalarRuntimeLayer.Includes rt)
@@ -136,8 +147,8 @@ theorem branchRead {t : Test} {c : NatComparison} {ids : Identifiers}
       (∀ {n w}, Reads p rt locals current n w → Reads p rt locals stored n w) →
       (∃ loc, locals.lookup t.dst = some (loc, byte) ∧
         Memory.dereference byte stored loc .zero .full (.int (if c.test a b then 1 else 0))) →
-      Returns p rt fn locals m (if c.test a b then yes else no) ts stored o) :
-    Returns p rt fn locals m (t.branch x y yes no) latest current o := by
+      Completes p rt fn locals (if c.test a b then yes else no) ts stored answer post) :
+    Completes p rt fn locals (t.branch x y yes no) latest current answer post := by
   obtain ⟨exit, ext, resume⟩ := NatComparison.dec_callReturn ok.slice scalar contracts
     (x := u) (y := v) (a := a) (b := b) current
     (fun z h => left z (frame.preserved.trans h)) (fun z h => right z (frame.preserved.trans h))
@@ -185,6 +196,28 @@ theorem branchRead {t : Test} {c : NatComparison} {ids : Identifiers}
       .cons (.assign (.local found) Tactic.ClightSteps.EvalExpr.temp_set_self (cast _) assign) <|
       .cons .skipSequence <| .cons .sequence <| .cons .skipSequence <|
       .cons (.ifThenElse cmp decided) rest⟩
+
+/-- A comparison changes its own byte local and preserves all object
+locals. The selected arm can return that byte or inspect other fields. -/
+theorem branchRead {t : Test} {c : NatComparison} {ids : Identifiers}
+    {x y : Clight.Ident} {a b : Int} {u v : Value} {o : UInt8}
+    {yes no : Clight.Statement}
+    (ok : Valid p fn t c ids)
+    (scalar : IsScalarRuntimeLayer.Includes rt)
+    (contracts : ContractLayer.Includes rt MpzGhost.ofExtent)
+    (left : BinaryTest.Stable c m u a) (right : BinaryTest.Stable c m v b)
+    (entry : Laws.Clight1FunctionEntry p rt fn xs m locals temps initial)
+    (frame : Memory.ActiveLocals p rt locals m current)
+    (first : Reads p rt locals current x u) (second : Reads p rt locals current y v)
+    (latest : TempEnvironment (clightModel p rt))
+    (next : ∀ stored ts, Memory.ActiveLocals p rt locals m stored →
+      (∀ {n w}, Reads p rt locals current n w → Reads p rt locals stored n w) →
+      (∃ loc, locals.lookup t.dst = some (loc, byte) ∧
+        Memory.dereference byte stored loc .zero .full (.int (if c.test a b then 1 else 0))) →
+      Returns p rt fn locals m (if c.test a b then yes else no) ts stored o) :
+    Returns p rt fn locals m (t.branch x y yes no) latest current o := by
+  exact branchThen (answer := .int o.toUInt32) (post := m.PreservesExistingBlocks)
+    ok scalar contracts left right entry frame first second latest next
 
 /-- One short-circuiting branch. The selected continuation may make a
 second call with the same two parameters. -/

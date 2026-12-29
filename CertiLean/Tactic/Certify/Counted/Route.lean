@@ -25,6 +25,7 @@ public import CertiLean.EndToEnd.Closing.Route.RunConstants
 public import CertiLean.EndToEnd.Closing.Route.RunStatic
 public import CertiLean.EndToEnd.Closing.Route.Table
 public import CertiLean.Tactic.Certify.Answers
+public import CertiLean.Tactic.Certify.Route.Direct
 public import CertiLean.Tactic.Certify.Built.Claim
 public import CertiLean.Tactic.Certify.Built.CodeMap
 public import CertiLean.Tactic.Certify.LiveRoot.Build
@@ -1135,6 +1136,22 @@ private def withBodyEverywhere {α : Type} (add : Name → Expr → Expr → Str
         fun witnessE envE codeE =>
           set (set (set checkE `witness witnessE) `env envE) `code codeE
 
+/-- Specialize the checked body without repeating its validation. The runtime
+changes with the nesting depth and the optional bound on excess arguments. -/
+private def ownBody (plan : ContractModule.Plan) (table : ContractModule.Table)
+    (needE excludedE : Expr) (externs smallTags : Bool) (member : Module.Member)
+    (runtime : Answers.Runtime) (worlds : Array Expr) (bound? : Option Expr := none) :
+    MetaM Expr := do
+  let ghostE := mkApp (mkConst ``MpzGhost.headed)
+    (mkApp2 (mkConst ``MpzGhost.withMalloc) worlds[1]! worlds[2]!)
+  let depth ← mkAppM ``HAdd.hAdd #[worlds[0]!, mkNatLit 1]
+  let layersE ← mkAppM (if bound?.isSome then ``RouteLayers.direct else ``RouteLayers.nested)
+    (#[runtime.fact ``RouteRuntime.layers] ++ bound?.toArray ++ #[depth, ghostE])
+  StaticInitial.atNames ``Closing.Input.RouteCalleeReady.BodyEverywhere.own
+    ((← closureBody plan table needE excludedE externs smallTags member) ++
+      [(`everywhere, mkConst (checkedBody .applies member)),
+       (`runtime, (← inferType layersE).getAppArgs[1]!), (`ghost, ghostE), (`layers, layersE)])
+
 /-- The bodies of a module that applies closures in its own program, at every nesting depth of the
 applications, every entry world and every entry heap: `checkedBody` at the runtime of the claims. -/
 private def addOwnBodies (hooks : Module.Hooks) (plan : ContractModule.Plan)
@@ -1143,14 +1160,7 @@ private def addOwnBodies (hooks : Module.Hooks) (plan : ContractModule.Plan)
   let runtime ← Answers.runtime
   members.forM fun member => do
     let (type, proof) ← withWorlds .applies fun worlds => do
-      let ghostE := mkApp (mkConst ``MpzGhost.headed)
-        (mkApp2 (mkConst ``MpzGhost.withMalloc) worlds[1]! worlds[2]!)
-      let layersE ← mkAppM ``RouteLayers.nested #[runtime.fact ``RouteRuntime.layers,
-        ← mkAppM ``HAdd.hAdd #[worlds[0]!, mkNatLit 1], ghostE]
-      let proof ← StaticInitial.atNames ``Closing.Input.RouteCalleeReady.BodyEverywhere.own
-        ((← closureBody plan table needE excludedE externs smallTags member) ++
-          [(`everywhere, mkConst (checkedBody .applies member)),
-            (`runtime, (← inferType layersE).getAppArgs[1]!), (`ghost, ghostE), (`layers, layersE)])
+      let proof ← ownBody plan table needE excludedE externs smallTags member runtime worlds
       return (← mkForallFVars worlds (← inferType proof), ← mkLambdaFVars worlds proof)
     discard <| hooks.addTheorem member.bodyReady type proof
       s!"The body of `{member.name}` passes the check of the counted route at every entry world and \
@@ -1256,14 +1266,9 @@ def addBodyReady (hooks : Module.Hooks) (plan : ContractModule.Plan) (table : Co
   else
     withBodyReady add plan table reads moduleE needE excludedE smallTags use member declaration code
 
-/-- The premise `callees` of `routeTablesModuleCallRefinesOver`,
-`routeBuiltModuleCallRefines` and
-`routeClosuresModuleCallRefines` at the member at the position `index` of the
-module, from its body certificate at the variables `worlds` (`withWorlds`,
-`RouteCalleeReady.tablesCallee`), with the checks of the tables of `table` by the kernel. -/
-def tablesCallee (plan : ContractModule.Plan) (table : ContractModule.Table) (index : Nat)
-    (member : Module.Member) (worlds : Array Expr) : MetaM Expr := do
-  let ready := mkAppN (← Answers.constE member.bodyReady) worlds
+/-- Combine the member body at a chosen runtime with the table checks. -/
+private def tablesCalleeAt (plan : ContractModule.Plan) (table : ContractModule.Table)
+    (index : Nat) (member : Module.Member) (ready : Expr) : MetaM Expr := do
   -- From the program on: the runtime, the identifiers, the module, the primitives, the function map,
   -- the callee, the tables, the switches and the lists of names.
   let arguments := (← inferType ready).getAppArgs
@@ -1279,6 +1284,15 @@ def tablesCallee (plan : ContractModule.Plan) (table : ContractModule.Table) (in
       arguments.extract 2 6 ++ arguments.extract 7 17 ++
       #[Module.lookupOf member, check ``Closing.Input.staticTableAt table.staticsE,
         check ``Closing.Input.onceCellsAt table.cellsE, ready])
+
+/-- The premise `callees` of `routeTablesModuleCallRefinesOver`,
+`routeBuiltModuleCallRefines` and
+`routeClosuresModuleCallRefines` at the member at the position `index` of the
+module, from its body certificate at the variables `worlds` (`withWorlds`,
+`RouteCalleeReady.tablesCallee`), with the checks of the tables of `table` by the kernel. -/
+def tablesCallee (plan : ContractModule.Plan) (table : ContractModule.Table) (index : Nat)
+    (member : Module.Member) (worlds : Array Expr) : MetaM Expr := do
+  tablesCalleeAt plan table index member (mkAppN (← Answers.constE member.bodyReady) worlds)
 
 /-- The premise `builtCode` of `routeClosuresModuleCallRefines`, of the type
 `type`, on the C functions of the closures that the module builds, for the members `members` with
@@ -1652,7 +1666,8 @@ private def prepareModule (shared : Option SharedFacts)
     (members : Array Module.Member)
     (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
     (ns : Name) (inputE : Expr) (need : RouteConfig) (tables externs smallTags : Bool)
-    (applies : Bool) (reference? : Option Expr := none) (readable : Bool := false) :
+    (applies : Bool) (reference? : Option Expr := none) (readable : Bool := false)
+    (scheduleDirect? : Option (TermElabM Unit → TermElabM Unit) := none) :
     TermElabM PendingModule := do
   let { f, evaluation, .. } := context
   let inputs := members.toList.map (·.input)
@@ -1847,21 +1862,27 @@ private def prepareModule (shared : Option SharedFacts)
     let (chosen, premise) ← premiseOf built
     arguments := chosen.push (← builtCode premise built members.toList (table.targets programE))
   arguments := arguments.push checkedE
-  let calleesType ← ContractModule.binderAt claimType arguments
-  let callees ← withWorlds use fun worlds => do
-      let p ← Module.memPredicate (← Meta.instantiateForall calleesType worlds)
+  let calleesFor (type : Expr) (bound? : Option Expr) : TermElabM Expr := do
+    let calleesType ← ContractModule.binderAt type arguments
+    withWorlds use fun worlds => do
+      let params := bound?.toArray ++ worlds
+      let p ← Module.memPredicate (← Meta.instantiateForall calleesType params)
       let pMember ← withLocalDeclD `member inputType fun member =>
         mkLambdaFVars #[member] (mkApp p (mkApp declarationOf member)).headBeta
       let proofs ← members.toList.mapIdxM fun position member => do
-        let proof ← if tables || use.any then tablesCallee plan table position member worlds
+        let proof ← if bound?.isSome then
+            tablesCalleeAt plan table position member
+              (← ownBody plan table needE excludedE externs smallTags member runtime worlds bound?)
+          else if tables || use.any then tablesCallee plan table position member worlds
           else
             Module.existsCallee (mkApp pMember member.input).headBeta (Module.lookupOf member)
               (mkAppN (← Answers.constE member.bodyReady) worlds)
         return (member.input, proof)
       let mapped ← mkAppOptM ``List.forall_mem_map
         #[none, none, some declarationOf, some membersE, some p]
-      mkLambdaFVars worlds
+      mkLambdaFVars params
         (← mkAppM ``Iff.mpr #[mapped, ← Module.forallMem inputType pMember proofs])
+  let callees ← calleesFor claimType none
   let declarationE := mkApp declarationOf inputE
   let tail ← mkListLit (← inferType declarationE)
     (inputs.tail.map fun input => mkApp declarationOf input)
@@ -1906,24 +1927,41 @@ private def prepareModule (shared : Option SharedFacts)
     -- The claim and its proof, at a map of values and a proof of their types.
     let claim := if applies then ``HeaderRouteClosuresModuleCallRefines
       else ``HeaderRouteBuiltModuleCallRefines
-    let claimOf (values typed : Expr) : MetaM (Expr × Expr) := do
-      let proof := mkAppN (mkConst claimTheorem) (arguments ++ #[values, typed] ++ memberArguments)
-      -- The context of the program and the functions `built`, as the theorem states them.
-      let conclusion := (← inferType proof).getAppArgs
-      return (mkAppN (mkConst claim) (#[needE, programE, conclusion[3]!, membersE, table.staticsE,
-        table.cellsE, values, globalsE] ++ (if applies then #[conclusion[10]!] else #[]) ++
-          claimArguments ++ switches), proof)
-    let (type, proof) ← if tables then atValues fun values typed => do
-        let (type, proof) ← claimOf values typed
-        return (type, ← overRuntimes proof)
+    let atHeader (claim rule : Name) (arguments : Array Expr) : MetaM (Expr × Expr) := do
+      let claimOf (values typed : Expr) : MetaM (Expr × Expr) := do
+        let proof := mkAppN (mkConst rule) (arguments ++ #[values, typed] ++ memberArguments)
+        -- The context of the program and the functions `built`, as the theorem states them.
+        let conclusion := (← inferType proof).getAppArgs
+        return (mkAppN (mkConst claim) (#[needE, programE, conclusion[3]!, membersE, table.staticsE,
+          table.cellsE, values, globalsE] ++ (if applies then #[conclusion[10]!] else #[]) ++
+            claimArguments ++ switches), proof)
+      if tables then atValues fun values typed => do
+          let (type, proof) ← claimOf values typed
+          return (type, ← overRuntimes proof)
       else do
-      -- No closed term: the value map is not read.
-      let values := Expr.lam `name (mkConst ``Name) (mkConst ``CertiLean.Runtime.Value.erased)
-        .default
-      let typed ← Module.memPredicate
-        (← ContractModule.binderAt claimType (arguments.push values))
-      let (type, proof) ← claimOf values (← Module.forallMem typed.bindingDomain! typed [])
-      pure (type, ← overRuntimes proof)
+        -- No closed term: the value map is not read.
+        let values := Expr.lam `name (mkConst ``Name) (mkConst ``CertiLean.Runtime.Value.erased)
+          .default
+        let typed ← Module.memPredicate
+          (← ContractModule.binderAt claimType (arguments.push values))
+        let (type, proof) ← claimOf values (← Module.forallMem typed.bindingDomain! typed [])
+        pure (type, ← overRuntimes proof)
+    let (type, proof) ← atHeader claim claimTheorem arguments
+    -- Schedule only the main module. The separate audit restores the original
+    -- certificate if specialization fails or the shared limit is reached.
+    if applies then
+      if let some schedule := scheduleDirect? then
+        schedule (← Answers.later do
+          let rule := ``Closing.Input.routeDirectModuleCallRefines
+          let ready ← withLocalDeclD `bound (mkConst ``Nat) fun bound => do
+            calleesFor (← inferType (mkConst rule)) (some bound)
+          let (type, proof) ← atHeader ``HeaderRouteDirectModuleCallRefines rule
+            (arguments.pop.push ready)
+          discard <| hooks.addTheorem (ns ++ `refines_direct_built) type proof
+            s!"{summary}. The checked bodies run with direct closure applications at every \
+              nesting depth and return bound. The code map gives a pointer for every name. \
+              Calls of closures outside {built} require `RouteForeignDirect` at each depth \
+              (`EndToEnd.HeaderRouteDirectModuleCallRefines`).")
     let stated := type.getForallBody.getAppArgs
     let closures := #[stated[2]!, globalsE] ++ (if applies then #[stated[8]!] else #[])
     let foreignText := if built.isEmpty then "every closure" else
@@ -1966,20 +2004,27 @@ private def prepareModule (shared : Option SharedFacts)
             claim := claimArguments, baseE, idsE, externsE, askedE, smallTagsE, memE := mem,
             isCodeE := value, use, closures, word? }, fact))⟩
 
+/-- Check a module and optionally schedule its direct closure claim. -/
+private def certifyWithDirect (schedule? : Option (TermElabM Unit → TermElabM Unit))
+    (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
+    (ns : Name) (inputE : Expr) (need : RouteConfig) (tables externs smallTags : Bool)
+    (applies : Bool := false) : TermElabM ModuleClaim := do
+  let (members, entries) ← prepareEntries hooks context ns inputE
+  addTogether hooks (ns ++ `entries_ready) entries
+  let pending ← prepareModule none members hooks context recording ns inputE need tables externs
+    smallTags applies (scheduleDirect? := schedule?)
+  checkBodies hooks (ns ++ `bodies_ready) #[pending]
+  let (claim, n, t, proof, doc) ← pending.finish
+  discard <| hooks.addTheorem n t proof doc
+  return claim
+
 /-- Check a module on its own, including its table definitions. Initializers
 can then reuse the checked definitions from this module. With `applies` the module is checked as one
 that applies closures, also when it has no application. -/
 def certifyModule (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
     (ns : Name) (inputE : Expr) (need : RouteConfig) (tables externs smallTags : Bool)
     (applies : Bool := false) : TermElabM ModuleClaim := do
-  let (members, entries) ← prepareEntries hooks context ns inputE
-  addTogether hooks (ns ++ `entries_ready) entries
-  let pending ← prepareModule none members hooks context recording ns inputE need tables externs
-    smallTags applies
-  checkBodies hooks (ns ++ `bodies_ready) #[pending]
-  let (claim, n, t, proof, doc) ← pending.finish
-  discard <| hooks.addTheorem n t proof doc
-  return claim
+  certifyWithDirect none hooks context recording ns inputE need tables externs smallTags applies
 
 /-- The number of nodes of `code`, in join bodies and arms too, which bounds the walk of
 `delFreeCheck`. -/
@@ -3160,7 +3205,11 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
   -- The initializers of the constants and the once cells.
   let filled := if reads.isEmpty then .ok (#[], false) else
     fillable recording evaluation context.members reads moduleIndex
-  let main ← certifyModule hooks context recording ns inputE need tables externs smallTags
+  let root := certileanNamespace env f
+  let direct? := if ns == root || ns == root ++ `again then
+      some (optional "direct closure applications") else none
+  let main ← certifyWithDirect direct? hooks context recording ns inputE need tables externs
+    smallTags
   -- The claims below hold for every base runtime with the contracts that the module asks for.
   Answers.withRuntime programE main.externsE main.askedE fun runtime => do
   let main := { main with baseE := runtime.base }

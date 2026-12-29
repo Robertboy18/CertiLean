@@ -132,8 +132,10 @@ class Reports:
     """The rows of all reports by name, and the modules whose reports name a function, also as an auxiliary. The row
     of a run with `--members` replaces one of a run that did not look for the claim."""
 
-    def __init__(self, directories):
-        self.rows, self.modules = {}, defaultdict(set)
+    def __init__(self, directories, *, independent=False):
+        # Standalone executables can each define a fresh declaration called main.
+        # A callback edge only has a name, so it may use a row only if unambiguous.
+        self.entries, self.modules = {}, defaultdict(set)
         paths = [path for directory in directories for path in sorted(Path(directory).glob("*.json"))]
         if not paths:
             raise ValueError("no JSON reports found")
@@ -168,21 +170,28 @@ class Reports:
                         raise ValueError(f"{name}: missing C digest")
                     digest = ("header", symbol)
                 identity = report["module"], code, digest
-                if identities.setdefault(name, identity) != identity:
+                entry_id = (report["module"], name)
+                if identities.setdefault(entry_id if independent else name, identity) != identity:
                     raise ValueError(f"{name}: conflicting module, implementation or C digest")
                 check_world(report, entry, identify)
                 row = report_row(report["module"], entry)
-                other = self.rows.get(row.name)
+                other = self.entries.get(entry_id)
                 if other is not None and (row.why == NOT_TRIED) == (other.why == NOT_TRIED):
                     raise ValueError(f"{path}: a second row for {row.name}")
                 if other is None or other.why == NOT_TRIED:
-                    self.rows[row.name] = row
+                    self.entries[entry_id] = row
             for entry in report["functions"] + report.get("auxiliaries", []):
                 self.modules[entry["name"]].add(report["module"])
 
+        self.rows = {name: row for (_, name), row in self.entries.items()
+                     if not independent or len(self.modules[name]) == 1}
+
     def needed(self, name):
         """The functions that the function needs, directly or not. It is one of them when one of these needs it."""
-        found, pending = {}, list(self.rows[name].needs)
+        return self._needed(self.rows[name])
+
+    def _needed(self, row):
+        found, pending = {}, list(row.needs)
         while pending:
             other = pending.pop(0)
             if other not in found:
@@ -192,10 +201,13 @@ class Reports:
 
     def kind(self, name):
         """The kind of the function, and the function and the reason that decide it."""
-        own = self.rows[name]
+        return self.kind_of(self.rows[name])
+
+    def kind_of(self, own):
+        """Start from a specific module's row. Follow only resolved edges."""
         if own.kind == "none":
-            return "none", name, own.why
-        needed = self.needed(name)
+            return "none", own.name, own.why
+        needed = self._needed(own)
         for other, row in needed.items():
             why = "no report" if row is None else row.why if row.kind == "none" else \
                 "" if row.member else "lean_apply_n may not call it"

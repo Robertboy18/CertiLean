@@ -189,7 +189,7 @@ structure Closed (input : Input) : Prop where
     some (.function (.internal input.function))
   closed : callsClosedCheckKey input.program (input.identifier :: input.treeHelpers) = true
   checked : calledExternalsCheckKey input.program (input.identifier :: input.treeHelpers)
-    (dispatcherExternals ++ fallbacks input) = true
+    (GeneratedRuntime.functions ++ fallbacks input) = true
 
 variable (graph : Closed input)
     (runs : CountedReachedRuns input.program
@@ -211,12 +211,10 @@ theorem Closed.functional (graph : Closed input) (ids : ProjectionHeaderClight.I
       (clightModel input.program (runtimeAt input ids))
       (CalledExternals input.program (input.identifier :: input.treeHelpers)) := by
   intro external _ _ _ _ _ _ _ _ h left right
-  have func : ClightSemantics.ExternalsFunctional (clightModel input.program (runtimeAt input ids))
-      (fun e => GeneratedRuntime.Payload e ∨ ReleaseExternal e) :=
-    externalsFunctional_generated_payloadRelease _ _ _
   rcases List.mem_append.mp (mem_of_calledExternalsCheck
     (calledExternalsCheck_of_key graph.checked) h) with allowed | fallback
-  · exact func (payloadRelease_of_mem_dispatcherExternals _ allowed) left right
+  · exact (GeneratedRuntime.oneResult input.program ids).externalsFunctional input.program
+      (fun e => e ∈ GeneratedRuntime.functions) allowed left right
   · exact (noBig (ids := ids) (program := input.program) (fallback_big fallback) left).elim
 
 include graph in

@@ -25,6 +25,33 @@ def HasPayload (heap : Heap) (info : CtorInfo) (v : SourceValue)
     obj.payload = .constructor fields words bytes ∧
     fields.length = info.size ∧ words.length = info.usize ∧ bytes.length = info.ssize
 
+/-- Every inspected sibling has its own full layout or its actual byte,
+all in the fields of the very same parent. -/
+def Sibling.Present (heap : Heap) (fields : List SourceValue) (bytes : List UInt8) :
+    Sibling → Prop
+  | .tag slot child =>
+    ∃ w, fields[slot]? = some w ∧
+      ((child.size + child.usize + child.ssize = 0 ∧ w = .tagged child.cidx) ∨
+        ∃ fs ws bs, HasPayload heap child w fs ws bs)
+  | .byte off b => bytes[off]? = some b
+
+private theorem Sibling.Present.read {heap info v fields words bytes step}
+    (present : Present heap fields bytes step)
+    (obj : HasPayload heap info v fields words bytes) :
+    Sibling.reads heap info v step = true := by
+  obtain ⟨a, o, rfl, get, _, data, objects, sizes, _⟩ := obj
+  cases step with
+  | tag slot child =>
+    obtain ⟨w, field, full⟩ := present
+    have tag : TagImage.tag? heap w = some child.cidx := by
+      rcases full with ⟨_, rfl⟩ | ⟨_, _, _, _, _, rfl, atChild, header, _⟩
+      · rfl
+      · simp [TagImage.tag?, atChild, header]
+    simp [Sibling.reads, TagImage.field?, get, data, field, tag]
+  | byte off b =>
+    change bytes[off]? = some b at present
+    simp [Sibling.reads, byte?, guard, get, data, objects, sizes, present]
+
 /-- A fully laid out path. Constructors without fields can be tagged
 immediates. Object projections follow actual slots, and scalar loads
 require the exact byte at the selected offset. -/
@@ -39,6 +66,10 @@ inductive Complete (heap : Heap) : Path → SourceValue → Prop where
   | boxed (b : UInt8) : Complete heap (.byte b) (.tagged b.toNat)
   | stored {info v fields words bytes off b tested} (obj : HasPayload heap info v fields words bytes)
       (byte : bytes[off]? = some b) : Complete heap (.stored tested info off b) v
+  | siblings {info v fields words bytes steps tested}
+      (obj : HasPayload heap info v fields words bytes)
+      (present : ∀ step ∈ steps, Sibling.Present heap fields bytes step) :
+      Complete heap (.siblings tested info steps) v
 
 /-- Full constructor layouts suffice whether or not a given tag is tested. -/
 theorem Complete.reads {heap path v} (h : Complete heap path v) :
@@ -55,6 +86,11 @@ theorem Complete.reads {heap path v} (h : Complete heap path v) :
   | stored obj byte =>
     obtain ⟨a, o, rfl, get, tag, data, objects, sizes, _⟩ := obj
     simp [ProjectTest.reads, TagImage.tag?, byte?, guard, get, tag, data, objects, sizes, byte]
+  | siblings obj present =>
+    simp only [ProjectTest.reads, Bool.and_eq_true, List.all_eq_true]
+    refine ⟨?_, fun step mem => (present step mem).read obj⟩
+    obtain ⟨a, o, rfl, get, tag, _⟩ := obj
+    simp [TagImage.tag?, get, tag]
 
 /-- Tag-only paths test the constructor at every step. -/
 def fromTags : TagImage.Path → Path

@@ -3,6 +3,7 @@
 module
 
 public import CertiLean.Tactic.Certify.Construction
+public import CertiLean.Tactic.Certify.Written
 public import CertiLean.Tactic.Certify.ObjectIndexRoute
 
 /-! # Generate source proofs for fresh constructors with object fields -/
@@ -349,6 +350,8 @@ def total (spec root : Name) (recording : Recording) (result : Certified) :
     DecisionM Certified := do
   let some d := recording.internalized.declarations.find? (·.name == root) | return result
   let .code code := d.value | return result
+  if let some plan := WrittenRoute.plan? d then
+    return ← WrittenRoute.total withArgument represent align spec d plan result
   let some (head, c, args) := prefixOf {} code | return ← sequenceTotal spec d recording result
   let mut slots := #[]
   for arg in args do

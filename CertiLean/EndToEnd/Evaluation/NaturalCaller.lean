@@ -135,6 +135,87 @@ def Finishes (i : Closing.Input) (l : Layout) (ty : Clight.CType) (a b : Nat)
         (.executing i.function (l.tail ty) .stop locals latest current) tr
         (.returning w .stop final)
 
+/-- A real execution from function entry up to the last numerical call.
+Both numbers are interpreted in the original memory, and both words are
+still available in the frame reached by the preparatory statements. -/
+def PreparedFrom (i : Closing.Input) (l : Layout) (ty : Clight.CType) (a b : Nat)
+    (xs : List Value) (m caller : Memory.State) : Prop :=
+  let p := i.program
+  let rt := chosenBase p MpzGhost.ofExtent
+  ∃ locals temps initial current latest u v,
+    Laws.Clight1FunctionEntry p rt i.function xs caller locals temps initial ∧
+    Memory.ActiveLocals p rt locals caller current ∧
+    Reads p rt locals current l.first u ∧ Reads p rt locals current l.second v ∧
+    Numbers.Reads Numbers.nat MpzGhost.ofExtent m u a ∧
+    Numbers.Reads Numbers.nat MpzGhost.ofExtent m v b ∧
+    ∃ tr, Steps (clightModel p rt) (Laws.Clight1FunctionEntry p rt)
+      (.calling (.internal i.function) xs .stop caller) tr
+      (.executing i.function (l.tail ty) .stop locals latest current)
+
+/-- A real execution from function entry up to the last numerical call.
+Both numbers are interpreted in the original memory, and both words are
+still available in the frame reached by the preparatory statements. -/
+def Prepared (i : Closing.Input) (l : Layout) (ty : Clight.CType) (a b : Nat)
+    (xs : List Value) (m : Memory.State) : Prop :=
+  PreparedFrom i l ty a b xs m m
+
+/-- Compose the prefix with a call that returns a represented value. -/
+theorem Prepared.finish {xs : List Value} {m : Memory.State} {out : MemRep B} {result : B}
+    (h : Prepared i l ty a b xs m) (done : Finishes i l ty a b out result) :
+    Numbers.Returns i.program (chosenBase i.program MpzGhost.ofExtent) i.function xs m out result := by
+  obtain ⟨_, _, _, _, latest, _, _, entry, frame, x, y, n, k, _, run⟩ := h
+  obtain ⟨w, final, good, _, steps⟩ := done entry frame x y n k latest
+  exact ⟨w, final, _, good, run.trans steps⟩
+
+/-- The underlying arguments and the consumer of the result can lie
+outside this worker. Keep their original heap in the execution prefix. -/
+theorem startFrom {w : Value} {m caller : Memory.State} (ok : Checked i l ty fs)
+    (value : l.setup.value b = b) (holds : l.setup.Holds m w a b)
+    (kept : m.PreservesExistingBlocks caller)
+    (front back : List Value) (left : l.arg.before.length = front.length)
+    (right : l.arg.after.length = back.length) :
+    PreparedFrom i l ty (l.pick a b) (l.pick b a) (front ++ w :: back) m caller := by
+  let p := i.program
+  let rt := chosenBase p MpzGhost.ofExtent
+  have params : i.function.parameters = l.arg.before ++ (l.arg.argument, object) :: l.arg.after := by
+    rw [ok.shape]
+    rfl
+  obtain ⟨locals, ts, body, entry⟩ := Laws.functionEntry_nonempty p rt i.function
+    (front ++ w :: back) caller ok.distinct
+    (fun param member => byValueType_of_byValue
+      (List.all_eq_true.mp ok.byval param.2 (List.mem_map_of_mem member)))
+    (by simp [params, left, right])
+  have src := initialRead entry
+    (params.symm ▸ Keep.middle (model := clightModel p rt) left l.arg.argument w l.arg.after back)
+    (Setup.cast holds)
+  obtain ⟨mem, latest, u, v, frame, x, y, nu, nv, pre, run⟩ :=
+    prepareFrom (rest := l.tail ty) ok.ready ok.valid ok.initial holds kept entry src
+  rw [value] at nv
+  have use : ∃ u v, Reads p rt locals mem l.first u ∧ Reads p rt locals mem l.second v ∧
+      Numbers.Reads Numbers.nat MpzGhost.ofExtent m u (l.pick a b) ∧
+      Numbers.Reads Numbers.nat MpzGhost.ofExtent m v (l.pick b a) := by
+    unfold Layout.first Layout.second Layout.pick
+    split
+    · exact ⟨_, _, y, x, nv, nu⟩
+    · exact ⟨_, _, x, y, nu, nv⟩
+  obtain ⟨_, _, first, second, n, k⟩ := use
+  have label : i.function.body = .label l.arg.start (l.setup.statement l.arg (l.tail ty)) := by
+    rw [ok.shape]
+    rfl
+  refine ⟨locals, ts, body, mem, latest, _, _, entry, frame, first, second, n, k,
+    (clightModel p rt).emptyTrace :: (clightModel p rt).emptyTrace :: pre,
+    .cons (.internalFunction entry) ?_⟩
+  rw [label]
+  exact .cons .label run
+
+/-- Project and prepare both operands in their emitted order. -/
+theorem start {w : Value} {m : Memory.State} (ok : Checked i l ty fs)
+    (value : l.setup.value b = b) (holds : l.setup.Holds m w a b)
+    (front back : List Value) (left : l.arg.before.length = front.length)
+    (right : l.arg.after.length = back.length) :
+    Prepared i l ty (l.pick a b) (l.pick b a) (front ++ w :: back) m :=
+  startFrom ok value holds (.refl m) front back left right
+
 /-- Run the preparation, then invoke the operation proof on the same locals. -/
 theorem total (ok : Checked i l ty fs) (a b : Nat)
     (value : l.setup.value b = b) (out : MemRep B) (result : B)
@@ -146,35 +227,6 @@ theorem total (ok : Checked i l ty fs) (a b : Nat)
     (fun _ _ h => h) out result ?_
   rintro call ⟨front, w, back, args, left, right, holds⟩
   rw [args]
-  have params : i.function.parameters = l.arg.before ++ (l.arg.argument, object) :: l.arg.after := by
-    rw [ok.shape]
-    rfl
-  obtain ⟨locals, ts, body, entry⟩ := Laws.functionEntry_nonempty p rt i.function
-    (front ++ w :: back) call.memory ok.distinct
-    (fun param member => byValueType_of_byValue
-      (List.all_eq_true.mp ok.byval param.2 (List.mem_map_of_mem member)))
-    (by simp [params, left, right])
-  have src := initialRead entry
-    (params.symm ▸ Keep.middle (model := clightModel p rt) left l.arg.argument w l.arg.after back)
-    (Setup.cast holds)
-  obtain ⟨mem, latest, u, v, frame, x, y, nu, nv, pre, run⟩ :=
-    prepare (rest := l.tail ty) ok.ready ok.valid ok.initial holds entry src
-  rw [value] at nv
-  have use : ∃ u v, Reads p rt locals mem l.first u ∧ Reads p rt locals mem l.second v ∧
-      Numbers.Reads Numbers.nat MpzGhost.ofExtent call.memory u (l.pick a b) ∧
-      Numbers.Reads Numbers.nat MpzGhost.ofExtent call.memory v (l.pick b a) := by
-    unfold Layout.first Layout.second Layout.pick
-    split
-    · exact ⟨_, _, y, x, nv, nu⟩
-    · exact ⟨_, _, x, y, nu, nv⟩
-  obtain ⟨_, _, first, second, n, k⟩ := use
-  obtain ⟨answer, final, good, tr, done⟩ := finish entry frame first second n k latest
-  have label : i.function.body = .label l.arg.start (l.setup.statement l.arg (l.tail ty)) := by
-    rw [ok.shape]
-    rfl
-  refine ⟨answer, final, (clightModel p rt).emptyTrace :: (clightModel p rt).emptyTrace ::
-    (pre ++ tr), good, .cons (.internalFunction entry) ?_⟩
-  rw [label]
-  exact .cons .label (run.trans done)
+  exact (start ok value holds front back left right).finish finish
 
 end CertiLean.EmitC.NaturalOperands

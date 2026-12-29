@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.Certify
-import CertiLeanCertify.Claim.Form
+import CertiLean.Tactic.Certify.Report.Claim.Form
 
 namespace CertiLeanTest.Certify.CellGraph
 

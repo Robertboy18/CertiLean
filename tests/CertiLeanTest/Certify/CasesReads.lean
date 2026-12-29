@@ -43,9 +43,13 @@ def nameOf : Term → String
   | .num _ => "num"
   | .add _ _ => "add"
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean nameOf
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms nameOf.certified.refines nameOf.certified.total
 
 /-- `refines` of `nameOf` is `TaggedStaticsCountedRefines` at the program and the runtime of the
 inline-closure header, from headroom 0 to 0, at every value of its two ground statics, with no once

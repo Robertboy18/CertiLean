@@ -5,7 +5,7 @@ import CertiLean.Tactic.Certify.Directory.Generate
 import CertiLean.Tactic.Certify.CheckedTable.Initialize
 import CertiLean.Tactic.Certify.Imported
 import CertiLean.Tactic.Axioms
-import CertiLeanCertify.Claim.Report
+import CertiLean.Tactic.Certify.Report.Claim.Report
 
 /-! Check directory readers with and without callbacks, including their startup proofs. -/
 

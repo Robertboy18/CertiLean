@@ -2,7 +2,7 @@
 
 module
 
-public import CertiLean.EndToEnd.Evaluation.NaturalOperation
+public import CertiLean.EndToEnd.Evaluation.ForwardArithmetic
 public import CertiLean.Tactic.Certify.Arithmetic
 public import CertiLean.Tactic.Certify.Comparison
 public import CertiLean.Tactic.Certify.NumericField
@@ -29,6 +29,26 @@ open CertiLean.Tactic.Header
 inductive Operation
   | arithmetic (kind : NatArithClight.Kind)
   | comparison (test : NatComparison)
+
+/-- The impure wrapper drops unused parameters and calls this worker
+with the argument at the recorded source position. -/
+structure Forward where
+  worker : Name
+  arity : Nat
+  index : Nat
+
+/-- Build the entire forwarding-call check, including the position of its
+argument in the original parameter list. -/
+def Forward.checks (w : Forward) (ns : Name) : TermElabM (Term × Term × Term × Term) := do
+  let input := mkCIdent (ns ++ `input)
+  let fn := mkCIdent (ns ++ `function)
+  let a := Syntax.mkNumLit (toString w.arity)
+  let pos := Syntax.mkNumLit (toString w.index)
+  let slots ← `((⟨$a, [$pos], rfl, by decide +kernel, by decide +kernel⟩ : DirectCall.Slots 1))
+  let layout ← `(((DirectCall.inspect $fn).get (by decide +kernel)))
+  let ok ← `(⟨rfl, ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩,
+    ⟨rfl, rfl⟩, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩)
+  return (input, layout, slots, ok)
 
 /-- Zero, one or two projections from one input. If there are fewer than
 two projections then the second operand is a natural literal. -/
@@ -96,7 +116,7 @@ private def checks (ns : Name) (recording : Recording) (q : Site) :
     TermElabM Expr := do
   let name := ns ++ `total
   let input := mkCIdent (ns ++ `input)
-  let fn := mkCIdent (ns ++ `function)
+  let fn ← `(($input).function)
   let arg := Syntax.mkNumLit (toString q.arg)
   let indices ← exprToSyntax (toExpr q.fields)
   let reverse ← exprToSyntax (toExpr q.reverse)
@@ -129,15 +149,28 @@ private def checks (ns : Name) (recording : Recording) (q : Site) :
 
 /-- Preserve erased parameters and check each projected slot at its source
 type. The equation for a literal is discharged by kernel reduction. -/
-private def add (spec : Name) (arity : Nat) (recording : Recording) (q : Site) :
+private def add (spec : Name) (arity : Nat) (recording : Recording) (q : Site)
+    (wrapper : Option Forward) :
     TermElabM KernelCost := do
   let name := spec ++ `certified.total
   let source := mkConst spec ((← getConstInfo spec).levelParams.map Level.param)
-  let checked ← checks (spec ++ `certified) recording q
+  let ns := spec ++ `certified
+  let checked ← checks (wrapper.elim ns fun w => ns ++ `callee ++ w.worker) recording q
+  let forward ← wrapper.mapM fun w => do
+    let (input, layout, slots, ok) ← w.checks ns
+    let ready ← exprToSyntax checked
+    match q.operation with
+    | .comparison _ =>
+      elabClosed name (← `(NaturalOperands.forward (i := $input) (outer := $layout)
+        (s := $slots) $ready rfl rfl $ok))
+    | .arithmetic _ =>
+      elabClosed name (← `(fun {B : Type} =>
+        NaturalOperands.forwardArithmetic (i := $input) (outer := $layout)
+          (s := $slots) (B := B) $ready rfl rfl $ok))
   let proof ← forallTelescopeReducing (← inferType source) fun xs result => do
     unless xs.size == arity do throwError "parameter lists differ"
     let answer := mkAppN source xs
-    let arg := xs[q.arg]!
+    let arg := xs[wrapper.elim q.arg (·.index)]!
     let type := mkConst ``Nat
     let field (i : Nat) := NumericFieldCall.field arg i type answer
     let a ← match q.fields with
@@ -151,10 +184,13 @@ private def add (spec : Name) (arity : Nat) (recording : Recording) (q : Site) :
     let applied ← match q.operation with
       | .arithmetic _ => do
         let (view, inj) ← Direct.resultView type answer
-        mkAppM ``NaturalOperands.arithmetic #[checked, a, b, value, view, inj, answer]
+        if let some lemma := forward then
+          pure (mkAppN lemma #[result, a, b, value, view, inj, answer])
+        else mkAppM ``NaturalOperands.arithmetic #[checked, a, b, value, view, inj, answer]
       | .comparison _ => do
         unless ← isDefEq result (mkConst ``Bool) do throwError "expected a Boolean predicate"
-        mkAppM ``NaturalOperands.comparison #[checked, a, b, value, answer]
+        if let some lemma := forward then pure (mkAppN lemma #[a, b, value, answer])
+        else mkAppM ``NaturalOperands.comparison #[checked, a, b, value, answer]
     mkLambdaFVars xs (← Direct.agree applied)
   if proof.hasMVar then throwError "unresolved metavariables in {name}"
   addTheorem name (← inferType proof) proof
@@ -162,15 +198,16 @@ private def add (spec : Name) (arity : Nat) (recording : Recording) (q : Site) :
 
 /-- Both the selected operand words and any arithmetic result can be MPZ
 pointers. The source argument may supply both words in a single object. -/
-def total (spec : Name) (d : Decl .impure) (recording : Recording) (result : Certified) :
-    DecisionM Certified := do
+def total (spec : Name) (d : Decl .impure) (recording : Recording) (result : Certified)
+    (wrapper : Option Forward := none) : DecisionM Certified := do
   let some q := site? d | return result
   let input := if q.fields.isEmpty then TotalRepresentation.natural else .naturalField
   let output := match q.operation with
     | .arithmetic _ => TotalRepresentation.natural
     | .comparison _ => .scalar
+  let (arity, arg) := wrapper.elim (d.params.size, q.arg) fun w => (w.arity, w.index)
   withObjectTotal spec result "naturalOperationTotal"
-    { runtime := .chosen, inputs := [input], output }
-    (add spec d.params.size recording q)
+    { runtime := .chosen, inputs := Direct.inputScope arity [(arg, input)], output }
+    (add spec arity recording q wrapper)
 
 end CertiLean.Tactic.Certify.NaturalCall

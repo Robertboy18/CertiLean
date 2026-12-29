@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 module
 
 public meta import CertiLean.Tactic.Certify.Contract.Nodes
-public meta import CertiLean.Tactic.Certify.Payload
+public meta import CertiLean.EndToEnd.Certify.Payload
 public meta import CertiLean.Tactic.Certify.Diagnostics
 public meta import CertiLean.Tactic.Certify.Labeled
 

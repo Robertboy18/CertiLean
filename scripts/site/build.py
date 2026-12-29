@@ -11,7 +11,7 @@ result.
 """
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import re
@@ -28,7 +28,7 @@ import layout
 import snapshot
 from layout import HERE, REPO, Site, esc
 from markdown import Renderer
-from model import (CATEGORIES, COLUMNS, COLUMN_TITLES, LONG, NEVER, NO_LEVEL3, SHORT, WHY, Census,
+from model import (LIBRARIES, inventory, CATEGORIES, COLUMNS, COLUMN_TITLES, LONG, NEVER, EQUATIONS, SHORT, WHY, Census,
                    area, document, lean_version, premise_name, read_rows, source_facts)
 
 
@@ -72,10 +72,13 @@ class Build:
         self.repo, self.fonts = Path(repo).resolve(), fonts
         self.commit = git(self.repo, "rev-parse", "--verify", "--end-of-options", (commit or "HEAD") + "^{commit}")
         self.census_commit = git(self.repo, "rev-parse", f"{census_commit}^{{commit}}")
-        self.census_date = git(self.repo, "show", "-s", "--format=%cs", self.census_commit)
         self.lean = lean_version(self.repo, self.commit)
         self.tsv = Path(tsv)
-        self.census = Census(read_rows(self.tsv))
+        rows = read_rows(self.tsv)
+        data = inventory(self.tsv, rows)
+        if data and (self.census_commit != data["commit"] or self.lean != data["lean"]):
+            raise ValueError("Coverage and source revision or toolchain disagree")
+        self.census = Census(rows, data)
         facts = dict(self.census.facts)
         facts.update(source_facts(self.repo, json.loads((HERE / "sources.json").read_text()), self.commit))
         self.reference = None
@@ -83,7 +86,9 @@ class Build:
             self.reference = reference.Reference(api.read_export(api_dir, self.repo, self.commit))
         self.site = Site(self.commit, self.lean, facts, interactive=interactive, api=bool(api_dir))
         self.classes = json.loads((HERE / "classes.json").read_text())
-        self.names = {r.name: r for r in self.census.all}
+        counts = Counter(r.name for r in rows)
+        self.ambiguous = {n for n in counts if counts[n] > 1}
+        self.names = {r.name: r for r in rows if r.name not in self.ambiguous}
         self.known = {}
         self.pages = {}
 
@@ -109,11 +114,13 @@ class Build:
     def group_page(self, group):
         return layout.report_page(group)
 
-    def name_link(self, name):
-        r = self.names[name]
-        if r.now in NEVER:
-            return f"never.html#{esc(name)}"
-        return f"{self.group_page(self.census.group_of[r.module])}#{esc(name)}"
+    def anchor(self, row):
+        """Keep ordinary links short. Executables can share a declaration name."""
+        return f"{row.module}/{row.name}" if row.name in self.ambiguous else row.name
+
+    def name_link(self, row):
+        page = "never.html" if row.now in NEVER else self.group_page(self.census.group_of[row.module])
+        return f"{page}#{esc(self.anchor(row))}"
 
     def example(self, name):
         """Show the exact copyable block from the quick start or full guide at the documentation revision."""
@@ -141,7 +148,7 @@ class Build:
             if kind == "tree":
                 return self.tree(arg)
             if kind == "name":
-                return self.name_link(arg)
+                return self.name_link(self.names[arg])
             if kind == "example":
                 return self.example(arg)
             if kind == "block":
@@ -173,7 +180,9 @@ class Build:
             "callers whose callbacks come from certified functions in one program. The program must contain their C code and meet their runtime and memory conditions."
             f"{rest}</p>")
         return (f"<p>Of the green functions, {n('given')} require callbacks supplied by the caller to run correctly "
-                f"and {n('memory')} have extra memory conditions. A function can appear in both groups.</p>" + worlds)
+                f"and {n('memory')} have extra memory conditions. Both conditions occur on {n('both')} "
+                f"functions. Neither flag appears on {n('neither')}. Other input and runtime conditions still apply.</p>"
+                + worlds)
 
     def counts_row(self, prefix, head, extra=""):
         cells = "".join(f'<td class="num">{self.site.num(prefix + c)}</td>' for c, _ in COLUMNS)
@@ -243,38 +252,60 @@ class Build:
                 f'<p class="page-sub">Which compiler passes does each proof cover? Follow the arrows from source to target in each diagram.</p>\n{html}')
         self.add("compare.html", "Comparison", body)
 
+    def libraries(self):
+        """A single denominator per library. Proof columns can overlap."""
+        labels = ("Library", "Modules", "Entries", "Certified", "Level 1 · optimized", "Level 2 · source", "Green", "Blocked")
+        keys = ("modules", "names", "certificates", "refines", "source", "green", "red")
+        rows = []
+        for name in (*LIBRARIES, "All"):
+            cells = "".join(f'<td class="num">{self.site.num(f"lib:{name}:{k}")}</td>' for k in keys)
+            rows.append(f'<tr><th scope="row">{name}</th>{cells}</tr>')
+        head = "".join(f'<th scope="col">{label}</th>' for label in labels)
+        return ('<div class="scroll"><table class="t"><thead><tr>' + head + "</tr></thead><tbody>"
+                + "".join(rows) + "</tbody></table></div>")
+
     def progress(self, out):
         n = self.site.num
         chart = snapshot.figure(self.census.facts.__getitem__, self.census.area_modules, self.census_commit)
-        parts = ['<h1 class="page-title">Coverage of Lean’s core and standard libraries</h1>',
-                 f'<p class="page-sub">Latest census · Lean {esc(self.lean)} · {self.census_link()}</p>',
-                 '<p>We check a fixed list of functions in <code>Init</code> (core) and <code>Std</code> (standard library). '
-                 'The compiler and elaborator in <code>Lean</code>, the Lake build tool and third-party libraries are outside this count.</p>',
-                 f"<p><strong>{self.site.pct('green', 'names')} of the {n('names')} eligible functions</strong> have a green certificate. "
-                 "Lean checked each reported claim under its stated conditions. The table records which proofs start at "
-                 "the source. It does not count separate refinement theorems.</p>",
+        download = (' · <a href="inventory.json">Module inventory</a>'
+                    if self.census.inventory else "")
+        parts = ['<h1 class="page-title">Lean toolchain coverage</h1>',
+                 f'<p class="page-sub">Lean {esc(self.lean)} · {self.census_link()}{download}</p>',
+                 '<p>Init supplies the core library. Std is the standard library. Lean includes the elaborator, '
+                 'tactics and compiler. Lake builds packages. Tools includes the standalone drivers and '
+                 'exporters shipped with Lean.</p>', self.libraries(),
+                 f'<p><strong>{self.site.pct("green", "names")} of {n("names")} entries are green.</strong> '
+                 f'Of these, {n("green_source")} have a source proof.</p>',
+                 ('<p>The following number of entries remains unmeasured in this selection · ' + n("unmeasured") + '</p>'
+                  if self.census.facts["unmeasured"] else ""),
+                 '<p>Each entry has a compilation target. Certified counts entries with a checked theorem, '
+                 'including proofs with open premises. Green allows documented input, memory, runtime and '
+                 'callback conditions. Blocked means the checker could not produce a certificate.</p>',
+                 '<p>The proof columns overlap. A function can have both proofs, or a source proof that '
+                 'goes directly to C. A certificate about compilation does not establish that a tactic '
+                 'solves every goal or that Lake chose the right files to rebuild.</p>',
                  '<dl class="levels">',
                  '<dt>Level 1 · Optimized Lean → C</dt>',
-                 '<dd>Look for <code>refines</code> in the report. The C can match each terminating run '
-                 'of optimized Lean under the theorem’s conditions. A direct Level 2 proof can skip this step.</dd>',
+                 f'<dd>{n("refines")} refinement results. For compiled calls, C can match each terminating run '
+                 'of optimized Lean under the theorem’s conditions. For static values the theorem covers '
+                 'their placement in memory. A header entry checks the named runtime operation.</dd>',
                  '<dt>Level 2 · Lean source → C</dt>',
-                 f'<dd><a href="source.html">{n("green_source")} functions</a> have a proof that the C terminates '
+                 f'<dd><a href="source.html">{n("source")} functions</a> have a proof that the C terminates '
                  'and returns the result of the original Lean definition on every input covered by the proof.</dd>',
                  '<dt id="assembly-coverage">Level 3 · Lean source → assembly</dt>',
-                 f'<dd><a href="assembly.html">Selected calls</a>. The assembly package has {n("src:worked_examples")} '
-                 f'worked examples. Its source lists {n("src:witness_targets")} distinct targets from the two libraries. '
-                 'Those targets count entries in the source tree. They do not measure how many functions have an '
-                 'assembly proof for every input.</dd></dl>',
+                 f'<dd>Lean checked selected calls to {n("src:witness_targets")} toolchain functions in the '
+                 '<a href="assembly.html">assembly model</a>. For other inputs, the theorem requires successful '
+                 'compilation. The bubble sort comparison proves that step for every pair of inputs.</dd></dl>',
                  '<h2>Coverage by library area</h2>',
                  '<p>We count each function once. Dark green marks functions with a Level 2 proof. '
                  'Assembly proofs are separate.</p>', self.plot("coverage", chart),
                  '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
                  '<p><a href="names/A.html">Find a function</a> · <a href="source.html">See Level 2 functions</a> · '
                  '<a href="#areas">Browse by area</a> · '
-                 '<a href="#graph">See dependencies</a> · <a href="census.tsv">Download the census</a></p>',
+                 '<a href="#graph">See dependencies</a> · <a href="census.tsv">Download coverage</a></p>',
                  '<h2 id="categories">Reading the results</h2>', self.categories_table(), self.green_conditions(),
-                 f"<p>The census spans {n('modules')} modules. The reports omit {n('unmeasured')} eligible names. "
-                 f"Another <a href=\"never.html\">{n('never')} names have no declaration or no code of their own</a>.</p>"]
+                 f'<p>See <a href="never.html">{n("never")} declarations without separate code</a>. '
+                 'They stay searchable and are outside the proof totals.</p>']
         parts += self.assumptions_section()
         parts += self.source_section()
         parts += self.areas_section()
@@ -301,24 +332,26 @@ class Build:
 
     def source_section(self):
         n = self.site.num
-        kinds = ", ".join(f"{n(f'nolevel3:{k}')} {k}" for k in NO_LEVEL3)
-        return ['<h2 id="source-c"><span id="level3"></span>Level 2 · Lean source → C</h2>',
-                f"<p>For {n('level3')} functions in the green and assumed categories, the checker also proves "
-                f'that the C computes the Lean definition (<a href="how.html#proof-scope">total correctness</a>). '
-                f'In those categories, <a href="never.html#level3">{n("nolevel3")} functions</a> lack a usable '
-                f"source equation. These include {kinds} definitions.</p>",
-                '<p><a href="source.html">See every green function with a Lean source → C proof</a>.</p>']
+        rows = ['<h2 id="source-c">Level 2 · Lean source → C</h2>',
+                f'<p>Of the {n("source")} source proofs, {n("direct")} go directly to C. '
+                f'{n("every")} hold at every runtime interface. The others use the runtime named in the '
+                'statement, such as a dispatcher for particular primitive operations. Each result lists '
+                'its argument representations and its result representation.</p>',
+                '<p><a href="source.html">Browse source proofs and their conditions</a>.</p>']
+        if self.census.facts["equation"]:
+            rows.append(f'<p><a href="never.html#source">{n("equation")} definitions</a> lack a source equation.</p>')
+        return rows
 
     def source_proofs(self):
-        """Index the green subset with total correctness, keeping the conditions one click away."""
+        """Index every statement of total correctness, keeping the conditions one click away."""
         by_area = defaultdict(list)
         for row in self.census.rows:
-            if row.now == "green" and row.level3:
+            if row.source:
                 by_area[area(row.module)].append(row)
         areas = sorted(by_area)
         parts = ['<p class="crumb"><a href="progress.html">Coverage</a></p>',
                  '<h1 class="page-title">Level 2 · Lean source → C</h1>',
-                 '<p class="page-sub">Core and standard libraries · '
+                 '<p class="page-sub">Lean toolchain · '
                  f'{self.census_link()}</p>',
                  '<p>For each name here, the modeled C call terminates and returns the Lean result for '
                  'every represented input under the stated conditions. Choose a function to see its verdict. '
@@ -326,11 +359,10 @@ class Build:
                  '<nav class="letters" aria-label="Areas">' +
                  "".join(f'<a href="#area-{esc(a)}">{esc(a)}</a>' for a in areas) + "</nav>"]
         for a in areas:
-            names = sorted(r.name for r in by_area[a])
-            links = "".join(f'<li class="green"><a href="{self.name_link(n)}"><code>{esc(n)}</code></a></li>'
-                            for n in names)
+            links = "".join(f'<li class="{r.now}"><a href="{self.name_link(r)}"><code>{esc(r.name)}</code></a></li>'
+                            for r in sorted(by_area[a], key=lambda r: (r.name, r.module)))
             parts.append(f'<h2 id="area-{esc(a)}">{esc(a)} '
-                         f'<span class="cnt">{self.site.num(f"a:{a}:green_source")}</span></h2>'
+                         f'<span class="cnt">{self.site.num(f"a:{a}:source")}</span></h2>'
                          f'<ul class="fns">{links}</ul>')
         self.add("source.html", "Lean source → C proofs", "\n".join(parts), wide=True)
 
@@ -412,25 +444,69 @@ class Build:
             said.append("assumes " + code(r.assumptions))
         elif r.now in ("missing", "unreported"):
             said.append(esc(self.label(r.now)))
-        if r.now == "green" and r.given == "1":
+        if r.given == "1":
             said.append("assumes that closures passed in as arguments run correctly"
                         + (", with a second claim for closures of certified functions" + SECOND_CLAIM.get(r.callbacks, "")
                            if r.worlds == "1" else ""))
-        if r.level3:
+        if r.proof == "refines":
+            if r.fragment == "groundConstant":
+                said.append("Level 1 · static C value")
+            elif r.header:
+                said.append("Level 1 · header operation")
+            else:
+                said.append("Level 1 · Optimized Lean → C")
+        if r.source:
             said.append("Level 2 · Lean source → C")
-        elif r.now == "green":
-            said.append("Green claim · check the module report for the theorem type")
-        if r.nolevel3:
-            said.append(f"no Lean source → C proof for {esc(NO_LEVEL3[r.nolevel3])}")
+        if r.equation:
+            said.append(f"no Lean source → C proof for {esc(EQUATIONS[r.equation])}")
         if r.memory:
             said.append("memory premises")
-        return "; ".join(s for s in said if s)
+        return " · ".join(s for s in said if s)
+
+    def evidence(self, row):
+        """Show constraints without making a reader unpack the report."""
+        fields = [
+            ("Reported theorem", row.theorem), ("Level 2 theorem", row.sourceTheorem),
+            ("Runtime", row.runtime), ("Arguments", ", ".join(row.inputs)),
+            ("Result", row.output),
+            ("Premises", " · ".join(row.premises)), ("Assumptions", " · ".join(row.assumptions)),
+            ("Reason", row.reason), ("Level 2", "" if row.source else row.totalReason),
+        ]
+        details = "".join(f'<dt>{k}</dt><dd><code>{esc(v)}</code></dd>' for k, v in fields if v)
+        if row.domains:
+            domains = self.census.inventory["domains"]
+            refs = []
+            for key in row.domains:
+                title = domains[key].partition(":")[0]
+                label = title if len(title) <= 64 else title[:63] + "…"
+                refs.append(f'<a href="conditions.html#{esc(key)}">{esc(label)}</a>')
+            details += '<dt>Input conditions</dt><dd>' + " · ".join(refs) + "</dd>"
+        if row.retry:
+            details += f'<dt>Follow-up proof</dt><dd>{self.report_link(row.module, "retries")}</dd>'
+        if not details:
+            return ""
+        return ('<details class="evidence"><summary>Proof and conditions</summary>'
+                f'<dl>{details}</dl></details>')
+
+    @staticmethod
+    def report_link(module, folder="reports"):
+        path = module.replace(".", "/")
+        return f'<a href="{folder}/{esc(path)}.json.xz">Module report (JSON, xz)</a>'
+
+    def report(self, module):
+        if not self.census.inventory:
+            return ""
+        trust = self.census.inventory["modules"][module]["compilerTrust"]
+        note = ""
+        if trust:
+            note = " · Compiler dependencies beyond the standard axioms: " + ", ".join(map(esc, trust))
+        return f'<p>{self.report_link(module)}{note}</p>'
 
     def entry(self, r):
         why = self.why(r)
-        return (f'<li class="{r.now}" id="{esc(r.name)}"><code>{esc(r.name)}</code>'
+        return (f'<li class="{r.now}" id="{esc(self.anchor(r))}"><code>{esc(r.name)}</code>'
                 + f' <span class="verdict">{esc(self.label(r.now))}</span>'
-                + (f' <span class="why">{why}</span>' if why else "") + "</li>")
+                + (f' <span class="why">{why}</span>' if why else "") + self.evidence(r) + "</li>")
 
     def groups(self):
         c = self.census
@@ -452,39 +528,40 @@ class Build:
                 rows = sorted(c.by_module[m], key=lambda r: (ORDER.index(r.now), r.name))
                 parts.append(f'<section class="module" id="module-{esc(m)}"><h2><code>{esc(m)}</code>'
                              f'{self.site.bar(f"m:{m}:")}<span class="cnt">{self.site.num(f"m:{m}:names")} names'
-                             f'</span></h2><ul class="fns">{"".join(self.entry(r) for r in rows)}</ul></section>')
+                             f'</span></h2>{self.report(m)}<ul class="fns">{"".join(self.entry(r) for r in rows)}</ul></section>')
             self.add(self.group_page(g), g, "\n".join(parts), wide=True)
 
     def never(self):
         c, n = self.census, self.site.num
         parts = ['<p class="crumb"><a href="progress.html">Coverage</a></p>',
-                 '<h1 class="page-title">Excluded names</h1>',
+                 '<h1 class="page-title">Declarations without a compilation target</h1>',
                  '<p class="page-sub">Which names have no compiled function to check?</p>',
-                 f"<p>{n('never')} names have no declaration or no code of their own on Lean {esc(self.lean)}. "
-                 f"We exclude them from coverage. Functions still awaiting a proof count toward coverage. "
-                 f'<a href="{self.blob("audit/never/names.tsv")}">The list in the repository</a> has the evidence for '
-                 "each name and a command that checks it.</p>"]
+                 f"<p>{n('never')} declarations have no separate body to check on Lean {esc(self.lean)}. "
+                 "They stay in the inventory. Every compilation target still awaiting a proof counts "
+                 'toward coverage. <a href="census.tsv">Download all entries</a>.</p>']
         for why, text in WHY.items():
             by_module = defaultdict(list)
             for r in c.never:
                 if r.why == why:
                     by_module[r.module].append(r)
+            if not by_module:
+                continue
             parts.append(f'<h2 id="{why.replace(" ", "-")}">{esc(cap(why))} '
                          f'<span class="cnt">{n("never:" + why)}</span></h2><p>{esc(text.format(lean=self.lean))}.</p>')
             for m in sorted(by_module):
-                items = "".join(f'<li class="never" id={quote(r.name)}><code>{esc(r.name)}</code> '
+                items = "".join(f'<li class="never" id={quote(self.anchor(r))}><code>{esc(r.name)}</code> '
                                 f'<span class="why">{esc(r.reason.split(": ", 1)[1])}</span></li>'
                                 for r in sorted(by_module[m], key=lambda r: r.name))
-                parts.append(f'<h3><code>{esc(m)}</code></h3><ul class="fns">{items}</ul>')
-        rows = [r for r in c.rows if r.nolevel3]
-        items = "".join(f'<li class="{r.now}"><a href="{self.name_link(r.name)}"><code>{esc(r.name)}</code></a> '
-                        f'<span class="why">{esc(NO_LEVEL3[r.nolevel3])}</span></li>'
-                        for r in sorted(rows, key=lambda r: (r.nolevel3, r.name)))
-        parts.append(f'<h2 id="level3">Eligible names without a usable source equation <span class="cnt">{n("nolevel3")}</span></h2>'
-                     f"<p>These names count as green or assumed. CertiLean cannot unfold the opaque and partial "
+                parts.append(f'<h3><code>{esc(m)}</code></h3>{self.report(m)}<ul class="fns">{items}</ul>')
+        rows = [r for r in c.rows if r.equation]
+        items = "".join(f'<li class="{r.now}"><a href="{self.name_link(r)}"><code>{esc(r.name)}</code></a> '
+                        f'<span class="why">{esc(EQUATIONS[r.equation])}</span></li>'
+                        for r in sorted(rows, key=lambda r: (r.equation, r.name)))
+        parts.append(f'<h2 id="source">Compilation targets without a usable source equation <span class="cnt">{n("equation")}</span></h2>'
+                     f"<p>These entries count toward coverage. CertiLean cannot unfold the opaque and partial "
                      f"definitions here. Lean disallows references to unsafe declarations in a theorem.</p>"
                      f'<ul class="fns">{items}</ul>')
-        self.add("never.html", "Excluded names", "\n".join(parts), wide=True)
+        self.add("never.html", "Declarations without a compilation target", "\n".join(parts), wide=True)
 
     def index_of_names(self):
         by_letter = defaultdict(list)
@@ -497,7 +574,7 @@ class Build:
             here = {x: ' class="here"' if x == l else "" for x in letters}
             nav = " ".join(f'<a href="names/{x}.html"{here[x]}>{x}</a>' for x in letters)
             rows = sorted(by_letter[l], key=lambda r: (bare(r.name).lower(), r.name))
-            items = "".join(f'<li class="{r.now}"><a href="{self.name_link(r.name)}"><code>{esc(r.name)}</code></a> '
+            items = "".join(f'<li class="{r.now}"><a href="{self.name_link(r)}"><code>{esc(r.name)}</code></a> '
                             f'<span class="why">{esc(self.label(r.now))}</span></li>' for r in rows)
             body = ('<p class="crumb"><a href="progress.html">Coverage</a></p>'
                     f'<h1 class="page-title">Names: {l}</h1>'
@@ -534,6 +611,14 @@ class Build:
         self.roadmap()
         self.progress(out)
         self.source_proofs()
+        if self.census.inventory:
+            domains = self.census.inventory["domains"]
+            terms = [f'<li id="{esc(k)}"><code>{esc(v)}</code></li>'
+                     for k, v in sorted(domains.items(), key=lambda item: item[1])]
+            self.add("conditions.html", "Input conditions",
+                     '<h1 class="page-title">Input conditions</h1><p>Each constraint belongs to the '
+                     'claims that link here. A function can require several at once.</p>'
+                     f'<ul class="fns">{"".join(terms)}</ul>', wide=True)
         self.groups()
         self.never()
         self.index_of_names()
@@ -554,9 +639,14 @@ class Build:
                         ignore=None if self.site.interactive else shutil.ignore_patterns("*.js"))
         self.copy_fonts(out / "assets" / "fonts")
         shutil.copyfile(self.tsv, out / "census.tsv")
+        if self.census.inventory:
+            shutil.copyfile(self.tsv.with_name("inventory.json"), out / "inventory.json")
+            for folder in ("reports", "retries"):
+                if self.tsv.with_name(folder).is_dir():
+                    shutil.copytree(self.tsv.with_name(folder), out / folder)
         (out / ".nojekyll").write_text("")
         (out / "census.json").write_text(json.dumps(
-            {**extra, "census": self.census_commit, "date": self.census_date, "commit": self.commit, "lean": self.lean,
+            {**extra, "census": self.census_commit, "commit": self.commit, "lean": self.lean,
              "sha256": hashlib.sha256((out / "census.tsv").read_bytes()).hexdigest()},
             indent=1) + "\n")
         return out
@@ -564,7 +654,7 @@ class Build:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--tsv", required=True, help="census-match.py --tsv output, with the detail columns")
+    parser.add_argument("--tsv", required=True, help="coverage table from reports.py")
     parser.add_argument("--census-commit", required=True, help="the commit the census measured")
     parser.add_argument("--out", required=True, help="the directory to write the site to (replaced)")
     parser.add_argument("--repo", default=str(HERE.parent.parent), help="the repository (default: this checkout)")

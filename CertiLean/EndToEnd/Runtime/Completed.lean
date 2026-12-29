@@ -7,10 +7,9 @@ Authors: Robert Joseph George
 module
 
 public import CertiLean.Contract.Chosen
+public import CertiLean.EndToEnd.Runtime.Events
 public import CertiLean.EndToEnd.Runtime.IncludesOn
 public import CertiLean.Simulation.Concrete.Layers.ClosureDepth
-
-import all CertiLean.CompCert.V318.Semantics.Model
 
 /-!
 # From a runtime with all outcomes to any runtime
@@ -30,8 +29,8 @@ runtime `runtime` and sets `asked` of outcomes that are asked for.
   nesting depth of `lean_apply_n` (`closureRuntime`), whose callee runs one depth below
   (`StopsAt`, `ReachesStop`).
 
-`Model.withCalls` is a model with other traces and other external calls, and
-`SilentSteps.withCalls_or` the general form for runs of any Clight program.
+`Model.withCalls` uses the same change of events as call-free execution.
+`SilentSteps.withCalls_or` is the general form for runs of any Clight program.
 
 Proof scope: facts of the runtime model, no claim about a source function.
 -/
@@ -42,149 +41,115 @@ namespace CertiLean.CompCert.V318.ClightSemantics
 
 open CertiLean.CompCert.V318
 
-/-! ## Other external calls and another type of traces -/
+/-! ## Compatibility with the shared change of events
 
-/-- The traces and the external calls of a Clight model, the fields that `Model.withCalls`
-replaces. -/
-structure Model.Calls (model : Model) where
-  /-- The traces. -/
-  Trace : Type
-  /-- The trace without events. -/
-  emptyTrace : Trace
-  /-- The external calls. -/
-  externalCall :
+The calls API keeps its argument order, including explicit calls on
+evaluation and function entry. Each theorem uses the general events
+result by definitional equality.
+-/
+
+/-- The traces and external calls supplied when changing a model. -/
+abbrev Model.Calls (model : Model) := model.Events
+
+namespace Model.Calls
+
+export Model.Events (mk rec recOn casesOn ctorIdx noConfusion noConfusionType)
+
+namespace mk
+
+export Model.Events.mk (inj injEq sizeOf_spec)
+
+end mk
+
+variable {model : Model}
+
+/-- The trace type under the calls API. -/
+abbrev Trace (self : model.Calls) : Type := Model.Events.Trace self
+
+/-- The empty trace under the calls API. -/
+abbrev emptyTrace (self : model.Calls) : self.Trace := Model.Events.emptyTrace self
+
+/-- The external relation under the calls API. -/
+abbrev externalCall (self : model.Calls) :
     Clight.ExternalFunction → List model.Value → model.Memory →
-      Trace → model.Value → model.Memory → Prop
+      self.Trace → model.Value → model.Memory → Prop :=
+  Model.Events.externalCall self
 
-/-- `model` with the traces and the external calls of `calls`. -/
-def Model.withCalls (model : Model) (calls : model.Calls) : Model :=
-  { model with
-    Trace := calls.Trace
-    emptyTrace := calls.emptyTrace
-    externalCall := calls.externalCall }
+end Model.Calls
+
+/-- Change the model's external calls and traces. -/
+abbrev Model.withCalls (model : Model) (calls : model.Calls) : Model :=
+  model.withEvents calls
 
 variable {model : Model} {calls : model.Calls}
 
-/-- A continuation of `model` as one of `model.withCalls calls`. -/
-def Continuation.withCalls (calls : model.Calls) :
-    Continuation model → Continuation (model.withCalls calls)
-  | .stop => .stop
-  | .sequence next rest => .sequence next (rest.withCalls calls)
-  | .loopBody body increment rest => .loopBody body increment (rest.withCalls calls)
-  | .loopIncrement body increment rest => .loopIncrement body increment (rest.withCalls calls)
-  | .switch rest => .switch (rest.withCalls calls)
-  | .call result function locals temps rest =>
-      .call result function locals temps (rest.withCalls calls)
+/-- Transport a continuation under a change of external calls. -/
+abbrev Continuation.withCalls (calls : model.Calls) :
+    Continuation model → Continuation (model.withCalls calls) :=
+  Continuation.withEvents calls
 
-/-- A state of `model` as one of `model.withCalls calls`. -/
+/-- Preserve the three original rewrite equations by exposing each
+constructor to the shared state transport. -/
 def State.withCalls (calls : model.Calls) : State model → State (model.withCalls calls)
   | .executing function statement rest locals temps memory =>
-      .executing function statement (rest.withCalls calls) locals temps memory
+      State.withEvents calls (.executing function statement rest locals temps memory)
   | .calling function arguments rest memory =>
-      .calling function arguments (rest.withCalls calls) memory
-  | .returning value rest memory => .returning value (rest.withCalls calls) memory
+      State.withEvents calls (.calling function arguments rest memory)
+  | .returning value rest memory => State.withEvents calls (.returning value rest memory)
 
+/-- The two transports agree definitionally, including on an unknown state. -/
+theorem State.withCalls_eq_withEvents (calls : model.Calls) :
+    State.withCalls calls = State.withEvents calls :=
+  rfl
+
+/-- Taking the call continuation commutes with changing calls. -/
 theorem Continuation.callContinuation_withCalls (rest : Continuation model) :
-    (rest.withCalls calls).callContinuation = rest.callContinuation.withCalls calls := by
-  induction rest with
-  | stop | call => rfl
-  | sequence _ _ ih | loopBody _ _ _ ih | loopIncrement _ _ _ ih | switch _ ih => exact ih
+    (rest.withCalls calls).callContinuation = rest.callContinuation.withCalls calls :=
+  Continuation.callContinuation_withEvents (events := calls) rest
 
+/-- The change preserves call continuations. -/
 theorem Continuation.IsCall.withCalls {rest : Continuation model} (call : rest.IsCall) :
-    (rest.withCalls calls).IsCall := by
-  cases rest <;> first | exact trivial | exact call.elim
-
-mutual
+    (rest.withCalls calls).IsCall :=
+  call.withEvents (events := calls)
 
 /-- A label search does not use the external calls. -/
 theorem findLabel_withCalls (label : Clight.Ident) :
     (statement : Clight.Statement) → (rest : Continuation model) →
       findLabel label statement (rest.withCalls calls) =
-        (findLabel label statement rest).map fun found => (found.1, found.2.withCalls calls)
-  | .sequence first second, rest => by
-      rw [findLabel, findLabel, findLabel_withCalls label second rest,
-        show Continuation.sequence second (rest.withCalls calls) =
-          (Continuation.sequence second rest).withCalls calls from rfl,
-        findLabel_withCalls label first]
-      cases findLabel label first (.sequence second rest) <;> rfl
-  | .ifThenElse _ first second, rest => by
-      rw [findLabel, findLabel, findLabel_withCalls label first, findLabel_withCalls label second]
-      cases findLabel label first rest <;> rfl
-  | .loop body increment, rest => by
-      rw [findLabel, findLabel,
-        show Continuation.loopBody body increment (rest.withCalls calls) =
-          (Continuation.loopBody body increment rest).withCalls calls from rfl,
-        show Continuation.loopIncrement body increment (rest.withCalls calls) =
-          (Continuation.loopIncrement body increment rest).withCalls calls from rfl,
-        findLabel_withCalls label body, findLabel_withCalls label increment]
-      cases findLabel label body (.loopBody body increment rest) <;> rfl
-  | .switch _ statements, rest => findLabelInLabeled_withCalls label statements (.switch rest)
-  | .label candidate body, rest => by
-      rw [findLabel, findLabel, findLabel_withCalls label body rest]
-      split <;> rfl
-  | .skip, _ | .assign .., _ | .setTemp .., _ | .call .., _ | .builtin .., _ | .break, _
-  | .continue, _ | .return _, _ | .goto _, _ => rfl
+        (findLabel label statement rest).map fun found => (found.1, found.2.withCalls calls) :=
+  findLabel_withEvents (events := calls) label
 
 /-- `findLabel_withCalls` for the alternatives of a `switch`. -/
 theorem findLabelInLabeled_withCalls (label : Clight.Ident) :
     (statements : Clight.LabeledStatements) → (rest : Continuation model) →
       findLabelInLabeled label statements (rest.withCalls calls) =
         (findLabelInLabeled label statements rest).map fun found =>
-          (found.1, found.2.withCalls calls)
-  | .nil, _ => rfl
-  | .cons _ statement tail, rest => by
-      rw [findLabelInLabeled, findLabelInLabeled, findLabelInLabeled_withCalls label tail rest,
-        show Continuation.sequence (sequenceOfLabeledStatements tail) (rest.withCalls calls) =
-          (Continuation.sequence (sequenceOfLabeledStatements tail) rest).withCalls calls from rfl,
-        findLabel_withCalls label statement]
-      cases findLabel label statement (.sequence (sequenceOfLabeledStatements tail) rest) <;> rfl
-
-end
+          (found.1, found.2.withCalls calls) :=
+  findLabelInLabeled_withEvents (events := calls) label
 
 section Evaluation
 
 variable {locals : LocalEnvironment model} {temps : TempEnvironment model} {memory : model.Memory}
 
-mutual
-
 /-- The evaluation of an expression does not use the external calls. -/
 theorem EvalExpr.withCalls (calls : model.Calls) {expression : Clight.Expr} {value : model.Value} :
     EvalExpr model locals temps memory expression value →
-      EvalExpr (model.withCalls calls) locals temps memory expression value
-  | .constInt => .constInt
-  | .constFloat => .constFloat
-  | .constSingle => .constSingle
-  | .constLong => .constLong
-  | .temp lookup => .temp lookup
-  | .addressOf place => .addressOf (place.withCalls calls)
-  | .unary operand operation => .unary (operand.withCalls calls) operation
-  | .binary left right operation =>
-      .binary (left.withCalls calls) (right.withCalls calls) operation
-  | .cast operand cast => .cast (operand.withCalls calls) cast
-  | .sizeOf => .sizeOf
-  | .alignOf => .alignOf
-  | .lvalue place read => .lvalue (place.withCalls calls) read
+      EvalExpr (model.withCalls calls) locals temps memory expression value :=
+  EvalExpr.withEvents (events := calls)
 
 /-- The evaluation of an l-value does not use the external calls. -/
 theorem EvalLValue.withCalls (calls : model.Calls) {expression : Clight.Expr} {block : model.Block}
     {offset : model.Offset} {bitfield : model.Bitfield} :
     EvalLValue model locals temps memory expression block offset bitfield →
-      EvalLValue (model.withCalls calls) locals temps memory expression block offset bitfield
-  | .local lookup => .local lookup
-  | .global absent symbol => .global absent symbol
-  | .dereference pointer => .dereference (pointer.withCalls calls)
-  | .structField pointer type field => .structField (pointer.withCalls calls) type field
-  | .unionField pointer type field => .unionField (pointer.withCalls calls) type field
+      EvalLValue (model.withCalls calls) locals temps memory expression block offset bitfield :=
+  EvalLValue.withEvents (events := calls)
 
-end
-
+/-- The evaluation of arguments is independent of external calls. -/
 theorem EvalExprList.withCalls (calls : model.Calls) {expressions : List Clight.Expr}
     {types : List Clight.CType} {values : List model.Value}
     (evaluation : EvalExprList model locals temps memory expressions types values) :
-    EvalExprList (model.withCalls calls) locals temps memory expressions types values := by
-  induction evaluation with
-  | nil => exact .nil
-  | cons head cast _ ih => exact .cons (head.withCalls calls) cast ih
+    EvalExprList (model.withCalls calls) locals temps memory expressions types values :=
+  evaluation.withEvents (events := calls)
 
 end Evaluation
 
@@ -195,24 +160,16 @@ theorem AllocateVariables.withCalls (calls : model.Calls) {allocator : LocalAllo
     (allocation :
       AllocateVariables model allocator locals memory variables finalLocals finalMemory) :
     AllocateVariables (model.withCalls calls) allocator locals memory variables finalLocals
-      finalMemory := by
-  induction allocation with
-  | nil locals memory => exact .nil (model := model.withCalls calls) locals memory
-  | cons locals memory name type variables middle final block finalLocals allocate _ ih =>
-      exact .cons (model := model.withCalls calls) locals memory name type variables middle final
-        block finalLocals allocate ih
+      finalMemory :=
+  allocation.withEvents (events := calls)
 
 /-- The stores of the parameters do not use the external calls. -/
 theorem BindParameters.withCalls (calls : model.Calls) {locals : LocalEnvironment model}
     {memory finalMemory : model.Memory} {parameters : List (Clight.Ident × Clight.CType)}
     {values : List model.Value}
     (binding : BindParameters model locals memory parameters values finalMemory) :
-    BindParameters (model.withCalls calls) locals memory parameters values finalMemory := by
-  induction binding with
-  | nil memory => exact .nil (model := model.withCalls calls) memory
-  | cons memory name type parameters value values block middle final lookup assign _ ih =>
-      exact .cons (model := model.withCalls calls) memory name type parameters value values block
-        middle final lookup assign ih
+    BindParameters (model.withCalls calls) locals memory parameters values finalMemory :=
+  binding.withEvents (events := calls)
 
 /-- The entry of a function does not use the external calls. -/
 theorem FunctionEntry1.withCalls (calls : model.Calls) {allocator : LocalAllocator model}
@@ -220,13 +177,8 @@ theorem FunctionEntry1.withCalls (calls : model.Calls) {allocator : LocalAllocat
     {locals : LocalEnvironment model} {temps : TempEnvironment model}
     (entry : FunctionEntry1 model allocator function arguments memory locals temps finalMemory) :
     FunctionEntry1 (model.withCalls calls) allocator function arguments memory locals temps
-      finalMemory := by
-  obtain ⟨allocated, nodup, allocation, parameters, rfl⟩ := entry
-  refine .intro allocated nodup (allocation.withCalls calls) (parameters.withCalls calls) ?_
-  clear allocation parameters nodup
-  induction function.temporaries with
-  | nil => rfl
-  | cons _ _ ih => simp only [createUndefinedTemps, ih]; rfl
+      finalMemory :=
+  entry.withEvents (events := calls)
 
 /-- **The state makes a call of `stops`**: it executes a builtin on arguments with values, or calls an
 external function, such that `stops` holds of the function, the values and the memory. -/
@@ -259,48 +211,23 @@ theorem Step.withCalls_or
     Step (model.withCalls calls) functionEntry' (source.withCalls calls) calls.emptyTrace
         (target.withCalls calls) ∨
       State.CallsAt (model := model.withCalls calls) stops (source.withCalls calls) := by
-  cases step with
-  | assign place value cast store =>
-      exact .inl (.assign (place.withCalls calls) (value.withCalls calls) cast store)
-  | setTemp value => exact .inl (.setTemp (value.withCalls calls))
-  | call classify callee arguments find type =>
-      exact .inl (.call classify (callee.withCalls calls) (arguments.withCalls calls) find type)
-  | builtin arguments call =>
+  have branch : source.CallsExternal ∨ ¬ source.CallsExternal := by
+    cases source with
+    | executing _ statement =>
+      cases statement <;> first | exact .inl trivial | exact .inr nofun
+    | calling function =>
+      cases function <;> first | exact .inl trivial | exact .inr nofun
+    | returning => exact .inr nofun
+  rcases branch with invoked | invoked
+  · cases step <;> try exact invoked.elim
+    case builtin arguments call =>
       subst silent
-      exact (external call).imp (.builtin (arguments.withCalls calls)) fun stop =>
-        ⟨_, arguments.withCalls calls, stop⟩
-  | sequence => exact .inl .sequence
-  | skipSequence => exact .inl .skipSequence
-  | continueSequence => exact .inl .continueSequence
-  | breakSequence => exact .inl .breakSequence
-  | ifThenElse value decide => exact .inl (.ifThenElse (value.withCalls calls) decide)
-  | loop => exact .inl .loop
-  | skipLoopBody => exact .inl .skipLoopBody
-  | continueLoopBody => exact .inl .continueLoopBody
-  | breakLoopBody => exact .inl .breakLoopBody
-  | skipLoopIncrement => exact .inl .skipLoopIncrement
-  | breakLoopIncrement => exact .inl .breakLoopIncrement
-  | returnNone free =>
-      rw [State.withCalls, State.withCalls, ← Continuation.callContinuation_withCalls]
-      exact .inl (.returnNone free)
-  | returnSome value cast free =>
-      rw [State.withCalls, State.withCalls, ← Continuation.callContinuation_withCalls]
-      exact .inl (.returnSome (value.withCalls calls) cast free)
-  | skipCall call free => exact .inl (.skipCall call.withCalls free)
-  | switch value argument => exact .inl (.switch (value.withCalls calls) argument)
-  | skipSwitch => exact .inl .skipSwitch
-  | breakSwitch => exact .inl .breakSwitch
-  | continueSwitch => exact .inl .continueSwitch
-  | label => exact .inl .label
-  | goto find =>
-      refine .inl (.goto ?_)
-      rw [Continuation.callContinuation_withCalls, findLabel_withCalls, find]
-      rfl
-  | internalFunction entered => exact .inl (.internalFunction (entry entered))
-  | externalFunction call =>
+      exact (external call).imp (.builtin (arguments.withEvents (events := calls))) fun stop =>
+        ⟨_, arguments.withEvents, stop⟩
+    case externalFunction call =>
       subst silent
       exact (external call).imp .externalFunction id
-  | returnState => exact .inl .returnState
+  · exact .inl (step.withEvents (events := calls) entry invoked)
 
 variable (model functionEntry) in
 /-- A finite execution without events: every trace is the empty one. -/
@@ -436,17 +363,17 @@ abbrev Interface.CallSet : Type := Clight.ExternalFunction → List Value → Me
 /-- The traces and the external calls of `runtime`, for the model over `base`. -/
 def Interface.calls (runtime : Interface) (program : CheckedProgram) (base : Interface) :
     (clightModel program base).Calls :=
-  ⟨runtime.Trace, runtime.emptyTrace, runtime.externalCall⟩
+  CertiLean.EndToEnd.runtimeEvents program base runtime
 
 /-- A continuation of the model over `base` as one of the model over `runtime`. -/
 def continuationOver {program : CheckedProgram} {base : Interface} (runtime : Interface)
     (rest : Continuation (clightModel program base)) : Continuation (clightModel program runtime) :=
-  rest.withCalls (runtime.calls program base)
+  rest.withEvents (runtime.calls program base)
 
 /-- A state of the model over `base` as one of the model over `runtime`. -/
 def stateOver {program : CheckedProgram} {base : Interface} (runtime : Interface)
     (state : State (clightModel program base)) : State (clightModel program runtime) :=
-  state.withCalls (runtime.calls program base)
+  state.withEvents (runtime.calls program base)
 
 theorem continuationOver_continuationOver {program : CheckedProgram} {base runtime : Interface}
     (rest : Continuation (clightModel program base)) :
@@ -508,11 +435,11 @@ private theorem silentSteps_or {depth : Nat}
   SilentSteps.withCalls_or
     (calls := (closureRuntime program second depth).calls program (closureRuntime program first depth))
     (functionEntry' := Clight1FunctionEntry program (closureRuntime program second depth))
-    calls (fun entry => FunctionEntry1.withCalls
+    calls (fun entry => FunctionEntry1.withEvents
       (model := clightModel program (closureRuntime program first depth))
       (allocator := allocator program (closureRuntime program first depth))
-      ((closureRuntime program second depth).calls program (closureRuntime program first depth))
-      entry) run
+      (events := (closureRuntime program second depth).calls program
+        (closureRuntime program first depth)) entry) run
 
 /-- **A call over `first` at a nesting depth is one over `second` at this depth, or one at which
 `second` stops**, when this holds at depth 0 for the calls without events. -/

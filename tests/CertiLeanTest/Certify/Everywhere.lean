@@ -69,11 +69,11 @@ closures of this function call its boxed version. -/
 /-- Builds a closure of `orElse` that captures `ys`. -/
 def pairWith (ys xs : List Nat) : (List Nat → List Nat) × List Nat := (orElse ys, xs)
 
-/-- info: #assert_axioms: checked 10, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 20, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere compose with_members [last, orElse, pairWith]
 
-/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 8, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere relay
 
@@ -161,10 +161,10 @@ variable {program : CheckedProgram} (own : program.input.Contains ownFile)
 theorem no_tables {f : RouteFunction} (member : Member f) : f.externs.on ≠ true := by
   cases member <;> exact Bool.false_ne_true
 
-/-- The world of these functions in a program that contains both C files, for any answers of foreign
-calls. -/
-noncomputable def world : HeaderWorld need program (headerRouteBase (.tables gives) program) :=
-  World.ofFiles starts (.base (fun _ => rfl) program) rfl Member
+/-- These files form the same world for any base with the specified contracts. -/
+noncomputable def worldFor {base : MpzGhost → Runtime.Interface}
+    (meets : RouteRuntime program base (.tables gives) []) : HeaderWorld need program base :=
+  World.ofFiles starts meets rfl Member
     (fun _ member on => absurd on (no_tables member)) fun
     | _, .compose => ⟨_, _, compose.certified.certified_in, own.upToLocals, extends_own⟩
     | _, .last => ⟨_, _,
@@ -176,6 +176,11 @@ noncomputable def world : HeaderWorld need program (headerRouteBase (.tables giv
     | _, .apply => ⟨_, _,
         relay.certified.callee.CertiLeanTest.Certify.ClosureWorld.apply.certified_in,
         other.upToLocals, .refl _⟩
+
+/-- The world of these functions in a program that contains both C files, for any answers of foreign
+calls. -/
+noncomputable def world : HeaderWorld need program (headerRouteBase (.tables gives) program) :=
+  worldFor own other starts gives (.base (fun _ => rfl) program)
 
 /-- The names of the functions of the world. -/
 theorem names_iff {name : Name} :
@@ -489,6 +494,32 @@ theorem compose_refines (depth : Nat) {codes : Name → Concrete.Value}
 
 end Run
 
+/-- The common code map places the caller's heap and the three actual arguments. -/
+theorem place_start {program : CheckedProgram} (own : program.input.Contains ownFile)
+    (other : program.input.Contains otherFile) {codes : Name → Concrete.Value}
+    (ownCodes : CodePointers program composeIn.context codes)
+    (otherCodes : CodePointers program applyIn.context codes) (initial : Memory.State) :
+    ∃ (allocation : BlockAllocation) (memory : Memory.State),
+      TieReady headerIds
+          (RouteTie need codes (RouteStrings program) (ghost (.entry initial.nextBlock))
+            (.entry initial.nextBlock)) allocation start memory ∧
+        allocation.ArgumentsRelation arguments
+          [.pointer (allocation.embedding 3) Offset.zero,
+            .pointer (allocation.embedding 2) Offset.zero, .long (taggedWord 0)] := by
+  have pointer : ∀ {f : RouteFunction} {file : Clight.ProgramInput} {need : RouteConfig},
+      f.CertifiedIn file need → program.input.Contains file → CodePointers program f.context codes →
+        ∃ block offset, codes f.declaration.name = .pointer block offset :=
+    fun certified contains pointers =>
+      have ⟨_, _, code⟩ := certified.closureCode program contains.upToLocals codes pointers
+      code.pointer
+  exact start_ready
+    (pointer relay.certified.callee.CertiLeanTest.Certify.ClosureWorld.apply.certified_in other
+      otherCodes)
+    (pointer compose.certified.callee.CertiLeanTest.Certify.Everywhere.last.certified_in own
+      ownCodes)
+    (pointer compose.certified.certified_in own ownCodes)
+    (pointer relay.certified.certified_in other otherCodes) initial
+
 /-- **There is a program with a run in C on callbacks from another C file.** The program contains
 the C files of `compose` and of `apply`. From its initial memory a later memory holds the heap of
 the caller, and there the C function of `compose` returns the boxed empty list to every caller, at
@@ -515,19 +546,7 @@ theorem compose_runs (gives : Source.Model.ForeignAnswers) (depth : Nat) :
                       (temps.set temporary (.long (taggedWord 0))) finalMemory) := by
   obtain ⟨program, ⟨own, other⟩, starts, codes, ownCodes, otherCodes⟩ := exists_program
   obtain ⟨initial, begun⟩ := id starts
-  have pointer : ∀ {f : RouteFunction} {file : Clight.ProgramInput} {need : RouteConfig},
-      f.CertifiedIn file need → program.input.Contains file → CodePointers program f.context codes →
-        ∃ block offset, codes f.declaration.name = .pointer block offset :=
-    fun certified contains pointers =>
-      have ⟨_, _, code⟩ := certified.closureCode program contains.upToLocals codes pointers
-      code.pointer
-  obtain ⟨allocation, memory, ready, related⟩ := start_ready (strings := RouteStrings program)
-    (pointer relay.certified.callee.CertiLeanTest.Certify.ClosureWorld.apply.certified_in other
-      otherCodes)
-    (pointer compose.certified.callee.CertiLeanTest.Certify.Everywhere.last.certified_in own
-      ownCodes)
-    (pointer compose.certified.certified_in own ownCodes)
-    (pointer relay.certified.certified_in other otherCodes) initial
+  obtain ⟨allocation, memory, ready, related⟩ := place_start own other ownCodes otherCodes initial
   obtain ⟨_, run⟩ := compose_refines own other starts gives
     (fun _ name _ _ _ _ => ¬ (world own other starts gives).Names name) depth ownCodes otherCodes
     (fun _ _ _ _ _ _ => id) (.entry initial.nextBlock)
@@ -548,7 +567,7 @@ theorem compose_runs (gives : Source.Model.ForeignAnswers) (depth : Nat) :
 def hold (f : List Nat → List Nat) (xs : List Nat) : (List Nat → List Nat) × List Nat :=
   (apply f, xs)
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere hold
 

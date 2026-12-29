@@ -4,11 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Tactic.Run
-import CertiLeanCertify.Claim.Roles
+import CertiLean.Tactic.Certify.Report.Claim.Roles
 import Init.CbvSimproc
 import Init.Data.Array.Basic
+import Init.System.Uri
 
-/-! # Warm and constructed entry claims of two real object getters -/
+/-! # Warm and constructed entry claims of object getters -/
 
 namespace CertiLeanTest.Cached
 
@@ -143,6 +144,42 @@ example {slot : Block} {n : UInt64}
   obtain rfl := Option.some.inj (symbol.symm.trans found)
   rw [immediate] at cached
   cases Option.some.inj cached
+
+open CertiLean.EmitC.ToClight
+
+/-- The code point must represent the character exactly. -/
+example (v : View) (p : Path) (c : Char) :
+    (immediate Char.ofNat Char.toNat p).run v = some c ↔ (nat p).run v = some c.toNat :=
+  immediate_iff Char.ofNat_toNat v p c
+
+-- No loss of the most significant bit in a tagged byte.
+example : (immediate UInt8.ofNat UInt8.toNat []).run (groundView (.boxed 256)) = none := by
+  decide +kernel
+
+-- An empty collection requires no element reader. Reading any element with
+-- the same rejecting reader must still fail.
+example {A : Type} :
+    (readArray (noTag A) []).run (groundView (.array [])) = some #[] := rfl
+
+example {A : Type} (x : GroundValue) :
+    (readArray (noTag A) []).run (groundView (.array [x])) = none := rfl
+
+-- A list of characters initialized without ground pointers, using both
+-- direct assignments and once cells. Its proof quantifies over every runtime.
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean System.Uri.UriEscape.rfc3986ReservedChars
+
+example (rt : Runtime.Interface) : TotalCorrect
+    (clightMemorySystem System.Uri.UriEscape.rfc3986ReservedChars.certified.input.program rt
+      System.Uri.UriEscape.rfc3986ReservedChars.certified.input.function)
+    (inputs System.Uri.UriEscape.rfc3986ReservedChars.certified.cached_replay
+      System.Uri.UriEscape.rfc3986ReservedChars.certified.cached_read rt
+      System.Uri.UriEscape.rfc3986ReservedChars.certified.total_warm.readback.caller)
+    (((list (immediate Char.ofNat Char.toNat) 512 []).result dispatcherIds).outputs
+      System.Uri.UriEscape.rfc3986ReservedChars.certified.input.program rt)
+    (fun _ => System.Uri.UriEscape.rfc3986ReservedChars) :=
+  System.Uri.UriEscape.rfc3986ReservedChars.certified.total rt
 
 #assert_axioms prefix CertiLean.EndToEnd.Cached
 

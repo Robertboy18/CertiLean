@@ -4,7 +4,7 @@ module
 
 public import CertiLean.EndToEnd.Evaluation.Independent
 public import CertiLean.Tactic.Certify.ObjectIndexRoute
-public import CertiLean.Tactic.Certify.Payload
+public import CertiLean.EndToEnd.Certify.Payload
 
 /-! # Source results independent of the argument representation -/
 

@@ -121,7 +121,7 @@ private def checks (ns : Name) (recording : Recording) (fields : List Field) :
 /-- Reduce the decision to equality of the complete source objects. For
 Boolean definitions, instead unfold the actual Boolean tests. Every
 nontrivial numerical view must reflect equality of the source fields. -/
-private def agree (x y goal : Expr) (rule : Name) (views : Array Term) : TermElabM Expr := do
+private def agree (x y goal : Expr) (rule : Name) (types : Array Expr) : TermElabM Expr := do
   let a ← exprToSyntax x
   let b ← exprToSyntax y
   let eq := mkCIdent rule
@@ -133,12 +133,27 @@ private def agree (x y goal : Expr) (rule : Name) (views : Array Term) : TermEla
     Lean.Elab.Tactic.evalTactic (← `(tactic|
       simp only [List.all_cons, List.all_nil, Bool.and_eq_true, and_true,
         FieldEquality.Item.same_iff, decide_eq_true_eq, $eq:term, beq_iff_eq]))
-    for inj in views, j in [:views.size] do
+    -- Consume earlier field equalities before checking a dependent field.
+    -- This changes both field types, so build the injection in this context.
+    for ty in types, j in [:types.size] do
       if (← Lean.Elab.Tactic.getUnsolvedGoals).isEmpty then break
-      if j + 1 < views.size then
-        Lean.Elab.Tactic.evalTactic (← `(tactic| apply and_congr))
-      Lean.Elab.Tactic.evalTactic (← `(tactic|
-        first | exact Iff.rfl | exact Function.Injective.eq_iff $inj))
+      let more := j + 1 < types.size
+      if more then
+        Lean.Elab.Tactic.evalTactic (← `(tactic|
+          refine (and_congr_left' ?_).trans (and_congr_right ?_)))
+      Lean.Elab.Tactic.withMainContext do
+        let goal ← instantiateMVars (← (← Lean.Elab.Tactic.getMainGoal).getType)
+        let (``Iff, #[lhs, rhs]) := goal.getAppFnArgs | throwError "expected a comparison"
+        if ← isDefEq lhs rhs then
+          Lean.Elab.Tactic.evalTactic (← `(tactic| exact Iff.rfl))
+        else
+          let some (_, field, _) := rhs.eq? | throwError "expected comparable fields in {goal}"
+          let (_, inj) ← Direct.resultView ty field
+          let inj ← exprToSyntax inj
+          Lean.Elab.Tactic.evalTactic (← `(tactic| exact Function.Injective.eq_iff $inj))
+      if more then
+        Lean.Elab.Tactic.evalTactic (← `(tactic| intro h; try cases h))
+        Lean.Elab.Tactic.evalTactic (← `(tactic| try simp only [heq_eq_eq]))
   unless pending.isEmpty do throwError "unproved comparison of projected fields"
   instantiateMVars proof
 
@@ -171,15 +186,14 @@ private def add (spec : Name) (worker : Option Name) (recording : Recording) (fi
     let [ctor] := ind.ctors | throwError "expected a single constructor"
     unless ind.numIndices == 0 do throwError "indexed constructors are unsupported"
     let mut items := #[]
-    let mut views := #[]
+    let mut types := #[]
     for field in fields, col in columns do
       let index ← NumericFieldCall.sourceField ctor field.index
       let ty := mkConst (if field.signed then ``Int else ``Nat)
       let arg := Expr.proj inductiveName index x
       let a ← Direct.payload arg ty
       let b ← Direct.payload (.proj inductiveName index y) ty
-      let (_, inj) ← Direct.resultView ty arg
-      views := views.push (← exprToSyntax inj)
+      types := types.push ty
       items := items.push (mkApp3 (mkConst ``FieldEquality.Item.mk) col a b)
     let data ← mkListLit (mkConst ``FieldEquality.Item) items.toList
     let answer := mkAppN source xs
@@ -188,7 +202,7 @@ private def add (spec : Name) (worker : Option Name) (recording : Recording) (fi
         | throwError "expected a Boolean or decision"
       pure (mkApp2 (mkConst ``Decidable.decide) p answer, ctor ++ `injEq)
     let applied := mkApp3 lemma data (← mkEqRefl info) answer
-    let eqn ← agree x y (← whnf (← inferType applied)).bindingDomain! rule views
+    let eqn ← agree x y (← whnf (← inferType applied)).bindingDomain! rule types
     mkLambdaFVars xs (mkApp applied eqn)
   if proof.hasMVar then throwError "unresolved metavariables in {name}"
   addTheorem name (← inferType proof) proof

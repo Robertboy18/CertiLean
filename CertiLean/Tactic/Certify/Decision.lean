@@ -679,6 +679,8 @@ def globalsRejection? (evaluation : Evaluation) (object : Bool) (configName : Na
 
 /-- S: the C definition of a declaration in an evaluation and the route that takes its body. -/
 structure BodySelection where
+  /-- The resolved emitter context shared by the selected declaration and its callees. -/
+  sectionContext : EmitC.Direct.Context
   /-- The position of the C definition in `Evaluation.definitions`. -/
   index : Nat
   /-- The C definition: its impure LCNF declaration and its lowering. -/
@@ -891,12 +893,12 @@ def selectBody (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : 
   if callee then
     if let some reason := calleeParameterRejection parameters then
       reject "S (selection)" reason
-  let directContext ← match h : EmitC.Resolve.resolveFunctionTable recording.emitEnvironment
+  let sectionContext ← match h : EmitC.Resolve.resolveFunctionTable recording.emitEnvironment
       recording.internalized.declarations recording.otherModuleDeclarations with
     | .ok functions =>
-        pure <| EmitC.FunctionContext.forDeclaration
-          ((recording.functionSection functions h).context recording.runtime) declaration
+        pure <| (recording.functionSection functions h).context recording.runtime
     | .error _ => reject "S (selection)" "the function table does not resolve"
+  let directContext := EmitC.FunctionContext.forDeclaration sectionContext declaration
   let fragment := Fragment.select code
   let objectFragment := ObjectTagReady.select directContext code
   -- The line route, when `line` holds and the parameters are those of the callee route, or the
@@ -1006,7 +1008,7 @@ def selectBody (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : 
     if let some reason := lexicalRejection (bodyGlobals code) names (parameters.map (·.fvarId))
         code then
       reject "S (selection)" s!"{fragmentText}: {reason}"
-  return ⟨index, functionEvaluation, code, names,
+  return ⟨sectionContext, index, functionEvaluation, code, names,
     callee && !joinCallsSelected && !joinShapedSelected || papCallee || lineSelected ||
       papLineSelected, lineSelected,
     fragment,

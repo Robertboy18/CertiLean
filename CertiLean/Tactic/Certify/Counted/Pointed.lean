@@ -273,7 +273,7 @@ def roomFits? (room? : Option Expr) : Option Expr := do
   let value ← room.nat?
   guard (value + 1 < 2 ^ 31)
   pure (mkApp2 (mkConst ``ClosureEntryReached.room_fits) room
-    (mkApp2 (mkConst ``Eq.refl [levelOne]) (mkConst ``Bool) (mkConst ``Bool.true)))
+    (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)))
 
 /-- The proof `fun param => rfl` of `∀ param, keep param = false` when the selector `keep` of a
 claim is the one of no parameter, `fun param => List.elem param.fvarId.name []` (the selector

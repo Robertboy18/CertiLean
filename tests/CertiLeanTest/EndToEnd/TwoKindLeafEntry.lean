@@ -37,9 +37,13 @@ open CertiLeanTest.Certify.NatArith
 /-- The difference of the fields of a span plus its end: two projections, `Nat.sub`, `Nat.add`. -/
 def spread (s : Span) : Nat := s.stop - s.start + s.stop
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean spread
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms spread.certified.refines spread.certified.total
 
 leaf_refines% spread
 

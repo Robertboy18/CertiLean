@@ -7,7 +7,7 @@ module
 public import CertiLean.Tactic.Certify.Closure.Forward
 public import CertiLean.Tactic.Certify.Publication.Assemble
 public import CertiLean.Tactic.Certify.Publication.Entry
-public import CertiLeanCertify.Claim.Form
+public import CertiLean.Tactic.Certify.Report.Claim.Form
 
 /-! # The registered initializer of a global
 

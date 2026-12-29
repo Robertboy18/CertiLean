@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.Blockers
+import CertiLean.Tactic.Certify.Blockers
 
 /-!
 # Tests of the call targets of the line route in `certify --blockers`

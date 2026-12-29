@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import CertiLean.EndToEnd.Evaluation.Retain
-public import CertiLean.Tactic.Certify.Payload
+public import CertiLean.EndToEnd.Certify.Payload
 public import CertiLean.Tactic.Certify.ObjectIndexRoute
 
 /-!

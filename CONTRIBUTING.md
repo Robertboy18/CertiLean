@@ -27,19 +27,28 @@ set `LAKE_CACHE_DIR` to a persistent private directory shared by your jobs.
 `lake exe certify --json --blockers <Module>` prints the report as JSON, with a blocker class for each node of a
 function it doesn't certify. With `--strict` it exits with 1 when a function isn't certified or the trust policy names
 anything beyond the three standard axioms. Use `--allow-axiom <name>` to allow a specific extra axiom
-for that run. There's no CI: run these locally before you open a pull request, and say in the pull
-request which ones you ran.
+for that run.
 
-Run these checks from the repository root. Save the base statements before editing the library.
+Run the core checks locally and list the results in your pull request. The script checks
+import layers, Python tools, the library, examples, command, tests, axiom audits and
+toolchain proofs. It also lists duplicates and possible unused declarations.
 
 ```bash
-STATEMENTS_OUT=base.tsv lake env lean scripts/Statements.lean
-# After rebuilding the changed library and examples
-STATEMENTS_OUT=head.tsv lake env lean scripts/Statements.lean
-python3 scripts/statements.py base.tsv head.tsv
-python3 scripts/dups.py
-python3 -m unittest discover -s audit/corpus
+bash scripts/check.sh
 ```
+
+Pass a separate built checkout of the base revision to check declaration types and
+generated claims as well. Include the tests in both builds.
+
+```bash
+bash scripts/check.sh ../base
+```
+
+To isolate a failure, run `python3 scripts/layers.py`, `python3 scripts/dups.py` or
+`python3 -m unittest discover -s audit/corpus`. [The statement check](scripts/statements.py)
+uses declarations exported by [Statements.lean](scripts/Statements.lean).
+[Lost.lean](scripts/Lost.lean) compares the generated proofs in the tests and examples.
+A build can succeed even if the checker failed to generate a proof.
 
 Use `module` for new library files. Group public and private imports separately and put the module
 docstring above the section. Use `import all` on the defining module when a proof needs a hidden
@@ -47,13 +56,6 @@ reduction. Keep helpers private. A public definition may use `@[no_expose]` to h
 In a client with a module header, use `import all CertiLean` for `certilean` and
 `public import CertiLean` to re-export the library. A plain file can use `import CertiLean`.
 See the [HTTP example](CertiLeanExamples/Retry.lean).
-
-A step of certify that fails costs a claim and no error of the build. After a change to certify, compare its
-certificates in the tests and examples with those of an older build:
-
-```bash
-lean --run scripts/Lost.lean OLD/.lake/build/lib/lean .lake/build/lib/lean
-```
 
 The script lists each theorem that only one of the builds has, and exits with 1 when one is lost.
 

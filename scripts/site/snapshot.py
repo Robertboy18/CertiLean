@@ -1,11 +1,11 @@
-"""Regenerate or check the Init and Std figure and the census summaries in the guides."""
+"""Regenerate or check the Lean toolchain figure and coverage summaries in the guides."""
 
 import argparse
 from html import escape
 from pathlib import Path
 import subprocess
 
-from model import Census, lean_version, percent, read_rows
+from model import Census, LIBRARIES, inventory, lean_version, percent, read_rows
 
 ROOT = Path(__file__).resolve().parents[2]
 START, END = "<!-- census -->", "<!-- /census -->"
@@ -32,10 +32,10 @@ def figure(count, areas, commit):
                 f'{escape(str(label))}</text>')
 
     rows = list(area_counts(count, areas))
-    title = "Compiler verification in Init and Std"
-    desc = [f"Census at {commit[:10]}. Each row shows all green claims and the subset "
+    title = "Compilation checks across the Lean toolchain"
+    desc = ["Each row shows the green claims and the subset "
             "with a Level 2 proof from Lean source to C."]
-    body = [text(24, 38, title, 22, weight=700), text(776, 38, commit[:10], 15, MUTED, end=True)]
+    body = [text(24, 38, title, 22, weight=700)]
     legend = [(24, "Level 2 · Lean source → C", GREEN), (271, "Other green claims", LIGHT)]
     if count("green") < count("names"):
         legend.append((496, "Still open", RULE))
@@ -69,36 +69,46 @@ def figure(count, areas, commit):
 
 def summary(facts, commit, lean, detail):
     f = facts
-    link = f"[{commit[:10]}](https://github.com/Robertboy18/CertiLean/commit/{commit})"
-    complete = f["green"] == f["names"] > 0
-    covered = "All" if complete else percent(f["green"], f["names"])
-    source = f"{f['green_source']:,} functions" if detail else "Functions with source proofs"
-    scope = "All functions in scope" if complete else f"{covered} of functions in scope"
-    out = [f"**Init and Std coverage · Lean {lean} · {link}**", "",
-           "| Proof | What Lean checked | Coverage |",
-           "| --- | --- | --- |",
-           f"| Green certificate | Lean checked the reported claim under its stated conditions. | {scope} |",
-           "| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | Check for `refines` in the report. A direct Level 2 proof can skip this step. |",
-           f"| Level 2 · Lean source → C | The C terminates and returns the result of the original Lean definition on every input the proof covers. | [{source}](https://robertboy18.github.io/CertiLean/source.html) |",
-           "| Level 3 · Lean source → assembly | The compiled entry returns the expected result in the x86-64 model. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |", ""]
+    link = "https://robertboy18.github.io/CertiLean/"
+    coverage = percent(f["green"], f["names"])
+    certified = percent(f["certificates"], f["names"])
+    out = [f"**[Lean {lean} toolchain coverage]({link}progress.html)**", "",
+           "| Proof | What Lean checks | Where to look |", "| --- | --- | --- |",
+           "| Level 1 · Optimized Lean → C | The C model can match each terminating optimized run. "
+           "| The `refines` result or a theorem about a static value. |",
+           "| Level 2 · Lean source → C | Every execution on a represented input terminates "
+           f"and returns the Lean result. | [Source proofs]({link}source.html) |",
+           "| Level 3 · Lean source → assembly | The assembly model returns the Lean result for "
+           f"the compiled entry. | [Selected calls]({link}assembly.html) |", "",
+           f"Across all installed modules, **{certified}** of compilation targets have a proof. "
+           f"**{coverage}** are green. Green allows explicit conditions on memory, inputs, callbacks "
+           "and runtime behavior. The proof levels overlap. "
+           f"[See the counts and conditions]({link}progress.html)."]
     if not detail:
-        return "\n".join(out).rstrip()
-    out += [f"The census excludes {f['never']:,} names with no declaration or no code of their own."]
-    if f["unreported"]:
-        out += [f"The denominator includes {f['unreported']:,} names still waiting for a module report."]
-    out += ["", "| Result | Coverage or count | What it means |", "| --- | ---: | --- |",
-            f"| Green | {covered} | Lean checked the claim under its stated conditions |",
-            f"| Initializers | {f['initializers']:,} | Initialization must terminate |",
+        return "\n".join(out)
+    out.extend(["", "| Library | Modules | Entries | With a proof | Level 1 | Level 2 | Green | Blocked |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"])
+    for root in (*LIBRARIES, "All"):
+        keys = ("modules", "names", "certificates", "refines", "source", "green", "red")
+        data = " | ".join(f"{f[f'lib:{root}:{k}']:,}" for k in keys)
+        out.append(f"| {root} | {data} |")
+    out += ["", "Each module comes from the installed toolchain. Tools includes the standalone "
+            "drivers and exporters. Each entry has a compilation target. The two proof columns overlap. "
+            f"{f['direct']:,} source proofs go directly to C. Of the {f['source']:,} source proofs, "
+            f"{f['every']:,} apply at every runtime interface. The others name a runtime in their statements.",
+            "", f"The reports also list {f['never']:,} names with no separate code to check. "
+            "They are searchable and excluded from the entry counts.", "",
+            "| Verdict | Entries | What it requires |", "| --- | ---: | --- |",
+            f"| Green | {f['green']:,} | The conditions of the reported theorem |",
+            f"| Initializers | {f['initializers']:,} | Initialization must finish |",
             f"| Assumed | {f['assumed']:,} | One or more registered assumptions |",
-            f"| Conditional | {f['conditional']:,} | Further premises or an unclassified claim |",
-            f"| Red | {f['red']:,} | No certificate |",
-            f"| Missing | {f['missing']:,} | Name absent from a completed report |",
-            f"| Unreported | {f['unreported']:,} | No report for the module |"]
-    given = f["given"]
-    callbacks = (f"{given:,} require callbacks supplied by the caller to run correctly."
-                 if isinstance(given, int) else "the number with callback conditions is unknown.")
-    out += ["", f"Among the green results, {f['memory']:,} have extra memory conditions and",
-            callbacks, "A function can have both conditions."]
+            f"| Conditional | {f['conditional']:,} | Additional premises or an unclassified claim |",
+            f"| Blocked | {f['red']:,} | A proof is missing |"]
+    if isinstance(f["given"], int):
+        out += ["", f"Among green results, {f['memory']:,} have extra memory conditions and "
+                f"{f['given']:,} require caller-supplied callbacks to run correctly. "
+                f"Both apply to {f['both']:,}. Neither flag appears on {f['neither']:,}. "
+                "Check input domains and runtime requirements separately."]
     return "\n".join(out)
 
 
@@ -127,7 +137,11 @@ def main():
     args = parser.parse_args()
     commit = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--verify", "--end-of-options",
                                       args.census_commit + "^{commit}"], text=True).strip()
-    census = Census(read_rows(args.tsv))
+    rows = read_rows(args.tsv)
+    data = inventory(args.tsv, rows)
+    if not data or data["commit"] != commit:
+        parser.error("expected the module inventory for the measured commit")
+    census = Census(rows, data)
     changes = outputs(ROOT, census, commit, lean_version(ROOT, commit))
     for path, new in changes.items():
         target = ROOT / path

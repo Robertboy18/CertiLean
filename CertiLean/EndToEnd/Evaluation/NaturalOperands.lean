@@ -161,17 +161,19 @@ def Setup.ready (s : Setup) (i : Closing.Input) : Prop :=
   | .projected _ _ | .pair _ _ _ => i.inlineClosure = true
 
 /-- Execute all preparatory calls before the final operation. The original
-heap supplies the numerical representations for the final call. -/
-theorem prepare {i : Closing.Input} {rt : Interface} {fn : Clight.Function}
+heap supplies the numerical representations for the final call, even after
+entry to an enclosing frame. -/
+theorem prepareFrom {i : Closing.Input} {rt : Interface} {fn : Clight.Function}
     {locals : LocalEnvironment (clightModel i.program rt)}
     {temps : TempEnvironment (clightModel i.program rt)}
-    {m body : Memory.State} {xs : List Value} {w : Value} {a b : Nat}
+    {m caller body : Memory.State} {xs : List Value} {w : Value} {a b : Nat}
     {arg : Keep.Layout} {s : Setup} {rest : Clight.Statement}
     (inline : s.ready i) (ok : Valid fn arg s)
     (initial : s.initial arg fn) (h : s.Holds m w a b)
-    (entry : Laws.Clight1FunctionEntry i.program rt fn xs m locals temps body)
+    (kept : m.PreservesExistingBlocks caller)
+    (entry : Laws.Clight1FunctionEntry i.program rt fn xs caller locals temps body)
     (src : Reads i.program rt locals body arg.argument w) :
-    ∃ mem ts u v, Memory.ActiveLocals i.program rt locals m mem ∧
+    ∃ mem ts u v, Memory.ActiveLocals i.program rt locals caller mem ∧
       Reads i.program rt locals mem (s.first arg) u ∧
       Reads i.program rt locals mem s.second v ∧
       Numbers.Reads Numbers.nat MpzGhost.ofExtent m u a ∧
@@ -188,7 +190,7 @@ theorem prepare {i : Closing.Input} {rt : Interface} {fn : Clight.Function}
     obtain ⟨_, _, rfl, first⟩ := h
     obtain ⟨_, ts, active, read, _, _, get⟩ :=
       (x.layout arg).prepare (rest := lit.setup rest) inline ok.getter initial.1
-        first entry (.ofEntry entry) src temps
+        (first.preserved kept) entry (.ofEntry entry) src temps
     obtain ⟨_, _, frame, left, right, _, run⟩ := lit.prepare (rest := rest)
       entry active read ok.distinct ok.second ok.literal ts
     exact ⟨_, _, _, _, frame, left, right, first.number, tagged lit m, _, get.trans run⟩
@@ -196,11 +198,31 @@ theorem prepare {i : Closing.Input} {rt : Interface} {fn : Clight.Function}
     obtain ⟨_, _, _, rfl, first, second⟩ := h
     obtain ⟨_, ts, active, read, keeps, _, get⟩ :=
       (x.layout arg).prepare (rest := (y.layout arg).setup rest) inline ok.getter initial.1
-        first entry (.ofEntry entry) src temps
+        (first.preserved kept) entry (.ofEntry entry) src temps
     obtain ⟨_, _, frame, right, live, _, run⟩ :=
       (y.layout arg).prepare (rest := rest) inline ok.getter ok.second
-        second entry active (keeps initial.2 src) ts
+        (second.preserved kept) entry active (keeps initial.2 src) ts
     exact ⟨_, _, _, _, frame, live ok.distinct read, right, first.number, second.number,
       _, get.trans run⟩
+
+/-- Prepare the two operands when no enclosing frame is needed. -/
+theorem prepare {i : Closing.Input} {rt : Interface} {fn : Clight.Function}
+    {locals : LocalEnvironment (clightModel i.program rt)}
+    {temps : TempEnvironment (clightModel i.program rt)}
+    {m body : Memory.State} {xs : List Value} {w : Value} {a b : Nat}
+    {arg : Keep.Layout} {s : Setup} {rest : Clight.Statement}
+    (inline : s.ready i) (ok : Valid fn arg s)
+    (initial : s.initial arg fn) (h : s.Holds m w a b)
+    (entry : Laws.Clight1FunctionEntry i.program rt fn xs m locals temps body)
+    (src : Reads i.program rt locals body arg.argument w) :
+    ∃ mem ts u v, Memory.ActiveLocals i.program rt locals m mem ∧
+      Reads i.program rt locals mem (s.first arg) u ∧
+      Reads i.program rt locals mem s.second v ∧
+      Numbers.Reads Numbers.nat MpzGhost.ofExtent m u a ∧
+      Numbers.Reads Numbers.nat MpzGhost.ofExtent m v (s.value b) ∧
+      ∃ tr, Steps (clightModel i.program rt) (Laws.Clight1FunctionEntry i.program rt)
+        (.executing fn (s.statement arg rest) .stop locals temps body) tr
+        (.executing fn rest .stop locals ts mem) :=
+  prepareFrom inline ok initial h (.refl m) entry src
 
 end CertiLean.EmitC.NaturalOperands

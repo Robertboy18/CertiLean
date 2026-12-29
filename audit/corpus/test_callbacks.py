@@ -170,6 +170,16 @@ class CallbacksTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ambiguous"):
             self.reports(bad, entry("h"))
 
+    def test_independent_executables(self):
+        self.reports(entry("main"), entry("f", ["main"]), module="First")
+        with self.assertRaisesRegex(ValueError, "conflicting module"):
+            self.reports(entry("main", closed="program"), module="Second")
+        data = callbacks.Reports([self.directory / "census"], independent=True)
+        self.assertNotIn("main", data.rows)
+        self.assertEqual(data.kind_of(data.entries["First", "main"])[0], "certified")
+        self.assertEqual(data.kind_of(data.entries["Second", "main"])[0], "program")
+        self.assertEqual(data.kind("f")[0], "needs")
+
     def test_two_rows(self):
         self.reports(entry("f"))
         with self.assertRaisesRegex(ValueError, "a second row for f"):

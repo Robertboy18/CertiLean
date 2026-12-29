@@ -243,6 +243,7 @@ def addMembers (hooks : Module.Hooks) (module : Module.Context) (inline : Bool)
     (papLine : Bool := false) : TermElabM (Array (Module.Member × Name) × Array (Name × Nat)) := do
   let mut costs : Array (Name × Nat) := #[]
   let mut members : Array (Module.Member × Name) := #[]
+  Module.checkMemberBodies module papLine
   for j in module.members.tail do
     let (member, route, heartbeats) ← Module.addMemberReady hooks module inline papLine j
     costs := costs.push (member.ready.constName, heartbeats)

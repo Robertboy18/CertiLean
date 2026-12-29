@@ -340,6 +340,19 @@ For a general natural number the rule requires `n < 2 ^ 63`. For signed
 inputs it requires `-2 ^ 31 ≤ i ∧ i < 2 ^ 31`. These bounds describe this
 proof of the scalar path. Larger inputs need a big-number proof.
 
+A function can return another function. For example, Lean can compile
+`fun x => f x` as a closure with a new entry point. CertiLean checks
+which function it stores and whether that entry passes each argument in
+the original order. To prove a property of the answer, supply a proof
+about the stored function. [This test](../tests/CertiLeanTest/Certify/ReturnedFunction.lean)
+applies a binary operation one argument at a time.
+
+For a cached result, the proof can replay the initializers, reconstruct
+the data and prove the getter returns the Lean value once the cell is
+filled. A [test on Lean's URI library](../tests/CertiLeanTest/Certify/Cached.lean)
+checks every character of the reserved list. This works even when
+direct assignments supply values to later initializers.
+
 A constant can instead live directly in C's initial memory. In a JSON report,
 `staticReadback` names a proof that reading the symbol and decoding its data
 recovers exactly the Lean definition. We count these separately from `total`,

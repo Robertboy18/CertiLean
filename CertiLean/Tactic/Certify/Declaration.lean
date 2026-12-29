@@ -641,6 +641,7 @@ private def countedClaims? (entry decided : Before Term.SavedState) (f ns : Name
       if available name && !decided.env.contains name && !shared.contains name && !(starts && name == cells) then
         noteStopped name (unrequestedReason (if fill then some (`again ++ old) else none))
   let secondary := [built, ns ++ `refines_built_cells, ns ++ `refines_trees,
+      ns ++ `refines_direct_built,
       ns ++ `refines_initial_cells_lp64, ns ++ `refines_graph_lp64,
       ns ++ `refines_word_cells, ns ++ `refines_word_graph].filter fun name =>
     available name && !decided.env.contains name
@@ -727,7 +728,7 @@ private def addCountedClaims (entry : Before Term.SavedState) (f : Name) (record
     else if env.contains (ns ++ `refines_selected) || env.contains (ns ++ `refines_tag) then
       "entry switch and additional claims"
     else if env.contains (ns ++ `refines_counted) || env.contains (ns ++ `refines_counted_paths) ||
-      [`refines_built, `refines_trees].any (fun suffix =>
+      [`refines_built, `refines_trees, `refines_direct_built].any (fun suffix =>
         env.contains (ns ++ suffix) && !decided.env.contains (ns ++ suffix)) then
       "counted claims"
     else "refines_initial_cells"
@@ -1022,6 +1023,7 @@ def certificateSuffixes : List Name :=
     `line_ready, `plain_ready, `shape_ready,
     `refines_built, `refines_built_cells,
     `refines_trees, `refines_fresh, `refines_placed,
+    `body_ready_direct, `body_ready_direct_built, `refines_direct, `refines_direct_built,
     `refines_initial_cells, `refines_initial_cells_lp64, `refines_graph_lp64, `refines_initial_cells_reached,
     `refines_word_cells, `refines_word_graph, `word_plan, `initializer_words, `refines_address_graph,
     `refines_defined_graph, `refines_supplied_graph, `refines_persistent_graph,
@@ -1055,7 +1057,7 @@ that only the executable adds, for its world of a whole module (`RouteWorld.cert
 def worldSuffixes : List Name :=
   localWorldSuffixes ++
     [`route_function, `members_refine_in, `certifies_built, `refines_in, `refines_over_worlds,
-      `refines_over_every_world, `certified_in] ++
+      `refines_over_every_world, `runs_in, `runs_over_worlds, `certified_in] ++
     [`refines_world_graph, `refines_world_program_runs, `refines_world_static]
 
 /-- The components below `f.certified` under which the certification of `f` puts the constants of a

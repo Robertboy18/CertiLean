@@ -79,9 +79,13 @@ certilean emptyWord
 nanoseconds. -/
 def systemTime (sec : Int) (nsec : UInt32) : IO.FS.SystemTime := ⟨sec, nsec⟩
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean systemTime
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms systemTime.certified.refines systemTime.certified.total
 
 /-- The line route states `CallRefines` of `systemTime`, whose body sets a scalar field. -/
 example :

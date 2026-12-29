@@ -7,7 +7,7 @@ import CertiLean.EndToEnd.Evaluation.WordRun
 import CertiLean.Tactic.Axioms
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Tactic.Certify.Route.Everywhere
-import CertiLeanCertify.Claim.Form
+import CertiLean.Tactic.Certify.Report.Claim.Form
 
 /-! # Natural literals of 64 bits on the counted route
 
@@ -147,11 +147,11 @@ run_meta do
 
 /-! ## The claims in larger programs -/
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere farther
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere onto
 

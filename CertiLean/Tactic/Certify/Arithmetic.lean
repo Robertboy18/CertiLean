@@ -114,7 +114,8 @@ def arithmeticTotal (spec : Name) (recording : Recording) (d : Decl .impure)
     | _ => List.replicate positions.size .natural
   let output := match op with | .nat _ => TotalRepresentation.natural | _ => .integer
   withObjectTotal spec result "arithmeticTotal"
-    { runtime := .chosen, inputs, output }
+    { runtime := .chosen, inputs := Direct.inputScope d.params.size (positions.toList.zip inputs),
+      output }
     (NumericCall.add spec recording d.params.size positions op (extra?.getD (spec ++ `certified.total)))
     (extra? := extra?)
 

@@ -51,14 +51,17 @@ theorem literalGraph (input : Input)
       some (.function (.internal input.function)))
     (closed : callsClosedCheckKey input.program (input.identifier :: input.treeHelpers) = true)
     (checked : calledExternalsCheckKey input.program (input.identifier :: input.treeHelpers)
-      (dispatcherExternals ++ literalSlow) = true) :
+      (GeneratedRuntime.functions ++ literalSlow) = true) :
     Sound input dispatcherIds := by
   refine ⟨signature, entry, closed, ?_⟩
   intro e _ _ _ _ _ _ _ _ called left right
   have member := mem_of_calledExternalsCheck (calledExternalsCheck_of_key checked) called
-  have valid : literalSlow.all bignumExternal = true := by decide +kernel
-  exact externalsFunctional_dispatcher_payloadReleaseBignum input.program input.program
-    (functional_of_mem_dispatcherAllowed valid e member) left right
+  rcases List.mem_append.mp member with allowed | slow
+  · exact (GeneratedRuntime.oneResult input.program dispatcherIds).externalsFunctional
+      input.program (fun f => f ∈ GeneratedRuntime.functions) allowed left right
+  · have valid : literalSlow.all bignumExternal = true := by decide +kernel
+    exact externalsFunctional_dispatcher_bignum input.program input.program
+      (bignumExternal_of_eq_true (List.all_eq_true.mp valid e slow)) left right
 
 /-- Termination and exact readback for each argument forest. -/
 theorem Sound.totalOfImage {ids : ProjectionHeaderClight.Identifiers}

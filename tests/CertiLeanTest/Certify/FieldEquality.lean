@@ -4,6 +4,7 @@ import CertiLean.Tactic.Certify.Certify
 import Init.Data.Rat.Basic
 import Lean.Data.Lsp.BasicAux
 import Lean.Data.Position
+import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
 import Std.Time.Duration
 import Std.Time.Time.PlainTime
 
@@ -55,6 +56,22 @@ example (x y : Std.Time.Duration) := Std.Time.instDecidableEqDuration.decEq.cert
 certilean Std.Time.instDecidableEqPlainTime.decEq
 
 example (x y : Std.Time.PlainTime) := Std.Time.instDecidableEqPlainTime.decEq.certified.total x y
+
+-- The final indices have different types until the width comparison succeeds.
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean Std.Tactic.BVDecide.instDecidableEqBVBit.decEq
+
+example (x y : Std.Tactic.BVDecide.BVBit) :=
+  Std.Tactic.BVDecide.instDecidableEqBVBit.decEq.certified.total x y
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean Std.Tactic.BVDecide.instDecidableEqBVBit
+
+example := Std.Tactic.BVDecide.instDecidableEqBVBit.certified.total
+  { var := 3, w := 2, idx := ⟨1, by decide⟩ }
+  { var := 3, w := 4, idx := ⟨1, by decide⟩ }
 
 -- The domain contains calls where the very same parent is passed twice.
 example (p : CheckedProgram) (rt : Interface) (items : List Item)

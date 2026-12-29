@@ -46,43 +46,6 @@ open Lean Lean.Compiler.LCNF
 open CompCert.V318 Concrete Concrete.Runtime Concrete.Laws EmitC CertiLean.Source Source.Claim
 open Tactic.Certify.InstructionRows
 
-/-- The run of a body of the module `P` that its readback equation gives: when the denotation of
-`declaration` under the closed summaries of `P` answers the call on `arguments` from the empty
-state with `result`, the body terminates with `result` from the bound arguments. -/
-theorem exec_of_declDenote {P : List (Decl .impure)} {declaration : Decl .impure}
-    {code : Code .impure} (mem : declaration ∈ P) (value : declaration.value = .code code)
-    (joinsScoped : ∀ d ∈ P, ∀ body, d.value = .code body → Guard.scopedOk [] body = true)
-    {arguments : List CertiLean.Runtime.Value} {n : Nat} {result : CertiLean.Runtime.Value}
-    {finalState : CertiLean.Runtime.State}
-    (answered :
-      Readback.declDenote
-          (Readback.closedSummaries P (closeCallsSummaries P) Source.Model.enter Source.Model.leave n)
-          Source.Model.enter Source.Model.leave declaration arguments
-          CertiLean.Runtime.State.empty = some (finalState, result)) :
-    ∃ entryState bodyState,
-      bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCalls P))
-        declaration.params.toList arguments (Source.Model.enter .empty) = some entryState ∧
-      Exec (CertiLean.Runtime.model (Source.Model.prims.closeCalls P)) .empty entryState code
-        (.returned result bodyState) ∧
-      Source.Model.leave .empty bodyState = finalState := by
-  erw [Readback.declDenote_code
-    (rt := CertiLean.Runtime.model (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
-    (enter := Source.Model.enter) (leave := Source.Model.leave) _ declaration value] at answered
-  obtain ⟨entryState, bound, hrun⟩ := Option.bind_eq_some_iff.1 answered
-  obtain ⟨⟨r, bodyState⟩, hdenote, hpair⟩ := Option.map_eq_some_iff.1 hrun
-  cases hpair
-  refine ⟨entryState, bodyState, (Source.bindParams_withCall
-      (rt := CertiLean.Runtime.model (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
-      (Source.Model.prims.closeCalls P).call _ _ _).trans bound, ?_, rfl⟩
-  exact Readback.denote_sound
-    (σ := Readback.closedSummaries P (closeCallsSummaries P) Source.Model.enter Source.Model.leave n)
-    (c := (Source.Model.prims.closeCalls P).call)
-    (fun _ _ _ _ h =>
-      Source.Model.literal?_iff.1 (by erw [Readback.closedSummaries_literal] at h; exact h))
-    (fun _ _ _ _ _ h => closeCallsSummaries_sound joinsScoped n h)
-    (Guard.scopedOk_sound [] code (joinsScoped declaration mem code value))
-    (Readback.JoinsRealize.nil _ _ _) hdenote
-
 /-- **The run of a claim of the counted route on arguments that need no object**, in any memory. The
 source premise is the readback equation of `declaration` in its module `P`: the call on `arguments`
 from the empty state gives `result`. Every world relates the arguments to the Clight arguments `clight`

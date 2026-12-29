@@ -174,7 +174,7 @@ theorem execute {i : Closing.Input} {l : Layout} {fs : List Clight.Ident}
     contradiction
   have scalar : IsScalarRuntimeLayer.Includes rt :=
     ((DataRuntimeIncludes.dataRuntime _ _ _).lift _).isScalar
-  unfold ForwardingTest.Run
+  unfold ForwardingTest.Run ForwardingTest.RunWith
   rw [ok.shape]
   obtain ⟨locals, ts, body, entry⟩ := Laws.functionEntry_nonempty p rt l.function
     [.pointer x .zero, .pointer y .zero] m ok.distinct

@@ -219,7 +219,7 @@ stored cells and at the owned locals beside the big numbers. -/
 def stateClaim (request : Request) (plan : Plan) (table : Table) (bodies : Bodies) (names : Names)
     (premises : Premises) (shapedOnce : Bool) : TermElabM (Array (Name × Nat)) := do
   let { hooks, context, header, released, .. } := request
-  let { declarations, declarationsE, ns, costs, inputE, programE, first, members, membersE, globalsE,
+  let { declarations, declarationsE, ns, inputE, programE, first, members, membersE, globalsE,
         arrayNodup?, arrays, array, counted, drops, natArith, intArith, natCalls, fields, scalar,
         markedTables, tailMembers, statics, reads, once, tables, readsDropsRoute, .. } := plan
   let { staticsE, cellsE, natAbsTables, functionsE, targets, .. } := table

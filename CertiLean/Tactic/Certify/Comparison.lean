@@ -24,6 +24,17 @@ open Concrete.Runtime.Contract (NatComparison)
 
 namespace Comparison
 
+/-- An optional comparison proof must close the goal without tactical
+error recovery. A failed attempt leaves the existing certificate usable. -/
+def proveEquation (goal : Expr) (tactic : TSyntax `tactic) : TermElabM Expr := do
+  let proof ← mkFreshExprSyntheticOpaqueMVar goal
+  let pending ← Term.withoutErrToSorry <| Lean.Elab.Tactic.run proof.mvarId! <|
+    Lean.Elab.Tactic.withoutRecover (Lean.Elab.Tactic.evalTactic tactic)
+  unless pending.isEmpty do throwError "unproved source equation"
+  let result ← instantiateMVars proof
+  if result.hasMVar then throwError "unresolved metavariables in the source equation"
+  return result
+
 /-- Find a single tail call on the last two operands. The Clight check
 separately validates their order, representations and calling convention. -/
 private def target? (d : Decl .impure) : Option Name := do
@@ -109,8 +120,7 @@ private def agree (spec : Name) (arg other field goal : Expr) : TermElabM Expr :
   let a ← exprToSyntax arg
   let b ← exprToSyntax other
   let f := mkCIdent spec
-  Term.withoutErrToSorry <| Term.withSynthesize do
-    let proof ← Term.elabTermEnsuringType (← `(by
+  proveEquation goal (← `(tactic|
       first
       | exact decide_eq_decide.mpr (Function.Injective.eq_iff $inj)
       | cases ($a)
@@ -121,9 +131,7 @@ private def agree (spec : Name) (arg other field goal : Expr) : TermElabM Expr :
         simp only [TextTest.Kind.test, $f:term]
         split
         · next h => cases eq_of_beq h; simp
-        · next h => simpa using h)) goal
-    Term.synthesizeSyntheticMVarsNoPostponing
-    instantiateMVars proof
+        · next h => simpa using h))
 
 /-- Keep all the source binders, including indices erased by the compiler. -/
 private def addFor (spec : Name) (type : Expr) (checkedTest : TermElabM Expr)
@@ -188,8 +196,9 @@ def ordering (spec : Name) (d : Decl .impure) (recording : Recording) (result : 
     | _ => return result
   let rep := if signed then TotalRepresentation.integer else .natural
   let type := mkConst (if signed then ``Int else ``Nat)
+  let inputs := List.replicate (d.params.size - 2) TotalRepresentation.ignored ++ [rep, rep]
   withObjectTotal spec result "orderTotal"
-    { runtime := .chosen, inputs := [rep, rep], output := .scalar }
+    { runtime := .chosen, inputs, output := .scalar }
     (addFor spec type (checkedOrder (spec ++ `certified) recording signed))
 
 /-- The numerical representation is determined by the registered operation. -/
@@ -217,8 +226,9 @@ def fromDecl (spec : Name) (d : Decl .impure) (recording : Recording) (result : 
         else return result
       pure (TotalRepresentation.stringObject,
         addFor spec (mkConst ``String) (checkedText (spec ++ `certified) k))
+  let inputs := List.replicate (d.params.size - 2) TotalRepresentation.ignored ++ [rep, rep]
   withObjectTotal spec result "comparisonTotal"
-    { runtime := .chosen, inputs := [rep, rep], output := .scalar } check (extra? := extra?)
+    { runtime := .chosen, inputs, output := .scalar } check (extra? := extra?)
 
 end Comparison
 

@@ -195,9 +195,13 @@ inductive PortField where
   | value (port : UInt16)
 deriving DecidableEq
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean instDecidableEqPortField.decEq
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms instDecidableEqPortField.decEq.certified.refines instDecidableEqPortField.decEq.certified.total
 example := (instDecidableEqPortField.decEq.certified.refines :
   ScalarShapedCallRefines _ _ _ _ _ _ _ _ _ _)
 noncomputable example := @instDecidableEqPortField.decEq.certified.links
@@ -270,9 +274,13 @@ inductive Flatten where
   | allowed (hard : Bool)
 deriving BEq
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean instBEqFlatten.beq
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms instBEqFlatten.beq.certified.refines instBEqFlatten.beq.certified.total
 example := (instBEqFlatten.beq.certified.refines : ScalarShapedCallRefines _ _ _ _ _ _ _ _ _ _)
 example := (instBEqFlatten.beq.certified.typed : ScalarTypedCallRefinesWith _ _ _ _ _ _ _ _ _ _ _)
 
@@ -345,9 +353,13 @@ def noMoreUserData (w : Writer) : Bool :=
   | .complete => true
   | _ => w.closedBody
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean noMoreUserData
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms noMoreUserData.certified.refines noMoreUserData.certified.total
 example := (noMoreUserData.certified.refines : ScalarShapedCallRefines _ _ _ _ _ _ _ _ _ _)
 example := (noMoreUserData.certified.typed : ScalarTypedCallRefinesWith _ _ _ _ _ _ _ _ _ _ _)
 
@@ -384,9 +396,13 @@ def targetFits (r : Request) : Bool :=
   | _, .asterisk => false
   | _, _ => true
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean targetFits
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms targetFits.certified.refines targetFits.certified.total
 example := (targetFits.certified.refines : ScalarShapedCallRefines _ _ _ _ _ _ _ _ _ _)
 example := (targetFits.certified.typed : ScalarTypedCallRefinesWith _ _ _ _ _ _ _ _ _ _ _)
 

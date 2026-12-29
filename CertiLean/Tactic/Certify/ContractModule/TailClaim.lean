@@ -92,7 +92,7 @@ def claimOf (request : Request) (plan : Plan) (table : Table) (shapedOnce : Bool
 def tailClaim (request : Request) (plan : Plan) (table : Table) (bodies : Bodies) (names : Names) :
     TermElabM (Array (Name × Nat)) := do
     let { hooks, context, header, linksE, linkedE, .. } := request
-    let { declarationsE, ns, costs, inputE, programE, first, globalsE, primitivesE, counted, drops,
+    let { declarationsE, ns, inputE, programE, first, globalsE, primitivesE, counted, drops,
           natArith, natSelectedE, natSlicedE, intArith, fields, sets, scalar, .. } := plan
     let { selectionE, slicedE, intSelectedE, intSlicedE, functionsE, .. } := table
     let { claim, entryReadyE, excludedE, checkedE, refinesName, reachedName?, .. } := names

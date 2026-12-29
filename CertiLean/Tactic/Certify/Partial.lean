@@ -2,7 +2,7 @@
 
 module
 
-public import CertiLean.EndToEnd.Evaluation.Partial
+public import CertiLean.EndToEnd.Evaluation.Forwarder
 public import CertiLean.Tactic.Certify.CallArguments
 public import CertiLean.Tactic.Certify.Fresh
 public import CertiLean.Tactic.Certify.Discharge
@@ -11,8 +11,9 @@ meta import Lean.Meta.ArgsPacker
 /-! # Returning a source-level function
 
 Derive the closure representation from the Clight body. Reconstruct the
-application of its resolved target at the source level and check equality
-with the complete result, including any surrounding structure.
+application of its resolved target at the source level or check that the
+entry forwards the captured function unchanged. Compare the complete
+source result, including any surrounding structure.
 -/
 
 public meta section
@@ -95,6 +96,62 @@ private def source (ok fn : Expr) (xs : Array Expr) (target : Name)
   let (f, a) ← bundle bound (← instantiateMVars rhs)
   Direct.agree (← mkAppM ``Partial.total #[ok, f, a, view, inj, result])
 
+/-- Adapt the captured operation to the live argument representation of
+the result. The argument projections depend only on types. Result
+projections must distinguish every possible source result. -/
+private def through (f out : Expr) (fuel : Nat) : TermElabM (Expr × Expr × Expr) := do
+  let ft ← whnf (← inferType f)
+  if ← isDefEq ft out then
+    return (f, ← mkAppOptM ``id #[some out], ← mkAppOptM ``Function.injective_id #[some out])
+  for value in ← Retain.payloads f do
+    let actual ← inferType value
+    if let some p ← observing? (withLocalDeclD `y out fun y => Direct.resultView actual y) then
+      return (value, p.1, p.2)
+  match fuel, ft, ← whnf out with
+  | k + 1, .forallE _ domain _ _, .forallE name ty body bi =>
+    withLocalDecl name bi ty fun x => do
+      let arg ← Direct.payload x domain
+      let (fx, px, faithful) ← through (mkApp f arg) (body.instantiate1 x) k
+      let inj ← mkAppM ``Partial.Forwarder.observe
+        #[← mkLambdaFVars #[x] px, ← mkLambdaFVars #[x] faithful]
+      let view := (← inferType inj).appArg!
+      return (← mkLambdaFVars #[x] fx, view, inj)
+  | _, _, _ => throwError "the live fields of the two functions differ"
+
+/-- A lifted eta expansion has one captured function. Check its application in
+the emitted entry even when Lean gives that entry no source declaration. -/
+private def forwarded (ns : Name) (ok fn : Expr) (xs : Array Expr) (index arity : Nat) :
+    TermElabM Expr := do
+  let input := mkCIdent (ns ++ `input)
+  let n := Syntax.mkNumLit (toString (arity - 1))
+  let df ← `(((Partial.inspect $input).get (by decide +kernel)).2.1)
+  let pair ← `((Partial.Forwarder.candidate $df).get (by decide +kernel))
+  let goal ← elabClosed (ns ++ `total) (← `(Partial.Forwarder.Checked $input $df
+    ⟨$n, by decide, by decide⟩ ($pair).1 ($pair).2))
+  let checked ← checkedRecord (mkAppN (mkConst ``Partial.Forwarder.Checked.mk) goal.getAppArgs)
+    fun field => field.isAppOf ``DirectCall.Layout.Matches || field.isAppOf ``DirectCall.Slots.Matches
+  let result := mkAppN fn xs
+  withLocalDeclD `r (← inferType result) fun r => do
+    for f in ← Retain.payloads xs[index]! do
+      unless (← whnf (← inferType f)).isForall do continue
+      for out in ← Retain.payloads r do
+        let ty ← whnf (← inferType out)
+        unless ty.isForall do continue
+        let (g, view, inj) ← through f ty (arity - 1)
+        let full ← mkLambdaFVars #[r] (mkApp view out)
+        let one ← mkAppM ``Function.Injective.comp #[inj, ← Retain.payloadInjection r out]
+        let proof ← mkAppM ``Partial.Forwarder.total #[checked, ok, g, full, one, result]
+        -- The source can mark a transparent instance irreducible for elaboration.
+        -- The kernel must still check the equation by conversion.
+        return ← withTransparency .all <| Direct.agree proof
+    throwError "the captured argument or the result has no function field"
+
+/-- Only try the forwarding theorem when the lifted body applies its
+first parameter to every remaining argument in order. -/
+def forwards (d : Decl .impure) : Bool := Id.run do
+  let some (.fvar fn args) := Direct.returned? d | return false
+  return Direct.parameterSlots? d (#[.fvar fn] ++ args) == some (Array.range d.params.size)
+
 /-- Check the source equation in the original telescope. -/
 def add (spec : Name) (d : Decl .impure) (target : Name)
     (arity : Nat) (ps : Array Nat) (flags : Array Bool) : TermElabM KernelCost := do
@@ -103,22 +160,32 @@ def add (spec : Name) (d : Decl .impure) (target : Name)
   let fn ← mkConstWithLevelParams spec
   let proof ← forallBoundedTelescope (← inferType fn) (some d.params.size) fun xs _ => do
     unless xs.size == d.params.size do throwError "parameter lists differ"
-    mkLambdaFVars xs (← source ok fn xs target ps flags)
+    let proof ← if (← getEnv).contains target then source ok fn xs target ps flags
+      else
+        let #[j] := ps | throwError "a forwarding closure must capture just the function"
+        forwarded (spec ++ `certified) ok fn xs j arity
+    mkLambdaFVars xs proof
   let proof ← instantiateMVars proof
   if proof.hasMVar then throwError "unresolved metavariables in {name}"
-  addTheorem name (← inferType proof) proof
-    s!"Each call to {spec} returns the closure for {target} applied to exactly its fixed arguments."
+  let doc := if (← getEnv).contains target then
+      s!"Each call to {spec} returns the closure for {target} applied to exactly its fixed arguments."
+    else s!"Each call to {spec} returns its captured function. The lifted entry forwards every argument in order."
+  addTheorem name (← inferType proof) proof doc
 
 end ReturnClosure
 
-/-- Try a returned partial application whose entry retains a source definition. -/
+/-- Try a returned partial application with a source definition or a checked forwarding entry. -/
 def partialTotal (spec root : Name) (recording : Recording) (result : Certified) :
     DecisionM Certified := do
   let some d := recording.internalized.declarations.find? (·.name == root) | return result
   let some (.pap target args) := Direct.returned? d | return result
   let env ← getEnv
   let ns := spec ++ `certified
-  unless env.contains target && env.contains (ns ++ `input) do return result
+  unless env.contains (ns ++ `input) do return result
+  unless env.contains target do
+    let some entry := recording.internalized.declarations.find? (·.name == target) | return result
+    let #[.fvar _] := args | return result
+    unless ReturnClosure.forwards entry do return result
   let flags := args.map fun | .erased => true | _ => false
   let live := args.filter fun | .erased => false | _ => true
   let some ps := Direct.parameterSlots? d live | return result

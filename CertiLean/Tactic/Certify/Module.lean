@@ -300,6 +300,8 @@ structure Hooks where
 `declaration` and `code` under `f.certified` exist, and `ready` is the `LineCalleeReady` of
 `input`. -/
 structure Context where
+  /-- The emitter context from body selection, when available for screening the callees. -/
+  sectionContext? : Option EmitC.Direct.Context := none
   /-- The declaration. -/
   f : Name
   /-- The evaluation of the recording of `f`. -/

@@ -43,14 +43,18 @@ error: certilean: G (residual): callee: the body validator leaves 1 hole in the 
 certilean_before_passes Cursor.offMod
 
 /--
-info: contract: the counted route states no total; the parameter c has the type Cursor, which is not Bool, an unsigned integer type or an enumeration
+info: contract: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``Cursor.offMod
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Cursor.offMod
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms Cursor.offMod.certified.refines Cursor.offMod.certified.total
 
 example := (Cursor.offMod.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ .none false
@@ -58,12 +62,16 @@ example := (Cursor.offMod.certified.refines :
       CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries))
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the contract route at the reads of the `Array` table at the inline-closure header states no total; CertiLeanTest.Certify.StringCall.Cursor.left.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.HeaderArrayContractCallRefines`)
+info: array: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
 certilean? Cursor.left
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms Cursor.left.certified.refines Cursor.left.certified.total
 
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
@@ -74,11 +82,15 @@ info: contract: the contract module route at the reads of the `Array` table at t
 certilean? Cursor.next
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: contract: the contract module route at the reads of the `Array` table at the inline-closure header states no total; CertiLeanTest.Certify.StringCall.Cursor.sizeMod.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.HeaderCountedContractArrayModuleCallRefines`)
+info: contract: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
 certilean? Cursor.sizeMod
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms Cursor.sizeMod.certified.refines Cursor.sizeMod.certified.total
 
 end CertiLeanTest.Certify.StringCall

@@ -153,7 +153,7 @@ def premises (request : Request) (plan : Plan) (table : Table) (bodies : Bodies)
         drops, natArith, natSelectedE, natSlicedE, intArith, arithSelectedE, arithSlicedE, natCalls, fields,
         sets, markEntries, markedNamesList, markedTables, tailMembers, once, tables,
         readsDropsRoute, .. } := plan
-  let { entryReadyOf, staticsE, cellsE, noModE, selectionE, slicedE, intSelectedE, intSlicedE, natAbsNode?,
+  let { staticsE, cellsE, noModE, selectionE, slicedE, intSelectedE, intSlicedE, natAbsNode?,
         natAbsTables, .. } := table
   let { claimTheorem, entryReadyE, excludedE, checkedE, .. } := names
   let { signatureE?, .. } := bodies

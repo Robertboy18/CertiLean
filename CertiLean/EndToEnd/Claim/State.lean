@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 
 module
 
-public import CertiLean.Tactic.Certify.Route.Total
+public import CertiLean.EndToEnd.Certify.Total
+public import CertiLean.EndToEnd.Claim.ImmediateCall
+public import CertiLean.EndToEnd.Runtime.EveryRuntime
 public import Init.System.ST
 
 /-!

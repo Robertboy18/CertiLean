@@ -24,11 +24,12 @@ open Lean.Elab.Term (TermElabM exprToSyntax)
 
 namespace Direct
 
-/-- Look through proof-carrying wrappers to the unique runtime payload. -/
-def payload (x type : Expr) : MetaM Expr := do
-  for e in ← Retain.payloads x do
-    if ← isDefEq (← inferType e) type then return e
-  throwError "no {type} payload for {x}"
+/-- Report the checked operands in source order. The impure telescope can
+include type indices, proof arguments or ordinary values dropped by a
+wrapper. These positions place no condition on the input relation. -/
+def inputScope (arity : Nat) (used : List (Nat × TotalRepresentation)) :
+    List TotalRepresentation :=
+  (List.range arity).map fun i => (used.lookup i).getD .ignored
 
 /-- The wrapper returns the result of its only instruction. -/
 def returned? (d : Decl .impure) : Option (LetValue .impure) := do
@@ -69,14 +70,6 @@ def checked (ns : Name) (arity : Nat) (positions : Array Nat)
     DirectCall.Checked $input ((DirectCall.inspect $fn).get (by decide +kernel))
       (⟨$a, $ps, rfl, by decide +kernel, by decide +kernel⟩ : DirectCall.Slots $n)
       $target $fs)))
-
-/-- The chosen payload determines the entire result. It may be nested
-beneath more than one structure, as for positions and finite numbers. -/
-def resultView (type value : Expr) : TermElabM (Expr × Expr) := do
-  withLocalDeclD `y (← inferType value) fun y => do
-    let field ← payload y type
-    let view ← mkLambdaFVars #[y] field
-    return (view, ← Retain.payloadInjection y field)
 
 /-- Consult the actual input when choosing the helper bodies for a numeric proof.
 The call route may inline helpers without producing a separate inline closure claim. -/

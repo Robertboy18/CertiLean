@@ -68,9 +68,11 @@ def gradeFlag : Grade → Option Bool
   | .mid => some true
   | .high => some true
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean gradeFlag
+
+example := gradeFlag.certified.total
 
 /-- The claim of `gradeFlag` at the initial memory of `gradeFlag.certified.program` with the
 constructor literals of its closed terms and the run of its body. -/

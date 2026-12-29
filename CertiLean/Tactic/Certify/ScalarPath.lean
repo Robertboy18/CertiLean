@@ -162,43 +162,68 @@ private def generate (branches : Branches) (spec : Name) (slots : List Nat) (off
     let arg ← mkAppM ``Param.fvarId #[param]
     let code := mkConst (ns ++ `code)
     let proof (goal : Expr) := dischargeChecks goal fun t =>
-      t.isAppOf ``Field.Access || t.isAppOf ``Field.Drops || t.isAppOf ``Field.classify
+      t.isAppOf ``Field.Access || t.isAppOf ``Field.Drops ||
+      t.isAppOf ``Field.CheckedDrop || t.isAppOf ``Field.classify
     let stored (value : Expr) : TermElabM (Expr × Expr) := do
       let data ← whnf (← mkAppM ``CertiLean.Runtime.Scalar.storedBytesLE? #[value])
       let (``Option.some, #[_, bytes]) := data.getAppFnArgs | throwError "expected scalar bytes"
       return (bytes, ← mkEqRefl data)
+    let reachedRun : TermElabM (Expr × Expr) := do
+      let program := mkApp (mkConst ``Closing.Input.program) input
+      let runtime := mkApp (mkConst ``Field.runtime) program
+      let base := (← inferType runtime).getAppArgs[1]!
+      let codes ← elabClosed name
+        (← `(fun _ : Lean.Name => CertiLean.CompCert.V318.Concrete.Value.undefined))
+      let reached := mkApp3 (mkConst (ns ++ `refines_reached)) base runtime codes
+      return ((← inferType reached).getAppArgs[4]!, reached)
     -- Keep the logical ordinal even when the runtime adds hidden fields.
     -- The kernel checks the selected branch against the source equation.
     if let some ctor := ctor? then
       let some c := switch? | throwError "expected a switch"
       let index := (← getConstInfoCtor ctor).cidx
-      let some (.let l _) := selectAlt? index c.alts.toList
-        | throwError "missing scalar branch"
+      let some selected := selectAlt? index c.alts.toList | throwError "missing scalar branch"
+      let .let l _ := (match selected with | .dec _ 1 _ false none t => t | _ => selected)
+        | throwError "expected a scalar field or literal"
       let tag := mkRawNatLit index
       let ctx := mkConst (ns ++ `shapes)
-      let layout ← mkAppM ``Field.shapeAt #[ctx, arg, tag]
+      let actual := c.alts.findSome? fun alt => match alt with
+        | .ctorAlt info _ _ => if info.cidx == index then some info else none
+        | _ => none
+      let layout ← if owned then do
+        let data ← fieldLayout ctor actual
+        let ci := data.ctorInfo
+        pure (mkApp4 (mkConst ``CertiLean.Simulation.Concrete.Heap.ConstructorLayout.mk)
+          tag (mkRawNatLit ci.size) (mkRawNatLit ci.usize) (mkRawNatLit ci.ssize))
+      else mkAppM ``Field.shapeAt #[ctx, arg, tag]
       let info ← mkAppM ``Field.layoutInfo #[layout]
       let ready ← mkAppM ``CtorReady #[mkConst ``RuntimeLimits.lean64, info]
       let ok ← mkDecideProof (← unfoldDefinition ready)
       let chosen ← mkAppM ``Field.selected? #[arg, tag, code]
       let arm ← mkAppM ``Option.getD #[chosen, code]
-      let inline := mkConst (ns ++ `inline_closure)
-      let refines := mkConst (ns ++ `refines)
-      let plain := (← inferType refines).isAppOf
-        ``CertiLean.CompCert.V318.Concrete.Runtime.ShapedCallRefines
-      let runs := if plain then mkApp4 (mkConst ``Field.withScalars) input ctx inline refines else refines
       let result := mkApp fn x
       let finish (value path bytes fits check : Expr) := do
-        let getter := mkAppN (mkConst ``Field.Getter.test)
-          #[input, param, scalar.encode value, bytes, layout, path, arm, ctx, inline, runs,
-            ← mkEqRefl (mkConst ``Bool.true), ← mkEqRefl (← mkAppM ``Option.some #[arm]), check]
+        let chosen ← mkEqRefl (← mkAppM ``Option.some #[arm])
+        let getter ← if owned then do
+          let (p, reached) ← reachedRun
+          let small ← mkDecideProof (← mkAppM ``LT.lt #[tag, mkRawNatLit (2 ^ 32)])
+          let lit := mkApp (mkConst ``CertiLean.Runtime.LiteralEvaluation) (mkConst ``RuntimeLimits.lean64)
+          pure (mkAppN (mkConst ``Field.Getter.consume)
+            #[input, param, scalar.encode value, bytes, p, layout, path, arm, reached,
+              ← mkEqRefl lit, ← mkEqRefl (mkConst ``CertiLean.Runtime.ReferenceDecrement),
+              ← mkEqRefl (mkConst ``CertiLean.Runtime.ByteOrder.little), small, chosen, check])
+        else do
+          let inline := mkConst (ns ++ `inline_closure)
+          let refines := mkConst (ns ++ `refines)
+          let plain := (← inferType refines).isAppOf
+            ``CertiLean.CompCert.V318.Concrete.Runtime.ShapedCallRefines
+          let runs := if plain then mkApp4 (mkConst ``Field.withScalars) input ctx inline refines else refines
+          pure (mkAppN (mkConst ``Field.Getter.test)
+            #[input, param, scalar.encode value, bytes, layout, path, arm, ctx, inline, runs,
+              ← mkEqRefl (mkConst ``Bool.true), chosen, check])
         return mkAppN (mkConst ``Field.getterTotal)
           #[input, graph, param, params, live, sig, type, enc, ← scalar.injective,
-            value, result, ← mkEqRefl value, path, bytes, fits, mkConst ``Bool.false, getter]
+            value, result, ← mkEqRefl value, path, bytes, fits, toExpr owned, getter]
       if let .sproj _ start _ := l.value then
-        let actual := c.alts.findSome? fun alt => match alt with
-          | .ctorAlt info _ _ => if info.cidx == index then some info else none
-          | _ => none
         let w ← witness x [] start actual
         let value := scalar.encode w.value
         let (bytes, data) ← stored value
@@ -207,15 +232,17 @@ private def generate (branches : Branches) (spec : Name) (slots : List Nat) (off
         let (``Field.Fits.load, #[width, _, _, _, bound]) := w.fits.getAppFnArgs
           | throwError "expected a scalar load"
         let fits := mkApp5 (mkConst ``Field.Fits.branch) width layout off ok bound
-        let access ← mkAppM ``Field.Access #[value, mkApp2 (mkConst ``Field.Path.load) info off, arg, arm]
-        let check := mkAppN (mkConst ``Field.Arm.load)
+        let access ← if owned then
+            mkAppM ``Field.CheckedDrop #[toExpr true, value, info, off, arg, arm]
+          else mkAppM ``Field.Access #[value, mkApp2 (mkConst ``Field.Path.load) info off, arg, arm]
+        let check := mkAppN (mkConst (if owned then ``Field.OwnedArm.load else ``Field.Arm.load))
           #[arg, layout, value, bytes, arm, off, data, ← proof access]
         return ← finish w.value path bytes fits check
       let path := mkApp (mkConst ``Field.Path.tag) layout
       let bytes ← mkListLit (mkConst ``UInt8) []
       let fits := mkApp3 (mkConst ``Field.Fits.tag) (mkRawNatLit 0) layout ok
       let value := scalar.encode result
-      let check := mkAppN (mkConst ``Field.Arm.literal)
+      let check := mkAppN (mkConst (if owned then ``Field.OwnedArm.literal else ``Field.Arm.literal))
         #[arg, layout, value, bytes, arm, ← mkEqRefl (← mkAppM ``Option.some #[value])]
       return ← finish result path bytes fits check
     let w ← witness x slots offset
@@ -228,12 +255,7 @@ private def generate (branches : Branches) (spec : Name) (slots : List Nat) (off
     if owned then
       let (``Field.Path.load, #[info, off]) := w.path.getAppFnArgs
         | throwError "expected a direct load before a release"
-      let program := mkApp (mkConst ``Closing.Input.program) input
-      let runtime := mkApp (mkConst ``Field.runtime) program
-      let base := (← inferType runtime).getAppArgs[1]!
-      let codes ← elabClosed name (← `(fun _ : Lean.Name => CertiLean.CompCert.V318.Concrete.Value.undefined))
-      let reached := mkApp3 (mkConst (ns ++ `refines_reached)) base runtime codes
-      let p := (← inferType reached).getAppArgs[4]!
+      let (p, reached) ← reachedRun
       let drop ← mkAppM ``Field.Drops #[value, info, off, arg, code]
       let getter := mkAppN (mkConst ``Field.Getter.take)
         #[input, param, value, bytes, p, info, off, reached, eq,
@@ -311,16 +333,27 @@ def total (branches : Branches) (spec : Name) (d : Decl .impure) (result : Certi
       | .let l (.return _) => (l.value matches .lit _ | .sproj ..)
       | _ => false
     return c
+  let consume? : Option (Cases .impure) := do
+    let .cases c := code | none
+    guard (result.fragment == "contract" && env.contains (ns ++ `refines_reached) &&
+      c.discr == param.fvarId)
+    guard <| c.alts.all fun alt => match alt.getCode with
+      | .let l (.dec _ 1 _ false _ (.return _)) => (l.value matches .sproj ..)
+      | .let l (.return _) | .dec _ 1 _ false none (.let l (.return _)) => (l.value matches .lit _)
+      | _ => false
+    return c
+  let switch? := switch? <|> consume?
   let tagOnly := switch?.any fun c => c.alts.all fun alt =>
     match alt.getCode with
     | .let l _ => (l.value matches .lit _)
     | _ => false
   let some (slots, offset, owned) :=
-      (if switch?.isSome then some ([], 0, false) else owned? <|> borrowed? <|> word?)
+      (if switch?.isSome then some ([], 0, consume?.isSome) else owned? <|> borrowed? <|> word?)
     | return result
   withObjectTotal spec result "scalarPathTotal"
     { runtime := .headerDispatcher, output := .scalar
-      inputs := [if tagOnly then .discriminant else if switch?.isSome then .fieldSwitch
+      inputs := [if consume?.isSome then .ownedSwitch else if tagOnly then .discriminant
+        else if switch?.isSome then .fieldSwitch
         else .scalarField] } do
     let proof ← generate branches spec slots offset owned word?.isSome switch?
     addTheorem (spec ++ `certified.total) (← inferType proof) proof

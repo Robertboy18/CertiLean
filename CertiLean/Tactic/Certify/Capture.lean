@@ -3,7 +3,7 @@
 module
 
 public import CertiLean.Tactic.Certify.Certify
-public import CertiLean.Tactic.Certify.Payload
+public import CertiLean.EndToEnd.Certify.Payload
 public import CertiLean.EndToEnd.Claim.ClosureLayout
 
 /-! # Checking returned closures

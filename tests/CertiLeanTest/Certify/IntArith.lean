@@ -225,9 +225,13 @@ certilean powOf
 releases the sum (`dec`). -/
 def addMul (x y : Int) : Int := (x + y) * x
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean addMul
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms addMul.certified.refines addMul.certified.total
 
 /-- The claim of `addMul` at the module of its definition alone: the body refines with its release
 of the sum under the counts of the heap and the `Int` arithmetic of `lean.h`. -/

@@ -343,9 +343,12 @@ namespace Info
 def increment (x : UInt32) : UInt32 := x + 2
 
 /--
-info: Info.increment · under the conditions of each theorem
+info: Info.increment
 Level 1 · Optimized Lean → C   no separate refinement theorem
 Level 2 · Lean source → C   proved by increment.certified.total
+  Runtime   every runtime interface
+  Inputs   scalar
+  Result   scalar
 Level 3 · Lean source → assembly   not run (requires a separate compilation proof)
 C computation   increment.certified.computes
 Return   increment.certified.returns

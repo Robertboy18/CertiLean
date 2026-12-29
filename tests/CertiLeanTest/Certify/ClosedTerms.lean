@@ -121,7 +121,7 @@ elab "closed_terms " id:ident : command => liftTermElabM do
     | .ok roots => logInfo m!"over every world {every}, no claim, with the functions {roots}"
     | .error reason => logInfo m!"over every world {every}, no claim: {reason}"
 
-/-- info: #assert_axioms: checked 9, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 15, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere stored
 
@@ -132,7 +132,7 @@ info: over every world true, in every state of the program, held
 #guard_msgs in
 closed_terms stored
 
-/-- info: #assert_axioms: checked 9, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 15, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere packed
 
@@ -143,7 +143,7 @@ info: over every world true, in every state of the program, held
 #guard_msgs in
 closed_terms packed
 
-/-- info: #assert_axioms: checked 9, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 15, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere nested
 
@@ -154,7 +154,7 @@ info: over every world true, in every state of the program, held
 #guard_msgs in
 closed_terms nested
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere cached
 
@@ -166,7 +166,7 @@ closed_terms cached
 #guard_msgs (drop warning, all) in
 certilean released
 
-/-- info: #assert_axioms: checked 9, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 15, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere released
 
@@ -181,7 +181,7 @@ closed_terms released
 #guard_msgs (drop warning, all) in
 certilean beside
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere beside
 
@@ -197,7 +197,7 @@ closed_terms beside
 #guard_msgs (drop warning, all) in
 certilean apart
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere apart
 
@@ -209,7 +209,7 @@ info: over every world true, in every state of the program, held
 #guard_msgs in
 closed_terms apart
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere applied
 
@@ -220,7 +220,7 @@ CertiLeanTest.Certify.ClosedTerms.applied._closed_0 applies a closure
 #guard_msgs in
 closed_terms applied
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere foreign
 

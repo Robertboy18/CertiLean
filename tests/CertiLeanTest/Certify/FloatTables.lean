@@ -7,7 +7,7 @@ import CertiLean.Tactic.Certify.FloatData.Result
 import CertiLean.Tactic.Certify.Imported
 import CertiLean.Tactic.Axioms
 import CertiLean.Tactic.Certify.CheckedTable.Initialize
-import CertiLeanCertify.Claim.Report
+import CertiLean.Tactic.Certify.Report.Claim.Report
 
 /-! # Floating-point caller certificates on the real recorded declarations -/
 

@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import CertiLean.Contract.Runtime.DispatcherExternals
+public import CertiLean.Simulation.Concrete.Data.OneResult
 public import CertiLean.EndToEnd.Closing.RetainedRoute
 public import CertiLean.Tactic.Certify.Route.Claim
 
@@ -13,8 +14,9 @@ public import CertiLean.Tactic.Certify.Route.Claim
 
 A counted certificate with no extra contracts supplies a Clight run once the
 source body is known to terminate. `TreeCheck` records the ABI check, the entry
-lookup, the closed call graph and the allowed external calls. The runtime
-determines each of these calls. `TreeCheck.total` combines those checks with
+lookup, the closed call graph and the allowed external calls. The empty
+base adds no calls. The generated layers determine the result of each
+call, including the scalar setters and closure allocation. `TreeCheck.total` combines those checks with
 source execution for every input represented as a forest of constructor images.
 -/
 
@@ -80,7 +82,7 @@ structure TreeCheck (input : Input) : Prop where
     some (.function (.internal input.function))
   closed : callsClosedCheckKey input.program (input.identifier :: input.treeHelpers) = true
   checked : calledExternalsCheckKey input.program (input.identifier :: input.treeHelpers)
-    dispatcherExternals = true
+    GeneratedRuntime.functions = true
 
 namespace TreeCheck
 
@@ -96,13 +98,9 @@ theorem functionalAt (ids : ProjectionHeaderClight.Identifiers) :
       (clightModel input.program (GeneratedRuntime Concrete.Runtime.Interface.empty input.program ids))
       (CalledExternals input.program (input.identifier :: input.treeHelpers)) := by
   intro external _ _ _ _ _ _ _ _ h left right
-  have func : ClightSemantics.ExternalsFunctional
-      (clightModel input.program (GeneratedRuntime Concrete.Runtime.Interface.empty input.program ids))
-      (fun e => GeneratedRuntime.Payload e ∨ ReleaseExternal e) :=
-    externalsFunctional_generated_payloadRelease _ _ _
-  exact func (payloadRelease_of_mem_dispatcherExternals _ (mem_of_calledExternalsCheck
-    (calledExternalsCheck_of_key graph.checked) h)) left right
-
+  have allowed := mem_of_calledExternalsCheck (calledExternalsCheck_of_key graph.checked) h
+  exact (GeneratedRuntime.oneResult input.program ids).externalsFunctional input.program
+    (fun e => e ∈ GeneratedRuntime.functions) allowed left right
 
 include graph in
 /-- Specialize the graph to the inline header identifiers. -/

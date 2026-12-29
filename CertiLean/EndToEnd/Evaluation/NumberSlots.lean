@@ -42,34 +42,42 @@ theorem Placed.preserved {fs : List Field} {m t : Memory.State} {b : Block}
   exact ⟨v, ext.validBlock live, ((ext.agrees b live).load _ _).symm.trans load,
     num.preserved Numbers.extent.framed ext⟩
 
+/-- Field readings with the ghost supplied by the caller. The ghost
+must also support building arbitrary values to establish coverage. -/
+def PlacedWith (g : MpzGhost) (fs : List Field) (m : Memory.State) (b : Block) : Prop :=
+  ∀ f ∈ fs, ∃ v, m.validBlock b ∧
+    m.load .int64 b (Int.ofNat (8 + 8 * f.slot.field.val)) = some v ∧
+    Numbers.Reads f.kind.codec g m v f.value
+
 /-- Allocate numbers of either kind, maintaining every earlier read. -/
-private theorem numbers (fs : List Field) (m : Memory.State) :
+private theorem numbers {ghost : MpzGhost} (reader : Numbers.Reader ghost)
+    (fs : List Field) (m : Memory.State) :
     ∃ t, m.PreservesExistingBlocks t ∧ ∀ f ∈ fs,
-      ∃ v, Numbers.Reads f.kind.codec MpzGhost.ofExtent t v f.value := by
+      ∃ v, Numbers.Reads f.kind.codec ghost t v f.value := by
   induction fs generalizing m with
   | nil => exact ⟨m, .refl _, fun _ h => nomatch h⟩
   | cons f fs ih =>
-    obtain ⟨t, v, ext, live, read⟩ := f.kind.codec.build (Numbers.extent.ready m) f.value
+    obtain ⟨t, v, ext, live, read⟩ := f.kind.codec.build (reader.ready m) f.value
     obtain ⟨u, next, all⟩ := ih t
     refine ⟨u, ext.trans next, ?_⟩
     intro g mem
     rcases List.mem_cons.mp mem with rfl | h
-    · exact ⟨v, Numbers.Reads.preserved ⟨read, live⟩ Numbers.extent.framed next⟩
+    · exact ⟨v, Numbers.Reads.preserved ⟨read, live⟩ reader.framed next⟩
     · exact all _ h
 
 private def offset (i : Fin 256) := Int.ofNat (8 + 8 * i.val)
 
 /-- Fill distinct slots of a fresh parent. Track the original memory for
 the operands until initialization of the entire parent has finished. -/
-private theorem populate {m t : Memory.State} {b : Block}
+private theorem populate {ghost : MpzGhost} {m t : Memory.State} {b : Block}
     (kept : m.PreservesExistingBlocks t) (live : t.validBlock b) (fresh : ¬ m.validBlock b)
     (write : ∀ i, t.validAccess .int64 b (offset i) .writable = true)
     {fs : List Field} (slots : (fs.map (·.slot.field)).Nodup)
-    (available : ∀ f ∈ fs, ∃ v, Numbers.Reads f.kind.codec MpzGhost.ofExtent m v f.value) :
+    (available : ∀ f ∈ fs, ∃ v, Numbers.Reads f.kind.codec ghost m v f.value) :
     ∃ u, m.PreservesExistingBlocks u ∧ u.validBlock b ∧
       (∀ i, u.validAccess .int64 b (offset i) .writable = true) ∧
       ∀ f ∈ fs, ∃ v, u.load .int64 b (offset f.slot.field) = some v ∧
-        Numbers.Reads f.kind.codec MpzGhost.ofExtent m v f.value := by
+        Numbers.Reads f.kind.codec ghost m v f.value := by
   induction fs with
   | nil => exact ⟨t, kept, live, write, fun _ h => nomatch h⟩
   | cons f fs ih =>
@@ -88,7 +96,7 @@ private theorem populate {m t : Memory.State} {b : Block}
     rcases List.mem_cons.mp mem with rfl | h
     · refine ⟨v, ?_, read⟩
       rw [Memory.State.load_store_same put]
-      exact congrArg some (Memory.decode_encode_of_canonical rfl (NumericField.canonical read))
+      exact congrArg some (Memory.decode_encode_of_canonical rfl (NumericField.canonicalWith read))
     obtain ⟨w, loaded, number⟩ := loads g h
     have different : f.slot.field.val ≠ g.slot.field.val := by
       intro eq
@@ -107,9 +115,10 @@ private theorem populate {m t : Memory.State} {b : Block}
 
 /-- Supply a parent with every requested field, even when several operands
 require MPZ blocks. Calling this twice constructs both source arguments. -/
-theorem place (m : Memory.State) {fs : List Field} (slots : (fs.map (·.slot.field)).Nodup) :
-    ∃ t b, m.PreservesExistingBlocks t ∧ Placed fs t b := by
-  obtain ⟨t, ext, available⟩ := numbers fs m
+theorem placeWith {ghost : MpzGhost} (reader : Numbers.Reader ghost) (m : Memory.State)
+    {fs : List Field} (slots : (fs.map (·.slot.field)).Nodup) :
+    ∃ t b, m.PreservesExistingBlocks t ∧ PlacedWith ghost fs t b := by
+  obtain ⟨t, ext, available⟩ := numbers reader fs m
   let pair := t.allocate 0 2056
   have write (i : Fin 256) : pair.1.validAccess .int64 pair.2 (offset i) .writable = true := by
     apply Memory.State.allocate_validAccess
@@ -127,6 +136,15 @@ theorem place (m : Memory.State) {fs : List Field} (slots : (fs.map (·.slot.fie
   refine ⟨u, pair.2, ext.trans kept, ?_⟩
   intro f mem
   obtain ⟨v, load, read⟩ := loads f mem
-  exact ⟨v, live, load, read.preserved Numbers.extent.framed kept⟩
+  exact ⟨v, live, load, read.preserved reader.framed kept⟩
+
+/-- Specialization to the extent reader. -/
+theorem place (m : Memory.State) {fs : List Field} (slots : (fs.map (·.slot.field)).Nodup) :
+    ∃ t b, m.PreservesExistingBlocks t ∧ Placed fs t b := by
+  obtain ⟨t, b, ext, reads⟩ := placeWith Numbers.extent m slots
+  refine ⟨t, b, ext, ?_⟩
+  intro f mem
+  obtain ⟨v, live, load, number⟩ := reads f mem
+  exact ⟨v, live, load, number⟩
 
 end CertiLean.EmitC.NumberSlots

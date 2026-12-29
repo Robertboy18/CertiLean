@@ -6,20 +6,20 @@
 <p>Prove that the C emitted by Lean’s compiler preserves properties of your code.</p>
 <p id="kernels">Add <code>import CertiLean</code> to your imports. After your function, write one command with its name.</p>
 <div class="code"><pre><code><span class="kw">#certilean</span> f</code></pre></div>
-<p>Lean checks the proofs. Infoview shows what they guarantee, their theorem names and the axioms they use. Hover over a theorem to read its conditions.</p>
+<p>Lean checks each proof. Infoview shows which part of compilation it covers, what the caller must supply and which axioms it uses. Select a theorem to read its statement.</p>
 <div class="buttons"><a class="btn primary" href="start.html">Try it in your project</a></div>
 </div>
-<aside class="coverage-lead" aria-label="Coverage of Lean’s core and standard libraries">
-<p>Init and Std · Certificate coverage</p>
-<div class="share">{{pct:green/names}} certified</div>
-<p>Every function in scope across Lean’s core and standard libraries has a checked certificate. Explore the proofs and their assumptions by function.</p>
+<aside class="coverage-lead" aria-label="Coverage of the Lean toolchain">
+<p>Init · Std · Lean · Lake · Tools</p>
+<div class="share">{{pct:certificates/names}} with a proof</div>
+<p>We checked every module. This share includes proofs with outstanding conditions. Search for a function to see what Lean proved and what the caller must guarantee.</p>
 <ul class="features">
 <li><a href="start.html#function"><code>#certilean</code></a> checks your function and reports its proofs.</li>
 <li><a href="#what-does-certified_decide-prove"><code>certified_decide</code></a> proved most sampled goals without trusting the native result.</li>
 <li><a href="source.html">Source-to-C proofs</a> carry properties of Lean functions to C.</li>
 <li><a href="{{blob:docs/TOOLCHAIN.md}}#lean-itself">Verify Lean with Lean.</a> Check functions in the compiler, elaborator and tactics.</li>
 <li><a href="{{blob:docs/TOOLCHAIN.md}}#which-modules-can-an-edit-affect">Which imports can an edit affect?</a> See when the proof lets you stop at an unchanged interface.</li>
-<li><a href="start.html#lake">Verify Lake itself.</a> We checked every Lake module and proved when reusing saved files agrees with a clean build.</li>
+<li><a href="start.html#lake">Check Lake’s build decisions.</a> See when reusing saved files agrees with a clean build.</li>
 <li><a href="assembly.html">x86-64 proofs</a> cover selected calls. Our goal is to extend them to arbitrary programs.</li>
 </ul>
 <a href="progress.html">See coverage by proof level →</a>
@@ -69,10 +69,10 @@
 </article>
 <article>
 <h3>With CertiLean</h3>
-<p class="scope">We proved the generated C correct too</p>
+<p class="scope">The proof reaches the generated C</p>
 <div class="code"><pre><code><span class="kw">#certilean</span> bubbleSort</code></pre></div>
-<p>The command checks the optimized loop against C. With separate proofs about how the loops read, copy and reuse cells, we prove that the generated C terminates and returns exactly the list that the Lean function computes.</p>
-<p>Now we can <a href="{{blob:CertiLeanExamples/BubbleSort/Correctness.lean}}">apply the sorting proof to C</a>. The output is in order, and both copies of <code>2</code> are there.</p>
+<p>The command checks the optimized loop against C. To reach the Lean definition we also proved how the loops read, copy and reuse cells. For every list of <code>UInt32</code> values built in the program’s initial memory, the C terminates in the tree runtime model and returns the same list as Lean.</p>
+<p>We can <a href="{{blob:CertiLeanExamples/BubbleSort/Correctness.lean}}">apply the sorting proof to C</a>. The output is in order, and both copies of <code>2</code> are there.</p>
 </article>
 </div>
 <p class="takeaway"><strong>One proof covers lists of any length.</strong> We connect the loop to the Lean definition with <a href="{{blob:CertiLean/EndToEnd/Claim/TaggedList/Sweep.lean}}">general proofs about list traversal</a>. This last step is what lets us carry the sorting guarantee through compilation.</p>
@@ -143,7 +143,7 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <h3>How often did it find a proof?</h3>
 <p>In {{num:src:public}} public goals accepted by <code>native_decide</code>, we found both false statements and computations with partial or opaque operations for which we know of no proof. After <a href="{{blob:audit/decide/native/results.md}}#goals-that-do-not-count">setting those aside</a>, the default tactic proved <strong>{{num:src:proved}} of {{num:src:eligible}} eligible goals</strong>.</p>
 {{block:goals}}
-<p>All the default proofs succeeded in Lean. We also tested the C route on its own at <a href="{{blob:audit/decide/native/results.md}}"><code>3c2cfc2aab</code></a>. Forcing it with <code>(share := 0)</code> proved {{num:src:compiled}} of the eligible goals.</p>
+<p>Lean proved all {{num:src:proved}} of these goals without using C. In a <a href="{{blob:audit/decide/native/results.md}}">separate test</a>, forcing the compiler route with <code>(share := 0)</code> proved {{num:src:compiled}} of the eligible goals.</p>
 <h3>What if a single use has several goals?</h3>
 <p>We count a location only if every sampled goal there passes. A location may have other goals outside the sample. To check a replacement in your project, change the tactic and rebuild the whole file.</p>
 {{block:replacement}}

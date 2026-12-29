@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import CertiLean.EndToEnd.Evaluation.Cached.LeanData
-public import CertiLean.Tactic.Certify.Cached.Claim
+public import CertiLean.Tactic.Certify.Cached.WithoutStatics
 public import CertiLean.Tactic.Certify.Cached.Startup
 public import CertiLean.Tactic.Certify.GroundReader
 public import CertiLean.Tactic.Certify.Initializer
@@ -42,7 +42,24 @@ private def atReplay {α : Type} (ns : Name) (k : Array Expr → Expr → MetaM 
 /-- Read the layout of the initializer theorem and build the corresponding
 link proof. For direct constants the replay order is constants followed by cells. -/
 private def replayParts (input read ran fuel : Expr) : MetaM (Expr × (Expr → Expr)) := do
-  match (← inferType ran).getAppFnArgs with
+  let claim ← inferType ran
+  -- The counted statement specializes the continuation of the same
+  -- initializer run. Unfold just that wrapper, leaving replay data shared.
+  let claim ← if claim.isAppOf ``CountedEvaluatedCellRuns then
+      pure ((← unfoldDefinition? claim (ignoreTransparency := true)).getD claim)
+    else pure claim
+  match claim.getAppFnArgs with
+  | (``EvaluatedCellRuns, #[base, program, ids, decls, strings, members, _, units, inits,
+      own, pointers, _, after]) =>
+    let data := mkApp2 (mkConst ``Replay.withoutStatics) units fuel
+    return (data, fun _ => mkAppN (mkConst ``Linked.withoutStatics) #[input, base,
+      program, ids, decls, strings, members, inits, own, pointers, after, units, fuel, read, ran])
+  | (``EvaluatedConstantRuns, #[base, program, ids, decls, strings, members, _, constants,
+      cells, inits, own, pointers, _, after]) =>
+    let units ← mkAppM ``List.append #[constants, cells]
+    let data := mkApp2 (mkConst ``Replay.withoutStatics) units fuel
+    return (data, fun _ => mkAppN (mkConst ``Linked.assigned) #[input, base, program,
+      ids, decls, strings, members, inits, own, pointers, after, constants, cells, fuel, read, ran])
   | (``EvaluatedStaticRuns, #[base, program, items, ids, plan, names, members, cells,
       inits, own, pointers, _, after]) =>
     let data := mkApp5 (mkConst ``Replay.mk) plan items names cells fuel

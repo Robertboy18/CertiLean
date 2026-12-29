@@ -38,6 +38,10 @@ class UnusedTest(unittest.TestCase):
             library = pathlib.Path(tree) / "CertiLean"
             library.mkdir()
             (library / "Lib.lean").write_text(SOURCE, encoding="utf-8")
+            # Auditing existence and axioms is not a call to the theorem.
+            audit = library.parent / "audit"
+            audit.mkdir()
+            (audit / "Axioms.lean").write_text("#assert_axioms Lib.plain\n", encoding="utf-8")
             declarations = dups.scan(tree, ["CertiLean"])
             unused = {d["name"].split(".")[-1] for d in dups.unused(tree, declarations)}
         self.assertEqual(unused, {"inlined", "plain", "caller"})

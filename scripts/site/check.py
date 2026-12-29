@@ -163,7 +163,8 @@ class Recount:
     """The count of each key, from the rows; `groups` maps a group to the modules its page lists. Every count but
     those of `NEVER` leaves out excluded names."""
 
-    def __init__(self, rows, groups, documents):
+    def __init__(self, rows, groups, documents, inventory=None):
+        self.modules = inventory["modules"] if inventory else {r["module"] for r in rows}
         self.never = Counter(r["reason"].split(": ", 1)[0] for r in rows if r["now"] in NEVER)
         self.rows = [r for r in rows if r["now"] not in NEVER]
         self.groups, self.documents = groups, documents
@@ -185,10 +186,14 @@ class Recount:
             return len(rows)
         if what == "modules":
             return len({r["module"] for r in rows})
-        if what == "level3":
-            return sum(r["level3"] == "1" for r in rows)
+        if what == "certificates":
+            return sum(r["now"] in {"green", "conditional", "assumed", "initializers"} for r in rows)
+        if what == "refines":
+            return sum(r["proof"] == "refines" for r in rows)
+        if what == "source":
+            return sum(r["source"] == "1" for r in rows)
         if what == "green_source":
-            return sum(r["now"] == "green" and r["level3"] == "1" for r in rows)
+            return sum(r["now"] == "green" and r["source"] == "1" for r in rows)
         kinds = COLUMNS.get(what, (what,) if what in CATEGORIES else None)
         if kinds is None:
             raise KeyError(what)
@@ -201,6 +206,13 @@ class Recount:
 
     def _count(self, key):
         rows = self.rows
+        if key.startswith("lib:"):
+            _, root, metric = key.split(":")
+            def selected(module):
+                return root == "All" or model.library(module) == root
+            if metric == "modules":
+                return sum(selected(m) for m in self.modules)
+            return self.tally([r for r in rows if selected(r["module"])], metric)
         if key == "never" or key.startswith("never:"):
             return sum(self.never.values()) if key == "never" else self.never[key[len("never:"):]]
         if "/" in key and not key.startswith(("premise:", "assumption:")):
@@ -222,9 +234,9 @@ class Recount:
         if m:
             red = [r for r in rows if r["now"] == "red"]
             return sum(r["blockers"] == [m[1]] if m[2] == "only" else m[1] in r["blockers"] for r in red)
-        m = re.fullmatch(r"nolevel3:(\w+)", key)
+        m = re.fullmatch(r"equation:(\w+)", key)
         if m:
-            return sum(r["nolevel3"] == m[1] for r in rows)
+            return sum(r["equation"] == m[1] for r in rows)
         m = re.fullmatch(r"([mga]):(.+):(\w+)", key)
         if m:
             if m[1] == "g" and m[2] not in self.groups:
@@ -247,8 +259,12 @@ class Recount:
                 return "unknown"
             return sum(r[column] == value for r in relying)
         simple = {
-            "nolevel3": lambda: sum(bool(r["nolevel3"]) for r in rows),
-            "memory": lambda: sum(r["memory"] == "1" for r in rows),
+            "equation": lambda: sum(bool(r["equation"]) for r in rows),
+            "memory": lambda: sum(r["memory"] == "1" and r["now"] == "green" for r in rows),
+            "both": lambda: sum(r["now"] == "green" and r["memory"] == r.get("given") == "1" for r in rows),
+            "neither": lambda: sum(r["now"] == "green" and not r["memory"] and r.get("given") == "0" for r in rows),
+            "direct": lambda: sum(bool(r["source"]) and r["proof"] != "refines" for r in rows),
+            "every": lambda: sum(bool(r["source"]) and r.get("runtime") == "every runtime interface" for r in rows),
             "red:oneclass": lambda: sum(len(r["blockers"]) == 1 for r in red),
             "red:noclass": lambda: sum(not r["blockers"] for r in red),
             "premised": lambda: sum(bool(r["premises"]) for r in conditional),
@@ -272,6 +288,7 @@ class Checker:
         self.manifest = json.loads((self.site / "census.json").read_text())
         self.commit = self.manifest["commit"]
         self.rows = read_tsv(tsv)
+        self.occurrences = Counter(r["name"] for r in self.rows)
         self.problems = []
         self.pages = {p.relative_to(self.site).as_posix(): parse(p) for p in sorted(self.site.rglob("*.html"))}
         self.objects = {}
@@ -379,7 +396,18 @@ class Checker:
         return model.source_facts(self.repo, json.loads((HERE / "sources.json").read_text()), self.commit)
 
     def numbers(self):
-        count = Recount(self.rows, self.groups(), self.documents())
+        path = self.site / "inventory.json"
+        inventory = None
+        if path.is_file():
+            inventory = json.loads(path.read_bytes())
+            counts = Counter(r["module"] for r in self.rows)
+            if (inventory["commit"] != self.manifest["census"] or inventory["lean"] != self.manifest["lean"]
+                    or inventory["sha256"] != self.manifest["sha256"] or counts.keys() - inventory["modules"].keys()):
+                self.problem(path.name, "coverage and inventory disagree")
+            for module, info in inventory["modules"].items():
+                if counts[module] != info["names"]:
+                    self.problem(path.name, f"wrong count for {module}")
+        count = Recount(self.rows, self.groups(), self.documents(), inventory)
         for name, page in self.pages.items():
             if name == "progress.html":
                 keys = {key for _, key, _ in page.data}
@@ -415,12 +443,13 @@ class Checker:
         self.bare()
 
     def source_proofs(self):
-        """A source index entry must lead to the corresponding green row with a source proof."""
+        """A source index entry must lead to the corresponding row with a source proof."""
         page = "source.html"
         if page not in self.pages:
             self.problem(page, "missing source index")
             return
-        expected = Counter(r["name"] for r in self.rows if r["now"] == "green" and r["level3"] == "1")
+        expected = Counter((r["module"] + "/" if self.occurrences[r["name"]] > 1 else "") + r["name"]
+                           for r in self.rows if r["source"] == "1")
         found = Counter(unquote(link.partition("#")[2]) for link in self.pages[page].links
                         if link.startswith("coverage/") and "#" in link)
         if found != expected:
@@ -588,9 +617,6 @@ class Checker:
         census = self.manifest
         lean = model.lean_version(self.repo, self.commit)
         common = set(FIXED["*"]) | {lean, lean.rsplit(".", 1)[0]}
-        if census.get("date"):
-            y, _, d = census["date"].split("-")
-            common |= {y, str(int(d))}
         texts = {}
         for name, page in self.pages.items():
             # The whole generated reference, including numeric literals in Lean docstrings,
@@ -641,7 +667,8 @@ class Checker:
                 self.problem(filename, "coverage results differ from the census")
             for name, _, module, href in data["coverage"]:
                 page, sep, fragment = href.partition("#")
-                if (not sep or fragment != name or page not in self.pages or name not in self.pages[page].ids
+                target = f"{module}/{name}" if self.occurrences[name] > 1 else name
+                if (not sep or fragment != target or page not in self.pages or target not in self.pages[page].ids
                         or not (page.startswith("coverage/") or page == "never.html")):
                     self.problem(filename, f"bad coverage link for {module} / {name}")
             for title, href, _ in data["guides"]:

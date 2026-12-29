@@ -106,7 +106,7 @@ def leastChar : Option Char := some '\x00'
 /-- The shape of `Int8.instLeast?`: the closed term `some Int8.minValue`. -/
 def least8 : Option Int8 := some Int8.minValue
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean leastChar
 
@@ -124,7 +124,7 @@ certilean least16
 /-- The shape of `Int32.instLeast?`: the closed term `some Int32.minValue`. -/
 def least32 : Option Int32 := some Int32.minValue
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean least32
 
@@ -134,6 +134,12 @@ def least64 : Option Int64 := some Int64.minValue
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean least64
+
+-- Both getters retain the refinement and also recover the exact source value.
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms leastChar.certified.refines leastChar.certified.total
+  least32.certified.refines least32.certified.total
 
 /- The body of `leastChar` is the object once read of its closed term, whose body reads the static
 of the boxed `Char` literal, a tagged scalar: certify states `refines_static_closed`.

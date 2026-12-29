@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 module
 
-public import CertiLeanCertify.Claim.Roles
+public import CertiLean.Tactic.Certify.Report.Claim.Roles
 
 /-!
 # The claims of certified functions, as certify reports them

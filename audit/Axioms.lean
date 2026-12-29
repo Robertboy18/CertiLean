@@ -74,12 +74,12 @@ import CertiLeanTest.EndToEnd.ToneOf.Execution
 Run from the repository root:
 
 ```bash
-lake build CertiLean CertiLeanTest
+lake build CertiLean CertiLeanExamples CertiLeanCertify CertiLeanTest
 lake env lean audit/Axioms.lean
 ```
 
-The command checks every constant under the namespace `CertiLean` that this file imports
-(`#assert_axioms prefix CertiLean`) and every declaration in the list `targets`. Each must exist and
+The command checks every imported declaration in `CertiLean` and `CertiLeanCertify`,
+including private bodies, and every name in `targets`. Each must exist and
 depend on no axiom other than `propext`, `Classical.choice` and `Quot.sound`. It fails with every
 deviation (`CertiLean.Tactic.Axioms.assertAxioms`) and otherwise reports the number of declarations
 checked.
@@ -90,8 +90,8 @@ namespace CertiLean.Audit.Axioms
 open Lean Elab Command
 
 set_option maxRecDepth 65536 in
-/-- The results outside the namespace `CertiLean`, and those that no other code uses. `#assert_axioms prefix CertiLean`
-below checks the second kind too. They are listed so that `scripts/dups.py` does not count them as unused. -/
+/-- Explicit targets catch a renamed or missing theorem even when a prefix check would
+silently visit fewer declarations. They also cover results in other namespaces. -/
 def targets : Array Name := #[
   `CertiLean.Tactic.Certify.PersistentRef.Scheduled.directRuns,
   `CertiLean.Tactic.Certify.PersistentRef.Scheduled.gradedWithin,
@@ -1908,8 +1908,25 @@ def targets : Array Name := #[
   `CertiLean.EmitC.Arithmetic.builtInt,
   `CertiLean.EmitC.Arithmetic.remainder,
   `CertiLean.EmitC.Arithmetic.guarded,
+  `CertiLean.EmitC.Arithmetic.guard_of_unrestricted,
   `CertiLean.EmitC.Arithmetic.natural,
   `CertiLean.EmitC.Arithmetic.signed,
+  `CertiLean.EmitC.ArithmeticChain.resume,
+  `CertiLean.EmitC.ArithmeticChain.Triple.operationStep,
+  `CertiLean.EmitC.ArithmeticChain.Triple.inputs,
+  `CertiLean.EmitC.ArithmeticChain.Triple.total,
+  `CertiLean.EmitC.ArithmeticChain.Triple.natural,
+  `CertiLean.EmitC.ArithmeticChain.Triple.signed,
+  `CertiLean.EmitC.ArithmeticChain.restore,
+  `CertiLean.EmitC.ArithmeticChain.retainedStep,
+  `CertiLean.EmitC.ArithmeticChain.Transfer.ofBinary,
+  `CertiLean.EmitC.ArithmeticChain.Transfer.step,
+  `CertiLean.EmitC.ArithmeticChain.transferRemainder,
+  `CertiLean.EmitC.ArithmeticChain.Transfer.mod,
+  `CertiLean.EmitC.ArithmeticChain.Transfer.signed,
+  `CertiLean.EmitC.ArithmeticChain.Triple.totalWith,
+  `CertiLean.EmitC.ArithmeticChain.Triple.naturalWith,
+  `CertiLean.EmitC.ArithmeticChain.Triple.signedWith,
   `CertiLean.EmitC.NatToInt.contracts,
   `CertiLean.EmitC.NatToInt.tagged,
   `CertiLean.EmitC.NatToInt.total,
@@ -1930,7 +1947,7 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.ProjectTest.shapedInputs_of_complete,
   `CertiLean.EndToEnd.ProjectTest.Complete.tagReads,
   `CertiLean.EmitC.GroundLoad.data,
-  `CertiLean.EmitC.GroundLoad.function,
+  `CertiLean.EndToEnd.Cached.entry,
   `CertiLean.EmitC.GroundSwitch.Checked.computes,
   `CertiLean.EmitC.Partial.total,
   `CertiLean.EmitC.Partial.Decodes.invoke,

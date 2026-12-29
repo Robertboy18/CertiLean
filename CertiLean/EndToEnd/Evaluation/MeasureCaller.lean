@@ -103,6 +103,69 @@ private theorem immediate (m : Memory.State) {n : Nat} (bound : n < Source.Model
     Numbers.Reads Numbers.nat MpzGhost.ofExtent m (.long (taggedWord n)) n :=
   ⟨MpzGhost.natOf_taggedWord MpzGhost.ofExtent m bound, fun _ _ h => nomatch h⟩
 
+/-- Prepare a measured count and literal in their actual argument order.
+Both operands are tagged and can be read in the previous caller memory. -/
+theorem startAt (base : Memory.State) {a : k.Source} {src obj : Block} {m : Memory.State}
+    (ok : Checked i l k ty fs) (fits : k.Fits a)
+    (path : Link l.reader.field m src obj) (holds : k.Holds a m obj)
+    (front back : List Value) (left : l.reader.arg.before.length = front.length)
+    (right : l.reader.arg.after.length = back.length) :
+    NaturalOperands.PreparedFrom i l.suffix ty
+      (l.suffix.pick (k.count a) l.lit.value.toNat) (l.suffix.pick l.lit.value.toNat (k.count a))
+      (front ++ .pointer src .zero :: back) base m := by
+  let p := i.program
+  let rt := chosenBase p MpzGhost.ofExtent
+  have params : i.function.parameters = l.reader.arg.before ++
+      (l.reader.arg.argument, object) :: l.reader.arg.after := by
+    rw [ok.shape]
+    rfl
+  obtain ⟨locals, ts, body, entry⟩ := Laws.functionEntry_nonempty p rt i.function
+    (front ++ .pointer src .zero :: back) m ok.distinct
+    (fun param member => byValueType_of_byValue
+      (List.all_eq_true.mp ok.byval param.2 (List.mem_map_of_mem member)))
+    (by simp [params, left, right])
+  have arg := initialRead entry (params.symm ▸ Keep.middle (model := clightModel p rt)
+    left l.reader.arg.argument (.pointer src .zero) l.reader.arg.after back) (fun _ => rfl)
+  obtain ⟨_, ready, active, size, pre, measure⟩ :=
+    read (rest := l.lit.setup (l.suffix.tail ty)) ok.ready fits path holds entry arg
+  obtain ⟨mem, latest, frame, x, y, lit, setup⟩ := l.lit.prepare (rest := l.suffix.tail ty)
+    entry active size ok.fresh ok.dst ok.literal ready
+  have count := immediate base (small fits)
+  have literal := immediate base (n := l.lit.value.toNat) (by
+    have bound := l.lit.value.toNat_lt
+    change l.lit.value.toNat < 2 ^ 63
+    omega)
+  have use : ∃ u v, Reads p rt locals mem l.suffix.first u ∧ Reads p rt locals mem l.suffix.second v ∧
+      Numbers.Reads Numbers.nat MpzGhost.ofExtent base u
+        (l.suffix.pick (k.count a) l.lit.value.toNat) ∧
+      Numbers.Reads Numbers.nat MpzGhost.ofExtent base v
+        (l.suffix.pick l.lit.value.toNat (k.count a)) := by
+    unfold NaturalOperands.Layout.first NaturalOperands.Layout.second NaturalOperands.Layout.pick
+    split
+    · exact ⟨_, _, y, x, literal, count⟩
+    · exact ⟨_, _, x, y, count, literal⟩
+  obtain ⟨_, _, first, second, n, other⟩ := use
+  have statement : i.function.body = .label l.reader.arg.start (l.reader.get
+      (l.reader.measure (l.lit.setup (l.suffix.tail ty)))) := by
+    rw [ok.shape]
+    rfl
+  refine ⟨locals, ts, body, mem, latest, _, _, entry, frame, first, second, n, other,
+    (clightModel p rt).emptyTrace :: (clightModel p rt).emptyTrace :: (pre ++ lit),
+    .cons (.internalFunction entry) ?_⟩
+  rw [statement]
+  exact .cons .label (measure.trans setup)
+
+/-- Prepare the two words with respect to the current entry memory. -/
+theorem start {a : k.Source} {src obj : Block} {m : Memory.State}
+    (ok : Checked i l k ty fs) (fits : k.Fits a)
+    (path : Link l.reader.field m src obj) (holds : k.Holds a m obj)
+    (front back : List Value) (left : l.reader.arg.before.length = front.length)
+    (right : l.reader.arg.after.length = back.length) :
+    NaturalOperands.Prepared i l.suffix ty
+      (l.suffix.pick (k.count a) l.lit.value.toNat) (l.suffix.pick l.lit.value.toNat (k.count a))
+      (front ++ .pointer src .zero :: back) m :=
+  startAt m ok fits path holds front back left right
+
 /-- Run the caller through the final return of the checked numeric operation. -/
 theorem total (ok : Checked i l k ty fs) (a : k.Source) (out : MemRep B) (result : B)
     (finish : NaturalOperands.Finishes i l.suffix ty
@@ -115,45 +178,7 @@ theorem total (ok : Checked i l k ty fs) (a : k.Source) (out : MemRep B) (result
     (fun _ _ h => h) out result ?_
   rintro call ⟨front, src, back, obj, args, left, right, path, holds⟩
   rw [args]
-  have params : i.function.parameters = l.reader.arg.before ++
-      (l.reader.arg.argument, object) :: l.reader.arg.after := by
-    rw [ok.shape]
-    rfl
-  obtain ⟨locals, ts, body, entry⟩ := Laws.functionEntry_nonempty p rt i.function
-    (front ++ .pointer src .zero :: back) call.memory ok.distinct
-    (fun param member => byValueType_of_byValue
-      (List.all_eq_true.mp ok.byval param.2 (List.mem_map_of_mem member)))
-    (by simp [params, left, right])
-  have arg := initialRead entry (params.symm ▸ Keep.middle (model := clightModel p rt)
-    left l.reader.arg.argument (.pointer src .zero) l.reader.arg.after back) (fun _ => rfl)
-  obtain ⟨_, ready, active, size, pre, measure⟩ :=
-    read (rest := l.lit.setup (l.suffix.tail ty)) ok.ready fits path holds entry arg
-  obtain ⟨mem, latest, frame, x, y, lit, setup⟩ := l.lit.prepare (rest := l.suffix.tail ty)
-    entry active size ok.fresh ok.dst ok.literal ready
-  have count := immediate call.memory (small fits)
-  have literal := immediate call.memory (n := l.lit.value.toNat) (by
-    have bound := l.lit.value.toNat_lt
-    change l.lit.value.toNat < 2 ^ 63
-    omega)
-  have use : ∃ u v, Reads p rt locals mem l.suffix.first u ∧ Reads p rt locals mem l.suffix.second v ∧
-      Numbers.Reads Numbers.nat MpzGhost.ofExtent call.memory u
-        (l.suffix.pick (k.count a) l.lit.value.toNat) ∧
-      Numbers.Reads Numbers.nat MpzGhost.ofExtent call.memory v
-        (l.suffix.pick l.lit.value.toNat (k.count a)) := by
-    unfold NaturalOperands.Layout.first NaturalOperands.Layout.second NaturalOperands.Layout.pick
-    split
-    · exact ⟨_, _, y, x, literal, count⟩
-    · exact ⟨_, _, x, y, count, literal⟩
-  obtain ⟨_, _, first, second, n, m⟩ := use
-  obtain ⟨w, final, good, tr, done⟩ := finish entry frame first second n m latest
-  have statement : i.function.body = .label l.reader.arg.start (l.reader.get
-      (l.reader.measure (l.lit.setup (l.suffix.tail ty)))) := by
-    rw [ok.shape]
-    rfl
-  refine ⟨w, final, (clightModel p rt).emptyTrace :: (clightModel p rt).emptyTrace ::
-    (pre ++ (lit ++ tr)), good, .cons (.internalFunction entry) ?_⟩
-  rw [statement]
-  exact .cons .label (measure.trans (setup.trans done))
+  exact (start ok fits path holds front back left right).finish finish
 
 /-- Return the source comparison of the count and literal. -/
 theorem comparison {c : NatComparison} {ids : NatCompareClight.Identifiers}
@@ -166,6 +191,19 @@ theorem comparison {c : NatComparison} {ids : NatCompareClight.Identifiers}
     Computes i l k a BinaryTest.answer result :=
   total ok a _ result
     (NaturalOperands.finishComparison domain test (by rw [ok.shape]; rfl) result eqn)
+
+/-- The second operand must be the literal for a bounded shift. -/
+theorem guard {op : NatArithClight.Kind} (l : Layout) (k : Kind) (a : k.Source)
+    (allowed : NatArith.unrestricted op = true ∨ l.reverse = false) :
+    (NatArithRun.kindOp op).Guard
+      (l.suffix.pick (k.count a) l.lit.value.toNat) (l.suffix.pick l.lit.value.toNat (k.count a)) := by
+  rcases allowed with free | order
+  · exact Arithmetic.guard_of_unrestricted free _ _
+  have small : l.suffix.pick l.lit.value.toNat (k.count a) < 2 ^ 32 := by
+    change (if l.reverse then k.count a else l.lit.value.toNat) < _
+    rw [order]
+    exact l.lit.value.toNat_lt
+  cases op <;> first | exact True.intro | exact .inl small
 
 /-- Return a numerical result computed from the size. A right shift is
 admissible when its exponent is the literal. -/
@@ -183,14 +221,7 @@ theorem arithmetic {op : NatArithClight.Kind}
       (DirectCall.projected (Numbers.output Numbers.nat MpzGhost.ofExtent) view inj) result := by
   refine total ok a _ result
     (NaturalOperands.finishArithmetic slice member absent dst (by rw [ok.shape]; rfl)
-      ?_ view inj result eqn)
-  rcases allowed with free | order
-  · cases op <;> first | exact True.intro | contradiction
-  have small : l.suffix.pick l.lit.value.toNat (k.count a) < 2 ^ 32 := by
-    change (if l.reverse then k.count a else l.lit.value.toNat) < _
-    rw [order]
-    exact l.lit.value.toNat_lt
-  cases op <;> first | exact True.intro | exact .inl small
+      (guard l k a allowed) view inj result eqn)
 
 /-- Changing the proposition attached to a decision by an equivalence
 leaves the returned Boolean unchanged. -/

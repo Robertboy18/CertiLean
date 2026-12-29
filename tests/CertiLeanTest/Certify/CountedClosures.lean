@@ -27,9 +27,9 @@ bodies that apply one.
   compiled beside it: the application is in the body of `List.elem`, and the premise is about its
   closure.
 
-An application in the source model passes exactly the arguments that the closure misses. The report
-says of `applyAll` and `addTwice` that their claims are silent on every other run. Without the
-switch `closures` no node on closures passes the check, for every body and every profile.
+The original claims pass exactly the arguments that the closure misses. The direct companions
+also cover prefixes and calls on returned closures. Without the switch `closures` no node on
+closures passes the check, for every body and every profile.
 
 The rules of `lean_apply_n` are those of Lean 4.37, which releases the closure before the call: a
 relation of calls that need the closure at its address has no application of a closure with one
@@ -149,6 +149,46 @@ example := (addTwice.certified.refines : HeaderRouteClosuresModuleCallRefines
   _ _ _ _ _ _ _ [`CertiLeanTest.Certify.CountedClosures.addTwice._lam_0._boxed] _ _ _ _
     (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
+/-- The direct claim uses the checked body of the same closure. -/
+example := (addTwice.certified.refines_direct_built : HeaderRouteDirectModuleCallRefines
+  { drops := true, closures := true, tags := false, scalars := false, arrays := false }
+  _ _ _ _ _ _ _ [`CertiLeanTest.Certify.CountedClosures.addTwice._lam_0._boxed] _ _ _ _
+    (asked := Contract.registry ++ Contract.NatArith.family.entries))
+
+/-- At any nesting depth and return bound, with a code map and the
+premise on calls from outside this module both discharged. -/
+example (fallback : Name → Concrete.Block) (bound depth : Nat) :
+    let codes := codePointerMap addTwice.certified.program
+      (addTwice.certified.input.resolved.context addTwice.certified.input.runtime)
+      (fun name => .pointer (fallback name) Concrete.Offset.zero)
+    ∃ runtime projectionIds model view warm,
+      CountedStaticReachedRunsAt codes addTwice.certified.program runtime projectionIds model view
+        (fun _ => warm) addTwice.certified.function addTwice.certified.declaration
+        addTwice.certified.code :=
+  ⟨_, _, _, _, _, addTwice.certified.refines_direct_built.reachedRuns
+    (fun _ => .of_noScalars rfl) (.least _ _ _) _ (codePointers_codePointerMap _ _ _)
+    (codePointerMap_pointer _ _ fallback) (fun _ _ _ _ _ _ => False) bound depth
+    (fun _ _ => RouteForeignClosuresAt.none 0)⟩
+
+/-- The symbol condition alone cannot justify a copy at a missing name. -/
+example (program : Concrete.CheckedProgram) (context : CertiLean.EmitC.Direct.Context)
+    (name : Name) (missing : ¬ ∃ info, CertiLean.EmitC.Direct.requireFunction context name =
+      .ok info) :
+    let codes := codePointerMap program context (fun _ => .undefined)
+    CodePointers program context codes ∧ ¬ ∀ f, ∃ b o, codes f = .pointer b o := by
+  refine ⟨codePointers_codePointerMap _ _ _, ?_⟩
+  intro all
+  obtain ⟨_, _, eq⟩ := all name
+  unfold codePointerMap at eq
+  split at eq
+  · exact missing ⟨_, by assumption⟩
+  · cases eq
+
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms applyAll.certified.refines_direct_built addTwice.certified.refines_direct_built
+  HeaderRouteDirectModuleCallRefines.reachedRuns
+
 /-- The premise holds when no closure of another function is applied, so the claim covers every run
 that applies the closures of the module only, at every nesting depth. -/
 example (codes : Name → Concrete.Value)
@@ -223,6 +263,18 @@ run_meta do
     unless premises.back? == some CertiLeanCertify.nestedClosuresPremise &&
         premises.contains "CountsReady entry" do
       throwError "{claim}: {premises}"
+  if env.contains (``addersOf ++ `certified.refines_direct_built) then
+    throwError "unexpected application claim for a module without applications"
+  for name in [``applyAll, ``addTwice] do
+    let ordinary := name ++ `certified.refines
+    let direct := name ++ `certified.refines_direct_built
+    let ((some ps, scope), _) := report direct | throwError "{direct} is not classified"
+    unless ps.any (·.contains "RouteForeignDirect") && ps.any (·.contains "pointer for every") &&
+        scope.contains "Excess arguments" && scope.contains "every finite nesting" do
+      throwError "{direct} has incomplete conditions"
+    let rows ← CertiLeanCertify.closureRunRows [("original", ordinary), ("direct", direct)] ordinary
+    unless rows.size == 2 && rows.all (·.runs.limit.contains "nesting depth") do
+      throwError "missing nesting depth for {name}"
   let some premises := (report ``addersOf.certified.refines).1.1
     | throwError "addersOf is not classified"
   if premises.contains CertiLeanCertify.nestedClosuresPremise then

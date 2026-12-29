@@ -1,5 +1,5 @@
 {
-  "source": "CertiLeanCertify/Blockers.lean",
+  "source": "CertiLean/Tactic/Certify/Blockers.lean",
   "classes": {
     "call": "a call of a function of the module that has no impure LCNF declaration there and is not external",
     "otherModuleCall": "a call of a function of another module that is not external",

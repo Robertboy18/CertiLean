@@ -16,6 +16,7 @@ public import CertiLean.Tactic.Certify.ImportedIdentity
 public import CertiLean.Tactic.Certify.Publication.Path
 public import CertiLean.Tactic.Certify.Record
 public import CertiLean.Tactic.Decide.Link
+import all CertiLean.Tactic.Axioms
 
 /-!
 # Recordings and certificates of imported declarations
@@ -41,9 +42,13 @@ checks in the interpreter that
   environment, whose main module is `M`);
 * the elaborated source agrees with the build of `M` at the recorded names (the requested
   declarations and the local declarations they use): at the kernel type and value of each
-  (`kernelDeclaration?`), at the IR declaration of each and of its boxed variant up to the
-  renaming of variables (`codeDifference?`; the build's IR is the one Lean loads from the `.olean`
-  of `M`, or from its `.ir` for a file of the module system), and at the emitter's environment
+  (`kernelDeclaration?`). For a module import that hides bodies, `kernelComparison` checks
+  the visible declarations against the exported part of the build and the complete declarations
+  against the private part. This does not expose those bodies in the client kernel. A theorem
+  requiring unfolding the source may need `import all` of the defining module. Further checks
+  compare the IR declaration of each and of its boxed variant up to renaming of variables
+  (`codeDifference?`; the build's IR is the one Lean loads from the `.olean`
+  of `M`, or from its `.ir` for a file of the module system), and the emitter's environment
   answers (`answerDifferences`): every name-keyed table of the recording (export names, symbol
   stems, extern data, initializer attributes, `meta` marks, the packages of the imports of `M`)
   against the importing environment, the imports, the module-system flag and the package of `M`
@@ -224,6 +229,41 @@ private def linkImports (root : Name) (limit : Nat) (source : Environment)
   let .ok linked ← Decide.linkCallee name (some source) true | return ← fallback
   return #[linked]
 
+/-- An ordinary module import can expose only the type of a definition.
+In that case compare the loaded view to the exported artifact and the
+full source declaration to the private part of that same build.
+The IR and emitter comparisons below still use the importing environment. -/
+private def kernelComparison (env source : Environment) (idx : ModuleIdx) :
+    IO (Array Name → Option Name) := do
+  let expected := kernelDeclaration? source
+  let current := kernelDeclaration? env
+  let base (names : Array Name) := difference? (· == ·) names expected current
+  let dep := env.header.modules[idx.toNat]!
+  unless env.header.isModule && dep.hasData && !dep.importAll &&
+      env.header.moduleData[idx.toNat]!.isModule do return base
+  -- Use the file from the import, even if the search path has since changed.
+  let index := CertiLean.Tactic.Axioms.Bodies.indexThrough {} env idx
+  let some (some file) := index.files[idx.toNat]?
+    | throw <| IO.userError s!"record_imported: no loaded module file for {dep.module}"
+  let parts ← readModuleDataParts #[file, OLeanLevel.server.adjustFileName file,
+    OLeanLevel.private.adjustFileName file]
+  let #[(exported, _), _, (complete, _)] := parts
+    | throw <| IO.userError s!"record_imported: incomplete module data for {dep.module}"
+  unless exported.isModule && exported.constNames == env.header.moduleData[idx.toNat]!.constNames do
+    throw <| IO.userError s!"record_imported: inconsistent module data for {dep.module}"
+  let (some publicDefs, some privateDefs) := (exported.constTrie?, complete.constTrie?)
+    | throw <| IO.userError s!"record_imported: missing constant table for {dep.module}"
+  let lookup (defs : ConstTrie ConstantInfo) (name : Name) :=
+    (defs.find? name).map fun c => (c.type, c.value? (allowOpaque := true))
+  return fun names => names.find? fun n =>
+    let visible := current n
+    let actual := expected n
+    visible != lookup publicDefs n || actual != lookup privateDefs n ||
+      match visible with
+      | none => false
+      | some (ty, none) => actual.map Prod.fst != some ty
+      | some (_, some _) => actual != visible
+
 /-- Validate the source and unlinked file once. An optional second pass
 runs only in that isolated elaboration, followed by its own bridge check. -/
 private def checkedFrom (requested : Array Name) (path : System.FilePath) (input : String)
@@ -237,8 +277,7 @@ private def checkedFrom (requested : Array Name) (path : System.FilePath) (input
   if messages.hasErrors then
     let errors ← (messages.toList.filter (·.severity == .error)).mapM (·.toString)
     throwError "record_imported: {path} does not elaborate:\n{"\n".intercalate errors}"
-  let kernel (names : Array Name) :=
-    difference? (· == ·) names (kernelDeclaration? inner) (kernelDeclaration? env)
+  let kernel ← kernelComparison env inner idx
   if let some n := kernel requested then
     throwError "record_imported: {n} of {path} is not the {n} of {m}"
   let ((recording, bridge), _) ← (withOptions (fun _ => Elab.async.set {} false) do

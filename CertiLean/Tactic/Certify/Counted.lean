@@ -1161,6 +1161,9 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         {runtimeText} of {programText} at the \
         code map `code`, whose result has the generated type of the declaration's result type."
     let claims := theorems.push (context.refinesName, refines)
+    let claims ← if conclusion.isAppOfArity ``ModuleEntryClosureCountedReachedRefines 10 then
+        addDirectClaims hooks context increments (allMembers.zip routes) inline? claims
+      else pure claims
     unless certified.callerHeaps.get (← getOptions) do
       return { increments, premise := premiseText, theorems := claims }
     -- Keep the entire telescope of the original module, including its call relation

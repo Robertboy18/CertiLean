@@ -31,7 +31,7 @@ after the call. -/
 def builderClaim (request : Request) (plan : Plan) (table : Table) (bodies : Bodies) (names : Names)
     (premises : Premises) : TermElabM (Array (Name × Nat)) := do
     let { hooks, context, header, .. } := request
-    let { declarationsE, costs, inputE, first, members, globalsE, counted, drops, statics, reads, .. } := plan
+    let { declarationsE, inputE, first, members, globalsE, statics, reads, .. } := plan
     let { staticsE, cellsE, functionsE, targets, targetNames, .. } := table
     let { claimTheorem, impureDecl, checkedE, refinesName, .. } := names
     let { claimType, arguments, trueE, .. } := premises

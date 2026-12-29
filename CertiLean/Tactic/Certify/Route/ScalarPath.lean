@@ -7,7 +7,7 @@ public import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
 public import CertiLean.Tactic.Certify.Route.MixedTrees
 public import CertiLean.Simulation.Concrete.Body.ShapedClosed
 public import CertiLean.Tactic.Certify.Route.Claim
-public import CertiLean.Runtime.RefCount.ReleaseRun
+public import CertiLean.Tactic.Certify.Route.ReleaseFields
 public import CertiLean.EndToEnd.Closing.Closure.ReachedScalars
 import all CertiLean.EndToEnd.Closing.InitialLayoutReached
 
@@ -143,10 +143,20 @@ private theorem freshRelease {s : State} {words : List UInt64} {bytes : List UIn
   rw [List.count_eq_zero.mpr (by simp), Nat.add_zero]
   exact Nat.le_refl _
 
-/-- A direct load takes place in the object at the root of the path. -/
-def DirectLoad : Path → Prop
-  | .load .. => True
-  | .branch .. | .tag .. | .step .. => False
+/-- Only root observations can consume the argument. A projection
+through an object field needs a separate ownership argument. -/
+def AtRoot : Path → Prop
+  | .load .. | .tag .. | .branch .. => True
+  | .step .. => False
+
+private theorem taggedRelease (s : State) (n : Nat) :
+    Runtime.ReleaseReady s [.tagged n] true := by
+  intro a hit
+  have impossible : False := by
+    induction hit with
+    | root h => simp at h
+    | field | closureField | element => assumption
+  exact impossible.elim
 
 /-- A fresh scalar load witnesses both the field and its constructor tag.
 An accessor without a switch need not constrain the tag of other callers. -/
@@ -180,27 +190,27 @@ private theorem place {p : CheckedProgram} {reserved allocation state memory}
     (ok : Fits bytes.length path) :
     ∃ a s m v, Placed p reserved a s m ∧ v.IsObject ∧
       (∃ target, a.ValueRelation v target) ∧ Reads s.heap bytes path v ∧
-      (DirectLoad path → Runtime.ReleaseReady s [v] true) := by
+      (AtRoot path → Runtime.ReleaseReady s [v] true) := by
   induction ok with
   | @tag layout ready =>
     by_cases empty : layout.objectFields + layout.usizeFields + layout.scalarBytes = 0
     · have small : layout.tag < Runtime.smallNatBound RuntimeLimits.lean64 :=
         Nat.lt_of_le_of_lt ready.1 (by decide)
       exact ⟨_, _, _, .tagged layout.tag, placed, trivial, ⟨_, ⟨.tagged _ small, trivial⟩⟩,
-        .immediate empty, fun h => False.elim h⟩
+        .immediate empty, fun _ => taggedRelease _ _⟩
     · let fields := List.replicate layout.objectFields (Runtime.Value.tagged 0)
       obtain ⟨_, done⟩ := put placed ready (fields := fields) (List.length_replicate ..)
         (fun v mem => by cases (List.mem_replicate.mp mem).2; exact zero _)
         (data := List.replicate layout.scalarBytes 0) (List.length_replicate ..)
       exact ⟨_, _, _, .heap state.next, done, trivial, fresh placed,
         .allocated (State.allocate_lookup ..) ⟨rfl, _, _, _, rfl, List.length_replicate ..,
-          List.length_replicate .., List.length_replicate ..⟩, fun h => False.elim h⟩
+          List.length_replicate .., List.length_replicate ..⟩, fun _ => freshRelease below⟩
   | @load info offset ready bound =>
     obtain ⟨_, _, _, _, done, obj, rel, _, read, release⟩ := placeLoad placed below ready bound
     exact ⟨_, _, _, _, done, obj, rel, read, fun _ => release⟩
   | @branch layout offset ready bound =>
-    obtain ⟨_, _, _, _, done, obj, rel, tag, read, _⟩ := placeLoad placed below ready bound
-    exact ⟨_, _, _, _, done, obj, rel, .branch tag read, fun h => False.elim h⟩
+    obtain ⟨_, _, _, _, done, obj, rel, tag, read, release⟩ := placeLoad placed below ready bound
+    exact ⟨_, _, _, _, done, obj, rel, .branch tag read, fun _ => release⟩
   | @step info slot child ready bound _ ih =>
     obtain ⟨a, s, m, v, before, obj, related, read, _⟩ := ih
     let fields := (List.replicate info.size (Runtime.Value.tagged 0)).set slot v
@@ -261,25 +271,31 @@ private theorem follow {p : Runtime.Primitives} {s : State} {v x code scalar pat
 
 /-- Check the exact trailing release. The loaded scalar lives in a local
 distinct from the one that owns the input constructor. -/
-def Drops (scalar : Scalar) (info : CtorInfo) (offset : Nat) (x : FVarId) :
+def CheckedDrop (allowKnown : Bool) (scalar : Scalar) (info : CtorInfo) (offset : Nat) (x : FVarId) :
     Code .impure → Prop
-  | .let l (.dec y 1 _ false none (.return z)) =>
+  | .let l (.dec y 1 _ false known (.return z)) =>
     l.value = .sproj (info.size + info.usize) offset x ∧
     scalar.impureType = l.type ∧ y = x ∧ z = l.fvarId ∧
-    (l.fvarId.name == x.name) = false
+    (l.fvarId.name == x.name) = false ∧
+    (known.isNone || (allowKnown && known == some info.size)) = true
   | _ => False
+
+/-- A direct load has no evidence for a known field count. -/
+abbrev Drops := CheckedDrop false
 
 private theorem followedByRelease {p : Runtime.Primitives} {s : State} {v x code scalar info offset bytes}
     (data : Scalar.storedBytes? p.byteOrder scalar = some bytes)
     (decrements : p.decrement = Runtime.ReferenceDecrement)
-    (access : Drops scalar info offset x code)
+    {allowKnown : Bool} (access : CheckedDrop allowKnown scalar info offset x code)
     (read : s.read x = some v) (view : Reads s.heap bytes (.load info offset) v)
+    (layout : allowKnown = true →
+      Reads s.heap bytes (.tag ⟨info.cidx, info.size, info.usize, info.ssize⟩) v)
     (well : s.WellFormed RuntimeLimits.lean64) (owns : Runtime.ReleaseReady s [v] true) :
     ∃ t, Exec (Runtime.model p) .empty s code (.returned (.scalar scalar) t) := by
-  unfold Drops at access
+  unfold CheckedDrop at access
   split at access <;> try contradiction
-  rename_i l y check z
-  obtain ⟨rhs, type, rfl, rfl, diff⟩ := access
+  rename_i l y check known z
+  obtain ⟨rhs, type, rfl, rfl, diff, count⟩ := access
   cases view with
   | @load address object fields words region _ _ get payload index bound slice =>
     let after := s.write l.fvarId (.scalar scalar)
@@ -288,9 +304,27 @@ private theorem followedByRelease {p : Runtime.Primitives} {s : State} {v x code
       split
       · next eq => exact absurd (beq_iff_eq.mpr eq.symm) (by simp [diff])
       · exact read
-    obtain ⟨final, release, _⟩ := Runtime.ReleaseReady.exists_referenceDecrement
-      (state := after) (check := check) (limits := RuntimeLimits.lean64) (well.write _ _)
-      (owns.of_heap_eq rfl rfl)
+    have afterReady : Runtime.ReleaseReady after [.heap address] true := owns.of_heap_eq rfl rfl
+    obtain ⟨final, release⟩ : ∃ final,
+        Runtime.ReferenceDecrement (.heap address) 1 check false known after final := by
+      cases known with
+      | none =>
+        obtain ⟨final, run, _⟩ := afterReady.exists_referenceDecrement (check := check)
+          (limits := RuntimeLimits.lean64) (well.write _ _)
+        exact ⟨final, run⟩
+      | some n =>
+        have allowed : allowKnown = true ∧ n = info.size := by simpa using count
+        have size : n = fields.length := by
+          cases layout allowed.1 with
+          | allocated same matched =>
+            cases Option.some.inj (same.symm.trans get)
+            obtain ⟨_, _, _, _, body, length, _⟩ := matched
+            rw [payload] at body
+            cases body
+            exact allowed.2.trans length.symm
+        rw [size]
+        exact afterReady.knownConstructor (limits := RuntimeLimits.lean64)
+          (well.write _ _) get payload check
     refine ⟨final, Exec.letStep (rt := Runtime.model p) (state' := s)
       (value := Runtime.Value.scalar scalar) ?_ (Exec.decrement (rt := Runtime.model p) (state' := final) unchanged ?_ (.return ?_))⟩
     · rw [rhs]
@@ -310,7 +344,7 @@ noncomputable def inputs (i : Input) (path : Path) (bytes : List UInt8)
     (fits : Fits bytes.length path) (parameter : Param .impure)
     (params : i.declaration.params.toList = [parameter]) (live : parameter.type.isVoid = false)
     (sig : Mixed.signature i [none]) (owned : Bool := false)
-    (direct : owned = true → DirectLoad path := by intro h; cases h) :
+    (direct : owned = true → AtRoot path := by intro h; cases h) :
     Inputs Unit (ClightCall i.program i.treeRuntime) where
   Rep _ x := ∃ state arg reserved allocation,
     Reads state.heap bytes path arg ∧
@@ -418,9 +452,11 @@ inductive Arm (x : FVarId) (layout : ConstructorLayout) (scalar : Scalar)
       (access : Access scalar (.load (layoutInfo layout) offset) x body) :
       Arm x layout scalar bytes body (.branch layout offset)
 
-private theorem literalRun (d : Decl .impure) (s : State) {body scalar}
+private theorem literalAt (p : Runtime.Primitives)
+    (literals : p.literal = Runtime.LiteralEvaluation RuntimeLimits.lean64)
+    (s : State) {body scalar}
     (ok : literal? body = some scalar) :
-    ∃ t, Exec (Runtime.model (Source.Model.prims.closeCalls [d])) .empty s body
+    ∃ t, Exec (Runtime.model p) .empty s body
       (.returned (.scalar scalar) t) := by
   unfold literal? at ok
   split at ok <;> try contradiction
@@ -434,10 +470,13 @@ private theorem literalRun (d : Decl .impure) (s : State) {body scalar}
   rename_i eq
   have result : y = l.fvarId := congrArg FVarId.mk eq
   subst y
-  have evaluated : EvalLet (Runtime.model (Source.Model.prims.closeCalls [d])) s
+  have evaluated : EvalLet (Runtime.model p) s
       l.type l.value s (.scalar scalar) := by
     rw [lit]
-    exact .literal (constantExec last s)
+    apply EvalLet.literal
+    change p.literal _ _ _ _
+    rw [literals]
+    exact constantExec last s
   exact ⟨_, .letStep evaluated (.return (Source.Model.read_write_same ..))⟩
 
 /-- A switch over an unboxed enumeration field. The loaded byte comes from
@@ -487,7 +526,7 @@ private theorem Observe.run {s : State} {v p x code scalar path bytes}
       have found : entry.read c.discr = some (.scalar (.uint8 byte)) := by
         rw [discr]
         exact Source.Model.read_write_same ..
-      obtain ⟨_, run⟩ := literalRun d entry literal
+      obtain ⟨_, run⟩ := literalAt (Source.Model.prims.closeCalls [d]) rfl entry literal
       exact ⟨_, .letStep evaluated (.cases found rfl selected run)⟩
 
 private theorem Arm.run {s : State} {v layout bytes x body scalar path}
@@ -503,7 +542,7 @@ private theorem Arm.run {s : State} {v layout bytes x body scalar path}
       exact ⟨tag, follow (p := Source.Model.prims.closeCalls [d]) data access read field⟩
   | literal ok =>
     refine ⟨view, ?_⟩
-    exact literalRun d _ ok
+    exact literalAt (Source.Model.prims.closeCalls [d]) rfl _ ok
 
 private theorem testRun {s : State} {v layout bytes x code scalar path body}
     (read : s.read x = some v) (view : Reads s.heap bytes path v)
@@ -543,6 +582,98 @@ theorem withScalars (i : Input) (ctx : ShapeContext) (inline : i.inlineClosure =
   exact runs args s e t r typed shape bound exec reserved a memory values f env te k trace
     rel valid arguments casts
 
+/-- A default may return a literal directly or after a decrement of the
+scrutinee. Immediate constructors require the checked decrement. -/
+def ownedLiteral? (x : FVarId) (layout : ConstructorLayout) : Code .impure → Option Scalar
+  | .dec y 1 check false none tail => do
+    guard (y.name = x.name ∧
+      (check = true ∨ layout.objectFields + layout.usizeFields + layout.scalarBytes ≠ 0))
+    literal? tail
+  | body => literal? body
+
+/-- A consuming switch either returns a literal or loads a scalar and
+releases the object in that order. -/
+inductive OwnedArm (x : FVarId) (layout : ConstructorLayout) (scalar : Scalar)
+    (bytes : List UInt8) (body : Code .impure) : Path → Prop where
+  | literal (ok : ownedLiteral? x layout body = some scalar) :
+      OwnedArm x layout scalar bytes body (.tag layout)
+  | load {offset}
+      (data : scalar.storedBytes? .little = some bytes)
+      (access : CheckedDrop true scalar (layoutInfo layout) offset x body) :
+      OwnedArm x layout scalar bytes body (.branch layout offset)
+
+private theorem OwnedArm.run {s : State} {v layout bytes x body scalar path}
+    {p : Runtime.Primitives}
+    (literals : p.literal = Runtime.LiteralEvaluation RuntimeLimits.lean64)
+    (decrements : p.decrement = Runtime.ReferenceDecrement) (order : p.byteOrder = .little)
+    (read : s.read x = some v) (view : Reads s.heap bytes path v)
+    (well : s.WellFormed RuntimeLimits.lean64) (owns : Runtime.ReleaseReady s [v] true)
+    (arm : OwnedArm x layout scalar bytes body path) :
+    Reads s.heap bytes (.tag layout) v ∧
+      ∃ t, Exec (Runtime.model p) .empty s body (.returned (.scalar scalar) t) := by
+  cases arm with
+  | load data access =>
+    cases view with
+    | branch tag field =>
+      exact ⟨tag, followedByRelease (order ▸ data) decrements access read field (fun _ => tag) well owns⟩
+  | literal ok =>
+    refine ⟨view, ?_⟩
+    unfold ownedLiteral? at ok
+    split at ok
+    · rename_i y check tail
+      simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at ok
+      obtain ⟨_, guardOk, result⟩ := ok
+      unfold guard at guardOk
+      split at guardOk <;> try contradiction
+      rename_i eq
+      have same : y = x := congrArg FVarId.mk eq.1
+      subst y
+      obtain ⟨after, released⟩ : ∃ after,
+          Runtime.ReferenceDecrement v 1 check false none s after := by
+        cases view with
+        | immediate empty =>
+          have checked := eq.2.resolve_right (fun h => h empty)
+          subst check
+          exact ⟨s, .taggedChecked _ _ rfl _⟩
+        | allocated =>
+          obtain ⟨after, released, _⟩ := Runtime.ReleaseReady.exists_referenceDecrement
+            (check := check) well owns
+          exact ⟨after, released⟩
+      obtain ⟨final, run⟩ := literalAt p literals after result
+      refine ⟨final, Exec.decrement (rt := Runtime.model p) (state' := after) read ?_ run⟩
+      change p.decrement _ _ _ _ _ _ _
+      rw [decrements]
+      exact released
+    · exact literalAt p literals s ok
+
+private theorem ownedRun {s : State} {v layout bytes x code scalar path body}
+    {p : Runtime.Primitives}
+    (literals : p.literal = Runtime.LiteralEvaluation RuntimeLimits.lean64)
+    (decrements : p.decrement = Runtime.ReferenceDecrement) (order : p.byteOrder = .little)
+    (read : s.read x = some v) (view : Reads s.heap bytes path v)
+    (well : s.WellFormed RuntimeLimits.lean64) (owns : Runtime.ReleaseReady s [v] true)
+    (small : layout.tag < 2 ^ 32)
+    (ok : selected? x layout.tag code = some body)
+    (arm : OwnedArm x layout scalar bytes body path) :
+    ∃ t, Exec (Runtime.model p) .empty s code (.returned (.scalar scalar) t) := by
+  obtain ⟨tagged, t, execution⟩ := arm.run literals decrements order read view well owns
+  have tag : v.caseTag? s = some layout.tag := by
+    cases tagged with
+    | immediate => rfl
+    | allocated get matched =>
+      simp only [Runtime.Value.caseTag?, get, Option.map_some, matched.1]
+  unfold selected? at ok
+  split at ok <;> try contradiction
+  rename_i c
+  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at ok
+  obtain ⟨_, same, selected⟩ := ok
+  unfold guard at same
+  split at same <;> try contradiction
+  rename_i arg
+  have discr : c.discr = x := congrArg FVarId.mk arg
+  subst x
+  exact ⟨t, .cases read (Runtime.Value.readTag?_of_caseTag? tag (fun _ => small)) selected execution⟩
+
 /-- A scalar path may be borrowed. A by-value getter also drops its input,
 which requires ownership and the reached-memory refinement. -/
 inductive Getter (i : Input) (parameter : Param .impure) (scalar : Scalar)
@@ -568,14 +699,25 @@ inductive Getter (i : Input) (parameter : Param .impure) (scalar : Scalar)
       (decrements : p.decrement = Runtime.ReferenceDecrement)
       (drops : Drops scalar info offset parameter.fvarId i.code) :
       Getter i parameter scalar bytes (.load info offset) true
+  | consume {p : Runtime.Primitives} {layout : ConstructorLayout} {path body}
+      (runs : CountedStaticReachedRunsAt (fun _ => .undefined) i.program (fun _ _ => i.treeRuntime)
+        ids p (nonvoidEntries i.declaration.params.toList) (ScalarsFilled fun _ _ _ => True)
+        i.function i.declaration i.code)
+      (literals : p.literal = Runtime.LiteralEvaluation RuntimeLimits.lean64)
+      (decrements : p.decrement = Runtime.ReferenceDecrement) (order : p.byteOrder = .little)
+      (small : layout.tag < 2 ^ 32)
+      (selected : selected? parameter.fvarId layout.tag i.code = some body)
+      (arm : OwnedArm parameter.fvarId layout scalar bytes body path) :
+      Getter i parameter scalar bytes path true
 
-/-- The owned route has a direct scalar load. -/
+/-- An owned observation is at the root of the argument. -/
 theorem Getter.direct {i parameter scalar bytes path owned}
     (get : Getter i parameter scalar bytes path owned) (drop : owned = true) :
-    DirectLoad path := by
+    AtRoot path := by
   cases get with
   | borrow | test => contradiction
   | take => trivial
+  | consume _ _ _ _ _ _ arm => cases arm <;> trivial
 
 private theorem run {i : Input} {parameter scalar bytes path owned}
     (get : Getter i parameter scalar bytes path owned)
@@ -624,8 +766,18 @@ private theorem run {i : Input} {parameter scalar bytes path owned}
     obtain ⟨reached, release⟩ := owns rfl
     have well : entry.WellFormed RuntimeLimits.lean64 :=
       ⟨rel.sourceWellFormed.heapBelowNext, rel.sourceWellFormed.validObjects⟩
-    obtain ⟨t, exec⟩ := followedByRelease (p := p) stored decrements drops found read well
+    obtain ⟨t, exec⟩ := followedByRelease (p := p) stored decrements drops found read (by simp) well
       (release.of_heap_eq rfl rfl)
+    have reachedRun := runs [v] s entry _ t typed (bound _) exec
+    rw [nonvoidEntries_of_nonvoid (by simp [params, live])] at reachedRun
+    exact ⟨t, reachedRun reserved a memory args reached ⟨trivial, ready⟩ arguments casts
+      i.function (ClightSemantics.emptyLocalEnvironment _) (fun _ => none) .stop .one⟩
+  | @consume p layout path body runs literals decrements order small selected arm =>
+    obtain ⟨reached, release⟩ := owns rfl
+    have well : entry.WellFormed RuntimeLimits.lean64 :=
+      ⟨rel.sourceWellFormed.heapBelowNext, rel.sourceWellFormed.validObjects⟩
+    obtain ⟨t, exec⟩ := ownedRun literals decrements order found read well
+      (release.of_heap_eq rfl rfl) small selected arm
     have reachedRun := runs [v] s entry _ t typed (bound _) exec
     rw [nonvoidEntries_of_nonvoid (by simp [params, live])] at reachedRun
     exact ⟨t, reachedRun reserved a memory args reached ⟨trivial, ready⟩ arguments casts

@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
-import CertiLeanCertify.Claim.Report
+import CertiLean.Tactic.Certify.Report.Claim.Report
 
 /-!
 # Total correctness of the conversions `Nat.toUInt8` to `Nat.toUInt64`

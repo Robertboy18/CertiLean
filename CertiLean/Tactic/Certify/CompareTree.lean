@@ -41,9 +41,9 @@ functions distribute over a conditional, so nested tests retain their order. -/
 private def treeAgreement (spec type : Name) (goal : Expr) : TermElabM Expr := do
   let f := mkCIdent spec
   let index := mkCIdent (type.str "ctorIdx")
-  Term.withoutErrToSorry <| Term.elabTermAndSynthesize (← `(by
-    simp only [$f:term, Bool.apply_cond $index, Bool.apply_cond Nat.toUInt8]
-    rfl)) goal
+  proveEquation goal (← `(tactic|
+    (simp only [$f:term, Bool.apply_cond $index, Bool.apply_cond Nat.toUInt8]
+     rfl)))
 
 /-- The source type supplies the inverse check for the result bytes.
 The caller supplies the literal thresholds, branches and return values. -/

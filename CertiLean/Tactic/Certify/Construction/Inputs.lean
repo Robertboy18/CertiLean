@@ -145,43 +145,51 @@ private def record (c : CtorInfo) (children : Array Expr) : MetaM Expr := do
 private def full (views : Bool) (x : Expr) : Expr :=
   if views then mkApp (mkConst ``FieldLayout.Root.full) x else x
 
+/-- Keep the paths entering the selected field, removing that field
+from each path. Use this for result operands and branch choices alike. -/
+private def belowSlot {α : Type} (j : Nat) (items : List (α × List Nat)) : List (α × List Nat) :=
+  items.filterMap fun (x, slots) => do
+    let i :: tail := slots | none
+    guard (i == j)
+    return (x, tail)
+
 /-- Group sibling paths before introducing the leaf representations.
 Identical paths introduce just one representation. -/
 private partial def withRoot (represent : RepresentField) (heap : List Path) (views : Bool)
-    (name : Name) (value : Expr) (paths : List (Path × List Nat)) (known? : Option Alternative)
+    (name : Name) (value : Expr) (paths : List (Path × List Nat))
+    (choices : List (Alternative × List Nat))
     (k : List (Path × Expr) → Expr → TermElabM Expr) : TermElabM Expr := do
-  if paths.isEmpty && known?.isNone then
+  if paths.isEmpty && choices.isEmpty then
     return ← withLocalDeclD name (mkConst ``RootImage) fun v => do
       mkLambdaFVars #[v] (← k [] (full views v))
   if let some (path, _) := paths.find? (·.2.isEmpty) then
-    unless paths.all (·.2.isEmpty) && known?.isNone do throwError "overlapping parent and leaf"
+    unless paths.all (·.2.isEmpty) && choices.isEmpty do throwError "overlapping parent and leaf"
     return ← represent name value (heap.contains path) fun v => do
       k [(path, v)] (full views (← mkAppM ``ObjectArgument.root #[v]))
+  let known? := choices.findSome? fun (alt, path) => if path.isEmpty then some alt else none
   let (info, xs) ← if let some alt := known? then pure (alt.info, alt.fields) else children value
   if info.isScalar then
-    unless paths.isEmpty do throwError "projection from a scalar constructor"
+    unless paths.isEmpty && choices.all (·.2.isEmpty) do
+      throwError "projection from a scalar constructor"
     let tag := mkRawNatLit info.cidx
     let bound := mkApp (mkConst ``Runtime.smallNatBound) (mkConst ``RuntimeLimits.lean64)
     let small ← mkDecideProof (← mkAppM ``LT.lt #[tag, bound])
     return ← k [] (full views (mkApp2 (mkConst ``Dispatch.taggedRoot) tag small))
   let rec visit (j : Nat) (fields : List (Path × Expr)) (roots : Array Expr) : TermElabM Expr := do
     if h : j < xs.size then
-      let selected := paths.filterMap fun (p, ks) => do
-        let i :: rest := ks | none
-        guard (j == i)
-        return (p, rest)
-      withRoot represent heap false (name.appendAfter s!"_{j}") xs[j] selected none fun more root =>
+      withRoot represent heap false (name.appendAfter s!"_{j}") xs[j] (belowSlot j paths)
+          (belowSlot j choices) fun more root =>
         visit (j + 1) (more ++ fields) (roots.push root)
     else if info.usize == 0 && info.ssize == 0 then k fields (full views (← parent info roots))
     else if views then k fields (← record info roots)
     else throwError "nested mixed record"
   visit 0 [] #[]
 
-/-- Use actual parameter slots for both the entry and any helper.
-Erased parameters still contribute to the arity check. -/
-def withInputs (represent : RepresentField) (params : Array (Param .impure)) (xs : Array Expr)
-    (paths heap : List Path) (k : List (Path × Expr) → Array Expr → TermElabM Expr)
-    (known? : Option Alternative := none) (views := false) : TermElabM Expr := do
+/-- Support switches on a root and on its descendants. Even when a
+branch returns a constant, the path selecting it must still be present. -/
+def withCases (represent : RepresentField) (params : Array (Param .impure)) (xs : Array Expr)
+    (paths heap : List Path) (choices : List (Alternative × List Nat))
+    (k : List (Path × Expr) → Array Expr → TermElabM Expr) (views := false) : TermElabM Expr := do
   let rec visit (i : Nat) (fields : List (Path × Expr)) (roots : Array Expr) : TermElabM Expr := do
     if h : i < params.size then
       if params[i].type.isConstOf ``lcErased || params[i].type.isVoid ||
@@ -190,10 +198,17 @@ def withInputs (represent : RepresentField) (params : Array (Param .impure)) (xs
       else
         let selected := (paths ++ heap).filterMap fun p =>
           if p.index == i then some (p, p.slots) else none
-        let alt := known?.filter (·.index == i)
-        withRoot represent heap views (Name.mkSimple s!"rep{i}") xs[i]! selected alt fun more root =>
+        let here := choices.filter (·.1.index == i)
+        withRoot represent heap views (Name.mkSimple s!"rep{i}") xs[i]! selected here fun more root =>
           visit (i + 1) (more ++ fields) (roots.push root)
     else k fields roots
   visit 0 [] #[]
+
+/-- Use actual parameter slots for both the entry and any helper.
+Erased parameters still contribute to the arity check. -/
+def withInputs (represent : RepresentField) (params : Array (Param .impure)) (xs : Array Expr)
+    (paths heap : List Path) (k : List (Path × Expr) → Array Expr → TermElabM Expr)
+    (known? : Option Alternative := none) (views := false) : TermElabM Expr :=
+  withCases represent params xs paths heap (known?.toList.map fun alt => (alt, [])) k views
 
 end CertiLean.Tactic.Certify.Construction

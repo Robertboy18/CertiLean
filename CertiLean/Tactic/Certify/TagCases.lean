@@ -37,7 +37,9 @@ private def layout (c : Cases .impure) (ctor : Name) (tag : Nat) : MetaM CtorLay
   ScalarPath.fieldLayout ctor actual
 
 /-- Each trace corresponds to a complete source constructor pattern.
-Its continuation is applied to the actual argument and that trace. -/
+Its continuation is applied to the actual argument and that trace.
+Return, literal and call leaves pass the whole constructor. The continuation
+checks the selected result, including any global named by a call. -/
 def alternatives (dom : Expr) (c : Cases .impure) (leaf : Expr → Expr)
     (descend : Expr → Nat → Expr → Code .impure →
       (Expr → Expr → TermElabM Expr) → TermElabM Expr)
@@ -66,21 +68,25 @@ def alternatives (dom : Expr) (c : Cases .impure) (leaf : Expr → Expr)
           let partialApp := mkApp (mkAppN head before) field
           forallTelescope (← inferType partialApp) fun after _ => do
             mkLambdaFVars after (← k (mkAppN partialApp after) trail))
-    let .let l next := body | throwError "expected a literal or a nested test"
-    let arm ← match l.value with
-      | .lit _ =>
-        forallTelescope (← inferType head) fun fields _ => do
-          mkLambdaFVars fields (← k (mkAppN head fields) (leaf info))
-      | .oproj slot _ =>
-        focus (fun field => match field with
-          | .object i _ => slot == i
-          | _ => false) (fun inner => descend info slot inner next)
-      | .sproj _ off _ => do
-        let some stored := stored? | throwError "unexpected byte load"
-        focus (fun field => match field with
-          | .scalar 1 i _ => off == i
-          | _ => false) (stored info off)
-      | _ => throwError "expected a projection or literal"
+    let whole : TermElabM Expr := do
+      forallTelescope (← inferType head) fun fields _ => do
+        mkLambdaFVars fields (← k (mkAppN head fields) (leaf info))
+    let arm ← match body with
+      | .return _ => whole
+      | .let l next =>
+        match l.value with
+        | .lit _ | .fap _ _ => whole
+        | .oproj slot _ =>
+          focus (fun field => match field with
+            | .object i _ => slot == i
+            | _ => false) (fun inner => descend info slot inner next)
+        | .sproj _ off _ => do
+          let some stored := stored? | throwError "unexpected byte load"
+          focus (fun field => match field with
+            | .scalar 1 i _ => off == i
+            | _ => false) (stored info off)
+        | _ => throwError "expected a projection or a leaf"
+      | _ => throwError "expected a result or a nested test"
     all? ← match all? with
       | none => pure (some arm)
       | some rest => some <$> mkAppM ``And.intro #[arm, rest]

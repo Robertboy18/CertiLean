@@ -31,7 +31,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 #guard_msgs (drop warning, all) in
 certilean StateT.bind
 
-/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 8, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere StateT.bind
 

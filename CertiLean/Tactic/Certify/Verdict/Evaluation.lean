@@ -75,7 +75,7 @@ constants and options (`checkOnceUsing`), in the cheaper form `evaluateInKernel`
 equation for `evaluate` (`evaluate_of_inKernel`) under the configuration of the decision, which has the same
 lowering context (`evaluate_of_context`). So a decision that tries the other configuration, or adds the
 claims of a second decision beside its own (`graft`), has the kernel evaluate nothing again. -/
-def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (f ns : Name) (inline : Bool)
+def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (_f ns : Name) (inline : Bool)
     (compiled : Except Evaluation.Error Evaluation) (prior? : Option String := none) :
     DecisionM (Evaluation × Bool × Expr × Expr × Array (String × Nat)) := do
   let push (cost : StepCost) : DecisionM Unit :=

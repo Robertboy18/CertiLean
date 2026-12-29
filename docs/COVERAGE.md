@@ -1,41 +1,58 @@
-# Init and Std coverage
+# Lean toolchain coverage
 
 <!-- census -->
 
-**Init and Std coverage · Lean 4.37.0 · [ce8b9dcdd8](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)**
+**[Lean 4.37.0 toolchain coverage](https://robertboy18.github.io/CertiLean/progress.html)**
 
-| Proof | What Lean checked | Coverage |
+| Proof | What Lean checks | Where to look |
 | --- | --- | --- |
-| Green certificate | Lean checked the reported claim under its stated conditions. | All functions in scope |
-| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | Check for `refines` in the report. A direct Level 2 proof can skip this step. |
-| Level 2 · Lean source → C | The C terminates and returns the result of the original Lean definition on every input the proof covers. | [1,753 functions](https://robertboy18.github.io/CertiLean/source.html) |
-| Level 3 · Lean source → assembly | The compiled entry returns the expected result in the x86-64 model. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |
+| Level 1 · Optimized Lean → C | The C model can match each terminating optimized run. | The `refines` result or a theorem about a static value. |
+| Level 2 · Lean source → C | Every execution on a represented input terminates and returns the Lean result. | [Source proofs](https://robertboy18.github.io/CertiLean/source.html) |
+| Level 3 · Lean source → assembly | The assembly model returns the Lean result for the compiled entry. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |
 
-The census excludes 247 names with no declaration or no code of their own.
+Across all installed modules, **76.95%** of compilation targets have a proof. **55.98%** are green. Green allows explicit conditions on memory, inputs, callbacks and runtime behavior. The proof levels overlap. [See the counts and conditions](https://robertboy18.github.io/CertiLean/progress.html).
 
-| Result | Coverage or count | What it means |
+| Library | Modules | Entries | With a proof | Level 1 | Level 2 | Green | Blocked |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Init | 678 | 7,927 | 7,668 | 7,354 | 1,467 | 7,668 | 259 |
+| Std | 504 | 7,411 | 7,309 | 7,154 | 1,277 | 7,300 | 102 |
+| Lean | 1,302 | 34,050 | 22,514 | 22,355 | 1,786 | 12,907 | 11,536 |
+| Lake | 166 | 4,121 | 3,709 | 3,685 | 405 | 2,093 | 412 |
+| Tools | 7 | 86 | 41 | 41 | 4 | 33 | 45 |
+| All | 2,657 | 53,595 | 41,241 | 40,589 | 4,939 | 30,001 | 12,354 |
+
+Each module comes from the installed toolchain. Tools includes the standalone drivers and exporters. Each entry has a compilation target. The two proof columns overlap. 652 source proofs go directly to C. Of the 4,939 source proofs, 2,187 apply at every runtime interface. The others name a runtime in their statements.
+
+The reports also list 16,622 names with no separate code to check. They are searchable and excluded from the entry counts.
+
+| Verdict | Entries | What it requires |
 | --- | ---: | --- |
-| Green | All | Lean checked the claim under its stated conditions |
-| Initializers | 0 | Initialization must terminate |
-| Assumed | 0 | One or more registered assumptions |
-| Conditional | 0 | Further premises or an unclassified claim |
-| Red | 0 | No certificate |
-| Missing | 0 | Name absent from a completed report |
-| Unreported | 0 | No report for the module |
+| Green | 30,001 | The conditions of the reported theorem |
+| Initializers | 33 | Initialization must finish |
+| Assumed | 9 | One or more registered assumptions |
+| Conditional | 11,198 | Additional premises or an unclassified claim |
+| Blocked | 12,354 | A proof is missing |
 
-Among the green results, 8,499 have extra memory conditions and
-3,871 require callbacks supplied by the caller to run correctly.
-A function can have both conditions.
+Among green results, 19,038 have extra memory conditions and 8,057 require caller-supplied callbacks to run correctly. Both apply to 7,960. Neither flag appears on 10,866. Check input domains and runtime requirements separately.
 
 <!-- /census -->
 
-The [assembly package](../packages/Asm/README.md) has 32 worked examples and an additional
-random sample of 80 functions. The inventory of assembly targets counts names in the source
-tree. It does not establish a Level 3 proof for every input to those functions.
+### Level 3 coverage
+
+The [assembly package](../packages/Asm/README.md#what-reaches-x86-64) has 32 worked examples.
+Across the toolchain, Lean checked **301 calls to 246 functions** in the x86-64
+model. Init accounts for 160 calls to 142 functions, Std for 140 calls to 103
+functions, and Lean for one call to `Lean.Char.utf16Size`. Lake has no entries
+in this selection. The 80 generated test functions are separate.
+
+For each checked call, `computes` gives the assembly result for those arguments.
+The accompanying `every` theorem covers other represented arguments if compilation
+of their entry program succeeds. The [bubble sort comparison](../packages/Asm/CertiLeanAsm/Witness/Comparison.lean)
+also proves that compilation succeeds for every pair of inputs.
 
 ![Green claims, with Lean source proofs shown separately within each area](figures/coverage.svg)
 
-[Browse Lean source → C proofs](https://robertboy18.github.io/CertiLean/source.html) · [Look up any name](https://robertboy18.github.io/CertiLean/names/A.html) · [Recount the table](#recount-the-published-results)
+[Browse Lean source → C proofs](https://robertboy18.github.io/CertiLean/source.html) · [Look up any name](https://robertboy18.github.io/CertiLean/names/A.html) · [Recount the table](#recount-the-results)
 
 A green verdict describes the principal claim under its stated conditions. A **compiler IR → C**
 proof starts after optimization. A **Lean source → C** proof also relates the result to the Lean
@@ -49,53 +66,31 @@ these restrictions in [`argumentDomains`](TRUST.md#premises).
 
 A function can have several theorems. For the principal claim, we count a callback
 condition in its premises or a caller-supplied closure marked `reported` in
-`closuresRun`. At `ce8b9dcdd8`, five green functions had such a condition only on
-another theorem. Counting every theorem together would overstate what those five
-principal claims require.
+`closuresRun`. A condition on a separate theorem about the same function
+does not enter this count. The headline result for a closure takes the arity
+specified by its theorem. A separate application proof can cover partial
+applications and calls through a returned closure.
 
 ### Which memory states does a proof cover?
 
 A theorem about memory just after initialization may exclude objects that a caller has
 already allocated. For arrays and strings, check the [argument domain](TRUST.md#premises)
 and the conditions on in-place writes before applying the theorem to a call.
-The [archived correction](https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/docs/COVERAGE.md#a-correction)
-explains why this distinction matters.
+For example, a fact about unused space in the initial heap need not survive
+a caller's allocation. Use the reached-memory theorem when you need that case.
 
 ## Which names have no compiled body here?
 
-Lean 4.37.0 emits no separate C body for 247 names on this list.
-When the compiler uses a replacement, we can check the code it calls and
-[prove that the replacement agrees with the public definition](PROOF_PLAN.md#one-rule-for-opaque-partial-and-replacement-code).
+The [module inventory](https://robertboy18.github.io/CertiLean/inventory.json)
+comes from the installed Lean libraries. A module with no reported functions
+still counts as a module. A declaration with no impure LCNF body and no
+supported header entry has no separate code to certify in its module. Look up
+[these names](https://robertboy18.github.io/CertiLean/never.html) separately.
 
-- **103 have no code of their own.** Lean marks 71 of them `noncomputable` and compiles nothing for
-  them. For 53 of the 71, compiled code calls another function instead, e.g. `List.mapTR` for
-  `List.map`. 40 of these replacements are in the census under their own names, and all 40 are
-  green. The other 32 names are 31 `brecOn.go` helpers that Lean adds only to its kernel, and one
-  unification hint.
-- **144 are not in Lean 4.37.** The list of names is older than this version. Three modules with
-  40 of the names are gone, and the other 104 names were renamed or removed.
-
-[names.tsv](../audit/never/names.tsv) has the reason for each name, the evidence and a command that
-checks it. The site has the names and reasons [on one page](https://robertboy18.github.io/CertiLean/never.html).
-This checks the whole list against the tables that Lean ships with its modules, in a few seconds:
-
-```sh
-python3 audit/never/check.py
-```
-
-It compares the two numbers above with the list. For every name it checks that Lean has no code or
-no declaration, whether it is `noncomputable`, and which function compiled code calls instead. Give
-it `--census` with the [published table](#recount-the-published-results), and it also checks that these
-are the names we leave out of the percentages, and counts the replacements that are green.
-
-You can also look for the C name in Lean’s libraries. This prints 0 for `List.map`, and 2 if you ask
-for `l_List_mapTR` instead:
-
-```sh
-nm "$(lean --print-prefix)/lib/lean/libInit.a" | grep -cw l_List_map
-```
-
-A name that only lacks a proof is red, and it counts.
+When the compiler replaces a function, a theorem about the replacement
+checks the code that runs. Relating it to the public definition still needs
+[a source equation](PROOF_PLAN.md#one-rule-for-opaque-partial-and-replacement-code).
+A missing proof for an emitted body always counts as blocked.
 
 ## Reading a verdict
 
@@ -237,58 +232,41 @@ with these bodies when those need more of the caller.
 
 ### Check the generated proofs
 
-At [`ce8b9dcdd8`](https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556)
-we checked 693 modules. Three more on the original list have no source in Lean 4.37.0.
-We split 40 modules into parallel runs. Before combining the reports, we checked the
-revision and the module name. [The joiner](../scripts/join_shards.py) checks that
-the pieces cover every function once and restores their order.
-
-To link the standard error writer and the random number generator’s initializer, the
-checker at that revision needs the toolchain sources on `LEAN_SRC_PATH`. We repeated
-`Init.Util`, `Init.Data.Random`, `Std.Async.Select`, `Std.Sync.StreamMap` and part 1 of 7
-of `Std.Http.Server.Connection` with that setting. The generated C digests matched in
-each pair of runs. The checker now finds these sources from the installed library.
-
-We raised the limits for two other parts. To reproduce the five source lookups and
-the two runs with higher limits at that revision, use
+Run the [driver](../scripts/run_census.py) on the installed toolchain. It
+discovers modules from the toolchain libraries. The [joiner](../scripts/join_shards.py)
+checks the name digest and partition before it joins parts of a module.
 
 ```sh
 lake build CertiLean CertiLeanCertify certify
-export LEAN_SRC_PATH="$(lean --print-prefix)/src/lean"
-for module in Init.Util Init.Data.Random Std.Async.Select Std.Sync.StreamMap
-do
-  lake exe certify --json --blockers "$module"
-done
-lake exe certify --json --blockers --shard 1/7 Std.Http.Server.Connection
-for part in 1/2:Init.Data.UInt.Lemmas 1/3:Std.Tactic.BVDecide.Reflect
-do
-  lake exe certify --large-recordings --linked-heartbeats 9000000 \
-    --kernel-heartbeats 600000 --json --blockers --shard "${part%:*}" "${part#*:}"
-done
+lake env python3 scripts/run_census.py --toolchain reports
+lake env python3 scripts/site/reports.py reports --out coverage
 ```
 
-All other parts used the default limits. These options let the checker record longer
-functions and spend more time constructing and checking their proofs. The
-[driver](../scripts/run_census.py) can run a fresh census of the modules installed
-with a toolchain. The published comparison keeps a fixed list so that new or removed
-definitions do not change the denominator.
+The [table builder](../scripts/site/reports.py) requires every module and a
+single revision. It rejects unjoined shards and filtered reports. A successful
+bounded retry with `--functions` can supply a missing proof for the same
+declaration. The table marks it and links both reports. Download the original
+JSON from the function's module page. Read the module's `trustPolicy` for
+compiler dependencies and the function's `axioms` for logical dependencies.
 
-### Recount the published results
+### Recount the results
 
-Download [census.tsv](https://robertboy18.github.io/CertiLean/census.tsv) and run
-this from the repository root. The [column definitions](../scripts/site/README.md)
-explain the closure flag and the class `never`.
+Download [census.tsv](https://robertboy18.github.io/CertiLean/census.tsv)
+and [inventory.json](https://robertboy18.github.io/CertiLean/inventory.json)
+to the same directory. Run this from the repository root. The
+[column definitions](../scripts/site/README.md) describe each field.
 
 ```sh
 python3 - <<'PYTHON'
 import sys
 sys.path.insert(0, "scripts/site")
-from model import Census, read_rows
+from model import Census, inventory, read_rows
 
-census = Census(read_rows("census.tsv"))
-for key in ("names", "green", "green_source", "given", "initializers", "assumed", "conditional",
-            "red", "unmeasured", "level3", "memory"):
-    print(key, census.facts[key])
+rows = read_rows("census.tsv")
+facts = Census(rows, inventory("census.tsv", rows)).facts
+for key in ("lib:All:modules", "names", "certificates", "refines", "source",
+            "green", "given", "memory", "initializers", "assumed", "conditional", "red"):
+    print(key, facts[key])
 PYTHON
 ```
 

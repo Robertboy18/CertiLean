@@ -99,7 +99,8 @@ def field (spec : Name) (d : Decl .impure) (recording : Recording) (result : Cer
     DecisionM Certified := do
   let some q := projection? d | return result
   withObjectTotal spec result "comparisonFieldTotal"
-    { runtime := .chosen, inputs := [.naturalField], output := .scalar }
+    { runtime := .chosen, inputs := Direct.inputScope d.params.size [(q.arg, .naturalField)],
+      output := .scalar }
     (addField spec d.params.size recording q)
 
 end CertiLean.Tactic.Certify.Comparison

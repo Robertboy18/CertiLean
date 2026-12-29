@@ -528,13 +528,13 @@ theorem arrayStaticMembersCallRefines {input : Input} {members : List Input}
       (fun _ => ⟨ArrayCountedTie.keepsIncrementZero _, ArrayCountedTie.keepsReplaceStore _,
         ArrayCountedTie.keepsPreserveTarget _⟩)
       (fun _ _ closed _ _ => by
-        rw [cond_true, ArrayCountedTie.withCounts_eq]
+        rw [Bool.cond_true, ArrayCountedTie.withCounts_eq]
         exact CountedTie.arrayCallsRefineAt
           (ContractLayer.includesOf_union Tactic.Certify.ArrayCall.arrayEntries _ ghost)
           externals.defines closed fun _ => trivial)
       unmapped.1 unmapped.2 externs unmappedStatic apart value (List.mem_map_of_mem mem)
       (values input mem) lookup
-    rw [cond_true, ArrayCountedTie.withCounts_eq] at run
+    rw [Bool.cond_true, ArrayCountedTie.withCounts_eq] at run
     exact run
 
 end Closing

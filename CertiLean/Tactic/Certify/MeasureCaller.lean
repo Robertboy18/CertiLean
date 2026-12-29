@@ -4,6 +4,7 @@ module
 
 public import CertiLean.EndToEnd.Evaluation.MeasureCaller
 public import CertiLean.Tactic.Certify.NaturalOperation
+public import CertiLean.Tactic.Certify.WordPath
 
 /-!
 # Source correctness for operations on container lengths
@@ -22,6 +23,7 @@ open Lean Meta Elab Compiler.LCNF CertiLean.EndToEnd CertiLean.EmitC CertiLean.C
 open Lean.Elab.Term (TermElabM exprToSyntax)
 open Concrete.Runtime.Contract (NatComparison)
 open CertiLean.Tactic.Header
+open WordPathCall (localAt)
 
 /-- The used parameter, its optional projection, and both calls. -/
 private structure Site where
@@ -30,6 +32,11 @@ private structure Site where
   measure : Name
   reverse : Bool
   operation : NaturalCall.Operation
+
+/-- Source operations with the LP64 count contract checked below. -/
+def supported (name : Name) : Bool :=
+  [``Array.size, ``ByteArray.size, ``FloatArray.size, ``String.utf8ByteSize,
+    ``String.length, ``String.Internal.length].contains name
 
 /-- Find one measurement followed by an operation with a literal.
 The complete C function must also pass the independent shape check. -/
@@ -44,8 +51,7 @@ private def site? (d : Decl .impure) : Option Site := do
   let .let size (.let lit last) := body | none
   let .fap name args := size.value | none
   let measure := Source.canonical name
-  guard ([``Array.size, ``ByteArray.size, ``FloatArray.size, ``String.utf8ByteSize,
-    ``String.length, ``String.Internal.length].contains measure)
+  guard (supported measure)
   let some (.fvar obj) := args.back? | none
   let (index, input) ← match field with
     | some (i, x, v) => do
@@ -67,7 +73,7 @@ private def site? (d : Decl .impure) : Option Site := do
   return ⟨arg, index, measure, reverse, .comparison test⟩
 
 /-- The source measurement selects a contract, including its representation. -/
-private def kind (name : Name) : TermElabM Term := do
+def kind (name : Name) : TermElabM Term := do
   match name with
   | ``Array.size => `(ObjectMeasure.Kind.array)
   | ``ByteArray.size => `(ObjectMeasure.Kind.bytes)
@@ -78,10 +84,12 @@ private def kind (name : Name) : TermElabM Term := do
 
 /-- Specialize the checked program to the actual optional getter,
 measurement, literal and final call. -/
-private def checks (ns : Name) (recording : Recording) (q : Site) : TermElabM Expr := do
-  let name := ns ++ `total
+private def checks (outer : Name) (recording : Recording) (q : Site)
+    (wrapper : Option NaturalCall.Forward) : TermElabM Expr := do
+  let name := outer ++ `total
+  let ns := wrapper.elim outer fun w => outer ++ `callee ++ w.worker
   let input := mkCIdent (ns ++ `input)
-  let fn := mkCIdent (ns ++ `function)
+  let fn ← `(($input).function)
   let arg := Syntax.mkNumLit (toString q.arg)
   let index ← exprToSyntax (toExpr q.index)
   let reverse ← exprToSyntax (toExpr q.reverse)
@@ -90,10 +98,6 @@ private def checks (ns : Name) (recording : Recording) (q : Site) : TermElabM Ex
   let path ← if q.index.isSome then
       `(⟨rfl, by decide +kernel, List.mem_append_right _ (.head _)⟩)
     else `(True.intro)
-  let localAt (position : Nat) := do
-    let mut mem ← `((.head _))
-    for _ in [:position] do mem ← `((.tail _ $mem))
-    `(List.mem_append_right _ $mem)
   let offset := if q.index.isSome then 1 else 0
   let count ← localAt offset
   let lit ← localAt (offset + 1)
@@ -110,19 +114,30 @@ private def checks (ns : Name) (recording : Recording) (q : Site) : TermElabM Ex
     let member ← exprToSyntax node.member
     let ce ← exprToSyntax (Calls.quoteComparison c)
     let ids ← exprToSyntax (Calls.quoteIdentifiers node.ids)
+    if let some w := wrapper then
+      let (root, layout, slots, ok) ← w.checks outer
+      return ← elabClosed name (← `(ObjectMeasure.forward (i := $root) (j := $input)
+        (outer := $layout) (s := $slots) (l := $caller) (k := $k) (c := $ce) (ids := $ids)
+        $checked rfl ⟨by decide +kernel, $dst, $slice, $member⟩ rfl rfl $ok))
     elabClosed name (← `(ObjectMeasure.comparison (i := $input) (l := $caller)
       (k := $k) (c := $ce) (ids := $ids) $checked rfl
       ⟨by decide +kernel, $dst, $slice, $member⟩))
   | .arithmetic op =>
     let (operation, helpers, slice, member) ← NaturalCall.select ns recording op
     let allowed ← if Inline.NatArith.unrestricted op then `(Or.inl rfl) else `(Or.inr rfl)
+    if let some w := wrapper then
+      let (root, layout, slots, ok) ← w.checks outer
+      return ← elabClosed name (← `(fun {B : Type} =>
+        ObjectMeasure.forwardArithmetic (i := $root) (j := $input) (outer := $layout)
+          (s := $slots) (l := $caller) (k := $k) (op := $operation) (fs := $helpers) (B := B)
+          $checked $slice $member (by decide +kernel) $dst $allowed rfl rfl $ok))
     elabClosed name (← `(fun {B : Type} =>
       ObjectMeasure.arithmetic (i := $input) (l := $caller) (k := $k) (op := $operation)
         (fs := $helpers) (B := B) $checked $slice $member (by decide +kernel) $dst $allowed))
 
 /-- Recover the field through any number of transparent runtime wrappers.
 The compiler slot is an object position, excluding scalars and proofs. -/
-private def projected (x : Expr) (index : Nat) : MetaM Expr := do
+def projected (x : Expr) (index : Nat) : MetaM Expr := do
   for v in ← Retain.payloads x do
     let type ← whnf (← inferType v)
     let some n := type.getAppFn.constName? | continue
@@ -134,15 +149,12 @@ private def projected (x : Expr) (index : Nat) : MetaM Expr := do
 
 /-- Keep scalar arrays and strings as source values. A pointer array
 contributes precisely its size, even for elements in larger universes. -/
-private def data (q : Site) (x : Expr) : MetaM Expr := do
-  let x ← match q.index with
-    | some i => projected x i
-    | none => pure x
-  if q.measure == ``Array.size then
+def data (measure : Name) (x : Expr) : MetaM Expr := do
+  if measure == ``Array.size then
     for a in ← Retain.payloads x do
       if (← whnf (← inferType a)).isAppOf ``Array then return ← mkAppM ``Array.size #[a]
     throwError "expected an array payload"
-  let type := match q.measure with
+  let type := match measure with
     | ``ByteArray.size => ``ByteArray
     | ``FloatArray.size => ``FloatArray
     | _ => ``String
@@ -154,23 +166,21 @@ private def agree (spec : Name) (applied : Expr) : TermElabM Expr := do
   let some (_, lhs, rhs) := goal.eq? | throwError "expected a source equation"
   if ← isDefEq lhs rhs then return mkApp applied (← mkEqRefl lhs)
   let f := mkCIdent spec
-  let proof ← Term.withoutErrToSorry <| Term.withSynthesize do
-    let eqn ← Term.elabTermEnsuringType (← `(by
-      simp only [$f:term, ObjectMeasure.decideLift, Bool.decide_eq_true]
-      <;> rfl)) goal
-    Term.synthesizeSyntheticMVarsNoPostponing
-    instantiateMVars eqn
+  let proof ← Comparison.proveEquation goal (← `(tactic|
+    simp only [$f:term, ObjectMeasure.decideLift, Bool.decide_eq_true] <;> rfl))
   return mkApp applied proof
 
 /-- The theorem keeps the source telescope, including erased parameters. -/
-private def add (spec : Name) (arity : Nat) (recording : Recording) (q : Site) :
+private def add (spec : Name) (arity : Nat) (recording : Recording) (q : Site)
+    (wrapper : Option NaturalCall.Forward) :
     TermElabM KernelCost := do
   let name := spec ++ `certified.total
   let source := mkConst spec ((← getConstInfo spec).levelParams.map Level.param)
-  let lemma ← checks (spec ++ `certified) recording q
+  let lemma ← checks (spec ++ `certified) recording q wrapper
   let proof ← forallTelescopeReducing (← inferType source) fun xs result => do
     unless xs.size == arity do throwError "parameter lists differ"
-    let arg ← data q xs[q.arg]!
+    let x := xs[wrapper.elim q.arg (·.index)]!
+    let arg ← data q.measure (← q.index.elim (pure x) fun i => projected x i)
     let answer := mkAppN source xs
     let applied ← match q.operation with
       | .arithmetic _ => do
@@ -189,14 +199,15 @@ private def add (spec : Name) (arity : Nat) (recording : Recording) (q : Site) :
 
 /-- Measure an argument or selected constructor field before the final
 natural comparison or arithmetic operation. -/
-def total (spec : Name) (d : Decl .impure) (recording : Recording) (result : Certified) :
-    DecisionM Certified := do
+def total (spec : Name) (d : Decl .impure) (recording : Recording) (result : Certified)
+    (wrapper : Option NaturalCall.Forward := none) : DecisionM Certified := do
   let some q := site? d | return result
   let output := match q.operation with
     | .arithmetic _ => TotalRepresentation.natural
     | .comparison _ => .scalar
+  let (arity, arg) := wrapper.elim (d.params.size, q.arg) fun w => (w.arity, w.index)
   withObjectTotal spec result "measureOperationTotal"
-    { runtime := .chosen, inputs := [.boxedCount], output }
-    (add spec d.params.size recording q)
+    { runtime := .chosen, inputs := Direct.inputScope arity [(arg, .boxedCount)], output }
+    (add spec arity recording q wrapper)
 
 end CertiLean.Tactic.Certify.MeasureCall

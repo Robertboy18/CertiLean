@@ -132,6 +132,11 @@ def principal (stated : Stated) (attempts : Attempts) (totals : Totals) (progres
       mark ← Mark.now
   for suffix in [`refines_initial_cells_reached, `refines_initial_closures_reached] do
     if env.contains (ns ++ suffix) then reachedNames := reachedNames.push (ns ++ suffix)
+  -- Audit only the additional applications produced by this decision.
+  if let some counted := counted? then
+    for suffix in [`refines_direct, `refines_direct_built] do
+      let name := ns ++ suffix
+      if counted.theorems.any (·.1 == name) then reachedNames := reachedNames.push name
   let theorems := #[refinesName] ++ (if principal == refinesName then #[] else #[principal]) ++
     returns?.toArray ++ callTheorems ++ total?.toArray ++ returnsAtCalls?.toArray ++
     returnsValue?.toArray ++ reachedNames

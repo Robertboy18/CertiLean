@@ -50,14 +50,12 @@ private def loaded (spec : Name) (e : Evaluation) (key : String) (graph : Ground
 private def asFunction (ready : Expr) (fn : Expr) (xs : Array Expr)
     (target : Name) (symbol : String) (arity erased : Nat) : TermElabM Expr := do
   let (rhs, _) ← ReturnClosure.applyTarget xs target #[] (Array.replicate erased true)
-  let result := mkAppN fn xs
-  let (view, inj) ← Direct.resultView (← inferType rhs) result
-  let a ← mkAppM ``GroundLoad.function #[toExpr target, mkStrLit symbol,
-    mkRawNatLit arity, mkRawNatLit erased, ready, rhs, view, inj, result]
-  let agree ← dischargeChecks (← whnf (← inferType a)).bindingDomain!
-  let b := mkApp a agree
-  let partialArgs ← dischargeChecks (← whnf (← inferType b)).bindingDomain!
-  Direct.agree (mkApp b partialArgs)
+  let (input, key) ← match (← inferType ready).getAppFnArgs with
+    | (``GroundLoad.Loaded, #[i, n, _]) => pure (i, n)
+    | _ => throwError "expected a checked global read"
+  let cert ← mkAppM ``Closing.Input.programCertificate #[input]
+  let read := mkApp2 (mkConst ``GroundLoad.Loaded) input key
+  entryTarget cert read ready target symbol arity erased rhs (mkAppN fn xs)
 
 private def generate (spec : Name) (n : Nat) (e : Evaluation)
     (key : String) (value : GroundValue) (entry? : Option Name) : TermElabM KernelCost := do

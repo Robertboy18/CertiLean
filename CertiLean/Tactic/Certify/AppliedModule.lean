@@ -6,7 +6,8 @@ Authors: Robert Joseph George
 
 module
 
-public import CertiLean.EndToEnd.Closing.BuiltClosures
+public import CertiLean.EndToEnd.Closing.Closure.DirectBuilt
+public import CertiLean.EndToEnd.Closing.Closure.DirectApplications
 public import CertiLean.Tactic.Certify.Counted.Module
 
 /-!
@@ -15,16 +16,20 @@ public import CertiLean.Tactic.Certify.Counted.Module
 `Counted.certifyApplied` certifies a body whose module has closure applications `let x := f y₁ … yₙ`
 between the other nodes of the validator: before and after calls of members, partial applications
 and increments, and in the arms of `cases` blocks. The bodies have no join points and no
-nonpersistent releases, each application passes at most 16 arguments, and the source model steps
-only an application that saturates a closure object of total arity at most 16. Every member of the
-module, `f` included, is certified by one kernel evaluation of the body validator with its node
-`apply` (`BodyModule.validateApplied`), and the claim is `Closing.moduleEntryMatchedRefinesAt`, at
-every call relation `call` whose calls are the runs of the functions that the closures point to. For
-the functions that the module partially applies itself (`builtClosures`), `Counted.certifyBuilt`
-certifies their bodies as members (`builtMembers`) at every nesting depth of closure calls, and the
-claim is `Closing.moduleEntryBuiltChecked`, with no premise on their runs. The runs of the functions
-that cannot be members, or of all of them when that route does not certify the module, are the
-premise `Closing.BuiltClosuresRun` of the claim, which the report lists.
+nonpersistent releases. Each application passes at most 16 arguments to a closure of direct arity
+at most 16. The validator checks the same witness of every member, `f` included, for each claim.
+
+* `refines` uses saturating applications.
+* `refines_direct` covers proper prefixes of exclusive and shared closures and applications of
+  returned closures. It requires the runs of every possible closure callee.
+* `refines_direct_built` derives the runs of the functions that the module partially applies
+  and whose bodies it certifies. Their calls use a separate limit on nesting depth.
+
+For the functions the module partially applies itself (`builtClosures`), `Counted.certifyBuilt`
+checks their bodies as members (`builtMembers`) at every nesting depth. The primary claim
+`Closing.moduleEntryBuiltChecked` and its direct counterpart `Closing.moduleEntryDirectBuiltChecked`
+require `Closing.BuiltClosuresRun` only for the functions the module partially applies and does
+not certify as members. The report lists this condition when it occurs.
 -/
 
 public meta section
@@ -138,7 +143,8 @@ premise `Closing.BuiltClosuresRun` (`splitBuilt?`); it throws when the claim has
 def builtHooks (hooks : Module.Hooks) (context : Context) : Module.Hooks :=
   if context.built.isEmpty then hooks else
     { hooks with addTheorem := fun name type value doc => do
-        if name != context.refinesName then return ← hooks.addTheorem name type value doc
+        if name != context.refinesName && name != context.refinesName.appendAfter "_direct" then
+          return ← hooks.addTheorem name type value doc
         let some (type, value) ← splitBuilt? context.built type value
           | throwError "counted: the claim of {context.f} does not state the runs of the closures \
               of {context.built}, which its module partially applies"
@@ -185,31 +191,69 @@ def builtChecksProof (type : Expr) (built : List Name) (members : List Module.Me
       (mkApp4 (mkConst ``Exists.intro levels) targetType exists_ target proof) .default)
   Module.forallMem (mkConst ``Closing.Input) predicate proofs
 
-/--
-The counted route for `f` when a body of its module applies a closure at any position (see the
-module documentation), with `increments` nonpersistent increments in the bodies of the module. The
-members of the module other than `f` are those of `addMembers`, of the line route, the validator
-route or the line route after partial applications. It adds their inputs and readiness, the theorem
-`BodyReadyWith … true [] [] false false true` of every body for every call relation `call`, and
-`f.certified.refines`, `ModuleEntryClosureCountedRefinesAt` read at the reached memories
-(`initialClaim`). Without `derived?` the claim is `Closing.moduleEntryMatchedRefinesAt`. With
-`derived? = some (built, outside)`, the members in `built` and the other functions `outside` that
-the module partially applies, the bodies are certified at every nesting depth of closure calls, and
-the claim is `Closing.moduleEntryBuiltChecked` at every depth, with the premise
-`Closing.BuiltClosuresRun` at `outside` only. It throws when a member is of no route, when the
-search leaves a hole in a body or when the kernel rejects a check.
--/
-def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
-    (derived? : Option (List Name × List Name) := none) : TermElabM Outcome := do
+/-- Applications that the same body validator can justify. -/
+private inductive Applications where
+  | matched
+  | direct
+  | directBuilt
+  deriving BEq
+
+private def Applications.claim (mode : Applications) (name : Name) : Name :=
+  match mode with
+  | .matched => name
+  | .direct => name.appendAfter "_direct"
+  | .directBuilt => name.appendAfter "_direct_built"
+
+/-- Each claim has its own kernel proof using the same body witnesses.
+An unsuccessful companion leaves the previous proofs intact. -/
+private def appliedClaims (refines : Name) (directOnly built : Bool)
+    (prove : Applications → Array BodyWitness → TermElabM (Outcome × Array BodyWitness)) :
+    TermElabM Outcome := do
+  if directOnly then return (← prove .direct #[]).1
+  let (primary, witnesses) ← prove .matched #[]
+  let companions : List Applications := if built then [.direct, .directBuilt] else [.direct]
+  let mut theorems := primary.theorems
+  for mode in companions do
+    let some (more, _) ← attempt? (prove mode witnesses)
+        (stepFails (mode.claim refines) ·) | continue
+    theorems := theorems ++ more.theorems
+  return { primary with theorems }
+
+/-- The data and closure layers of each of the two base runtimes are
+included in every direct application runtime. -/
+private def directProfile (program ids globals applyClosure bound certificate : Expr)
+    (inline? : Option Name) (layers? : Option Expr) : MetaM Expr := do
+  let (name, args, data, closures) ← match inline? with
+    | none =>
+      pure (``BodyProfile.closureApplicationAt, #[program, globals, applyClosure],
+        mkApp (mkConst ``EndToEnd.dataRuntimeIncludes_dispatcher) program,
+        mkApp (mkConst ``EndToEnd.closureRuntimeIncludes_dispatcher) program)
+    | some inline =>
+      pure (``BodyProfile.closurePapHeaderAt,
+        #[certificate, ← mkListLit (mkConst ``String) [], ← mkAppM ``inlineHeader_eq #[mkConst inline],
+          globals, applyClosure],
+        mkApp3 (mkConst ``DataRuntimeIncludes.dataRuntime)
+          (mkConst ``EndToEnd.dispatcherBase) program ids,
+        mkApp3 (mkConst ``ClosureRuntimeLayer.includes_generatedRuntime)
+          (mkConst ``CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty) program ids)
+  let (data, closures) ← match layers? with
+    | some layers =>
+      pure (← mkAppM ``DataRuntimeIncludes.directDepth #[data, bound, layers],
+        ← mkAppM ``ClosureRuntimeLayer.Includes.directDepth #[closures, program, bound, layers])
+    | none =>
+      pure (← mkAppM ``DataRuntimeIncludes.directApplications #[data, bound],
+        ← mkAppM ``ClosureRuntimeLayer.Includes.directApplications #[closures, program, bound])
+  mkAppM name (args ++ #[data, closures])
+
+/-- Validate the members using their existing readiness proofs. A closure
+route which already certified the saturating case can ask for the direct
+claim alone without re-adding inputs, header facts or member readiness. -/
+private def appliedFromReady (hooks : Module.Hooks) (context : Context) (increments : Nat)
+    (callees : Array (Module.Member × Name)) (inline? : Option (Name × Nat))
+    (theorems : Array (Name × Nat)) (derived? : Option (List Name × List Name))
+    (directOnly : Bool) : TermElabM Outcome := do
   let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
-  let (callees, calleeCosts) ← match context.module? with
-    | some module => addMembers hooks module context.header (papLine := true)
-    | none => pure (#[], #[])
-  let mut theorems : Array (Name × Nat) := calleeCosts
-  let inline? ← if context.header then pure (some (← addInlineClosure hooks context))
-    else pure none
-  if let some inline := inline? then theorems := theorems.push inline
   let first : Module.Member :=
     { name := context.f, input := context.inputE, ready := mkConst context.readyName,
       bodyReady := context.bodyReadyName }
@@ -250,11 +294,23 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
       let programE := mkApp (mkConst ``Closing.Input.program) context.inputE
       pure (programE, mkApp (mkConst ``EndToEnd.dispatcher) programE,
         mkConst ``EndToEnd.dispatcherIds)
-  let depthText := if derived?.isSome then "Depth" else ""
+  appliedClaims context.refinesName directOnly (derived?.any (!·.1.isEmpty)) fun mode previous => do
+  -- Only the ordinary direct claim splits the runs of all callees into
+  -- two explicit premises. The other claims derive member runs when possible.
+  let hooks := match mode, derived? with
+    | .direct, some (built, outside) => builtHooks hooks { context with built := built ++ outside }
+    | _, _ => hooks
+  let direct := mode != .matched
+  let derived? := if mode == .direct then none else derived?
+  let refinesName := mode.claim context.refinesName
+  let depthText := if direct then "At" else if derived?.isSome then "Depth" else ""
   let profileText := (if inline?.isSome then "BodyProfile.closurePapHeader"
     else "BodyProfile.closureApplication") ++ depthText
-  let claimName := if derived?.isSome then ``Closing.moduleEntryBuiltChecked
-    else ``Closing.moduleEntryMatchedRefinesAt
+  let claimName := match mode with
+    | .directBuilt => ``Closing.moduleEntryDirectBuiltChecked
+    | .direct => ``Closing.moduleEntryDirectRefinesAt
+    | .matched => if derived?.isSome then ``Closing.moduleEntryBuiltChecked
+      else ``Closing.moduleEntryMatchedRefinesAt
   let claim ← mkAppOptM claimName #[context.inputE, membersE, programE, baseE, idsE]
   let .forallE _ checkedType _ _ ← inferType claim
     | throwError "counted: unexpected statement of {claimName}"
@@ -274,8 +330,9 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
       (targetsOf programE ++ context.headerTargets programE functionsE namesNodupE))
   let targetNames := members.map (fun member => some member.1.name) ++ context.headerNames
   withLocalDeclD `call callType fun call => do
+  withLocalDeclD `bound (mkConst ``Nat) fun bound => do
   withLocalDeclD `depth (mkConst ``Nat) fun depth => do
-  let claim := mkApp claim call
+  let claim := if direct then mkApp2 claim call bound else mkApp claim call
   let claim ← if derived?.isNone then pure claim else do
     let .forallE _ silentType _ _ ← inferType claim
       | throwError "counted: unexpected statement of {claimName}"
@@ -285,19 +342,33 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
   -- The premise on the callees is at every depth with `derived?`.
   let calleesType ← if derived?.isNone then pure calleesType else
     Meta.instantiateForall calleesType #[depth]
-  let variables := if derived?.isSome then #[call, depth] else #[call]
+  let parameters := if direct then #[call, bound] else #[call]
+  let variables := if derived?.isSome then parameters.push depth else parameters
   let .forallE memberName memberType (.forallE _ _ calleeType _) _ := calleesType
     | throwError "counted: unexpected statement {calleesType}"
   if calleeType.hasLooseBVar 0 || rest.hasLooseBVars then
     throwError "counted: unexpected statement {calleesType}"
   let p := Expr.lam memberName memberType (calleeType.lowerLooseBVars 1 1) .default
-  let callsE := if derived?.isSome then mkAppN (mkConst ``nestedCalls)
-      #[mkConst ``Source.Model.prims, globalsE, declarationsE, builtE, call, depth] else call
-  let applyE := mkApp (mkConst ``MatchedApplyClosure) callsE
+  let callsE := match mode, derived? with
+    | .directBuilt, _ => mkAppN (mkConst ``directCalls)
+        #[mkConst ``Source.Model.prims, globalsE, declarationsE, builtE,
+          mkLambda .anonymous .default (mkConst ``Nat) call, bound, depth]
+    | _, some _ => mkAppN (mkConst ``nestedCalls)
+        #[mkConst ``Source.Model.prims, globalsE, declarationsE, builtE, call, depth]
+    | _, none => call
+  let applyE := if direct then mkApp2 (mkConst ``DirectApplications) callsE bound
+    else mkApp (mkConst ``MatchedApplyClosure) callsE
+  let applyText := match mode with
+    | .directBuilt => "DirectApplications (directCalls … (fun _ => call) bound depth) bound"
+    | .direct => "DirectApplications call bound"
+    | .matched => if derived?.isSome then "MatchedApplyClosure (nestedCalls … call depth)"
+        else "MatchedApplyClosure call"
   -- With `derived?`, one layer of closure applications above `depth`.
   let layers ← if derived?.isSome then pure #[← mkAppM ``HAdd.hAdd #[depth, mkNatLit 1]]
     else pure #[]
-  let profileE ← match inline? with
+  let profileE ← if direct then
+      directProfile programE idsE globalsE applyE bound certificateE (inline?.map (·.1)) layers[0]?
+    else match inline? with
     | some (inlineName, _) => do
       mkAppM (if derived?.isSome then ``BodyProfile.closurePapHeaderDepth
           else ``BodyProfile.closurePapHeader)
@@ -306,10 +377,13 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
     | none => pure (mkAppN (mkConst (if derived?.isSome then
           ``BodyProfile.closureApplicationDepth else ``BodyProfile.closureApplication))
         (#[programE, globalsE, applyE] ++ layers))
-  let runtimeE := if derived?.isSome then
-      mkAppN (mkConst ``closureRuntime) (#[programE, baseE] ++ layers)
+  let runtimeE := if mode == .directBuilt then
+      mkAppN (mkConst ``directDepthRuntime) (#[programE, baseE, bound] ++ layers)
+    else if direct then mkApp3 (mkConst ``directApplicationRuntime) programE baseE bound
+    else if derived?.isSome then mkAppN (mkConst ``closureRuntime) (#[programE, baseE] ++ layers)
     else mkApp2 (mkConst ``ClosureApplicationRuntimeLayer.extend) programE baseE
-  let mut theorems := theorems
+  let mut theorems := if direct then #[] else theorems
+  let mut witnesses : Array BodyWitness := #[]
   let mut calleeProofs : List (Expr × Expr) := []
   for (member, route) in members do
     let calleeE ← memberCalleeE route member programE runtimeE
@@ -317,17 +391,23 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
     let search : Body.SearchContext :=
       { profile := profileE, module := moduleE, P := declarationsE, callee := calleeE,
         targetNames, checkNodes := false, counted := true, applies := true }
-    let (witness, holes) ← (Body.search search codeE).run #[]
-    unless holes.isEmpty do
-      throwError "counted: the witness {Body.witnessFormat witness} of {member.name} has holes"
-    let valid ← mkAppM ``BodyModule.validateApplied
-      #[profileE, moduleE, declarationsE, calleeE, ← Body.witnessExpr witness, codeE]
-    unless ← Body.kernelTrue valid do
-      throwError "counted: the validator with closure applications rejects the witness \
-        {Body.witnessFormat witness} of {member.name}"
-    let validEq ← mkExpectedTypeHint
-      (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
-      (← mkEq valid (mkConst ``Bool.true))
+    let witness ← match previous[witnesses.size]? with
+      | some saved => pure saved
+      | none => do
+        let (witness, holes) ← (Body.search search codeE).run #[]
+        unless holes.isEmpty do
+          throwError "counted: the witness {Body.witnessFormat witness} of {member.name} has holes"
+        pure witness
+    witnesses := witnesses.push witness
+    let witnessE ← Body.witnessExpr witness
+    -- Keep the search diagnostic on the primary route. Each companion
+    -- theorem itself checks the validator by definitional equality.
+    unless direct do
+      let valid ← mkAppM ``BodyModule.validateApplied
+        #[profileE, moduleE, declarationsE, calleeE, witnessE, codeE]
+      unless ← Body.kernelTrue valid do
+        throwError "counted: the validator with closure applications rejects the witness \
+          {Body.witnessFormat witness} of {member.name}"
     -- `BodyReadyWith …` of the body, the last conjunct of the premise at the callee.
     let .app (.app (.const ``Exists levels) generatedType) exists_ := (mkApp p member.input).headBeta
       | throwError "counted: unexpected statement {calleesType}"
@@ -339,26 +419,35 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
     let some (lookupType, readyType) := rest'.and?
       | throwError "counted: unexpected statement {calleesType}"
     let type := mkApp readyType.appFn! codeE
-    let goal ← mkFreshExprMVar type
-    Body.applyWith goal.mvarId! ``BodyModule.validateApplied_sound #[validEq]
-    let heartbeats ← hooks.addTheorem member.bodyReady (← mkForallFVars variables type)
-      (← mkLambdaFVars variables (← instantiateMVars goal))
+    -- The arguments through the function map are shared by
+    -- `BodyReadyWith` and `validateApplied_sound`. Use the actual member
+    -- statement, avoiding a second elaboration of the same inputs.
+    unless type.isAppOfArity ``BodyReadyWith 22 do
+      throwError "counted: unexpected body statement {type}"
+    let inputs := type.getAppArgs.extract 0 14
+    let validEq := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+    let body := mkAppN (mkConst ``BodyModule.validateApplied_sound)
+      (inputs ++ #[mkConst ``Bool.false, calleeE, profileE, moduleE, witnessE, codeE, validEq])
+    let bodyName := mode.claim member.bodyReady
+    let heartbeats ← hooks.addTheorem bodyName (← mkForallFVars variables type)
+      (← mkLambdaFVars variables body)
       s!"The body of `{member.name}`, a member of the module of `{context.f}`, which applies \
         closures, is certified over the generated callee of its readiness with counts and closure \
         applications between its other nodes, without join points and nonpersistent releases \
         (`BodyReadyWith … true [] [] false false true`), in the \
         module of the declarations of the members, with the function map \
         `Closing.moduleLinkedFunctions` and the top-half primitives with the closure applications \
-        `{if derived?.isSome then "MatchedApplyClosure (nestedCalls … call depth)" else
-          "MatchedApplyClosure call"}`, for every call relation `call`\
-        {if derived?.isSome then " and nesting depth `depth`" else ""}: one kernel evaluation of \
+        `{applyText}`, for every call relation `call`\
+        {if mode == .directBuilt then " at every return bound `bound` and nesting depth `depth`"
+         else if direct then " and return bound `bound`"
+         else if derived?.isSome then " and nesting depth `depth`" else ""}: one evaluation of \
         `BodyModule.validateApplied` under the profile `{profileText}` on the witness \
         `{Body.witnessFormat witness}` (`BodyModule.validateApplied_sound`)."
-    theorems := theorems.push (member.bodyReady, heartbeats)
+    theorems := theorems.push (bodyName, heartbeats)
     let proof := mkApp4 (mkConst ``And.intro) declarationEq rest (← reflProof declarationEq)
       (mkApp4 (mkConst ``And.intro) contextEq rest' (← reflProof contextEq)
         (mkApp4 (mkConst ``And.intro) lookupType readyType (Module.lookupOf member)
-          (mkAppN (mkConst member.bodyReady) variables)))
+          (mkAppN (mkConst bodyName) variables)))
     calleeProofs := calleeProofs ++
       [(member.input, mkApp4 (mkConst ``Exists.intro levels) generatedType exists_ calleeE proof)]
   let calleesE ← Module.forallMem inputType p calleeProofs
@@ -369,9 +458,10 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
     | throwError "counted: unexpected statement of {claimName}"
   let some (_, checked, _) := guardedType.eq?
     | throwError "counted: unexpected statement of {claimName}"
-  unless ← Body.kernelTrue checked do
-    throwError "counted: a field store or tag update of a member of the module acts on an object \
-      that is not counted since the last call or closure application"
+  unless direct do
+    unless ← Body.kernelTrue checked do
+      throwError "counted: a field store or tag update of a member of the module acts on an object \
+        that is not counted since the last call or closure application"
   let guarded ← mkExpectedTypeHint
     (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)) guardedType
   let tail ← mkListLit inputType (members.toList.tail.map (·.1.input))
@@ -389,8 +479,8 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
     mkApp3 (mkConst ``List.mem_cons_self [0]) inputType first.input tail,
     context.functionE, Module.lookupOf first, context.codeE,
     mkApp2 (mkConst ``Eq.refl [1]) (← inferType valueE) valueE]
-  -- The premises of the claim: the code map, the callees and `pointers`, and with `derived?` the
-  -- nesting depth.
+  -- Direct applications also require a pointer for every possible name.
+  -- The claim deriving the runs of built closures takes a nesting depth.
   let .forallE codeName codeType _ _ ← inferType claim
     | throwError "counted: unexpected statement of {claimName}"
   withLocalDeclD codeName codeType fun code => do
@@ -402,9 +492,10 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
       | throwError "counted: unexpected statement of {claimName}"
     pure (mkApp claim (mkAppN (mkConst ``Closing.builtClosuresRun_nil)
       (outsideType.consumeMData.getAppArgs.extract 0 5)))
-  let count := if derived?.isNone then 4 else if outside.isEmpty then 5 else 6
+  let count := (if derived?.isNone then 4 else if outside.isEmpty then 5 else 6) +
+    (if direct then 1 else 0)
   forallBoundedTelescope (← inferType claim) (some count) fun premises conclusion => do
-    let binders := #[call, code] ++ premises
+    let binders := parameters.push code ++ premises
     let (conclusion, initial) := initialClaim true context.inputE inline? conclusion
     let runsText := match derived? with
       | none => "every call of the relation call is a run of the function that code points to, of \
@@ -418,7 +509,10 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
           here, at every bound depth on the nesting of these calls; a call of the relation keeps"
     let premiseText := s!"{premise}; {runsText} the locals of the caller and returns an object; \
       code maps every function to the block of its emitted C function"
-    let refines ← hooks.addTheorem context.refinesName
+    let premiseText := if direct then premiseText ++
+        " and supplies a pointer for every name, including closures passed by the caller"
+      else premiseText
+    let refines ← hooks.addTheorem refinesName
       (← mkForallFVars binders conclusion)
       (← mkLambdaFVars binders (initial (mkAppN claim premises)))
       s!"The Clight function of the input `{ns ++ `input}` refines the impure LCNF body of the \
@@ -427,13 +521,54 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
         closure blocks of the source heap, with no room asked for the {increments} nonpersistent \
         increment(s) of the bodies of the module (compiler IR → C refinement with the premises {premiseText}): \
         in the model of the top-half primitives with the closure applications \
-        `{if derived?.isSome then "MatchedApplyClosure (nestedCalls … call depth)" else
-          "MatchedApplyClosure call"}`, every terminating run of the body entered with arguments \
+        `{applyText}`, every terminating run of the body entered with arguments \
         of the parameter types is a run of the function at the code map `code` whose result has the \
         generated type of the declaration's result type \
         (`{claimName}`)."
-    return { increments, premise := premiseText,
-             theorems := theorems.push (context.refinesName, refines) }
+    return ({ increments, premise := premiseText,
+              theorems := theorems.push (refinesName, refines) }, witnesses)
+
+/--
+The counted route for `f` when a body of its module applies a closure at any position (see the
+module documentation), with `increments` nonpersistent increments in the bodies of the module. The
+members of the module other than `f` are those of `addMembers`, of the line route, the validator
+route or the line route after partial applications. It adds their inputs and readiness, the theorem
+`BodyReadyWith … true [] [] false false true` of every body for every call relation `call`, and
+`f.certified.refines`, `ModuleEntryClosureCountedRefinesAt` read at the reached memories
+(`initialClaim`). Without `derived?` the claims are `Closing.moduleEntryMatchedRefinesAt` and,
+at every bound on applications of returned closures, `Closing.moduleEntryDirectRefinesAt`
+(`f.certified.refines_direct`). With `derived? = some (built, outside)`, the members in `built`
+and the other functions `outside` that the module partially applies, the bodies are certified
+at every nesting depth of closure calls. The primary claim `Closing.moduleEntryBuiltChecked`
+has the premise `Closing.BuiltClosuresRun` at `outside` only, as does the companion
+`f.certified.refines_direct_built`. The claim `f.certified.refines_direct` states this premise
+for all closures the module builds. It throws when a member is of no route, when the
+search leaves a hole in a body or when the kernel rejects a check.
+-/
+def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
+    (derived? : Option (List Name × List Name) := none) : TermElabM Outcome := do
+  let (callees, calleeCosts) ← match context.module? with
+    | some module => addMembers hooks module context.header (papLine := true)
+    | none => pure (#[], #[])
+  let mut theorems : Array (Name × Nat) := calleeCosts
+  let inline? ← if context.header then pure (some (← addInlineClosure hooks context))
+    else pure none
+  if let some inline := inline? then theorems := theorems.push inline
+  appliedFromReady hooks context increments callees inline? theorems derived? false
+
+/-- Add a direct application claim for a previously certified closure
+body when every member passes the application validator. In particular a
+caller can apply a closure only once and return the resulting closure.
+The existing claim remains available when the validator rejects a body. -/
+def addDirectClaims (hooks : Module.Hooks) (context : Context) (increments : Nat)
+    (callees : Array (Module.Member × Name)) (inline? : Option (Name × Nat))
+    (claims : Array (Name × Nat)) : TermElabM (Array (Name × Nat)) := do
+  let direct? ← attempt?
+    (appliedFromReady hooks context increments callees inline? #[] none true)
+    (stepFails (context.refinesName.appendAfter "_direct") ·)
+  return match direct? with
+    | some direct => claims ++ direct.theorems
+    | none => claims
 
 /-- `certifyApplied` at the module `context.closed?`, whose members include the functions that it
 partially applies and that the route may certify (`builtMembers`): the runs of these functions come

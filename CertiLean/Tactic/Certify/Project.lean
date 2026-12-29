@@ -4,13 +4,15 @@ module
 
 public import CertiLean.Tactic.Certify.Spine
 public import CertiLean.Tactic.Certify.Fresh
-public import CertiLean.Tactic.Certify.Payload
+public import CertiLean.EndToEnd.Certify.Payload
 public import CertiLean.Tactic.Certify.Route.Dispatch
 public import CertiLean.Tactic.Certify.ScalarPath
 public import CertiLean.Tactic.Certify.FieldSwitch
 public import CertiLean.Tactic.Certify.Flags
 public import CertiLean.Tactic.Certify.TagCases
 public import CertiLean.Tactic.Certify.ProjectTest
+public import CertiLean.Tactic.Certify.NestedImages
+public import CertiLean.Tactic.Certify.TagPairs
 public import CertiLean.Tactic.Certify.GroundSwitch
 
 /-! # Read nested object projections from the original Lean argument -/
@@ -506,6 +508,21 @@ private def images (d : Decl .impure) (c : Cases .impure) (ctor : Name) (fields 
         k (← parent children) leaf out none)
   | _ => throwError "unrecognized switch alternative"
 
+/-- An omitted constructor with a contradictory equality field has no
+source values. Return an explicit proof of false for that telescope.
+No discriminant may be omitted merely because the worker lacks an arm. -/
+private def impossible? (fields : Array Expr) : MetaM (Option Expr) := do
+  for field in fields do
+    let some (_, left, right) := (← whnf (← inferType field)).eq? | continue
+    let some a := (← whnf left).getAppFn.constName? | continue
+    let some b := (← whnf right).getAppFn.constName? | continue
+    let some (.ctorInfo x) := (← getEnv).find? a | continue
+    let some (.ctorInfo y) := (← getEnv).find? b | continue
+    unless x.induct == y.induct && x.cidx != y.cidx do continue
+    let absurd ← mkNoConfusion (mkConst ``False) field
+    if ← isDefEq (← inferType absurd) (mkConst ``False) then return some absurd
+  return none
+
 /-- Quantify over the fields of every constructor. The kernel checks the
 source equation independently of the selected runtime branch and layout. -/
 private def dispatch (spec : Name) (d : Decl .impure) (pos : Nat) (view : Construction.Body)
@@ -540,7 +557,9 @@ private def dispatch (spec : Name) (d : Decl .impure) (pos : Nat) (view : Constr
             #[input, p, mkConst (ns ++ `shapes), graph, runs, lit, roots, arity, sig, yes,
               ← inferType leaf, leaf, out, value, ← mkEqRefl leaf, mkRawNatLit (body.size + 1), eq]
         let info ← Construction.inputLayout ctor
-        let some code := selectAlt? info.cidx c.alts.toList | throwError "missing alternative"
+        let some code := selectAlt? info.cidx c.alts.toList | do
+          let some absent ← impossible? fields | throwError "missing alternative"
+          return ← mkLambdaFVars rest absent
         let mixed := info.usize != 0 || info.ssize != 0
         if let some (tree, heap) := view.output? code mixed then
           let known ← Construction.alternative pos ctor fields
@@ -628,6 +647,9 @@ def total (spec root : Name) (recording : Recording) (result : Certified) :
   let result ← TagCases.total spec d result
   let result ← GroundBranches.total spec d recording result
   let result ← Projected.total Construction.signature spec d recording result
+  let result ← RecordTests.total spec d recording result
+  let result ← NestedImages.total spec d recording result
+  let result ← TagPairs.total spec d recording result
   if result.total?.isSome || !env.contains (ns ++ `refines_reached) then return result
   if env.contains (ns ++ `shapes) && env.contains (ns ++ `inline_closure) then
     let selected? := if let some (pos, body, c) := switch? recording d then

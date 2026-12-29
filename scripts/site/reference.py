@@ -231,7 +231,7 @@ def search_page(has_api, letters):
 
 
 def search_data(build, reference):
-    names = [[r.name, SHORT.get(r.now, r.now), r.module, unescape(build.name_link(r.name))]
+    names = [[r.name, SHORT.get(r.now, r.now), r.module, unescape(build.name_link(r))]
              for r in build.census.all]
     guides = list(GUIDES)
     if reference:

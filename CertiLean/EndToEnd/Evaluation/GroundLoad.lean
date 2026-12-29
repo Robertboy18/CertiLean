@@ -223,34 +223,4 @@ theorem data {g : GroundValue} {A : Type} (loaded : Loaded i name g) (d : Cached
   intro y
   rw [agree, Option.some.injEq, eq_comm]
 
-/-! ## Reading a function from static data -/
-
-universe u v
-
-/-- The returned word points to the resolved function. Its only fixed
-operands are erased, and its source-level value determines the entire
-result, including a one-field wrapper. Calling the function is separate. -/
-def FunctionResult {A : Sort u} {B : Sort v} (i : Closing.Input) (name : String)
-    (entry : Lean.Name) (symbol : String) (arity erased : Nat)
-    (target : B) (view : A → B) (result : A) : Prop :=
-  Loaded i name (.closure symbol arity (List.replicate erased (.boxed 0))) ∧
-  (i.resolved.functions.lookup entry).map (fun fn => (fn.cName, fn.signature.params.size)) =
-    some (symbol, arity) ∧ erased < arity ∧
-  Function.Injective view ∧ ∀ y, target = view y ↔ y = result
-
-/-- Identify the function by both its C symbol and arity. The source
-equation must hold for every argument of the getter. -/
-theorem function {A : Sort u} {B : Sort v}
-    (entry : Lean.Name) (symbol : String) (arity erased : Nat)
-    (loaded : Loaded i name (.closure symbol arity (List.replicate erased (.boxed 0))))
-    (target : B) (view : A → B) (inj : Function.Injective view) (result : A)
-    (resolved : (i.resolved.functions.lookup entry).map
-      (fun fn => (fn.cName, fn.signature.params.size)) = some (symbol, arity))
-    (partialArgs : erased < arity)
-    (source : target = view result) :
-    FunctionResult i name entry symbol arity erased target view result := by
-  refine ⟨loaded, resolved, partialArgs, inj, ?_⟩
-  intro y
-  rw [source, inj.eq_iff, eq_comm]
-
 end CertiLean.EmitC.GroundLoad

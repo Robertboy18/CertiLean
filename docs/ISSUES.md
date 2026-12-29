@@ -73,6 +73,14 @@ Use `import all CertiLean` or `import all` on the command module.
 `lake env lean audit/Compiler.lean` checks the narrow import and uses
 the generated source theorem to classify every `Lean.IR.Decl`.
 
+An imported `public def` can also expose only its signature. The
+[recorder](../CertiLean/Tactic/Certify/Imported.lean) compares the visible
+signature against the public interface and the declaration it recompiles
+against the full body from that same build. The IR and C checks still
+apply. [ImportVisibility](../tests/CertiLeanTest/Certify/ImportVisibility.lean)
+checks that a changed body fails. To let the kernel unfold a source
+definition, use `import all` on the module that defines it.
+
 ## CL-08 · Name comparison on distinct objects · Open
 
 Check `lake build CertiLeanTest.Certify.AddressRun` for the shared-object case.

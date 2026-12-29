@@ -194,6 +194,7 @@ def hooks : Module.Hooks :=
 C file. -/
 def Stated.moduleContext (stated : Stated) (members : List Nat) : Module.Context :=
   { f := stated.f, evaluation := stated.evaluation, members, recordE := stated.recordE
+    sectionContext? := some stated.sectionContext
     evaluationE := stated.evaluationE, validE := mkConst stated.validName
     checksE := mkConst stated.checksName, evaluationBits := stated.evaluationBits
     evaluationBitsEq := stated.evaluationBits_eq, headerNames := stated.headerNames

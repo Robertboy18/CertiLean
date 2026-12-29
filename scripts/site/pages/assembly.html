@@ -1,5 +1,6 @@
 <h1 class="page-title">Level 3 · Lean source → assembly</h1>
 <p class="page-sub">Should bubble sort swap these two values? Follow one decision from the Lean code to x86-64.</p>
+<p>Lean checked selected calls to {{num:src:witness_targets}} functions in Init, Std and Lean. The <a href="{{blob:docs/COVERAGE.md}}">library breakdown</a> separates the calls from the functions they exercise. The assembly package also has {{num:src:worked_examples}} worked examples.</p>
 <h2 id="bridge">Why doesn’t every C proof give us assembly?</h2>
 <p>CompCert4Lean gives us the last step once we have a complete C program and a successful compilation. Its theorem says what the generated assembly can do. It does not guarantee that compilation succeeds.</p>
 <ol>

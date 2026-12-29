@@ -22,7 +22,8 @@ so `certilean_applied` runs the pass alone:
   closure comes from the arguments, and at the code map of the generated program. Every premise is
   discharged; the claims hold at every nesting depth.
 
-The two claims are about two generated programs: two examples.
+The direct companions use two independent bounds. Their calls of module closures are
+also derived from the bodies. The fallback of the code map must be a pointer.
 -/
 
 namespace CertiLeanTest.Closure.BuiltClosures
@@ -83,5 +84,38 @@ theorem builtNested_refines : type_of% (discharged% builtNested) := discharged% 
 /-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms builtThenApply_refines builtNested_refines
+
+private theorem pointers (context : Direct.Context) (symbols : Clight.Ident → Option Block)
+    (fallback : Block) (f : Name) :
+    ∃ b o,
+      BodyReadyTo.sourceCode context symbols (.pointer fallback Offset.zero) f = .pointer b o := by
+  unfold BodyReadyTo.sourceCode
+  split <;> exact ⟨_, _, rfl⟩
+
+/-- Discharge the direct claim with all built callees certified, for
+every return bound, nesting depth and fallback code block. -/
+local macro "directDischarged% " f:ident : term => do
+  let name (suffix : Name) := mkIdent (f.getId ++ suffix)
+  let input := name `certified.input
+  let context ← `(($input).resolved.context ($input).runtime)
+  let symbols ← `((clightModel ($input).program (dispatcher ($input).program)).findSymbol)
+  `(fun (fallback : Block) (bound depth : Nat) =>
+    $(name `certified.refines_direct_built) noCall bound
+      (BodyReadyTo.sourceCode $context $symbols (.pointer fallback Offset.zero))
+      (fun _ _ _ _ _ ⟨_, called⟩ => called.elim) (fun _ _ _ _ _ called => called.elim)
+      (fun called => called.elim) (pointers $context $symbols fallback)
+      (fun source block found => BodyReadyTo.sourceCode_pointers (findSymbol := $symbols)
+        (fallback := .pointer fallback Offset.zero) source block found) depth)
+
+theorem builtThenApply_direct : type_of% (directDischarged% builtThenApply) :=
+  directDischarged% builtThenApply
+
+theorem builtNested_direct : type_of% (directDischarged% builtNested) :=
+  directDischarged% builtNested
+
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms builtThenApply_direct builtNested_direct
+  builtThenApply.certified.refines_direct builtNested.certified.refines_direct
 
 end CertiLeanTest.Closure.BuiltClosures

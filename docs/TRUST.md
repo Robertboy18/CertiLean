@@ -5,6 +5,37 @@ no proof checks. Versions: Lean 4.37.0 (`lean-toolchain`), CompCert 3.18 (tag v3
 semantics, and CompCert4Lean at commit 0aeaf3278af8, a Lean port of
 CompCert 3.17, for the assembly package.
 
+## Reading a certificate
+
+- **Start with the theorem.** `#certilean f` reports the checked claims, input
+  restrictions, runtime, premises and axioms. The axiom audit checks imported
+  declarations under both `CertiLean` and `CertiLeanCertify`. The standard allowance
+  is `propext`, `Classical.choice` and `Quot.sound`.
+- **Level 1 starts after optimization.** For each terminating optimized run, the C
+  model can match that run. Check the memory and callback conditions. An optimized
+  replacement may differ from the Lean definition. A proof of a static value
+  describes stored data and need not describe a function call.
+- **Level 2 starts at the definition.** Every execution on a represented input ends
+  with the Lean result. The theorem names the representation, input domain and
+  runtime. Read `total` and its scope in the module report.
+- **Level 3 covers named assembly entries.** The theorem describes the behavior
+  of the checked CompCert program. The assembler, linker, operating system and
+  physical processor remain outside that proof.
+- **Check the boundaries.** Lean checks the model proofs. Applying them to a build
+  depends on the recorded inputs, C text comparison, translation to Clight,
+  memory layout and external calls. An [any-runtime theorem](#applying-a-claim-to-the-installed-runtime)
+  identifies the missing external outcome that would have to be ruled out to
+  deduce a matching return.
+- **Separate proof checking from measurement.** [The coverage exporter](../scripts/site/reports.py)
+  checks the module inventory and summarizes the reports. Its classifications,
+  [coverage chart](../scripts/site/snapshot.py) and [independent recount](../scripts/site/check.py)
+  are ordinary programs. Each module report records compiler dependencies separately
+  from the axioms of the generated proofs. [Coverage](COVERAGE.md) explains how
+  to reproduce the table.
+- **Decision proofs have their own trust boundary.** Inspect the axioms of the
+  resulting theorem. The optional native execution mode trusts an observed exit
+  status. Default and fast proofs require no such observation.
+
 ## The pipeline
 
 ```text
@@ -87,6 +118,33 @@ The theorems, by proof scope (`CertiLean/Source/Claim.lean`):
   object slot and retains the number it reads. The slot must be readable at byte offset `8 + 8 * index`
   with `index < 256`. String comparisons require complete UTF-8 strings whose byte sizes plus 33 fit in
   64 bits. A tagged byte or character count must be below 2^63.
+
+  For a sequence of arithmetic calls the proof tracks which reference
+  each operation owns. A big integer can share its block with a result.
+  In particular, taking a remainder with divisor zero can return the numerator.
+  [RetainedRelease](../CertiLean/EndToEnd/Evaluation/RetainedRelease.lean)
+  checks the increment and the matching release before the next operation.
+  The scope identifies the chosen big-number outcomes.
+
+  [Returning a closure](../CertiLean/EndToEnd/Evaluation/Partial.lean)
+  checks the entry and its fixed arguments. When the compiler creates a
+  [forwarding entry](../CertiLean/EndToEnd/Evaluation/Forwarder.lean),
+  the proof also checks the exact order of the application. For a
+  [partial application](../CertiLean/EndToEnd/Evaluation/PartialPrefix.lean),
+  the argument representations must survive release of the old closure.
+  Calling the stored operation still requires its contract. The invocation
+  theorem for a forwarded call requires a runtime with silent calls.
+
+  [Cached results](../CertiLean/Tactic/Certify/Cached/Claim.lean)
+  use a checked replay, an inhabited calling domain and an exact decoder.
+  [With no static pointers](../CertiLean/Tactic/Certify/Cached/WithoutStatics.lean)
+  the initial source heap is empty. Direct assignments and once cells
+  use the same table of values. A proof of the warm getter covers calls
+  after placement of the replayed graph. A claim about running C initializers
+  requires the separate initialization theorem. A
+  [tagged scalar](../CertiLean/EndToEnd/Evaluation/Cached/Tagged.lean)
+  must encode back to the same payload. If no decoder exists for an element
+  type, only the empty list or array can pass that element check.
 
 `certify` does not emit a standalone proof of partial correctness against a specification (`Source.Claim.PartialCorrect`).
 
@@ -307,7 +365,7 @@ function takes is one, when its proposition is about other arguments that the cl
 say what a variable ranges over, as "the code map gives each function the pointer of its symbol" or "these two
 local names of the C function are different". Each such
 hypothesis is compared with the exact statement that certify makes
-([Binders.lean](../CertiLeanCertify/Claim/Binders.lean)), and a test has a case that meets it. For the values of the
+([Binders.lean](../CertiLean/Tactic/Certify/Report/Claim/Binders.lean)), and a test has a case that meets it. For the values of the
 constants and once cells this rests on the table that certify builds: one row for each name, with its declared type.
 
 - **At the entry.** Some routes state a premise about the state at the call (the report's field `premises`):
@@ -972,9 +1030,13 @@ specification. The runtime that Lean installs is in no theorem. Before a claim s
 program, three things matter: what it asks of a runtime, what is proved about that, and what has to be true of the
 installed runtime besides.
 
-**What the premise asks.** The claims over every base runtime have it as
-[`RouteRuntime`](../CertiLean/EndToEnd/Closing/Closure/Everywhere.lean). They are the ones in the report's field
-`worlds` and those that `certilean_everywhere` adds.
+**What the premise asks.** The refinement claims over worlds in the report and in
+[`certilean_everywhere f`](../CertiLean/Tactic/Certify/Route/Everywhere.lean) take a family
+of base runtimes satisfying
+[`RouteRuntime`](../CertiLean/Tactic/Certify/Route/Claim.lean). Two further theorems,
+`runs_in` and `runs_over_worlds`, apply to an arbitrary runtime. They give a return or
+identify a reached call where a required outcome is missing
+([Runs with a partial runtime](#runs-with-a-partial-runtime)).
 
 - *Layers.* The runtime has the calls of the [layers](#calls-supplied-by-the-runtime) for constructor objects, boxed
   scalars, scalar fields and reference counts, and those that make a closure.
@@ -1081,31 +1143,29 @@ of a table is that every integer has a place in it.
 - *One block for each number.* A reading with the frame law (`MpzGhost.Framed`) reads a number from the block of its
   object alone, so no such reading can take the digits from a second block.
 
-**From the premise to one execution.** The installed runtime does not meet the premise as it is stated, at any table. An
-allocator does not look at the number: from one memory, two sums of the same length get their digits at the same
-address, and a table has one number there. What we expect of the runtime is less. It keeps the contracts at the calls
-that one execution makes, at the table of this execution. From there one gets to the claim by an argument that no
-theorem here states:
+**From the premise to one execution.** An allocator can place two different sums of the
+same length at the same address in separate executions from the same memory. A single
+table can store only one number at that address. To apply a claim to one execution, use
+the table for that execution and the specified answers of foreign calls. The table must
+agree with the digits of the caller's numbers and with those of the numbers allocated
+along the execution.
 
-1. Take as table the numbers whose digits the execution stored, each at its block, and give every other integer a place
-   in a block that the execution never uses.
-2. Take a family of runtimes that at the reading of this table answers each call of the execution as the C function did,
-   and every other call with one outcome that its contract admits. At every other reading take the family of
-   `RouteRuntime.chosen`. This family has one result per call, and it meets the premise.
-3. A claim says that some run of the C code returns as the source does. It does not say that every run does. In a
-   runtime with one result per call the C code has one run from a memory, so the run of the claim is the execution. Lean
-   has theorems for parts of this (`clightMemorySystem_deterministic_of_externalCallsClosed`,
-   `OneResult.externalsFunctional`). No certificate with contracts uses them.
-4. The nesting of closure calls in a run that ends is finite, and the claim holds for every depth.
-
-With foreign calls or other threads the argument is about the answers and the interleaving of the execution.
+[`RouteRuntime.completed`](../CertiLean/EndToEnd/Closing/Closure/Completed.lean) supplies
+the required family for the proof by adding any missing outcomes. The generated
+`runs_over_worlds` and `runs_in` theorems concern the original runtime. To conclude that
+the C call returns as specified, one still has to rule out a missing outcome along
+reachable prefixes of this call. This includes calls inside callbacks. If the nested
+external calls are functional, [`RouteCallRuns.the_run`](../CertiLean/EndToEnd/Closing/Closure/Completed.lean)
+then shows that every finite execution from that call extends to the same return. The
+theorem does not establish that the installed runtime, its interleavings with other
+threads, or its representation of digits meet those conditions.
 
 **Where the installed runtime differs from a contract.**
 
 - *Memory can run out.* The rules for allocations have an outcome from every memory, and the one of `lean_alloc_object`
   at every size below `2 ^ 64`. So a runtime that meets the premise always has memory left. Lean's runtime ends the
-  program when there is none, and no claim covers what happens then. In the argument above the execution is the
-  beginning of the run of the claim, up to the call that does not return. Numbers have a limit of their own: GMP counts
+  program when there is none. A call with no permitted outcome can be the failure in
+  `RouteCallRuns`. The theorem says nothing about the execution after that call. GMP counts
   the words of a number in an `int` and stops the program when it needs `2 ^ 31` of them, and the contracts have no such
   limit.
 - *Logarithms.* At a number of at least `2 ^ (2 ^ 63)` the contract of `lean_nat_log2` asks for a big number, and the C
@@ -1417,16 +1477,33 @@ while disagreeing with another request for the same storage. The full premise
 [`not_includesOf_bounded`](../CertiLean/EndToEnd/Runtime/Bounded.lean) rules out
 the object allocation contract for a runtime with a sufficiently small bound.
 
-[`RouteFunction.RefinesIn.runs`](../CertiLean/EndToEnd/Closing/Closure/Completed.lean)
-gives a different conclusion for any runtime, keeping the source, caller and
-closure premises of the claim. Either the function returns as claimed in that
-runtime or it reaches a call with no permitted outcome there. The prefix to
-that call uses the runtime's own calls, also inside nested applications.
-[`unmet_askedOutcomes_iff`](../CertiLean/EndToEnd/Runtime/Completed.lean)
-specifies what can fail. A layer lacks its required outcome, or a contract has
-a part with an admitted outcome and the runtime supplies none in that part
-at the chosen table. A runtime can return a different answer, emit an event,
-or refuse the call. The theorem does not distinguish those cases.
+For each function with a claim over worlds,
+[`certilean_everywhere`](../CertiLean/Tactic/Certify/Route/Everywhere.lean) adds two theorems
+in the namespace containing `refines_in` and `refines_over_worlds`. This is `f.certified`
+or `f.certified.worlds` for a second certificate. The same rule applies to module members.
+
+- `runs_in` applies [`RouteFunction.RefinesIn.runs`](../CertiLean/EndToEnd/Closing/Closure/Completed.lean)
+  to `refines_in`. Its condition on calls of other functions' closures is over the completed runtime.
+- `runs_over_worlds` applies [`RouteFunction.RefinesOverWorlds.runs`](../CertiLean/EndToEnd/Closing/Closure/Completed.lean)
+  to `refines_over_worlds`. It uses a closed world of certified functions at the completed
+  runtime, with the required functions and reachable closures.
+
+Both retain the certificate's binders, including any values and types of closed terms.
+The program must contain the C file up to local names and have an initial memory.
+For a typed source execution that binds its arguments and returns, the conclusion is
+`RouteCallRuns`. From every represented caller satisfying the memory, table, argument
+and cast conditions, the C function has a silent run to the specified result and final
+state, or the runtime reaches a call missing a required silent outcome (`ReachesStop`).
+This is conditional on the source execution. It gives no termination proof for the
+source. [`compose_any_runtime`](../tests/CertiLeanTest/Certify/AnyRuntime.lean) supplies the
+program, caller and source run for callbacks across two C files.
+
+The prefix to a missing outcome uses the runtime's own calls, including inside nested
+applications. [`unmet_askedOutcomes_iff`](../CertiLean/EndToEnd/Runtime/Completed.lean)
+specifies what can fail. A layer lacks its required outcome, or a contract has a part with
+an allowed outcome and the runtime supplies none in that part at the chosen table.
+A runtime can return a different answer, emit an event, or refuse the call. In
+particular, it can supply a valid system answer while lacking another required answer.
 
 The runtime may have any trace type. Only calls with the empty trace transfer.
 The proof uses a one-trace runtime completed with missing outcomes, then

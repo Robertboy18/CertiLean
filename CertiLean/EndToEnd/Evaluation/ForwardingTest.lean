@@ -40,24 +40,30 @@ structure Checked {n : Nat} (i j : Closing.Input) (l : DirectCall.Layout) (s : S
   member : EntryCheck.memberCheck i = true
   closed : callsClosedCheckKey i.program (i.identifier :: j.identifier :: fs) = true
 
-/-- The complete, preserving execution of the internal worker. -/
-def Run (j : Closing.Input) (vs : List Value) (m : Memory.State) (result : Bool) : Prop :=
-  let rt := chosenBase j.program MpzGhost.ofExtent
+/-- The complete, preserving execution of the internal worker under
+a specified interpretation of its large numbers. -/
+def RunWith (g : MpzGhost) (j : Closing.Input) (vs : List Value)
+    (m : Memory.State) (result : Bool) : Prop :=
+  let rt := chosenBase j.program g
   ∃ final, m.PreservesExistingBlocks final ∧ ∃ tr,
     Steps (clightModel j.program rt) (Laws.Clight1FunctionEntry j.program rt)
       (.calling (.internal j.function) vs .stop m) tr
       (.returning (.int result.toUInt8.toUInt32) .stop final)
 
+/-- The original extent interpretation for workers without final MPZ releases. -/
+def Run (j : Closing.Input) (vs : List Value) (m : Memory.State) (result : Bool) : Prop :=
+  RunWith MpzGhost.ofExtent j vs m result
+
 /-- Invoke the worker in the memory after entry to the outer function.
 No disjointness of the argument objects or their contents is needed. -/
-theorem returns {n : Nat} {i j : Closing.Input} {l : DirectCall.Layout} {s : Slots n}
+theorem returnsWith {g : MpzGhost} {n : Nat} {i j : Closing.Input} {l : DirectCall.Layout} {s : Slots n}
     {fs : List Clight.Ident} {xs vs : List Value} {m : Memory.State} {result : Bool}
     (ok : Checked i j l s fs) (select : s.Selects xs vs)
     (cast : ∀ v ∈ vs, Scalar.CanonicalFor object v)
-    (inside : ∀ body, m.PreservesExistingBlocks body → Run j vs body result) :
-    Numbers.Returns i.program (chosenBase i.program MpzGhost.ofExtent) i.function
+    (inside : ∀ body, m.PreservesExistingBlocks body → RunWith g j vs body result) :
+    Numbers.Returns i.program (chosenBase i.program g) i.function
       xs m BinaryTest.answer result := by
-  let rt := chosenBase i.program MpzGhost.ofExtent
+  let rt := chosenBase i.program g
   have found := j.function_mem (of_decide_eq_true ok.entry)
   rw [ok.linked, ← ok.target] at found
   let answer := Value.int result.toUInt8.toUInt32
@@ -68,7 +74,7 @@ theorem returns {n : Nat} {i j : Closing.Input} {l : DirectCall.Layout} {s : Slo
       Resume i.program rt (.internal j.function) vs body exit v := by
     intro body kept
     have step := inside body kept
-    unfold Run at step
+    unfold RunWith at step
     rw [ok.linked] at step
     obtain ⟨exit, preserved, _, run⟩ := step
     have canonical : CastedValue (clightModel i.program rt) byte answer := by
@@ -85,5 +91,15 @@ theorem returns {n : Nat} {i j : Closing.Input} {l : DirectCall.Layout} {s : Slo
       obtain ⟨exit, v, ext, canonical, same, call⟩ := ready body kept
       exact ⟨exit, v, ext, canonical, fun _ _ => same, call⟩)
   exact ⟨_, final, tr, rfl, steps⟩
+
+/-- Invoke an extent-model worker in the memory of the outer call. -/
+theorem returns {n : Nat} {i j : Closing.Input} {l : DirectCall.Layout} {s : Slots n}
+    {fs : List Clight.Ident} {xs vs : List Value} {m : Memory.State} {result : Bool}
+    (ok : Checked i j l s fs) (select : s.Selects xs vs)
+    (cast : ∀ v ∈ vs, Scalar.CanonicalFor object v)
+    (inside : ∀ body, m.PreservesExistingBlocks body → Run j vs body result) :
+    Numbers.Returns i.program (chosenBase i.program MpzGhost.ofExtent) i.function
+      xs m BinaryTest.answer result :=
+  returnsWith (g := MpzGhost.ofExtent) ok select cast inside
 
 end CertiLean.EmitC.ForwardingTest

@@ -212,6 +212,19 @@ open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC CertiLean.EmitC.Simulation
 
+/-- Every source address below the frontier must be named by a static
+pointer. Without such pointers the initial source heap is empty. -/
+theorem GroundValueInitialWorld.sourceNext_eq_zero {program : CheckedProgram}
+    {declarations : List (Decl .impure)} {strings : List (Name × String)}
+    {memory : Memory.State} {address : Name → SourceAddress}
+    {allocation : BlockAllocation} {objects : SourceAddress → CertiLean.Runtime.HeapObject}
+    (world : GroundValueInitialWorld program declarations [] strings memory address allocation objects) :
+    allocation.sourceNext = 0 := by
+  apply Nat.eq_zero_of_not_pos
+  intro pos
+  obtain ⟨_, mem, _⟩ := world.2.2.2.2.2.2 0 pos
+  contradiction
+
 /-- With no ground statics the initial heap is empty, so the checked execution
 provides the values and final state for this particular world. -/
 theorem GroundValueInitialWorld.replay {program : CheckedProgram}
@@ -222,13 +235,8 @@ theorem GroundValueInitialWorld.replay {program : CheckedProgram}
     {fuel : Nat} {units : List CellUnit} (checked : CellReplay.check fuel units = true) :
     ∃ value final, InitializersRun value units
       (GroundStatics.initialSourceOf allocation.sourceNext objects) final := by
-  have zero : allocation.sourceNext = 0 := by
-    apply Nat.eq_zero_of_not_pos
-    intro pos
-    obtain ⟨_, mem, _⟩ := world.2.2.2.2.2.2 0 pos
-    contradiction
   obtain ⟨⟨value, final⟩, h⟩ := Option.isSome_iff_exists.mp checked
-  rw [zero]
+  rw [world.sourceNext_eq_zero]
   exact ⟨value, _, (CellReplay.run_sound h).2⟩
 
 /-- Without ground statics the source frontier is zero. Replay then supplies the

@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 module
 
+public import CertiLean.EndToEnd.Closing.Closure.Completed
 public import CertiLean.EndToEnd.Closing.Closure.EveryWorld
 public import CertiLean.Tactic.Certify.Route.ClosedTerms
 
@@ -33,6 +34,12 @@ that contains the program of the certificate:
   world. It has no premise on runs. It
   keeps the binders of the certificate: the values of the closed terms, and the premise that each
   has the type of its cell;
+* `f.certified.runs_in` and `f.certified.runs_over_worlds` apply these two claims to
+  **any runtime**. For each source execution and caller they cover, either the C function
+  returns as claimed, or it reaches a runtime call with an unmet contract
+  (`EndToEnd.RouteCallRuns`). The first form keeps the condition on other closures.
+  The second uses a closed world of certified functions. Both carry the binders of the
+  original claim, including the conditions on closed terms.
 * `f.certified.certified_in`: `f` may be a function of such a world
   (`EndToEnd.RouteFunction.CertifiedIn`), when `lean_apply_n` may call its C function
   (`RouteWorld.callable`);
@@ -265,11 +272,12 @@ structure Claims where
   /-- What this claim has about its closed terms. -/
   closedTerms : ClosedTermsClaim
 
-/-- The theorems of the claims that no other of them uses. -/
+/-- The world claims and both consequences for arbitrary runtimes to audit. -/
 def Claims.theorems (claims : Claims) : List Name :=
   (claims.scope ++ if claims.everyWorld then `refines_over_every_world else `refines_over_worlds) ::
     (if claims.member then [claims.scope ++ `certified_in] else []) ++
-      claims.closedTerms.claim?.toList
+      claims.closedTerms.claim?.toList ++
+      [claims.scope ++ `runs_in, claims.scope ++ `runs_over_worlds]
 
 /-- A function of the module of a certificate with the terms of its claim in every program. -/
 private structure Part where
@@ -459,7 +467,8 @@ private def addTerms (binders : Array Expr) (ns certificate f : Name) (recording
 
 /-- Adds the claims of the function `part` of a module in every program that contains the program of
 the certificate, whose input is `root`, under the namespace `ns`, over the binders `binders` of the
-certificate: `refines_in`, `refines_over_worlds`, `refines_over_every_world` when the certificate
+certificate: `refines_in`, `refines_over_worlds`, their consequences `runs_in` and `runs_over_worlds`
+for arbitrary runtimes, `refines_over_every_world` when the certificate
 certifies every function that the module partially applies except `needs` (`built?`, a proof of
 `EndToEnd.RouteFunction.CertifiesBuilt`), and `certified_in` when `lean_apply_n` may call its C
 function (`certifiedIn?`). With the closed terms `terms` of the module it adds
@@ -493,6 +502,18 @@ private def addFunction (binders : Array Expr) (ns callers : Name) (root functio
       at any depth of fields and captured \
       values (`EndToEnd.RouteFunction.RefinesOverWorlds`). It has no premise on runs. A callback \
       runs with the source primitives of its own certificate. {program}"
+  -- Specialize the library theorem to the claim just checked. The omitted binders
+  -- include the caller and source execution and stay in the generated statement.
+  let runs (name rule : Name) (claim : Expr) (scope : String) : MetaM Unit := do
+    let proof := mkApp4 (mkConst rule) functionC fileE needE claim
+    discard <| add name (← inferType proof) proof
+      s!"For any runtime, {scope}, each covered source execution of `{f}` gives a silent C \
+        return with the specified result and final state or a reached runtime call missing \
+        a required silent outcome (`EndToEnd.RouteCallRuns`). {program}"
+  runs `runs_in ``RouteFunction.RefinesIn.runs claimE
+    "under the condition on other closures"
+  runs `runs_over_worlds ``RouteFunction.RefinesOverWorlds.runs overWorlds
+    "over a closed world of certified functions"
   if let some built := built? then
     discard <| add `refines_over_every_world
       (mkApp4 (mkConst ``RouteFunction.RefinesOverEveryWorld) functionC fileE needE (toExpr needs))
@@ -579,8 +600,8 @@ def addClaims (f ns refines : Name) (recording : Recording) (all : Bool := false
     MetaM (List Claims) := do
   let some info := (← getEnv).find? refines | throwError "{f} has no certificate"
   let some (_, value) ← RouteWorld.claimBody? info | throwError "{refines} has no proof term"
-  -- Nothing in these claims is about the base runtime, so the proof is read at the one with the contracts that the
-  -- claim asks for.
+  -- Read the original proof at a base runtime supplying the required contracts.
+  -- The two runs theorems use this certificate through the derived refinement claims.
   lambdaBoundedTelescope value info.type.getNumHeadForalls fun binders body => do
     let proof := Answers.valueAtLeast body
     unless proof.isAppOf RouteWorld.claimTheorem do
@@ -762,7 +783,8 @@ def closureSource? (refines : Name) : CoreM (Option Name) := do
 
 /-- `certilean_everywhere f` adds the claims of `f` in every program that contains the program of
 its certificate (`addClaims`), among them `refines_over_worlds`, its claim over all worlds of
-certified functions, and `refines_over_every_world`, the one over every closed world that has the
+certified functions, `runs_in` and `runs_over_worlds` for calls in any runtime, and
+`refines_over_every_world`, the claim over every closed world that has the
 functions which the module of `f` partially applies and which the certificate does not certify. In most
 cases there is no such function. The program of the certificate is the C file of `f`. When the module
 has a natural literal `n` with `2 ^ 32 ≤ n < 2 ^ 63`, it also has `lean_uint64_to_nat` of `lean.h`,
@@ -780,7 +802,7 @@ too. A function has `certified_in`, and so can be a function of a world, when `l
 call its C function (`RouteWorld.callable`). One with a scalar or void parameter or a scalar result
 has no such C function, and its boxed version goes into the world in its place.
 
-It runs `#assert_axioms` on the claims of all these functions, on each that no other one uses
+It runs `#assert_axioms` on the world claims and both runs theorems of every function
 (`Claims.theorems`). When it fails it adds nothing. -/
 syntax (name := certileanEverywhere)
   "certilean_everywhere " ident (" with_members " "[" ident,* "]")? : command

@@ -10,7 +10,7 @@ public meta import CertiLean.Tactic.Certify.Route.Decisions
 public meta import CertiLean.Tactic.Certify.Route.Total
 
 public import CertiLean.Tactic.Certify.Call.Route
-public import CertiLean.Tactic.Certify.Payload
+public import CertiLean.EndToEnd.Certify.Payload
 public import CertiLean.Tactic.Certify.Retained
 public import CertiLean.Tactic.Certify.Route.Decisions
 public import CertiLean.Tactic.Certify.Route.Total

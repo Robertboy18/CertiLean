@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
-import CertiLeanCertify.Claim.Report
+import CertiLean.Tactic.Certify.Report.Claim.Report
 
 /-!
 # Tests for declarations with a void parameter

@@ -75,15 +75,15 @@ def beyond (g : (List Nat → List Nat) → List Nat) (f : List Nat → List Nat
 /-- Returns its argument. -/
 @[noinline, export certilean_test_every_world_final] def final (xs : List Nat) : List Nat := xs
 
-/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 8, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere through
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere final
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere beyond
 
@@ -561,7 +561,7 @@ parameters, so its closures call this C function and no boxed version. -/
 /-- Applies `f` and builds a closure of `keep` that captures the result. -/
 def next (f : List Nat → List Nat) (xs : List Nat) : Step := ⟨keep (f xs)⟩
 
-/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 8, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere next
 

@@ -8,10 +8,10 @@ module
 
 public import CertiLean.Assumption
 public import CertiLean.Contract.Rows.Domain
-public import CertiLeanCertify.Blockers
+public import CertiLean.Tactic.Certify.Blockers
 public import CertiLeanCertify.Claim
 public import CertiLeanCertify.Claim.Worlds
-public import CertiLeanCertify.ClosureRuns
+public import CertiLean.Tactic.Certify.Report.ClosureRuns
 public import CertiLeanCertify.Controlled
 public import CertiLeanCertify.Extern
 public import CertiLeanCertify.Residual
@@ -179,7 +179,10 @@ def WorldsClaim.lines (worlds : WorldsClaim) : Array String :=
     #[s!"    worlds scope: {worlds.scope}"] ++
     names "needs" (some worlds.needs.toArray) ++ names "stored" worlds.stored? ++
     (worlds.member?.toArray.map fun member => s!"    worlds member: {nameText member}") ++
-    worlds.callbackLines
+    worlds.callbackLines ++ worlds.outcomes?.toArray.flatMap fun runs =>
+      #[s!"  any runtime: {RuntimeClaims.outcome}",
+        s!"    with the caller’s closure condition: {nameText runs.caller}",
+        s!"    over a closed world of certified functions: {nameText runs.worlds}"]
 where
   /-- One line for each name of the list `names?`. -/
   names (label : String) : Option (Array Name) → Array String
@@ -203,6 +206,9 @@ the other code of the program, and for `domain` the condition with the reason wh
 fields say nothing about the closed terms of the functions of a world. -/
 def WorldsClaim.json (worlds : WorldsClaim) : Json :=
   Json.mkObj <| worlds.callbackFields ++
+    (worlds.outcomes?.toList.map fun runs => ("runtimeOutcomes", Json.mkObj [
+      ("withCaller", toJson runs.caller.toString), ("overWorlds", toJson runs.worlds.toString),
+      ("conclusion", toJson RuntimeClaims.outcome)])) ++
     [("claim", toJson worlds.claim.toString), ("claimComponents", nameComponents worlds.claim),
     ("member", toJson (worlds.member?.map toString)),
     ("needs", toJson (worlds.needs.map toString)),

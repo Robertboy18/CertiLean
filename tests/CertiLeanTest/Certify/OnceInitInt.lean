@@ -62,9 +62,13 @@ certilean nest2
 #guard_msgs (drop warning, all) in
 certilean withBigInt
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean nonneg
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms nonneg.certified.refines nonneg.certified.total
 
 /-- The initializer of the once cell of `withInt._closed_0` refines the source runs of its body
 (`ObjectInitRefines` at `ClosedInitRun`), at the IR type `tobj` of its read. -/

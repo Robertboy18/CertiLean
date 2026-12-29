@@ -286,7 +286,7 @@ def World.ofFiles {program : CheckedProgram}
       ∀ ⦃f⦄, functions f → ∀ ⦃entry⦄, entry ∈ f.contracts → entry ∈ asked := by member_contracts) :
     World more base program headerIds where
   functions := functions
-  certified f member :=
+  certified _ member :=
     have ⟨_, _, certified, contains, le⟩ := certified member
     certified.certified contains starts (runtime.any (answers member) (contracts member)) le tied
   tied := tied

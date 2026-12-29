@@ -49,9 +49,13 @@ example : RuntimeModuleRefines .writes false write.certified.program
     write.certified.function write.certified.declaration write.certified.code :=
   write.certified.refines
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean ByteArray.Iterator.remainingBytes
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms ByteArray.Iterator.remainingBytes.certified.refines ByteArray.Iterator.remainingBytes.certified.total
 
 /-- The subtraction runs on the result of the size read, after two field reads. -/
 example : ScalarTable.IndexedRefines .byte ByteArray.Iterator.remainingBytes.certified.program

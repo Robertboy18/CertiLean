@@ -15,7 +15,8 @@ Repeat --lib to select directories. The unused declaration check looks for uses 
 - near-duplicate definitions: definitions of 10 or more lines that share 70% of their 5-token shingles (MinHash, as
   near_dups.py does for theorems), with the lines beyond one definition per cluster.
 - unused: public declarations whose last name component occurs in code (comments stripped) only at declaration
-  sites, across the library, CertiLeanCertify, tests, audit, optional packages and the lakefile. Instances and
+  sites, across the library, CertiLeanCertify, tests, audits, packages and the lakefile. A name listed
+  in the axiom inventory alone has no consumer. Instances and
   declarations tagged with an attribute that registers them (simp, csimp, macro, ...) are not counted.
 - equivalences: theorems `A ... <-> B ...` whose two sides are headed by two different Prop-valued definitions of
   the library, and equalities `f xs = g xs` between two different library functions over the same arguments.
@@ -489,6 +490,10 @@ def unused(tree, decls):
     """Public declarations whose last name component occurs in code only at declaration sites."""
     count = collections.Counter()
     for f in code_files(tree):
+        # Axioms.lean checks that listed targets exist and have the permitted dependencies.
+        # Listing a name there does not exercise it. Other audits contain real proofs.
+        if f == 'audit/Axioms.lean':
+            continue
         try:
             text = Path(tree, f).read_text(encoding='utf-8')
         except OSError:

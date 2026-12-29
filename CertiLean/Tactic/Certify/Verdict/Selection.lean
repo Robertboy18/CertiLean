@@ -175,7 +175,7 @@ def ready (evaluated : Evaluated) (selection : BodySelection) (progress : Progre
   let push := evaluated.push
   let evaluationName := ns ++ `evaluation
   let mut { kernelHeartbeats, mark, .. } := progress
-  let ⟨index, functionEvaluation, code, names, callee, line, fragment, objectFragment,
+  let ⟨sectionContext, index, functionEvaluation, code, names, callee, line, fragment, objectFragment,
       fragmentText, papLine⟩ := selection
   -- A body outside the callee route that `selectBody` gives the join route with call `let`s goes
   -- to the join route with object `cases` on parameters at no claim when it calls a comparison of
@@ -249,7 +249,7 @@ def ready (evaluated : Evaluated) (selection : BodySelection) (progress : Progre
   push (← StepCost.since mark "ready" [readyName] kernel)
   mark ← Mark.now
   return .inr
-    ({ toEvaluated := evaluated, index, functionEvaluation, code, names, callee, line, fragment,
+    ({ toEvaluated := evaluated, sectionContext, index, functionEvaluation, code, names, callee, line, fragment,
        objectFragment, fragmentText, papLine, declaration, parameters, joins, joinSteps, joinCalls,
        joinShaped, joinShapedCalls, inputE, readyName, fragmentE, objectFragmentE },
       { progress with kernelHeartbeats, mark })

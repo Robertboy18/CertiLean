@@ -119,6 +119,8 @@ info: accepted, axioms [propext,
  worlds.refines_over_every_world,
  worlds.refines_over_worlds,
  worlds.route_function,
+ worlds.runs_in,
+ worlds.runs_over_worlds,
  worlds.sections_eq,
  worlds.valid]
 -/
@@ -145,6 +147,8 @@ info: accepted, axioms [propext,
  callee.CertiLeanTest.Certify.WorldNames.apply.refines_over_every_world,
  callee.CertiLeanTest.Certify.WorldNames.apply.refines_over_worlds,
  callee.CertiLeanTest.Certify.WorldNames.apply.route_function,
+ callee.CertiLeanTest.Certify.WorldNames.apply.runs_in,
+ callee.CertiLeanTest.Certify.WorldNames.apply.runs_over_worlds,
  certified_in,
  certifies_built,
  members_refine,
@@ -155,6 +159,8 @@ info: accepted, axioms [propext,
  refines_world,
  refines_world_reached,
  route_function,
+ runs_in,
+ runs_over_worlds,
  world,
  world_code]
 -/
@@ -175,6 +181,17 @@ CertiLeanTest.Certify.WorldNames.relay's recording
 run_cmd
   report ``relay
     #[← `(command| theorem relay.certified.refines_over_every_world : True := trivial)]
+
+set_option hygiene false in
+/--
+info: V (validation): CertiLeanTest.Certify.WorldNames.relay.certified.runs_over_worlds
+exists but does not state the generated statement `runs_over_worlds` of
+CertiLeanTest.Certify.WorldNames.relay's recording
+-/
+#guard_msgs in
+run_cmd
+  report ``relay
+    #[← `(command| theorem relay.certified.runs_over_worlds : True := trivial)]
 
 -- `second` has its claims below `worlds`, so no command adds one under this name.
 set_option hygiene false in

@@ -1,4 +1,4 @@
-"""The census as the site shows it: rows of census-match output, categories, groups and counts.
+"""Coverage of the installed toolchain, grouped by library, module and proof.
 
 Every number on the site is a value of `Census.facts`, a key such as `green` or `g:Init.Core:red`.
 `check.py` recounts each key from the same input on its own.
@@ -7,6 +7,7 @@ Every number on the site is a value of `Census.facts`, a key such as `green` or 
 from collections import Counter, defaultdict
 import csv
 from dataclasses import dataclass
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -14,7 +15,7 @@ import subprocess
 from functools import lru_cache
 
 
-# The categories of census-match.py, in the order the site shows them, with their labels.
+# The categories of reports.py, in the order the site shows them, with their labels.
 CATEGORIES = ("green", "initializers", "assumed", "conditional", "red", "missing", "unreported", "never")
 # Names that can never be proved have their own page and are in no other count. The reason of such a row starts with
 # its class, one of these, and a colon.
@@ -50,11 +51,14 @@ COLUMNS = (("green", ("green",)), ("initializers", ("initializers",)),
 COLUMN_TITLES = {"green": "Green", "initializers": "Initializers", "assumed": "Green under assumptions",
                  "conditional": "Conditional", "red": "Red",
                  "unmeasured": "Not measured"}
-NO_LEVEL3 = {"partial": "a partial definition", "opaque": "an opaque definition", "unsafe": "an unsafe definition"}
-FIELDS = ("module", "name", "dec19", "now", "level3", "nolevel3", "memory", "assumptions", "premises",
+EQUATIONS = {"partial": "a partial definition", "opaque": "an opaque definition", "unsafe": "an unsafe definition"}
+FIELDS = ("module", "name", "proof", "now", "source", "equation", "memory", "assumptions", "premises",
           "blockers", "calls", "reason")
 WORLDS = ("worlds", "member", "needs", "stored")
 # What a claim for closures of certified functions still asks, the kinds of audit/corpus/callbacks.py.
+DETAILS = ("runtime", "inputs", "output", "domains", "fragment", "theorem", "sourceTheorem",
+           "totalReason", "retry", "header")
+LIBRARIES = ("Init", "Std", "Lean", "Lake", "Tools")
 CALLBACKS = ("certified", "program", "domain", "needs", "none")
 
 
@@ -62,10 +66,10 @@ CALLBACKS = ("certified", "program", "domain", "needs", "none")
 class Row:
     module: str
     name: str
-    dec19: str
+    proof: str
     now: str
-    level3: bool
-    nolevel3: str
+    source: bool
+    equation: str
     memory: bool
     assumptions: tuple
     premises: tuple
@@ -75,6 +79,16 @@ class Row:
     given: str = ""
     worlds: str = ""
     callbacks: str = ""
+    runtime: str = ""
+    inputs: tuple = ()
+    output: str = ""
+    domains: tuple = ()
+    fragment: str = ""
+    theorem: str = ""
+    sourceTheorem: str = ""
+    totalReason: str = ""
+    retry: str = ""
+    header: str = ""
 
     @property
     def why(self):
@@ -82,14 +96,34 @@ class Row:
         return self.reason.split(": ", 1)[0]
 
 
+def library(module):
+    """The four library roots, plus the toolchain's standalone drivers and exporters."""
+    root = module.split(".")[0]
+    return root if root in LIBRARIES else "Tools"
+
+
+def inventory(path, rows):
+    """Count modules even when a report contains no function rows."""
+    manifest = Path(path).with_name("inventory.json")
+    if not manifest.exists():
+        return None
+    data = json.loads(manifest.read_bytes())
+    counts = Counter(r.module for r in rows)
+    modules = data["modules"]
+    if (hashlib.sha256(Path(path).read_bytes()).hexdigest() != data["sha256"]
+            or counts.keys() - modules.keys() or any(counts[m] != f["names"] for m, f in modules.items())):
+        raise ValueError(f"{path}: table does not match its module inventory")
+    return data
+
+
 def read_rows(path):
-    """The rows of a census-match.py TSV with its detail columns."""
+    """The rows of a reports.py TSV with its detail columns."""
     with open(path, encoding="utf-8", newline="") as stream:
         reader = csv.reader(stream, delimiter="\t", quoting=csv.QUOTE_NONE)
         header = next(reader)
-        optional = ("given", *WORLDS, "callbacks")
-        if tuple(header) not in [FIELDS + optional[:n] for n in (0, 1, 1 + len(WORLDS), len(optional))]:
-            raise ValueError(f"{path}: expected the columns {' '.join(FIELDS)} (census-match.py --tsv)")
+        optional = ("given", *WORLDS, "callbacks", *DETAILS)
+        if tuple(header) not in [FIELDS + optional[:n] for n in (0, 1, 1 + len(WORLDS), 2 + len(WORLDS), len(optional))]:
+            raise ValueError(f"{path}: expected the columns {' '.join(FIELDS)} (reports.py --tsv)")
         rows = []
         for fields in reader:
             if len(fields) != len(header):
@@ -106,11 +140,14 @@ def read_rows(path):
                 raise ValueError(f"{path}: invalid callbacks kind for {f['name']}")
             if f["now"] not in CATEGORIES:
                 raise ValueError(f"{path}: unknown category {f['now']} of {f['name']}")
-            lists = {k: tuple(json.loads(f[k])) if f[k] else () for k in ("assumptions", "premises", "blockers",
-                                                                           "calls")}
-            rows.append(Row(f["module"], f["name"], f["dec19"], f["now"], f["level3"] == "1", f["nolevel3"],
+            lists = {k: tuple(json.loads(f[k])) if f.get(k) else () for k in
+                     ("assumptions", "premises", "blockers", "calls", "inputs", "domains")}
+            info = {k: f.get(k, "") for k in DETAILS if k not in lists}
+            if f["proof"] not in ("", "refines", "computes", "total") or f["source"] not in ("", "1"):
+                raise ValueError(f"{path}: invalid proof level for {f['name']}")
+            rows.append(Row(f["module"], f["name"], f["proof"], f["now"], f["source"] == "1", f["equation"],
                             f["memory"] == "1", reason=f["reason"], given=given,
-                            worlds=worlds, callbacks=callbacks, **lists))
+                            worlds=worlds, callbacks=callbacks, **lists, **info))
             if rows[-1].now in NEVER and rows[-1].why not in WHY:
                 raise ValueError(f"{path}: unknown class of reasons why {f['name']} can never be proved")
     return rows
@@ -148,7 +185,8 @@ class Census:
     """The rows of one census, with every count the pages show in `facts`. `rows` are the eligible names.
     every count and percentage is of these. `never` are the others, counted per reason only."""
 
-    def __init__(self, rows):
+    def __init__(self, rows, inventory=None):
+        self.inventory = inventory
         self.all = rows
         self.never = [r for r in rows if r.now in NEVER]
         self.rows = rows = [r for r in rows if r.now not in NEVER]
@@ -197,12 +235,30 @@ class Census:
             known = self.facts["given"] != "unknown" and "" not in flags
             self._put(f"given:{key}", flags.count(value) if known else "unknown")
         self._put("greenall", counts["green"] + counts["assumed"])
-        self._put("level3", sum(r.level3 for r in rows))
-        self._put("green_source", sum(r.level3 and r.now == "green" for r in rows))
-        self._put("nolevel3", sum(bool(r.nolevel3) for r in rows))
-        for k in NO_LEVEL3:
-            self._put(f"nolevel3:{k}", sum(r.nolevel3 == k for r in rows))
-        self._put("memory", sum(r.memory for r in rows))
+        self._put("source", sum(r.source for r in rows))
+        self._put("green_source", sum(r.source and r.now == "green" for r in rows))
+        self._put("equation", sum(bool(r.equation) for r in rows))
+        for k in EQUATIONS:
+            self._put(f"equation:{k}", sum(r.equation == k for r in rows))
+        green = [r for r in rows if r.now == "green"]
+        self._put("memory", sum(r.memory for r in green))
+        self._put("both", sum(r.memory and r.given == "1" for r in green))
+        self._put("neither", sum(not r.memory and r.given == "0" for r in green))
+        self._put("refines", sum(r.proof == "refines" for r in rows))
+        self._put("direct", sum(r.source and r.proof != "refines" for r in rows))
+        self._put("every", sum(r.source and r.runtime == "every runtime interface" for r in rows))
+        self._put("certificates", sum(bool(r.proof) for r in rows))
+        modules = self.inventory["modules"] if self.inventory else {r.module for r in self.all}
+        for root in (*LIBRARIES, "All"):
+            selected = [r for r in rows if root == "All" or library(r.module) == root]
+            prefix = f"lib:{root}:"
+            self._put(prefix + "modules", sum(root == "All" or library(m) == root for m in modules))
+            self._put(prefix + "names", len(selected))
+            self._put(prefix + "certificates", sum(bool(r.proof) for r in selected))
+            self._put(prefix + "refines", sum(r.proof == "refines" for r in selected))
+            self._put(prefix + "source", sum(r.source for r in selected))
+            for category in CATEGORIES:
+                self._put(prefix + category, sum(r.now == category for r in selected))
         assumed, stated = Counter(), Counter()
         for r in rows:
             for a in set(r.assumptions):
@@ -212,12 +268,6 @@ class Census:
             self._put(f"assumption:{a}", assumed[a])
             self._put(f"assumption:{a}:other", stated[a])
         self._put("assumptions", len(self.assumptions))
-        # Keep the baseline for regression checks without publishing historical verdicts.
-        self.regressions = [r for r in rows if r.dec19 == "green" and r.now != "green"]
-        self._put("regressions", len(self.regressions))
-        for verdict in ("green", "assumed"):
-            key = "gained" if verdict == "green" else "gained:assumed"
-            self._put(key, sum(r.now == verdict and r.dec19 != "green" and r.dec19 != verdict for r in rows))
         for scope, members in (("m", {m: [m] for m in self.by_module}), ("g", self.groups),
                                ("a", self.area_modules)):
             for key, modules in members.items():
@@ -229,8 +279,8 @@ class Census:
                 here = Counter(r.now for r in part)
                 for c in ("missing", "unreported"):
                     self._put(f"{scope}:{key}:{c}", here[c])
-                self._put(f"{scope}:{key}:level3", sum(r.level3 for r in part))
-                self._put(f"{scope}:{key}:green_source", sum(r.level3 and r.now == "green" for r in part))
+                self._put(f"{scope}:{key}:source", sum(r.source for r in part))
+                self._put(f"{scope}:{key}:green_source", sum(r.source and r.now == "green" for r in part))
         red = [r for r in rows if r.now == "red"]
         only, listed = Counter(), Counter()
         for r in red:

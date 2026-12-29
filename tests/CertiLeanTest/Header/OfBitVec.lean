@@ -126,7 +126,7 @@ example := And.intro @inf.certified.refines @inf.certified.refines_cold
 /-- `UInt8.ofBitVec` on the result of the function `f`. -/
 def bitsBy (f : UInt8 → BitVec 8) (x : UInt8) : UInt8 := UInt8.ofBitVec (f x)
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 7, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere bitsBy
 

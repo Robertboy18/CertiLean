@@ -60,7 +60,8 @@ size represented in Lean by a `USize` and passed to C as a `UInt64`. -/
 def total (spec : Name) (kind : Source.ScalarKind) (result : Certified)
     (arity : Nat := 1) (index : Nat := 0) : DecisionM Certified :=
   withObjectTotal spec result "wordTotal"
-    { runtime := .chosen, inputs := [.scalar], output := .natural } do
+    { runtime := .chosen, inputs := Direct.inputScope arity [(index, .scalar)],
+      output := .natural } do
     let checked ← check (spec ++ `certified) kind arity index
     Direct.add spec arity #[index] (LeanScalar.row kind).leanType fun fields result => do
       let #[x] := fields | throwError "expected a word"

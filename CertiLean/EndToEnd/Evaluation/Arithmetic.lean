@@ -186,6 +186,12 @@ theorem guarded {s : Slots 2} (k : NatArithClight.Kind)
   rw [eqn]
   exact naturalOutcome slice safe args enter
 
+/-- An operation marked unrestricted satisfies the runtime guard for
+every pair of represented operands. This excludes guarded right shifts. -/
+theorem guard_of_unrestricted {k : NatArithClight.Kind} (u : NatArith.unrestricted k = true)
+    (x y : Nat) : (NatArithRun.kindOp k).Guard x y := by
+  cases k <;> first | exact True.intro | contradiction
+
 /-- Division and remainder include zero divisors. Only right shifts need
 a bound, so the other operations are available unconditionally. -/
 theorem natural {s : Slots 2} (k : NatArithClight.Kind)
@@ -194,8 +200,7 @@ theorem natural {s : Slots 2} (k : NatArithClight.Kind)
     (a b : Nat) (view : B → Nat) (inj : Function.Injective view) (result : B)
     (eqn : view result = (NatArithRun.kindOp k).apply a b) :
     Computes i nat [a, b] s nat view inj result :=
-  guarded k ok slice a b view inj result eqn
-    (by cases k <;> first | exact True.intro | contradiction)
+  guarded k ok slice a b view inj result eqn (guard_of_unrestricted unrestricted a b)
 
 /-- An evaluating division has exactly two operands. This recovers the
 numerator also in the case where it is returned unchanged. -/

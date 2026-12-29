@@ -23,7 +23,7 @@ open CertiLean.CompCert.V318 CertiLean.EmitC CertiLean.EndToEnd
 
 /-- Read the stored word as a signed tagged integer. Both the small range
 and re-encoding to exactly the value in the theorem are checked below. -/
-private def operand (site : Expr) (name : Name) (closed : Expr) : MetaM (Expr × Expr) := do
+def operand (site : Expr) (name : Name) (closed : Expr) : MetaM (Expr × Expr) := do
   let t ← inferType closed
   unless t.isAppOfArity ``ContractOnceClosedCellRuns 10 do
     throwError "expected a checked once initializer"

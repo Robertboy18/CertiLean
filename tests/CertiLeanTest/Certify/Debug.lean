@@ -3,8 +3,8 @@
 import CertiLean.Tactic.Certify.Imported
 import CertiLean.Tactic.Certify.CheckedTable.Dispatch
 import CertiLean.Tactic.Axioms
-import CertiLeanCertify.Claim.Form
-import CertiLeanCertify.ClosureRuns
+import CertiLean.Tactic.Certify.Report.Claim.Form
+import CertiLean.Tactic.Certify.Report.ClosureRuns
 
 /-! # Host requests and the actual conditional stack-trace caller -/
 

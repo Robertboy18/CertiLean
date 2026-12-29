@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Tactic.Certify.Route.World
-import CertiLeanCertify.ClosureRuns
+import CertiLean.Tactic.Certify.Report.ClosureRuns
 
 /-!
 # A world of requested functions

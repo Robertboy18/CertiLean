@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.Tactic.Certify.Process.Generate
 import CertiLean.Tactic.Certify.Imported
 import CertiLean.Tactic.Axioms
-import CertiLeanCertify.Claim.Report
+import CertiLean.Tactic.Certify.Report.Claim.Report
 
 /-! Real process collectors with their linked ordinary helpers. -/
 

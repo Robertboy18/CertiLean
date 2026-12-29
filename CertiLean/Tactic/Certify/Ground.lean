@@ -23,6 +23,7 @@ public import CertiLean.EndToEnd.Evaluation
 public import CertiLean.Program.Ground.Layout
 public import CertiLean.Program.Ground.Shapes
 public import CertiLean.Simulation.Ground.Refines
+public import CertiLean.Tactic.Certify.EntryTarget
 public import CertiLean.Tactic.Certify.GroundReader
 public import CertiLean.Tactic.Certify.Record
 public import CertiLean.ToClight.Identifier
@@ -907,7 +908,7 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
             name := layoutName, levelParams := [], type := equation
             value := ← mkEqRefl equation.appFn!.appArg! }
           addDocStringCore layoutName s!"The layout of the value of `{x}` (`GroundLayout.layout`, \
-            whose instances specify Lean 4.35's object layout) is `{repr value}`, the value \
+            whose instances specify the object layout) is `{repr value}`, the value \
             `{readName}` reads from the C of the recording: `rfl`, checked by the kernel, which \
             unfolds `{x}`."
           pure (← `(CertiLean.EmitC.ToClight.GroundLayout.layout $(mkCIdent x)),
@@ -961,6 +962,19 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
     if verdict then
       let decoded := x ++ `certified.groundDecoded
       attemptOr (do
+        if let .closure symbol arity [] := value then
+          let [(target, _, size)] := groundFunctionEntries evaluation [value] | return ()
+          unless size == arity && (← getEnv).contains target do return ()
+          if equation?.isNone then addValue
+          let cert := Lean.mkConst certificateName
+          let program ← mkAppM ``CertiLean.EmitC.Program.Certificate.program #[cert]
+          let read := mkApp2 (Lean.mkConst ``Cached.StaticHolds) program (mkStrLit cName)
+          let proof ← entryTarget cert read (Lean.mkConst groundName) target symbol arity 0
+            (← mkConstWithFreshMVarLevels target) (Lean.mkConst x)
+          if ← addGroundTheoremIfChecked decoded (← inferType proof) proof then
+            addDocStringCore decoded s!"The initial word at `{cName}` represents the function \
+              `{target}` stored by `{x}`. Calling the function needs a separate proof."
+          return ()
         let some decode ← groundDecoder? x rhs.appArg! | return ()
         if equation?.isNone then addValue
         let answer ← mkAppM ``Option.some #[Lean.mkConst x]

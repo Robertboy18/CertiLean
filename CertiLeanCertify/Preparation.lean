@@ -9,7 +9,7 @@ module
 public import CertiLean.Contract.Rows.Domain
 public import CertiLean.Tactic.Certify.Route.World
 public import CertiLean.Tactic.Decide
-public import CertiLeanCertify.Blockers
+public import CertiLean.Tactic.Certify.Blockers
 public import CertiLeanCertify.Claim
 public import CertiLeanCertify.Controlled
 public import CertiLeanCertify.Extern

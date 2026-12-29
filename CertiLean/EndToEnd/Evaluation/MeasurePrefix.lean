@@ -120,6 +120,55 @@ variable {i : Closing.Input} {r : Reader} {k : Kind} {a : k.Source}
 
 local notation "rt" => chosenBase i.program MpzGhost.ofExtent
 
+/-- Execute the size call and preserve all other locals, including a
+previously projected position. -/
+theorem measureFrom {locals latest} {rest : Clight.Statement} {current : Memory.State}
+    (ok : Ready i r k) (fits : k.Fits a) (holds : k.Holds a m obj)
+    (entry : Laws.Clight1FunctionEntry i.program rt i.function xs m locals latest initial)
+    (frame : Memory.ActiveLocals i.program rt locals m current)
+    (arg : Reads i.program rt locals current r.input (.pointer obj .zero))
+    (ts : TempEnvironment (clightModel i.program rt)) :
+    ∃ stored after, Memory.ActiveLocals i.program rt locals m stored ∧
+      Reads i.program rt locals stored r.dst (.long (taggedWord (k.count a))) ∧
+      (∀ {x v}, x ≠ r.dst → Reads i.program rt locals current x v →
+        Reads i.program rt locals stored x v) ∧
+      ∃ tr, Steps (clightModel i.program rt) (Laws.Clight1FunctionEntry i.program rt)
+        (.executing i.function (r.measure rest) .stop locals ts current) tr
+        (.executing i.function rest .stop locals after stored) := by
+  let p := i.program
+  obtain ⟨_, found, load⟩ := arg
+  have passed : EvalExprList (clightModel p rt) locals ts current
+      [.variable r.input object] [object] [.pointer obj .zero] :=
+    .cons (.lvalue (.local found) load) rfl .nil
+  have target := (Laws.globalEnvironment p rt current).resolveFunctionMember
+    i.programCertificate.definitionNamesNodup ok.member locals (entry.localAbsent ok.absent)
+  have abi : fundefType k.entry.fundef =
+      .function [object] object Clight.defaultCallingConvention := by
+    cases k with
+    | text op => cases op <;> rfl
+    | _ => rfl
+  let dest := Clight.Expr.variable r.dst object
+  let cont : Continuation (clightModel p rt) :=
+    .sequence (.assign dest (.tempVariable r.tmp object)) (.sequence rest .stop)
+  obtain ⟨_, run⟩ := call (p := p) (preserved holds frame.preserved) fits
+    i.function r.tmp locals ts cont
+  let w := Value.long (taggedWord (k.count a))
+  obtain ⟨block, dst⟩ := entry.localLookup ok.dst
+  obtain ⟨stored, assign, last⟩ := frame.store entry dst (.pointer _ _) w
+  have cast : CastedValue (clightModel p rt) object w := fun _ => rfl
+  have readback := (Laws.byValueAssignment p rt).byValueReadback (.pointer _ _) cast assign
+  refine ⟨stored, ts.set r.tmp w, last, ⟨block, dst, readback⟩, ?_, ?_⟩
+  · rintro x v different ⟨b, found, load⟩
+    refine ⟨b, found, Memory.assign_preserves_other_dereference ?_ assign load⟩
+    exact fun same => different
+      (Memory.functionEntry_localBlocksInjective p rt entry found dst same.symm)
+  exact ⟨_, .cons .sequence <| .cons .sequence <| .cons .sequence <| .cons .skipSequence <|
+    .cons (.call (argumentTypes := [object]) (resultType := object)
+      (convention := Clight.defaultCallingConvention) rfl (abi ▸ target.evaluation ts)
+      passed target.findFunction abi) <| run.trans <| .cons .skipSequence <|
+    .cons (.assign (.local dst) Tactic.ClightSteps.EvalExpr.temp_set_self rfl assign) <|
+    .cons .skipSequence (.refl _)⟩
+
 /-- Execute the optional getter and the borrowed size operation. Both
 return to this caller, with only its own fresh locals assigned. -/
 theorem read {locals temps} {rest : Clight.Statement}
@@ -154,33 +203,9 @@ theorem read {locals temps} {rest : Clight.Statement}
       obtain ⟨_, _, frame, field, _, _, run⟩ := (f.layout r.arg).prepareWord
         (rest := r.measure rest) inline getter dst live load trivial entry (.ofEntry entry) arg temps
       exact ⟨_, _, frame, field, _, run⟩
-  obtain ⟨current, latest, frame, ⟨_, found, load⟩, _, start⟩ := before
-  have passed : EvalExprList (clightModel p rt) locals latest current
-      [.variable r.input object] [object] [.pointer obj .zero] :=
-    .cons (.lvalue (.local found) load) rfl .nil
-  have target := (Laws.globalEnvironment p rt current).resolveFunctionMember
-    i.programCertificate.definitionNamesNodup ok.member locals (entry.localAbsent ok.absent)
-  have abi : fundefType k.entry.fundef =
-      .function [object] object Clight.defaultCallingConvention := by
-    cases k with
-    | text op => cases op <;> rfl
-    | _ => rfl
-  let dest := Clight.Expr.variable r.dst object
-  let cont : Continuation (clightModel p rt) :=
-    .sequence (.assign dest (.tempVariable r.tmp object)) (.sequence rest .stop)
-  obtain ⟨_, run⟩ := call (p := p) (preserved holds frame.preserved) fits
-    i.function r.tmp locals latest cont
-  let w := Value.long (taggedWord (k.count a))
-  obtain ⟨block, dst⟩ := entry.localLookup ok.dst
-  obtain ⟨stored, assign, last⟩ := frame.store entry dst (.pointer _ _) w
-  have cast : CastedValue (clightModel p rt) object w := fun _ => rfl
-  have readback := (Laws.byValueAssignment p rt).byValueReadback (.pointer _ _) cast assign
-  exact ⟨stored, latest.set r.tmp w, last, ⟨block, dst, readback⟩, _, start.trans <|
-    .cons .sequence <| .cons .sequence <| .cons .sequence <| .cons .skipSequence <|
-    .cons (.call (argumentTypes := [object]) (resultType := object)
-      (convention := Clight.defaultCallingConvention) rfl (abi ▸ target.evaluation latest)
-      passed target.findFunction abi) <| run.trans <| .cons .skipSequence <|
-    .cons (.assign (.local dst) Tactic.ClightSteps.EvalExpr.temp_set_self rfl assign) <|
-    .cons .skipSequence (.refl _)⟩
+  obtain ⟨current, latest, frame, objRead, _, start⟩ := before
+  obtain ⟨_, _, last, readback, _, _, run⟩ :=
+    measureFrom (rest := rest) ok fits holds entry frame objRead latest
+  exact ⟨_, _, last, readback, _, start.trans run⟩
 
 end CertiLean.EmitC.ObjectMeasure

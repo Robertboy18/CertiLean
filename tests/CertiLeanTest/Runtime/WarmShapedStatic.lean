@@ -37,9 +37,13 @@ def pickS : List Nat → Nat × Nat
   | [] => (3, 4)
   | _ :: _ => (5, 6)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickS
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms pickS.certified.refines pickS.certified.total
 
 open Lean Lean.Compiler.LCNF
 open CertiLean CertiLean.EndToEnd

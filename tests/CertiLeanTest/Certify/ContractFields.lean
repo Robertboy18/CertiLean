@@ -99,9 +99,13 @@ def Span.both : Span → Bool
 #guard_msgs (drop warning, all) in
 certilean_before_passes Span.both
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Span.both
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms Span.both.certified.refines Span.both.certified.total
 example := (Span.both.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }

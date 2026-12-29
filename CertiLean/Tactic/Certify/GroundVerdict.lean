@@ -53,11 +53,19 @@ def staticReadback? (env : Environment) (f : Name) : Option Name := do
   let name := ns ++ `groundDecoded
   let some (.thmInfo decoded) := env.find? name | none
   let some (.thmInfo refined) := env.find? (ns ++ `groundRefines) | none
-  let (``Cached.StaticResult, #[_, p, symbol, reader, value]) := decoded.type.getAppFnArgs | none
   let (``CertiLean.EmitC.ToClight.GroundRefines, #[program, key, _, _, _, _]) :=
     refined.type.getForallBody.getAppFnArgs | none
-  guard (p == program && symbol == key && value == Lean.mkConst f)
-  guard (reader.isApp && reader.appArg!.isAppOfArity ``List.nil 1)
+  match decoded.type.getAppFnArgs with
+  | (``Cached.StaticResult, #[_, p, symbol, reader, value]) =>
+    guard (p == program && symbol == key && value == Lean.mkConst f)
+    guard (reader.isApp && reader.appArg!.isAppOfArity ``List.nil 1)
+  | (``Cached.Entry, #[_, _, _, _, _, _, _, _, _, _, cert, read, entry, _, _, k, target, _, value]) =>
+    let (``Cached.StaticHolds, #[p, symbol]) := read.getAppFnArgs | none
+    guard (p == program && symbol == key && value == Lean.mkConst f)
+    guard (program.isAppOf ``CertiLean.EmitC.Program.Certificate.program && program.appArg! == cert)
+    let .const n _ := target | none
+    guard (entry == toExpr n && k == mkRawNatLit 0)
+  | _ => none
   return name
 
 /--
@@ -84,7 +92,9 @@ def groundCertified (f : Name) (mark : Mark) : DecisionM Certified := do
   let hasDecoded := (staticReadback? env f).isSome
   let claims := if hasValue then value :: claims else claims
   let axioms ← auditedAxioms (if hasDecoded then decoded :: claims else claims)
-  let reason := if hasDecoded then
+  let reason := if hasDecoded && (env.find? decoded).any (·.type.isAppOf ``Cached.Entry) then
+      s!"{decoded} identifies the static closure with the Lean function. Its calls need a separate proof."
+    else if hasDecoded then
       s!"{decoded} proves the static C data decodes to the Lean value. There is no C function to call."
     else if hasValue then
       s!"{value} proves the Lean value is represented in initial memory. There is no C function to call."

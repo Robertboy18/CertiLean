@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLeanCertify.ClosureRuns
+import CertiLean.Tactic.Certify.Report.ClosureRuns
 import CertiLeanTest.Certify.AccumulatorWrapper
 import CertiLeanTest.Certify.ApplyRelease
 import CertiLeanTest.Certify.CountedClosures
@@ -53,7 +53,7 @@ def appendTwice (xs ys : List Nat) : List Nat := twice (List.append xs) ys
 certilean appendTwice
 
 -- The claims of `appendTwice` and of `twice`, the other function of its module.
-/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 8, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere appendTwice
 

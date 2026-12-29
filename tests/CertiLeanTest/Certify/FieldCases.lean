@@ -149,9 +149,13 @@ def closedOr (flag : Bool) (reader : Reader .receiving) : Bool :=
   | .closed => true
   | _ => flag
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean closedOr
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms closedOr.certified.refines closedOr.certified.total
 
 open Std.Http.Protocol.H1 in
 /-- Whether the reader of a machine awaits a `100 Continue`, the body of
@@ -162,9 +166,13 @@ def awaitingContinue {dir : Direction} (machine : Machine dir) : Bool :=
   | .receiving, .«continue» _ => true
   | _, _ => false
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean awaitingContinue
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms awaitingContinue.certified.refines awaitingContinue.certified.total
 
 /-- The claim of `awaitingContinue` is `FieldShapedCallRefines`. -/
 example := (awaitingContinue.certified.refines : FieldShapedCallRefines _ _ _ _ _ _ _ _ _)
@@ -177,9 +185,13 @@ def emptyWhen (flag : Bool) (p : List Nat) : Bool :=
   | true => match p with | [] => true | _ => false
   | false => false
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean emptyWhen
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms emptyWhen.certified.refines emptyWhen.certified.total
 
 /-- The claim of `emptyWhen` is `FieldShapedCallRefines`. -/
 example := (emptyWhen.certified.refines : FieldShapedCallRefines _ _ _ _ _ _ _ _ _)
@@ -198,9 +210,13 @@ error: certilean: G (residual): callee: the body validator leaves 2 holes in the
 #guard_msgs (drop warning, all) in
 certilean_before_passes pickEmpty
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickEmpty
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms pickEmpty.certified.refines pickEmpty.certified.total
 example := (pickEmpty.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }

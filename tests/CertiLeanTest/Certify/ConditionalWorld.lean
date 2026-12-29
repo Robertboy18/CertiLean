@@ -44,14 +44,14 @@ C function and no boxed version. -/
   | [] => none
   | x :: _ => some x
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere headOf
 
 #guard_msgs (substring := true, whitespace := lax, drop warning, all) in
 certilean List.findSome?
 
-/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 8, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere List.findSome?
 

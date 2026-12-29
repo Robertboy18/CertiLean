@@ -65,7 +65,7 @@ open ToClight (pointerPosition?)
 /-- Applies `f` to the closure of `last`, which Lean keeps in a static object. -/
 def stored (f : (List Nat → List Nat) → List Nat) : List Nat := f last
 
-/-- info: #assert_axioms: checked 9, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 15, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_everywhere stored with_members [atNil, last]
 

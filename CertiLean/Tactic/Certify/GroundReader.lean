@@ -4,6 +4,7 @@ module
 
 public import Lean.Compiler.LCNF.ToImpureType
 public import CertiLean.EndToEnd.Evaluation.Cached.Static
+public import CertiLean.EndToEnd.Evaluation.Cached.Tagged
 
 /-! # Build object readers from the result type of a constant -/
 
@@ -62,7 +63,9 @@ private def fromLayout? (child : Expr → MetaM (Option Expr)) (t : Expr) :
 /-- Construct a decoder for an object position. Only reducible type aliases
 are unfolded. The kernel still checks every field against the definition.
 Remember recursive type heads along this path, including through arrays
-and mutual recursion. A leaf of a recursive sum needs no recursive call. -/
+and mutual recursion. A leaf of a recursive sum needs no recursive call.
+When an element has no reader, the rejecting reader still lets an empty
+collection through. Any attempt to read an element fails. -/
 private partial def objectReader? (type : Expr) (fuel : Expr) (parents : List Name := []) : MetaM (Option Expr) := do
   let t ← withReducible (whnf type)
   match t.getAppFnArgs with
@@ -72,12 +75,14 @@ private partial def objectReader? (type : Expr) (fuel : Expr) (parents : List Na
   | (``String, #[]) => return some (mkConst ``text)
   | (``Nat, #[]) => return some (mkConst ``nat)
   | (``List, #[a]) =>
-    let some read ← objectReader? a fuel parents | return none
+    let read := (← objectReader? a fuel parents).getD (mkApp (mkConst ``noTag) a)
     return some (← mkAppM ``Cached.list #[read, fuel])
   | (``Array, #[a]) =>
-    let some read ← objectReader? a fuel parents | return none
+    let read := (← objectReader? a fuel parents).getD (mkApp (mkConst ``noTag) a)
     return some (← mkAppM ``readArray #[read])
   | (n, _) =>
+    if n == ``Char || n == ``UInt8 || n == ``UInt16 || n == ``UInt32 then
+      return some (← mkAppM ``immediate #[mkConst (n ++ `ofNat), mkConst (n ++ `toNat)])
     if parents.contains n then return none
     let some (.inductInfo info) := (← getEnv).find? n | return none
     let parents := if info.isRec then n :: parents else parents

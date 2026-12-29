@@ -4,8 +4,8 @@ import CertiLean.EndToEnd.Union
 import CertiLean.Tactic.Certify.Imported
 import CertiLean.Tactic.Certify.Debug.PrintGenerate
 import CertiLean.Tactic.Axioms
-import CertiLeanCertify.Claim.Form
-import CertiLeanCertify.ClosureRuns
+import CertiLean.Tactic.Certify.Report.Claim.Form
+import CertiLean.Tactic.Certify.Report.ClosureRuns
 
 /-! # Actual caller, stderr export and linked-program scope of a debug trace -/
 

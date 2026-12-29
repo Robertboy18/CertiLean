@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 
 import CertiLean.Tactic.Certify.Counted.Route
 import CertiLean.Tactic.Axioms
-import CertiLeanCertify.Claim.Report
+import CertiLean.Tactic.Certify.Report.Claim.Report
 
 open Lean Lean.Elab Lean.Meta
 open CertiLean.Tactic.Certify CertiLean.EndToEnd CertiLeanCertify

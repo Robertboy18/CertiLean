@@ -12,8 +12,15 @@ public import CertiLean.Tactic.Certify.Comparison
 public import CertiLean.Tactic.Certify.CompareTree
 public import CertiLean.Tactic.Certify.CompareField
 public import CertiLean.Tactic.Certify.NaturalOperation
-public import CertiLean.Tactic.Certify.MeasureCaller
+public import CertiLean.Tactic.Certify.MeasuredFields
+public import CertiLean.Tactic.Certify.StoredOperand
+public import CertiLean.Tactic.Certify.NaturalPair
+public import CertiLean.Tactic.Certify.ArithmeticChain
+public import CertiLean.Tactic.Certify.LiteralOperands
+public import CertiLean.Tactic.Certify.ArithmeticFields
+public import CertiLean.Tactic.Certify.ArithmeticTriple
 public import CertiLean.Tactic.Certify.FieldEquality
+public import CertiLean.Tactic.Certify.SelectNumber
 public import CertiLean.Tactic.Certify.NumericField
 public import CertiLean.Tactic.Certify.WordCall
 public import CertiLean.Tactic.Certify.PlatformWord
@@ -44,8 +51,9 @@ def measureKind? (d : Decl .impure) : Option Name := do
 def measureTotal (spec : Name) (d : Decl .impure) (kind : Name)
     (result : Certified) : DecisionM Certified := do
   let some positions := Direct.positions? d | return result
+  let inputs := Direct.inputScope d.params.size (positions.toList.map (·, .boxedCount))
   withObjectTotal spec result "measureTotal"
-    { runtime := .chosen, inputs := [.boxedCount], output := .taggedNat } do
+    { runtime := .chosen, inputs, output := .taggedNat } do
     let k := mkConst kind
     let entry := mkApp (mkConst ``TextMeasure.Kind.entry) k
     let callee := mkApp (mkConst ``Concrete.Runtime.Contract.Entry.fundef) entry
@@ -146,8 +154,9 @@ def total (spec : Name) (recording : Recording) (d : Decl .impure)
     | .signed | .borrowed => TotalRepresentation.natural
     | .integer => .integer
     | _ => .taggedNat
+  let inputs := Direct.inputScope d.params.size (ps.toList.map (·, repr))
   withObjectTotal spec result "narrowTotal"
-    { runtime := .chosen, inputs := [repr], output := .scalar } do
+    { runtime := .chosen, inputs, output := .scalar } do
     let (checked, helper?) ← check (spec ++ `certified) recording d.params.size ps kind op
     Direct.add spec d.params.size ps (mkConst (if integer then ``Int else ``Nat)) fun fields value => do
       let #[n] := fields | throwError "expected one numerical operand"
@@ -186,6 +195,19 @@ def total (spec : Name) (recording : Recording) (d : Decl .impure)
 
 end Narrow
 
+/-- A forwarding wrapper selects exactly one parameter, possibly after
+erased arguments. The worker must itself have a single formal parameter. -/
+private def forwardedTest (spec : Name) (d : Decl .impure) (recording : Recording)
+    (result : Certified) : DecisionM Certified := do
+  let some (.fap target _) := Direct.returned? d | return result
+  let some #[index] := Direct.positions? d | return result
+  let some worker := recording.internalized.declarations.find? (·.name == target) | return result
+  unless worker.params.size == 1 do return result
+  let wrapper : NaturalCall.Forward := ⟨target, d.params.size, index⟩
+  let result ← NaturalCall.total spec worker recording result (some wrapper)
+  if result.total?.isSome then return result
+  MeasureCall.total spec worker recording result (some wrapper)
+
 /-- Select the family of a direct call with an available checked entry. -/
 def directCallTotal (spec root : Name) (recording : Recording) (result : Certified) :
     DecisionM Certified := do
@@ -195,6 +217,12 @@ def directCallTotal (spec root : Name) (recording : Recording) (result : Certifi
     return result
   if let some (arg, index) := NumericFieldCall.position? d then
     return ← numericFieldTotal spec d.params.size arg index result
+  let result ← TripleCall.total spec d recording result
+  if result.total?.isSome then return result
+  let result ← FieldArithmeticCall.total spec d recording result
+  if result.total?.isSome then return result
+  let result ← LiteralCall.total spec d recording result
+  if result.total?.isSome then return result
   let .code (.let v (.return _)) := d.value | do
     let result ← PlatformWord.total spec recording d result
     if result.total?.isSome then return result
@@ -208,7 +236,17 @@ def directCallTotal (spec root : Name) (recording : Recording) (result : Certifi
     if result.total?.isSome then return result
     let result ← MeasureCall.total spec d recording result
     if result.total?.isSome then return result
-    return ← EqualityCall.total spec d recording result
+    let result ← MeasuredFields.total spec d recording result
+    if result.total?.isSome then return result
+    let result ← StoredOperandCall.total spec d recording result
+    if result.total?.isSome then return result
+    let result ← NaturalPairCall.total spec d recording result
+    if result.total?.isSome then return result
+    let result ← ArithmeticChainCall.total spec d recording result
+    if result.total?.isSome then return result
+    let result ← EqualityCall.total spec d recording result
+    if result.total?.isSome then return result
+    return ← Selection.total spec d recording result
   if let some k := WordCall.kind? d then
     let some #[index] := Direct.positions? d | return result
     return ← WordCall.total spec k result d.params.size index
@@ -227,6 +265,10 @@ def directCallTotal (spec root : Name) (recording : Recording) (result : Certifi
   if let some k := Concrete.Runtime.Contract.OfNat.ofIntSource? target then
     return ← Narrow.total spec recording d k .integer result
   let result ← EqualityCall.total spec d recording result
+  if result.total?.isSome then return result
+  let result ← forwardedTest spec d recording result
+  if result.total?.isSome then return result
+  let result ← Selection.total spec d recording result
   if result.total?.isSome then return result
   PlatformWord.total spec recording d result
 

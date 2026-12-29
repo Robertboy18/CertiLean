@@ -46,7 +46,7 @@ def Kind.codec : (k : Kind) → Codec k.type
 variable {k : Kind} {a : k.type} {v : Value} {b : Block} {m t : Memory.State}
 
 /-- Either kind of number is an odd tagged word or a pointer at offset zero. -/
-theorem shape (h : Reads k.codec MpzGhost.ofExtent m v a) :
+theorem shapeWith {g : MpzGhost} (h : Reads k.codec g m v a) :
     (∃ w, v = .long w ∧ w % 2 = 1) ∨ ∃ b, v = .pointer b .zero := by
   cases k with
   | natural =>
@@ -55,10 +55,20 @@ theorem shape (h : Reads k.codec MpzGhost.ofExtent m v a) :
     · exact .inr heap
   | integer => exact Contract.NatComparison.read_shape (c := .intEq) h.value
 
+/-- The shape lemma for the extent reader. -/
+theorem shape (h : Reads k.codec MpzGhost.ofExtent m v a) :
+    (∃ w, v = .long w ∧ w % 2 = 1) ∨ ∃ b, v = .pointer b .zero :=
+  shapeWith h
+
 /-- The getter and the caller both use the object pointer type. -/
-theorem canonical (h : Reads k.codec MpzGhost.ofExtent m v a) :
+theorem canonicalWith {g : MpzGhost} (h : Reads k.codec g m v a) :
     Scalar.CanonicalFor object v := by
-  rcases shape h with ⟨_, rfl, _⟩ | ⟨_, rfl⟩ <;> trivial
+  rcases shapeWith h with ⟨_, rfl, _⟩ | ⟨_, rfl⟩ <;> trivial
+
+/-- The canonical object word for an extent reading. -/
+theorem canonical (h : Reads k.codec MpzGhost.ofExtent m v a) :
+    Scalar.CanonicalFor object v :=
+  canonicalWith h
 
 /-- A real word at the selected offset of a live constructor. No other
 field or header bit is read by this code. -/
@@ -68,12 +78,20 @@ structure Holds (k : Kind) (m : Memory.State) (b : Block) (index : Fin 256)
   load : m.load .int64 b (Int.ofNat (8 + 8 * index.val)) = some v
   number : Reads k.codec MpzGhost.ofExtent m v a
 
-/-- Supply any source number as a live field, allocating the number before
-the constructor. The two blocks are separate in this existence proof. -/
-theorem place (k : Kind) (index : Fin 256) (a : k.type) :
-    ∃ m b v, Holds k m b index v a := by
-  obtain ⟨m, v, _, live, value⟩ := k.codec.build (extent.ready Memory.empty) a
-  have reads : Reads k.codec MpzGhost.ofExtent m v a := ⟨value, live⟩
+/-- Preserving an earlier heap keeps both a selected constructor word and
+the number that it represents. -/
+theorem Holds.preserved {k : NumericField.Kind} {m t : Memory.State} {b : Block}
+    {i : Fin 256} {v : Value} {a : k.type} (h : NumericField.Holds k m b i v a)
+    (ext : m.PreservesExistingBlocks t) : NumericField.Holds k t b i v a :=
+  ⟨ext.validBlock h.live, ((ext.agrees b h.live).load _ _).symm.trans h.load,
+    h.number.preserved Numbers.extent.framed ext⟩
+
+/-- Place a canonical word in a fresh constructor, keeping all existing
+blocks. The initial memory may already hold initialized globals. -/
+theorem placeWord (m : Memory.State) (index : Fin 256) (v : Value)
+    (shape : Scalar.CanonicalFor object v) :
+    ∃ t block, m.PreservesExistingBlocks t ∧ t.validBlock block ∧
+      t.load .int64 block (Int.ofNat (8 + 8 * index.val)) = some v := by
   let offset := Int.ofNat (8 + 8 * index.val)
   let pair := m.allocate 0 (offset + 8)
   have writable : pair.1.validAccess .int64 pair.2 offset .writable = true := by
@@ -85,12 +103,21 @@ theorem place (k : Kind) (index : Fin 256) (a : k.type) :
   obtain ⟨t, put⟩ := pair.1.store_exists_of_validAccess _ _ _ v writable
   have kept := ((Memory.State.PreservesExistingBlocks.refl m).allocate 0 (offset + 8)).store
     (by simp [pair, Memory.State.validBlock]) put
-  refine ⟨t, pair.2, v, ?_, ?_, reads.preserved extent.framed kept⟩
+  refine ⟨t, pair.2, kept, ?_, ?_⟩
   · simp only [Memory.State.store, writable, ite_true, Option.some.injEq] at put
     subst t
     exact Memory.State.allocate_validBlock_new _ _ _
   · rw [Memory.State.load_store_same put]
-    exact congrArg some (Memory.decode_encode_of_canonical rfl (canonical reads))
+    exact congrArg some (Memory.decode_encode_of_canonical rfl shape)
+
+/-- Supply any source number as a live field, allocating the number before
+the constructor. The two blocks are separate in this existence proof. -/
+theorem place (k : Kind) (index : Fin 256) (a : k.type) :
+    ∃ m b v, Holds k m b index v a := by
+  obtain ⟨m, v, _, live, value⟩ := k.codec.build (extent.ready Memory.empty) a
+  have reads : Reads k.codec MpzGhost.ofExtent m v a := ⟨value, live⟩
+  obtain ⟨t, block, kept, live, load⟩ := placeWord m index v (canonical reads)
+  exact ⟨t, block, v, live, load, reads.preserved extent.framed kept⟩
 
 /-- The two getter helpers preserve the caller's fresh locals. -/
 theorem getWord {p : CheckedProgram} {rt : Interface} {index : Fin 256}

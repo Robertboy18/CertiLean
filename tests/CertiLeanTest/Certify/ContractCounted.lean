@@ -54,9 +54,13 @@ namespace CertiLean.Tactic.ContractCountedTests
 of the argument it returns. -/
 @[noinline] def least (n m : Nat) : Nat := if n ≤ m then n else m
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean least
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms least.certified.refines least.certified.total
 
 /-- The right argument when the left one is at most it, and zero otherwise: the body releases the
 arguments it drops. -/

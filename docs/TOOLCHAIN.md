@@ -57,26 +57,13 @@ tactic implements its intended mathematical rule is a separate question.
 
 ### Lake compilation coverage
 
-We checked all 166 Lake modules shipped with Lean 4.37.0 at
-[ce5ed3d](https://github.com/Robertboy18/CertiLean/tree/ce5ed3dfa53165695e502ed487d80fff2cfd58a6).
-Of the 5,556 names in the reports, 1,435 had no separate impure LCNF
-declaration to check. That left 4,121 functions with a compiled body.
+The [coverage table](COVERAGE.md) gives the results for Lake alongside Init,
+Std and Lean. Look up a function to see its theorem, input requirements and
+runtime. The [proof of Lake’s reuse decision](#lakes-decision-to-reuse-an-output)
+also explains when a cached output has the same value as a clean build.
 
-| Result | Functions |
-| --- | ---: |
-| Lean source → C | 144 |
-| Optimized Lean → C only | 3,565 |
-| No certificate yet | 412 |
-
-Of the 3,709 certified functions, 2,128 list additional premises in the
-report. Check the theorem for the precise requirements on inputs, memory
-and callbacks. The [proof of Lake’s reuse decision](#lakes-decision-to-reuse-an-output)
-addresses a different question. It explains when reusing an output is correct.
-
-To repeat the measurement at that revision, build the checker and run
+To check Lake alone, build the checker and run
 `lake env python3 scripts/run_census.py --library Lake lake-reports`.
-Count each name once in its defining module. The first row counts certified
-functions with a `total` theorem.
 
 ### What must compilation preserve for a tactic?
 

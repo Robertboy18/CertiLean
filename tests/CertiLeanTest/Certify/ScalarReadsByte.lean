@@ -93,9 +93,13 @@ field. -/
 def wordWhen (on : Bool) (w : Words) : UInt32 :=
   if on then w.word else 0
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Head.version
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms Head.version.certified.refines Head.version.certified.total
 example := (Head.version.certified.refines : ScalarShapedCallRefines _ _ _ _ _ _ _ _ _ _)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -117,9 +121,13 @@ def synthPos (info : Info) : Option Nat :=
   | .synthetic (pos := pos) (canonical := true) .. => some pos
   | _ => none
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean synthPos
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms synthPos.certified.refines synthPos.certified.total
 example := (synthPos.certified.refines : CountedScalarShapedCallRefines _ _ _ _ _ _ _ _)
 
 /-- A successor that the compiler keeps as a call. -/
@@ -219,9 +227,13 @@ def infoPos (info : Info) (canonicalOnly := false) : Option Nat :=
   | .synthetic (pos := pos) .., false => some pos
   | _, _ => none
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean infoPos
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms infoPos.certified.refines infoPos.certified.total
 example := (infoPos.certified.refines : CountedScalarShapedCallRefines _ _ _ _ _ _ _ _)
 
 /-- The shape of `infoPos` whose arm under the `cases` on the `Bool` parameter calls `bump`. -/

@@ -2,7 +2,7 @@
 
 module
 
-public import CertiLean.Tactic.Certify.Route.TagRun
+public import CertiLean.Tactic.Certify.Route.Siblings
 import all CertiLean.Tactic.Certify.Route.TagRun
 import all CertiLean.Tactic.Certify.Route.TagImage
 
@@ -27,6 +27,7 @@ inductive Path where
   | project (tested : Bool) (info : CtorInfo) (slot : Nat) (next : Path)
   | byte (value : UInt8)
   | stored (tested : Bool) (info : CtorInfo) (offset : Nat) (value : UInt8)
+  | siblings (tested : Bool) (info : CtorInfo) (steps : List Sibling)
 
 /-- Layout for the caller witness, using an immediate for a boxed byte. -/
 def Path.layout : Path → TagImage.Path
@@ -34,6 +35,7 @@ def Path.layout : Path → TagImage.Path
   | .project _ info slot child => .child info slot child.layout
   | .byte b => .last ⟨.anonymous, b.toNat, 0, 0, 0⟩
   | .stored _ info _ _ => .last info
+  | .siblings _ info _ => .last info
 
 /-- Place the observed scalar byte at the exact offset used by the
 constructor. Other fields of the witness use tagged zero. -/
@@ -47,14 +49,7 @@ def sample : Path → HeapImage × ImageValue
   | .stored _ info off b =>
     let blank := TagImage.object info (List.replicate info.size (.tagged 0))
     ([{ blank with scalarBytes := blank.scalarBytes.set off b }], .ref 0)
-
-def byte? (heap : Heap) (words off : Nat) : SourceValue → Option UInt8
-  | .heap a => do
-    let obj ← heap a
-    let .constructor fields sizes bytes := obj.payload | none
-    guard (words = fields.length + sizes.length)
-    bytes[off]?
-  | _ => none
+  | .siblings _ info steps => Sibling.sample info steps
 
 /-- A switch consumes the source tag. An unconditional projection
 needs only the field. A byte must be an actual tagged immediate. -/
@@ -68,6 +63,8 @@ def reads (heap : Heap) : Path → SourceValue → Bool
   | .stored tested info off b, v =>
     (!tested || TagImage.tag? heap v == some info.cidx) &&
       byte? heap (info.size + info.usize) off v == some b
+  | .siblings tested info steps, v =>
+    (!tested || TagImage.tag? heap v == some info.cidx) && steps.all (Sibling.reads heap info v)
 
 def valid (path : Path) : Bool :=
   let (image, root) := sample path
@@ -85,117 +82,54 @@ def step? (tested : Bool) (tag slot : Nat) (x : FVarId) (code : Code .impure) :
   let arm := if tested then Field.selected? x tag code else some code
   arm.bind (TagImage.next? x slot)
 
-/-- Switching on a byte can introduce a literal or return the loaded
-local immediately. -/
-def byteArm (scalar : Scalar) (b : UInt8) (x : FVarId) : Code .impure → Prop
-  | .return y => y = x ∧ scalar = .uint8 b
-  | code => Field.literal? code = some scalar
-
-/-- After a byte load, return that byte or test it and return a literal. -/
-def answer (scalar : Scalar) (b : UInt8) (x : FVarId) : Code .impure → Prop
-  | .return y => y = x ∧ scalar = .uint8 b
-  | code =>
-    match Field.selected? x b.toNat code with
-    | some arm => byteArm scalar b x arm
-    | none => False
-
-def load (scalar : Scalar) (info : CtorInfo) (off : Nat) (b : UInt8) (x : FVarId) :
-    Code .impure → Prop
-  | .let l tail =>
-    l.value = .sproj (info.size + info.usize) off x ∧
-      l.type = ImpureType.uint8 ∧ answer scalar b l.fvarId tail
-  | _ => False
-
 /-- All locals, types and literals are checked against the emitted code. -/
-def check (scalar : Scalar) : Path → FVarId → Code .impure → Prop
-  | .last info, x, code => TagImage.result? (.last info) x code = some scalar
+def checkWith (saved : Saved) (scalar : Scalar) : Path → FVarId → Code .impure → Prop
+  | .last info, x, code =>
+    match Field.selected? x info.cidx code with
+    | some arm => leaf saved scalar arm
+    | none => False
   | .project tested info slot child, x, code =>
     match step? tested info.cidx slot x code with
-    | some (y, tail) => check scalar child y tail
+    | some (y, tail) => checkWith (update saved y none) scalar child y tail
     | none => False
   | .byte b, x, .let l tail =>
-    l.value = .unbox x ∧ l.type = ImpureType.uint8 ∧ answer scalar b l.fvarId tail
+    l.value = .unbox x ∧ l.type = ImpureType.uint8 ∧ answer saved scalar b l.fvarId tail
   | .byte _, _, _ => False
   | .stored tested info off b, x, code =>
     match if tested then Field.selected? x info.cidx code else some code with
-    | some arm => load scalar info off b x arm
+    | some arm => load saved scalar info off b x arm
+    | none => False
+  | .siblings tested info steps, x, code =>
+    match if tested then Field.selected? x info.cidx code else some code with
+    | some arm => Sibling.check info scalar x steps saved arm
     | none => False
 
-private theorem byteRun {p : Runtime.Primitives}
-    (lit : p.literal = Runtime.LiteralEvaluation RuntimeLimits.lean64)
-    {x b s code scalar} (found : State.read s x = some (.scalar (.uint8 b)))
-    (ok : answer scalar b x code) :
-    ∃ t, Exec (Runtime.model p) .empty s code (.returned (.scalar scalar) t) := by
-  unfold answer at ok
-  split at ok
-  · obtain ⟨rfl, rfl⟩ := ok
-    exact ⟨_, .return found⟩
-  · split at ok <;> try contradiction
-    rename_i body selected
-    obtain ⟨t, run⟩ : ∃ t, Exec (Runtime.model p) .empty s body (.returned (.scalar scalar) t) := by
-      unfold byteArm at ok
-      split at ok
-      · obtain ⟨rfl, rfl⟩ := ok
-        exact ⟨_, .return found⟩
-      · exact TagImage.literal s p lit ok
-    unfold Field.selected? at selected
-    split at selected <;> try contradiction
-    rename_i c _
-    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at selected
-    obtain ⟨_, same, arm⟩ := selected
-    unfold guard at same
-    split at same <;> try contradiction
-    rename_i equal
-    have discr : c.discr = x := congrArg FVarId.mk equal
-    rw [← discr] at found
-    exact ⟨t, .cases found (Runtime.Value.readTag?_uint8 p.smallTags b s) arm run⟩
+abbrev check := checkWith (fun _ => none)
 
-private theorem loadRun {p : Runtime.Primitives}
-    (lit : p.literal = Runtime.LiteralEvaluation RuntimeLimits.lean64)
-    {s : State} {info : CtorInfo} {x v off b code scalar}
-    (found : s.read x = some v) (stored : byte? s.heap (info.size + info.usize) off v = some b)
-    (ok : load scalar info off b x code) :
-    ∃ t, Exec (Runtime.model p) .empty s code (.returned (.scalar scalar) t) := by
-  cases code <;> try exact False.elim ok
-  rename_i l tail
-  obtain ⟨rhs, type, result⟩ := ok
-  obtain ⟨t, ran⟩ := byteRun (p := p) lit
-    (Source.Model.read_write_same s l.fvarId (.scalar (.uint8 b))) result
-  refine ⟨t, Exec.letStep (rt := Runtime.model p) (state' := s)
-    (value := Runtime.Value.scalar (.uint8 b)) ?_ ran⟩
-  rw [rhs, type]
-  unfold byte? at stored
-  split at stored <;> try contradiction
-  obtain ⟨obj, get, body⟩ := Option.bind_eq_some_iff.mp stored
-  split at body <;> try contradiction
-  rename_i fields words data payload
-  obtain ⟨_, size, byte⟩ := Option.bind_eq_some_iff.mp body
-  unfold guard at size
-  split at size <;> try contradiction
-  rename_i count
-  obtain ⟨lt, read⟩ := List.getElem?_eq_some_iff.mp byte
-  refine .scalarProjection found (.constructor (bytes := [b]) get payload count rfl ?_ lt ?_)
-  · cases p.byteOrder <;> rfl
-  · rw [List.drop_eq_getElem_cons lt, read]
-    rfl
-
-theorem run {s : State} {x v path code scalar}
+theorem runWith {s : State} {x v path code scalar saved} (live : Live saved s)
     (found : s.read x = some v) (read : reads s.heap path v = true)
-    (small : TagImage.bounded path.layout = true) (ok : check scalar path x code)
+    (small : TagImage.bounded path.layout = true) (ok : checkWith saved scalar path x code)
     (p : Runtime.Primitives)
     (lit : p.literal = Runtime.LiteralEvaluation RuntimeLimits.lean64)
     (unbox : p.unbox = Runtime.UnboxEvaluation .little) :
     ∃ t, Exec (Runtime.model p) .empty s code (.returned (.scalar scalar) t) := by
-  induction path generalizing s x v code with
-  | last info => exact TagImage.run (path := .last info) found read small ok p lit
+  induction path generalizing s x v code saved with
+  | last info =>
+    unfold checkWith at ok
+    split at ok <;> try contradiction
+    rename_i arm selected
+    obtain ⟨t, ran⟩ := leafRun (p := p) lit live ok
+    exact ⟨t, TagImage.select found (beq_iff_eq.mp read)
+      (of_decide_eq_true small) selected ran⟩
   | project tested info slot child ih =>
     simp only [Path.layout, TagImage.bounded, Bool.and_eq_true, decide_eq_true_eq] at small
     simp only [reads, Bool.and_eq_true, Option.any_eq_true] at read
     obtain ⟨tag, w, field, more⟩ := read
-    unfold check at ok
+    unfold checkWith at ok
     split at ok <;> try contradiction
     rename_i y tail step
-    obtain ⟨t, ran⟩ := ih (Source.Model.read_write_same s y w) more small.2 ok
+    obtain ⟨t, ran⟩ := ih (live.write y w none (by simp))
+      (Source.Model.read_write_same s y w) more small.2 ok
     unfold step? at step
     cases tested with
     | false => exact ⟨t, TagImage.project found field step ran⟩
@@ -206,14 +140,26 @@ theorem run {s : State} {x v path code scalar}
         (TagImage.project found field next ran)⟩
   | stored tested info off b =>
     simp only [reads, Bool.and_eq_true, beq_iff_eq] at read
-    unfold check at ok
+    unfold checkWith at ok
     cases tested with
-    | false => exact loadRun lit found read.2 ok
+    | false => exact loadRun lit live found read.2 ok
     | true =>
       simp only [↓reduceIte] at ok
       split at ok <;> try contradiction
       rename_i body selected
-      obtain ⟨t, ran⟩ := loadRun (p := p) lit found read.2 ok
+      obtain ⟨t, ran⟩ := loadRun (p := p) lit live found read.2 ok
+      have tag : TagImage.tag? s.heap v = some info.cidx := by simpa using read.1
+      exact ⟨t, TagImage.select found tag (of_decide_eq_true small) selected ran⟩
+  | siblings tested info steps =>
+    simp only [reads, Bool.and_eq_true] at read
+    unfold checkWith at ok
+    cases tested with
+    | false => exact Sibling.run lit live found read.2 ok
+    | true =>
+      simp only [↓reduceIte] at ok
+      split at ok <;> try contradiction
+      rename_i body selected
+      obtain ⟨t, ran⟩ := Sibling.run (p := p) lit live found read.2 ok
       have tag : TagImage.tag? s.heap v = some info.cidx := by simpa using read.1
       exact ⟨t, TagImage.select found tag (of_decide_eq_true small) selected ran⟩
   | byte b =>
@@ -225,7 +171,8 @@ theorem run {s : State} {x v path code scalar}
     rename_i l tail
     obtain ⟨rhs, type, result⟩ := ok
     obtain ⟨t, ran⟩ := byteRun (p := p) lit
-      (Source.Model.read_write_same s l.fvarId (.scalar (.uint8 b))) result
+      (Source.Model.read_write_same s l.fvarId (.scalar (.uint8 b)))
+      (live.write _ _ _ (by simp)) result
     refine ⟨t, Exec.letStep (rt := Runtime.model p) (state' := s)
       (value := Runtime.Value.scalar (.uint8 b)) ?_ ran⟩
     rw [rhs, type]
@@ -234,5 +181,15 @@ theorem run {s : State} {x v path code scalar}
     rw [unbox]
     simpa using (Runtime.UnboxEvaluation.uint8 (byteOrder := .little)
       (payload := b.toNat) (state := s))
+
+/-- A unary test starts with no extra scalar locals. -/
+theorem run {s : State} {x v path code scalar}
+    (found : s.read x = some v) (read : reads s.heap path v = true)
+    (small : TagImage.bounded path.layout = true) (ok : check scalar path x code)
+    (p : Runtime.Primitives)
+    (lit : p.literal = Runtime.LiteralEvaluation RuntimeLimits.lean64)
+    (unbox : p.unbox = Runtime.UnboxEvaluation .little) :
+    ∃ t, Exec (Runtime.model p) .empty s code (.returned (.scalar scalar) t) :=
+  runWith (saved := fun _ => none) (by simp [Live]) found read small ok p lit unbox
 
 end CertiLean.EndToEnd.ProjectTest

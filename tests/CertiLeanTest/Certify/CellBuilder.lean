@@ -1,5 +1,5 @@
 import CertiLean.Tactic.Certify.Certify
-import CertiLeanCertify.Claim.Report
+import CertiLean.Tactic.Certify.Report.Claim.Report
 
 open Lean CertiLean.EndToEnd
 /-! # Partial applications in a chain of once initializers -/

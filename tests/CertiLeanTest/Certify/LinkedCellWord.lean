@@ -1,5 +1,5 @@
 import CertiLeanTest.Certify.CellWord
-import CertiLeanCertify.Claim.Roles
+import CertiLean.Tactic.Certify.Report.Claim.Roles
 
 /-! # Linked readers with a separate checked LP64 startup -/
 
