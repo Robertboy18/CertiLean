@@ -21,6 +21,7 @@ public import CertiLean.Contract.Rows.Claim
 public import CertiLean.EndToEnd.Certify.CodeName
 public import CertiLean.EndToEnd.Claim.ObjectCall
 public import CertiLean.Simulation.Claim.TotalNat
+public import CertiLean.Tactic.Certify.Payload
 
 /-!
 # Lean source → C correctness for the certified scalar bodies and module results
@@ -46,7 +47,10 @@ object, which the heap boundary relates through its count word alone. A `Nat` re
 readback is `.tagged n` has the statement of `Source.Claim.totalCorrect_of_refines_denote_nat`
 with the output `MemRep.nat`, at every runtime interface and for a Clight body that may call the
 header's `lean_unsigned_to_nat` (the run at the silent runtime `Runtime.Interface.silent` is the
-only execution, `Source.Claim.totalCorrect_of_silentRuns`). For a result type with a single value,
+only execution, `Source.Claim.totalCorrect_of_silentRuns`). For nested wrappers the proof
+uses an injective projection to the natural payload. The theorem keeps the original
+result type and checks the projection against the actual return word.
+For a result type with a single value,
 `Source.Claim.totalCorrect_of_refines_denote_single` uses the same execution argument with the
 constant tag zero. It requires both the readback equation and a proof of uniqueness.
 
@@ -108,6 +112,27 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EndToEnd
 
+/-- An injective natural-valued observation recovers the source result
+from the tagged return word in every runtime. The readback equation
+checks the actual body on all represented inputs. -/
+theorem totalCorrect_of_refines_denote_indexed {A B : Type} {program : CheckedProgram}
+    {function : Clight.Function} {parameters : List (Param .impure)} {code : Code .impure}
+    {contract : Primitives → Prop} (refines : Refines program function parameters code contract)
+    (holds : contract literalPrimitives) {enc : A → List CertiLean.Runtime.Scalar}
+    (index : B → Nat) (inj : Function.Injective index) {f : A → B}
+    (typed : ∀ a, (enc a).map Scalar.impureType = parameters.map (·.type))
+    (hscoped : Guard.scopedOk [] code = true)
+    (readback : ∀ a, (Readback.denote literalSummaries code Readback.JoinDen.empty
+      (entryState parameters (enc a))).map Prod.fst = some (.tagged (index (f a))))
+    (runtime : Concrete.Runtime.Interface) :
+    TotalCorrect (clightSystem program runtime function)
+      (clightCallInputs program runtime fun a => (enc a).map scalarValue)
+      (clightValueOutputs program runtime (fun b => MemRep.nat.holds Memory.empty (index b))
+        (fun _ _ v h k => inj (MemRep.nat.functional Memory.empty _ _ v h k))) f := by
+  apply totalCorrect_of_silentRuns
+  exact returnsCorrectly_of_refines_denote_nat (f := fun a => index (f a))
+    refines holds typed hscoped readback runtime.silent
+
 /-- A body returning the erased word represents the source result at every runtime when
 the source type has just one value. The silent execution fixes the actual return word, while
 uniqueness makes this constant representation distinguish all source results. -/
@@ -124,10 +149,9 @@ theorem totalCorrect_of_refines_denote_single {A B : Type} {program : CheckedPro
     TotalCorrect (clightSystem program runtime function)
       (clightCallInputs program runtime fun a => (enc a).map scalarValue)
       (clightValueOutputs program runtime (fun _ => MemRep.nat.holds Memory.empty 0)
-        (fun b b' _ _ _ => unique b b')) f := by
-  apply totalCorrect_of_silentRuns
-  exact returnsCorrectly_of_refines_denote_nat (f := fun _ => 0)
-    refines holds typed hscoped readback runtime.silent
+        (fun b b' _ _ _ => unique b b')) f :=
+  totalCorrect_of_refines_denote_indexed refines holds (fun _ => 0)
+    (fun {_ _} _ => unique _ _) typed hscoped readback runtime
 
 /-- **Lean source → C correctness from compiler IR → C refinement and a readback equation, for a call-free body.** A refinement
 whose contract holds for `literalPrimitives`, a call-free Clight body, a body whose join points are
@@ -208,6 +232,12 @@ theorem charValue_injective :
 /-! The `long` word of a `USize` sum, difference or product of values below `2 ^ 32` (on both
 platforms of `System.Platform.numBits`), for the readback equations of `USize` results
 (`Tactic.Certify.readbackLemmas`). -/
+
+/-- The explicit conversion and numeral syntax compile to the same word.
+The bound makes the result independent of the platform word size. -/
+theorem usize_toUInt64_ofNat {n : Nat} (h : n < 4294967296) :
+    (USize.ofNat n).toUInt64 = UInt64.ofNat n :=
+  USize.toUInt64_ofNat h
 
 /-- The `long` word of a `USize` sum below `2 ^ 32` is the sum of the words. -/
 theorem usize_toUInt64_add_of_lt {a b : USize}
@@ -404,6 +434,8 @@ inductive TotalRepresentation where
   | cachedSyntax
   /-- The parser description reached through a warm object slot. -/
   | cachedParser
+  /-- The compiled body returns the same result for all argument values. -/
+  | ignored
   deriving BEq, Repr
 
 /-- The scope of a statement `f.certified.total`: its runtime interfaces, and the representations of
@@ -427,6 +459,7 @@ def TotalRuntime.text : TotalRuntime → String
 
 /-- A representation as the report prints it. -/
 def TotalRepresentation.text : TotalRepresentation → String
+  | .ignored => "any value (unused)"
   | .scalar => "scalar"
   | .taggedNat => "tagged Nat < 2^63"
   | .natural => "Nat (tagged or MPZ)"
@@ -713,7 +746,6 @@ where
     if type.hasFVar || type.hasMVar || type.hasLevelParam then return none
     let .const name levels := type.getAppFn | return none
     let env ← getEnv
-    let some fields := getStructureInfo? env name | return none
     let some (.inductInfo info) := env.find? name | return none
     let parameters := type.getAppArgs
     unless info.numIndices == 0 && !info.isRec && info.numParams == parameters.size do
@@ -723,27 +755,39 @@ where
     let constructorType ← Meta.instantiateForall (constructorInfo.instantiateTypeLevelParams levels)
       parameters
     forallTelescope constructorType fun xs _ => do
-      unless xs.size == fields.fieldNames.size do return none
       let mut data := none
-      for x in xs, field in fields.fieldNames do
+      for x in xs, field in [:xs.size] do
         let fieldType ← inferType x
         if ← isProp fieldType then continue
         if data.isSome || fieldType.hasFVar then return none
         data := some (field, fieldType)
       let some (field, fieldType) := data | return none
-      let some projectionName := getProjFnForField? env name field | return none
+      -- A module-local inductive copied into the certificate environment
+      -- may have no elaborator metadata. Its kernel projections still work.
+      let projection := match (getStructureInfo? env name).bind (·.getProjFn? field) with
+        | some p => mkAppN (mkConst p levels) parameters
+        | none => mkLambda `x .default type (mkProj name field (mkBVar 0))
       let some inner ← ofType? fieldType | return none
       return some (.wrap type (mkAppN (mkConst constructorName levels) parameters)
-        (mkAppN (mkConst projectionName levels) parameters) inner)
+        projection inner)
 
-/-- Whether a parameter or the result of `f` has a structure type with a scalar field
-(`LeanScalar.wrap`). The line route keeps a body that reaches such a definition, as one that
-reaches a `Char` signature (`charSignature`): the call route then may still give its total. -/
+/-- Keep the refinement theorem when a single-field wrapper or a transparent
+alias hides a scalar. Expose arguments hidden by function aliases too, so the
+call proof can add source correctness without replacing the refinement. -/
 def wrapSignature (f : Name) : MetaM Bool := do
-  let some info := (← getEnv).find? f | return false
-  forallTelescope info.type fun xs result => do
+  let env ← getEnv
+  let some info := env.find? f | return false
+  -- An alias of a primitive, with its own function type left intact,
+  -- already uses the callee's representation. Keep its direct call proof.
+  if !info.type.isForall then
+    if let some (.const target _) := info.value? then
+      if isExtern env target then return false
+  forallTelescopeReducing info.type fun xs result => do
     for type in (← xs.mapM inferType).push result do
-      if let some (.wrap ..) ← ofType? type then return true
+      let some scalar ← ofType? type | continue
+      if let .wrap .. := scalar then return true
+      if let some name := type.consumeMData.getAppFn.constName? then
+        if let some (.defnInfo _) := env.find? name then return true
     return false
 
 /-- The row of the impure LCNF parameter of a `LeanScalar`. -/
@@ -856,7 +900,8 @@ the core lemma, the kernel checking `-1` against the numeral; the constant folde
 def readbackLemmas : MetaM SimpTheorems := do
   let env ← getEnv
   let mut names := #[``ite_self, ``USize.toUInt64_ofNat, ``USize.toUInt64_and,
-    ``USize.toUInt64_or, ``USize.toUInt64_xor, ``Source.Claim.usize_toUInt64_add_of_lt,
+    ``USize.toUInt64_or, ``USize.toUInt64_xor, ``Source.Claim.usize_toUInt64_ofNat,
+    ``Source.Claim.usize_toUInt64_add_of_lt,
     ``Source.Claim.usize_toUInt64_mul_of_lt, ``Source.Claim.usize_toUInt64_sub_of_le]
   for type in [`UInt8, `UInt16, `UInt32, `UInt64, `USize] do
     for identity in [`or_zero, `zero_or, `and_zero, `zero_and, `xor_zero, `zero_xor, `xor_self,
@@ -1329,12 +1374,15 @@ def totalTheorem? (f : Name) (parameters : List (Param .impure)) (callFree : Boo
     return .error reason
   -- A `Nat` result: `Source.Claim.totalCorrect_of_refines_denote_nat`, without `callFree`.
   let natResult := parameterSignature.resultType.isConstOf ``Nat
-  let (signature?, unique?) ← if natResult then pure (none, none) else
+  let (signature?, unique?, view?) ← if natResult then pure (none, none, none) else
     match ← scalarSignature? f parameters with
     | .error reason =>
-      let some unique ← singleValued? parameterSignature.resultType | return .error reason
-      pure (none, some unique)
-    | .ok signature => pure (some signature, none)
+      if let some unique ← singleValued? parameterSignature.resultType then
+        pure (none, some unique, none)
+      else
+        let some view ← numberOf? parameterSignature.resultType | return .error reason
+        pure (none, none, some view)
+    | .ok signature => pure (some signature, none, none)
   unless signature?.isNone || callFree do return .error "the Clight body has a call or a builtin"
   let signature := parameterSignature
   let scalars := signature.scalars
@@ -1361,7 +1409,12 @@ def totalTheorem? (f : Name) (parameters : List (Param .impure)) (callFree : Boo
           encE, unique, fE],
         { runtime := .every, inputs := scalars.toList.map fun _ => .scalar, output := .single })
     | none, none =>
-      pure (mkConst ``Source.Claim.totalCorrect_of_refines_denote_nat,
+      if let some (index, inj) := view? then
+        pure (mkConst ``Source.Claim.totalCorrect_of_refines_denote_indexed,
+          #[inputType, result, programE, functionE, paramsE, codeE, contractE, refinesE, holdsE,
+            encE, index, inj, fE],
+          { runtime := .every, inputs := scalars.toList.map fun _ => .scalar, output := .taggedNat })
+      else pure (mkConst ``Source.Claim.totalCorrect_of_refines_denote_nat,
         #[inputType, programE, functionE, paramsE, codeE, contractE, refinesE, holdsE, encE, fE],
         { runtime := .every, inputs := scalars.toList.map fun _ => .scalar,
           output := .taggedNat })

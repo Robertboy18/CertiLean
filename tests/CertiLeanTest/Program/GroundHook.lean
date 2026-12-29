@@ -125,6 +125,14 @@ example (globals : CertiLean.GlobalInfo) :
       pair.certified.record.localDeclarations.toList ``pair :=
   pair.certified.groundRefines globals
 
+-- The decoder reads both fields of this exact global in the program's initial memory.
+open CertiLean.EndToEnd.Cached in
+example : StaticResult pair.certified.groundCertificate.program
+    "lp_certiLean_CertiLeanTest_Program_GroundHook_pair" (onTag 0 false
+      (withField (withField (build (@Prod.mk Nat Nat)) 0 nat) 1 nat)
+      (noTag (Nat × Nat)) []) pair :=
+  pair.certified.groundDecoded
+
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean numbers
@@ -146,6 +154,8 @@ certilean instAddPoint
 reports. -/
 run_meta do
   let env ← Lean.getEnv
+  if env.contains `CertiLeanTest.Program.GroundHook.instAddPoint.certified.groundDecoded then
+    throwError "a closure layout alone does not establish its behavior"
   unless env.contains ``instAddPoint.certified.groundRefines &&
       env.contains ``instAddPoint.certified.groundFunctions do
     throwError "certilean instAddPoint: instAddPoint.certified.groundRefines or \

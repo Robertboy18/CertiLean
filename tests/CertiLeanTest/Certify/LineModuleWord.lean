@@ -26,9 +26,11 @@ route. -/
 @[noinline]
 def someWord (o : Option UInt32) : Option (Option UInt32) := some o
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean someWord
+#assert_axioms someWord.certified.refines
+#assert_axioms someWord.certified.total
 
 /-- A call of `someWord` on an object parameter: a body of the callee route whose call the module
 route takes (`Module.takesCalls`), so it goes through the line route. -/

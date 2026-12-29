@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim
+module
+
+public import CertiLean.Source.Claim
 
 /-!
 # Return or loop: unique outcomes are not termination
@@ -21,6 +23,8 @@ deterministic (`returnOrLoop_not_deterministic`), so the bridge `ReturnsCorrectl
 does not apply. The system without the loop step, `returnOnly`, is totally correct by the bridge
 (`returnOnly_totalCorrect`).
 -/
+
+@[expose] public section
 
 namespace CertiLeanTest.Source.ReturnOrLoop
 

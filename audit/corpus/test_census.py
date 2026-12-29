@@ -55,21 +55,31 @@ class CensusTest(unittest.TestCase):
              "blockers": [call, {"body": "g", "class": "rc", "node": "dec a"}]},
             {"name": "h", "status": "certified", "total": "h.certified.total",
              "level3Scope": {"runtime": "dispatcher"}, "blockers": [call]},
-            {"name": "j", "status": "certified", "premises": ["CountsReady entry"]},
+            {"name": "j", "status": "certified", "premises": ["CountsReady entry"],
+             "fragment": "counted", "totalReason": "dependent result"},
             {"name": "k", "status": "not certified", "phase": "R", "reason": "extern",
              "blockers": None},
+            {"name": "v", "status": "certified", "fragment": "groundConstant",
+             "staticReadback": "v.certified.groundDecoded"},
         ]
         report = {"module": "M", "functions": entries, "auxiliaries": [{"name": "aux"}]}
         with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()) as printed:
             directory = Path(temp)
             (directory / "M.json").write_text(json.dumps(report))
             rows = census.report_rows(directory)
-            self.assertEqual(len(rows), 5)
+            self.assertEqual(len(rows), 6)
+            self.assertFalse(rows[5].level3)
+            self.assertEqual(rows[5].static_readback, "v.certified.groundDecoded")
             self.assertEqual(rows[2].status, "done")
             self.assertTrue(rows[2].level3)
             self.assertEqual(rows[3].status, "premise")
             self.assertEqual(rows[4].labels, ())
             census.summarize(rows, directory / "out.tsv")
+            with (directory / "out.tsv").open(encoding="utf-8", newline="") as stream:
+                result = next(r for r in csv.DictReader(stream, dialect="excel-tab") if r["function"] == "j")
+            self.assertEqual((result["fragment"], result["totalReason"]), ("counted", "dependent result"))
+            self.assertIn("Lean source → static C data 1", printed.getvalue())
+            self.assertNotIn("Missing source proof 1 groundConstant", printed.getvalue())
             self.assertIn("A.«has space» callers 2 sole listed target and class 1", printed.getvalue())
             self.assertIn("otherModuleCall listed 2 sole label 1", printed.getvalue())
             (directory / "copy.json").write_text(json.dumps(report))

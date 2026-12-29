@@ -28,9 +28,11 @@ namespace CertiLean.Tactic.CountedReachedTests
 open CertiLean.Tactic.CountedTests
 open CertiLean.CompCert.V318.Concrete
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Fin.instInhabited
+
+#assert_axioms Fin.instInhabited.certified.refines Fin.instInhabited.certified.total
 
 example : EndToEnd.CountedReachedRuns Fin.instInhabited.certified.program
     (fun _ _ => EndToEnd.dispatcher Fin.instInhabited.certified.program) EndToEnd.dispatcherIds

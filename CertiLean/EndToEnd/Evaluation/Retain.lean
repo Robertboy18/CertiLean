@@ -261,4 +261,39 @@ theorem total {i : Closing.Input} {c : Layout} (run : Returns i c)
   · rintro rfl
     rwa [agree]
 
+/-- A quotient reads back the class of the original payload. Representatives
+need only determine a class; the representation can depend on the heap. -/
+def RepresentsClass {X : Sort u} (r : X → X → Prop)
+    (rep : X → Value → Prop) (q : Quot r) (v : Value) : Prop :=
+  ∃ a, rep a v ∧ Quot.mk r a = q
+
+/-- Read a retained representative through the quotient map. The heap
+representation need only determine a class. A structure around the
+quotient is recovered by its injective projection. -/
+theorem quotient {i : Closing.Input} {c : Layout} (run : Returns i c)
+    {X : Sort u} (r : X → X → Prop) (a : X)
+    {B : Sort v} (view : B → Quot r) (inj : Function.Injective view)
+    (result : B) (agree : view result = Quot.mk r a) :
+    Returns i c ∧
+    ∀ (m : Memory.State) (v : Value), Valid c.check m v →
+      ∀ x, ((inputs i.program c m v).atCalls fun _ _ h => h).Rep () x →
+      ∀ y, (clightMemorySystem i.program (dispatcher i.program) i.function).Run x y →
+      ∀ rep : X → Value → Prop, (∀ a b w, rep a w → rep b w → Quot.mk r a = Quot.mk r b) →
+        rep a v → ∀ b, RepresentsClass r rep (view b) y.1 ↔ b = result := by
+  refine ⟨run, ?_⟩
+  intro m v valid x hx y hy rep unique input
+  apply (total run _ view inj result agree).2 m v valid x hx y hy (RepresentsClass r rep)
+  · rintro _ _ w ⟨z, hz, rfl⟩ ⟨z', hz', rfl⟩
+    exact unique _ _ _ hz hz'
+  · exact ⟨a, input, rfl⟩
+
+/-- Retention preserves a payload through an index change and any
+injective readback. No transport operation occurs at runtime. -/
+theorem transport {i : Closing.Input} {c : Layout} (run : Returns i c)
+    {A X : Sort u} {B : Sort v} (x : X) (view : B → A) (inj : Function.Injective view)
+    (result : B) (same : HEq (view result) x) :
+    Computes i c x (fun y => cast (type_eq_of_heq same) (view y)) result := by
+  cases same
+  exact total run _ view inj result rfl
+
 end CertiLean.EmitC.Keep

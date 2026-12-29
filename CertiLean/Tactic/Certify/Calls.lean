@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 module
 
 public meta import CertiLean.Tactic.Certify.Contract.Nodes
+public meta import CertiLean.Tactic.Certify.Payload
 public meta import CertiLean.Tactic.Certify.Diagnostics
 public meta import CertiLean.Tactic.Certify.Labeled
 
@@ -933,6 +934,11 @@ partial def argumentOf (scalar : LeanScalar) (entry : Entry) : MetaM Expr := do
       | .wrap type .., .wrap type' .. => type == type'
       | _, _ => false
     if same then return lean
+    -- Follow the very projection used by LeanScalar.encode. Proof fields
+    -- remain on the original value. Tagged objects have a separate ABI.
+    if let (.row _, .wrap _ _ project inner) := (scalar, scalar') then
+      unless scalar'.isTagged do
+        return ← argumentOf scalar { entry with lean? := some (inner, mkApp project lean) }
     -- A `Char` argument of a `UInt32` parameter (a header row or a callee): its code point.
     if let (.row .uint32, .char) := (scalar, scalar') then return mkApp (mkConst ``Char.val) lean
     -- An enum's C argument is its byte encoding; the call still checks the actual C cast.
@@ -1355,6 +1361,28 @@ def byteFact? : Expr × Name × List Expr → MetaM (Option Expr)
     let goal ← mkEq (mkApp (mkConst ``UInt8.toNat) (enumByte type x)) (mkApp (mkConst index) x)
     return some (← casesRefl goal [split])
 
+/-- If the compiler compares payloads, prove that the projection reflects
+equality of the original arguments. Both operands must use the same view. -/
+private def payloadDecision? (lean application : Expr) : MetaM (Option Expr) := do
+  let (left, right) := (lean.headBeta, application.headBeta)
+  unless left.isAppOfArity ``Decidable.decide 2 && right.isAppOfArity ``Decidable.decide 2 do
+    return none
+  let (p, q) := (left.getArg! 0, right.getArg! 0)
+  let some (type, x, y) := q.eq? | return none
+  let some (_, a, b) := p.eq? | return none
+  withLocalDeclD `z type fun z => do
+    for field in (← Retain.payloads z).extract 1 do
+      let view ← mkLambdaFVars #[z] field
+      unless ← isDefEq a (mkApp view x) do continue
+      unless ← isDefEq b (mkApp view y) do continue
+      let inj ← Lean.Elab.Term.TermElabM.run' (Retain.payloadInjection z field)
+      let forward ← withLocalDeclD `h p fun h => mkLambdaFVars #[h] (mkApp3 inj x y h)
+      let backward ← withLocalDeclD `h q fun h => do
+        mkLambdaFVars #[h] (← mkCongrArg view h)
+      let same := mkApp4 (mkConst ``decide_eq_decide) p q left.appArg! right.appArg!
+      return some (← mkAppM ``Iff.mpr #[same, mkApp4 (mkConst ``Iff.intro) p q forward backward])
+    return none
+
 /-- A proof of `lean = application` when `lean` decides whether two bytes of an enumeration `E` are the same number
 and `application` is `decide (x = y)` of the values: the C function of a derived `DecidableEq`. From `byteFact?`
 and `E.ofNat_ctorIdx`, which Lean derives with the instance. `none` for other terms. -/
@@ -1441,8 +1469,9 @@ def asksEquation (context : Context) (folded : Bool) (cast : Entry) (w : Expr) :
 of the goal and `cast` is the Clight value of a Lean term `lean` of the type of `f parts`
 (`returnedTerm?`; for a literal after its equation): `congrArg` of `returnEquation lean (f parts)`
 with the truth values of the conditions in the branch; when that fails, as for the result `g a` of a
-call whose body the truth values rewrite, of `Eq.trans` of `g a = r` (`Context.callEquation?`) and
-`returnEquation r (f parts)`. `none` when `cast` has no Lean term and when both fail. -/
+call whose body the truth values rewrite, try an injective payload comparison, then
+`Eq.trans` of `g a = r` (`Context.callEquation?`) and `returnEquation r (f parts)`.
+Return `none` when `cast` has no Lean term or no equation can be proved. -/
 def returnedEquation? (context : Context) (cast : Entry) (w : Expr) : MetaM (Option Expr) := do
   let some (scalar, lean, literal?) ← returnedTerm? context cast | return none
   unless w.isAppOfArity ``scalarValue 1 do return none
@@ -1457,9 +1486,13 @@ def returnedEquation? (context : Context) (cast : Entry) (w : Expr) : MetaM (Opt
         tryFresh (branchEquation context lean application) fun error =>
           outsideDerivation m!"the return equation in a branch fails: {error.toMessageData}"
     let equation ← try leanEquation lean catch error => do
-      -- No record: the result of a call has a second form, and its error is the reason then.
-      let some (form, call) ← context.callEquation? lean | throw error
-      mkEqTrans call (← leanEquation form)
+      stepFails (.mkSimple "direct return equation") error
+      let payload ← tryFresh (payloadDecision? lean application) fun failure => do
+        stepFails (.mkSimple "payload equality") failure
+        pure none
+      if let some proof := payload then pure proof else do
+        let some (form, call) ← context.callEquation? lean | throw error
+        mkEqTrans call (← leanEquation form)
     let encode ← withLocalDeclD `t type fun t =>
       mkLambdaFVars #[t] (mkApp (mkConst ``scalarValue) (scalar.encode t))
     let congruence := mkAppN (mkConst ``congrArg [← getLevel type, ← getLevel context.valueType])

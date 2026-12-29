@@ -10,6 +10,7 @@ public meta import CertiLean.Tactic.Certify.Route.Decisions
 public meta import CertiLean.Tactic.Certify.Route.Total
 
 public import CertiLean.Tactic.Certify.Call.Route
+public import CertiLean.Tactic.Certify.Payload
 public import CertiLean.Tactic.Certify.Retained
 public import CertiLean.Tactic.Certify.Route.Decisions
 public import CertiLean.Tactic.Certify.Route.Total
@@ -92,30 +93,6 @@ where
   cons (argument fits : Expr) : Expr × Expr → Expr × Expr
     | (rest, restFit) => (mkApp3 (mkConst ``List.cons [0]) type argument rest,
         mkApp4 (mkConst ``fits_cons) argument rest fits restFit)
-
-/-- The number that a value of `type` is in compiled code, as a function, and a proof that equal numbers
-are of equal values: for `Nat`, and for a structure with one field of such a type beside types and
-proofs, such as `Fin n` and `BitVec n` (`hasTrivialStructure?`). `none` for another type. -/
-partial def numberOf? (type : Expr) : Elab.TermElabM (Option (Expr × Expr)) := do
-  let type ← whnfR type
-  if type.isConstOf ``Nat then
-    return some (← Elab.Term.elabTermAndSynthesize (← `(fun n : Nat => n)) none,
-      ← Elab.Term.elabTermAndSynthesize (← `(fun (n n' : Nat) (h : n = n') => h)) none)
-  let .const name _ := type.getAppFn | return none
-  unless isStructure (← getEnv) name do return none
-  let some trivial ← Lean.Compiler.LCNF.hasTrivialStructure? name | return none
-  let some field := (getStructureFields (← getEnv) name)[trivial.fieldIdx]? | return none
-  withLocalDeclD `b type fun b => withLocalDeclD `b' type fun b' => do
-    let (value, value') := (← mkProjection b field, ← mkProjection b' field)
-    let some (number, injective) ← numberOf? (← inferType value) | return none
-    let numbers ← mkEq (number.beta #[value]) (number.beta #[value'])
-    let proof ← withLocalDeclD `h numbers fun h => do
-      -- Equal fields are of equal values: the other fields are proofs.
-      let determined ← Elab.Term.elabTermAndSynthesize
-        (← `(by intro h; cases $(← Elab.Term.exprToSyntax b):term; cases $(← Elab.Term.exprToSyntax b'):term
-                cases h; rfl)) (← mkArrow (← mkEq value value') (← mkEq b b'))
-      mkLambdaFVars #[b, b', h] (mkApp determined (mkApp3 injective value value' h))
-    return some (← mkLambdaFVars #[b] (number.beta #[value]), proof)
 
 /-- `countedTotalTheorem?` for a function with the signature `signature` over its parameters that are not
 erased. `slots` says for each C parameter whether it is erased. -/

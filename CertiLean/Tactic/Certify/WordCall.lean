@@ -39,8 +39,8 @@ private def check (ns : Name) (kind : Source.ScalarKind) : TermElabM Expr := do
   let k ← exprToSyntax (Calls.quote kind)
   let proof ← elabClosed (ns ++ `total) (← `((⟨⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩,
     rfl, rfl, by
-      simp only [Header.Inline.ToNat.code, Header.Inline.Code.definitions, List.cons_subset]
-      repeat' apply And.intro
+      -- Split the computed list by definitional equality, including helpers hidden behind a wrapper.
+      repeat' refine List.cons_subset.mpr ⟨?_, ?_⟩
       all_goals first
         | exact List.nil_subset _
         | exact mem_of_lookup (Source.Claim.lookup_of_lookupKey (by decide +kernel)),

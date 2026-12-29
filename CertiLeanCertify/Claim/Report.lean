@@ -182,6 +182,7 @@ def besideClaims (certified refines principal : Name) (generated : Array Name) :
     (if cells == refines then [] else [("initialCells", cells)]) ++
     [("initialCellsLP64", certified ++ `refines_initial_cells_lp64),
      ("graphLP64", certified ++ `refines_graph_lp64),
+     ("streamMethods", certified ++ `over_stream_methods),
      ("wordCells", certified ++ `refines_word_cells),
      ("suppliedGraph", certified ++ `refines_supplied_graph),
      ("definedGraph", certified ++ `refines_defined_graph),

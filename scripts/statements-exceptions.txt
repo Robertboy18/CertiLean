@@ -1778,7 +1778,7 @@ CertiLean.Tactic.Certify.RouteEverywhere.buildClosures.build: deleted from the p
 CertiLean.Tactic.Certify.Shaped.fieldPath?.projections: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.projectionPath?.back: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.scalarWitness.go: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
-CertiLean.Tactic.Certify.TotalRepresentation: describe a retained object word, the domain of an indexed scalar array read, the count fields for boxed and LP64 size results, the bound on shift exponents, tagged and heap-allocated integers, UTF-8 strings projected natural or integer fields, and decoded syntax trees and parser descriptions in the final memory. All existing representations keep their meaning.
+CertiLean.Tactic.Certify.TotalRepresentation: describe a retained object word, the domain of an indexed scalar array read, the count fields for boxed and LP64 size results, the bound on shift exponents, tagged and heap-allocated integers, UTF-8 strings projected natural or integer fields, and decoded syntax trees and parser descriptions in the final memory. The additional ignored case records parameters admitted at every value. All existing representations keep their meaning.
 CertiLean.Tactic.Certify.TotalRuntime: identify the chosen contract runtime in reports. No proof premise or existing runtime changes.
 CertiLean.Tactic.Certify.Verdict.Last.Stage.passes: the new keepApplied flag defaults to false. It preserves a checked closure result when choosing which certification pass to run first.
 CertiLean.Tactic.Certify.WholeModule.abstractNames.visit: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
@@ -1805,6 +1805,7 @@ CertiLean.Tactic.Header.FloatCast.UInt16.bound_unpack: the kernel checked defini
 CertiLean.Tactic.Header.FloatCast.UInt32.bound_unpack: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.Tactic.Header.FloatCast.UInt64.bound_unpack: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.Tactic.Header.FloatCast.UInt8.bound_unpack: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.Tactic.Header.Inline.ObjectBody.anything: deleted duplicate Clight void pointer alias. Both allocators now use RuntimeHeaderClight.voidPointerType.
 CertiLean.Tactic.Header.Inline.ToNat.uint64_returned.preserved_of_returns: deleted from the statement list as a private local helper. The kernel checked its type against the original.
 CertiLean.Tactic.Header.Inline.ToNat.uint64_returned.returnsNat_of_returns: deleted from the statement list as a private local helper. The kernel checked its type against the original.
 CertiLean.findCtorBody?_rec: the kernel checked definitional equality of the original type and body after module conversion.

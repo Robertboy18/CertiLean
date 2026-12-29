@@ -373,6 +373,9 @@ structure Entry where
   then that claim is among `listed` when the certification added it. The plain report names
   the theorem after the reached claim, the JSON report has it in the field `theorems`. -/
   staticClaim? : Option Name := none
+  /-- A source theorem for a static global. It describes initial memory, so
+  it is separate from the total correctness of a function call. -/
+  staticReadback? : Option Name := none
   /-- The theorem that supplies the premises in the place of the principal claim of the decision, one of `besideNames`:
   the report names it first, and it is the first of the field `theorems` of the JSON report. None when the principal
   claim keeps its place. -/
@@ -636,6 +639,7 @@ def Entry.aboutCode (entry : Entry) : Entry :=
   let entry := entry.codeFront?.elim entry fun (claim, reading) => entry.withFront claim reading
   { entry with
     codeFront? := none
+    staticReadback? := none
     warmTotal? := none
     warmScope? := none
     listed := entry.listed.filter (!definition.contains ·.claim)
@@ -744,6 +748,7 @@ def Entry.line (entry : Entry) : String :=
               then "" else s!", {nameText filled}"
           | none => ""}\
         {match entry.staticClaim? with | some statics => s!", {nameText statics}" | none => ""}\
+        {match entry.staticReadback? with | some read => s!", {nameText read}" | none => ""}\
         {match certified.returns? with | some returns => s!", {nameText returns}" | none => ""}\
         {match certified.total? with
           | some total => if total == certified.refines then "" else s!", {nameText total}"
@@ -934,6 +939,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
       | others => [("otherAssumptions", Json.arr (others.map fun (claim, assumptions) =>
           Json.mkObj ([("theorem", toJson claim.toString)] ++ assumptionField assumptions)))]) ++
     layoutFields entry.layouts ++ parameterFields entry.parameterLayouts ++
+    (entry.staticReadback?.map fun read => ("staticReadback", toJson read.toString)).toList ++
     (entry.warmTotal?.map fun warm => ("warmTotal", toJson warm.toString)).toList ++
     (entry.warmScope?.map fun scope => ("warmScope", toJson scope)).toList ++
     (entry.coldClaim?.map fun (cold, _, premises) => ("coldClaim",
@@ -979,7 +985,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
           entry.trees?.toArray ++
           (entry.filledClaim?.toArray.map (·.1)).filter
             (fun n => n != certified.refines && entry.countedClaim? != some n) ++
-          entry.staticClaim?.toArray ++
+          entry.staticClaim?.toArray ++ entry.staticReadback?.toArray ++
           certified.returns?.toArray ++
           certified.returnsAtCalls?.toArray).map toString)),
         ("total", toJson (certified.total?.map toString)),

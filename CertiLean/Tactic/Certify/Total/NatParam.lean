@@ -15,7 +15,7 @@ public meta import CertiLean.Tactic.Certify.Route.Decisions
 
 The callee route of `certilean` (`Tactic.Certify.Verdict`) states `f.certified.total` for a
 function `f` whose parameters, if any, are `Bool`s, unsigned integers, enumerations or natural
-numbers and whose result is such a scalar, a natural number, a finite index, a bit vector or the
+numbers and whose result is such a scalar, a natural number, an injective natural-valued wrapper or the
 one value of a type with one value (`singleValued?`). Scalar results need a `Nat` parameter here.
 The claim is Lean source → C correctness in every runtime interface `runtime`, on the immediate arguments of `f`
 (`Source.Claim.Immediate`), a `Nat` below `2 ^ 63` as the tagged word `lean_box(n)`, with the
@@ -24,7 +24,7 @@ Clight value of a scalar result, the tagged word `lean_box(n)` of a numeric payl
 
 The proof is `Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates` (a scalar result),
 `Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates` (a `Nat` result) or
-`Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates` with `Fin.val`, `BitVec.toNat`
+`Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates` with an injective projection
 or a constant zero index for a result with one value. Each uses the links of the callee or
 line refinement. The run of the call in the silent runtime
 interface `runtime.silent` (`Concrete.Runtime.Interface.silent`, no external call) is the one
@@ -78,8 +78,8 @@ inductive ImmediateResult where
 /-- The parameters of a function `f` without level parameters whose parameters are `LeanScalar`s
 or `Nat`s and whose result does not depend on them, with the impure parameters `parameters`: for
 each parameter its `LeanScalar` (`none` for a `Nat`, whose impure parameter is not a scalar row),
-the result (`ImmediateResult`: a `LeanScalar`, a `Nat`, a `Fin`, a `BitVec`, or the one value
-of a type with one value, `singleValued?`) and the result type; or `none` when `f` is not such a function, its result is
+the result (`ImmediateResult`: a `LeanScalar`, a `Nat`, an injective wrapper or a singleton)
+and the result type. Return `none` when `f` is not such a function, its result is
 a `LeanScalar` and no parameter is a `Nat`, or it has no parameter and a `Nat` result. -/
 def natParameters? (f : Name) (parameters : List (Param .impure)) :
     Elab.TermElabM (Option (Array (Option LeanScalar) × ImmediateResult × Expr)) := do
@@ -100,17 +100,12 @@ def natParameters? (f : Name) (parameters : List (Param .impure)) :
         kinds := kinds.push (some scalar)
     let kind? : Option ImmediateResult ← if result.isConstOf ``Nat then
         pure (if xs.isEmpty then none else some .nat)
-      -- Only erase a wrapper when equality of its numeric payload determines
-      -- the entire Lean value. Readback still checks the size and the actual code.
-      else if result.isAppOfArity ``Fin 1 then
-        pure (some (.indexed (mkApp (mkConst ``Fin.val) result.appArg!)
-          (mkApp (mkConst ``Fin.ext) result.appArg!)))
-      else if result.isAppOfArity ``BitVec 1 then
-        pure (some (.indexed (mkApp (mkConst ``BitVec.toNat) result.appArg!)
-          (mkApp (mkConst ``BitVec.eq_of_toNat_eq) result.appArg!)))
       else match ← LeanScalar.ofType? result with
         | some scalar => pure (if kinds.any Option.isNone then some (.scalar scalar) else none)
-        | none => return (← singleValued? result).map fun unique => (kinds, .single unique, result)
+        | none =>
+          if let some unique ← singleValued? result then return some (kinds, .single unique, result)
+          let some (index, inj) ← numberOf? result | return none
+          return some (kinds, .indexed index inj, result)
     return kind?.map fun kind => (kinds, kind, result)
 
 /-- The proof that a body validation `bodyReady` over the function map `input.functions` holds over

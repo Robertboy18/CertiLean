@@ -20,9 +20,9 @@ module under the profile `BodyProfile.header` (`Counted.Context.header`): it add
 `inline_closure`, the inputs and line-route readiness of the members, a
 `CalleeBodyReadyAt … true` theorem for the body of every member at the header program and runtime,
 and `refines`, stated as `EndToEnd.ModuleEntryCountedRefinesAt` at the header program, runtime and
-projection identifiers and headroom 0 (`Closing.moduleEntryCountedRefinesAt_linked`): claim level
-1 with the premise `CountsReady 0` at the entry, with the calls of the module closed and no
-`total`.
+projection identifiers and headroom 0 (`Closing.moduleEntryCountedRefinesAt_linked`), with
+`CountsReady 0` at the entry and the calls of the module closed. The source proof
+`total` follows the call into the helper and checks the projected field.
 
 `callFirst` returns `firstOf p`, the first field of a pair of lists.
 -/
@@ -43,9 +43,11 @@ def firstOf (p : @& Lists) : List Nat := p.first
 /-- `firstOf p`. -/
 def callFirst (p : @& Lists) : List Nat := firstOf p
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean callFirst
+#assert_axioms callFirst.certified.refines
+#assert_axioms callFirst.certified.total
 
 /-- `refines` of `callFirst` is `ModuleEntryCountedRefinesAt` at the program and the runtime of the
 inline-closure header and headroom 0. -/
@@ -58,7 +60,7 @@ example :=
         callFirst.certified.inline_closure)
       _ _ callFirst.certified.function callFirst.certified.declaration callFirst.certified.code 0)
 
-/-- info: false -/
+/-- info: true -/
 #guard_msgs in
 #eval show Lean.CoreM Bool from
   return (← Lean.getEnv).contains

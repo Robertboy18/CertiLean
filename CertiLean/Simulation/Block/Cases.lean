@@ -803,13 +803,9 @@ lowering are derived from the actual emitter and checked lowerer.
       hsourceRead hsourceTag hsourceSelection
       hsetup heval hargument
 
-/--
-Complete simulation constructor for the two-constructor
-optimization. The source is an actual LCNF `Cases.mk`, the Surface statement
-is produced by `Direct.emitCases`, and the target statement is produced by
-the checked `ToClight` lowerer.
--/
-@[no_expose] def BasicBlockSimulation.optimizedTwoConstructorCases
+section
+
+variable
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :
@@ -831,6 +827,126 @@ the checked `ToClight` lowerer.
     {sourceState : rt.State}
     {sourceDiscriminant : rt.Value}
     {sourceTag : Nat}
+
+/-- Lift any case dispatch emitted as an if with two code blocks. The source
+selection and the target comparison must agree on the same test. Only the
+emitter and selection proofs depend on the shape of the alternatives. -/
+private def simulateBranch
+    {caseInfo : Cases .impure} {test : Prop} [Decidable test]
+    {thenCode elseCode selectedBody : Code .impure}
+    {sourceResult : ExecResult rt}
+    {bodyTail : List Clight.Statement}
+    {simulation :
+      BasicBlockSimulation resultRelation directContext clightContext
+        basicInitialLoweringState functionEntry function continuation
+        branchLocals branchTemps branchMemory
+        sourceJoins sourceState selectedBody sourceResult bodyTail}
+    (generated : GeneratedCodeBodySimulation simulation)
+    {condition : Surface.Expr}
+    {thenSurfaceBody elseSurfaceBody : List Surface.Statement}
+    {conditionResult : ToClight.LoweredExpr}
+    {thenStatement elseStatement : Clight.Statement}
+    {conditionValue : model.Value}
+    {setupTraces : List model.Trace}
+    (hselected : if test then selectedBody = thenCode else selectedBody = elseCode)
+    (hcaseEmission : Direct.emitCases directContext caseInfo =
+      .ok (.ifThenElse .code condition (.codeBlock thenSurfaceBody) (.codeBlock elseSurfaceBody)))
+    (hthenEmission :
+      Direct.emitCode directContext thenCode =
+        .ok (.codeBlock thenSurfaceBody))
+    (helseEmission :
+      Direct.emitCode directContext elseCode =
+        .ok (.codeBlock elseSurfaceBody))
+    (hconditionLowering :
+      (ToClight.lowerExpr clightContext
+        condition).run initialLoweringState =
+        .ok (conditionResult, conditionState))
+    (hthenLowering :
+      (ToClight.lowerStatement clightContext
+        (.codeBlock thenSurfaceBody)).run conditionState =
+        .ok (thenStatement, thenState))
+    (helseLowering :
+      (ToClight.lowerStatement clightContext
+        (.codeBlock elseSurfaceBody)).run thenState =
+        .ok (elseStatement, finalLoweringState))
+    (hbodyInitial :
+      if test then
+        generated.bodyInitialLoweringState = conditionState
+      else
+        generated.bodyInitialLoweringState = thenState)
+    (hsourceRead :
+      rt.read sourceState caseInfo.discr =
+        some sourceDiscriminant)
+    (hsourceTag :
+      rt.tag sourceDiscriminant sourceState =
+        some sourceTag)
+    (hsourceSelection :
+      selectAlt? sourceTag
+          caseInfo.alts.toList =
+        some selectedBody)
+    (hsetup :
+      ClightSemantics.Steps model functionEntry
+        (.executing function
+          (Clight.Statement.makeSeq conditionResult.setup)
+          (.sequence
+            (.ifThenElse conditionResult.value
+              thenStatement elseStatement)
+            continuation)
+          initialLocals initialTemps initialMemory)
+        setupTraces
+        (.executing function .skip
+          (.sequence
+            (.ifThenElse conditionResult.value
+              thenStatement elseStatement)
+            continuation)
+          branchLocals branchTemps branchMemory))
+    (heval :
+      ClightSemantics.EvalExpr model
+        branchLocals branchTemps branchMemory
+        conditionResult.value conditionValue)
+    (hcomparison :
+      model.boolValue conditionValue
+          conditionResult.value.typeOf branchMemory =
+        some (decide test)) :
+    BasicBlockSimulation resultRelation directContext clightContext
+      initialLoweringState functionEntry function continuation
+      initialLocals initialTemps initialMemory
+      sourceJoins sourceState
+      (.cases caseInfo)
+      sourceResult := by
+  have hcaseLowering :=
+    lower_optimizedIf_codeBlocks clightContext
+      initialLoweringState conditionState thenState
+      finalLoweringState
+      condition
+      thenSurfaceBody elseSurfaceBody conditionResult
+      thenStatement elseStatement
+      hconditionLowering hthenLowering helseLowering
+  by_cases h : test
+  · simp only [ite_eq_left h] at hselected hbodyInitial
+    subst selectedBody
+    refine BasicBlockSimulation.optimizedCases (decision := true)
+      (bodyFinalLoweringState := thenState) generated hcaseEmission hcaseLowering
+      hthenEmission ?_ rfl hsourceRead hsourceTag hsourceSelection hsetup heval ?_
+    · rw [hbodyInitial]
+      exact hthenLowering
+    · simpa [h] using hcomparison
+  · simp only [ite_eq_right h] at hselected hbodyInitial
+    subst selectedBody
+    refine BasicBlockSimulation.optimizedCases (decision := false)
+      (bodyFinalLoweringState := finalLoweringState) generated hcaseEmission hcaseLowering
+      helseEmission ?_ rfl hsourceRead hsourceTag hsourceSelection hsetup heval ?_
+    · rw [hbodyInitial]
+      exact helseLowering
+    · simpa [h] using hcomparison
+
+/--
+Complete simulation constructor for the two-constructor
+optimization. The source is an actual LCNF `Cases.mk`, the Surface statement
+is produced by `Direct.emitCases`, and the target statement is produced by
+the checked `ToClight` lowerer.
+-/
+@[no_expose] def BasicBlockSimulation.optimizedTwoConstructorCases
     {typeName : Name}
     {resultType : Lean.Expr}
     {discriminant : FVarId}
@@ -933,94 +1049,16 @@ the checked `ToClight` lowerer.
       (.codeBlock thenSurfaceBody)
       (.codeBlock elseSurfaceBody)
       htagEmission hthenEmission helseEmission hliteral
-  have hcaseLowering :=
-    lower_optimizedIf_codeBlocks clightContext
-      initialLoweringState conditionState thenState
-      finalLoweringState
-      (.binary .equal tagExpression literal (.int .signed))
-      thenSurfaceBody elseSurfaceBody conditionResult
-      thenStatement elseStatement
-      hconditionLowering hthenLowering helseLowering
-  by_cases hfirst : firstInfo.cidx = sourceTag
-  · have hselectedBody : selectedBody = firstBody := by
-      simpa [hfirst] using hselected
-    subst selectedBody
-    have hinitial :
-        generated.bodyInitialLoweringState = conditionState := by
-      simpa [hfirst] using hbodyInitial
-    apply
-      BasicBlockSimulation.optimizedCases
-        (bodyFinalLoweringState := thenState)
-        (decision := true)
-        generated hcaseEmission hcaseLowering
-        hthenEmission
-    · rw [hinitial]
-      exact hthenLowering
-    · rfl
-    · exact hsourceRead
-    · exact hsourceTag
-    · change
-        selectAlt? sourceTag
-            [.ctorAlt firstInfo firstBody,
-              .ctorAlt secondInfo secondBody] =
-          some firstBody
-      exact hsourceSelection
-    · exact hsetup
-    · exact heval
-    · simpa [hfirst] using hcomparison
-  · have hselectedBody : selectedBody = secondBody := by
-      simpa [hfirst] using hselected
-    subst selectedBody
-    have hinitial :
-        generated.bodyInitialLoweringState = thenState := by
-      simpa [hfirst] using hbodyInitial
-    apply
-      BasicBlockSimulation.optimizedCases
-        (bodyFinalLoweringState := finalLoweringState)
-        (decision := false)
-        generated hcaseEmission hcaseLowering
-        helseEmission
-    · rw [hinitial]
-      exact helseLowering
-    · rfl
-    · exact hsourceRead
-    · exact hsourceTag
-    · change
-        selectAlt? sourceTag
-            [.ctorAlt firstInfo firstBody,
-              .ctorAlt secondInfo secondBody] =
-          some secondBody
-      exact hsourceSelection
-    · exact hsetup
-    · exact heval
-    · simpa [hfirst] using hcomparison
+  exact simulateBranch (test := firstInfo.cidx = sourceTag)
+    generated hselected hcaseEmission hthenEmission helseEmission
+    hconditionLowering hthenLowering helseLowering hbodyInitial
+    hsourceRead hsourceTag hsourceSelection hsetup heval hcomparison
 
 /--
 Complete simulation constructor for the constructor/default
 optimization.
 -/
 @[no_expose] def BasicBlockSimulation.optimizedConstructorDefaultCases
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {resultRelation :
-      ExecResult rt → ClightSemantics.State model → Prop}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {initialLoweringState conditionState thenState
-      finalLoweringState basicInitialLoweringState :
-      ToClight.State}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {function : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {initialLocals branchLocals :
-      ClightSemantics.LocalEnvironment model}
-    {initialTemps branchTemps :
-      ClightSemantics.TempEnvironment model}
-    {initialMemory branchMemory : model.Memory}
-    {sourceJoins : JoinEnv}
-    {sourceState : rt.State}
-    {sourceDiscriminant : rt.Value}
-    {sourceTag : Nat}
     {typeName : Name}
     {resultType : Lean.Expr}
     {discriminant : FVarId}
@@ -1120,65 +1158,12 @@ optimization.
       (.codeBlock thenSurfaceBody)
       (.codeBlock elseSurfaceBody)
       htagEmission hthenEmission helseEmission hliteral
-  have hcaseLowering :=
-    lower_optimizedIf_codeBlocks clightContext
-      initialLoweringState conditionState thenState
-      finalLoweringState
-      (.binary .equal tagExpression literal (.int .signed))
-      thenSurfaceBody elseSurfaceBody conditionResult
-      thenStatement elseStatement
-      hconditionLowering hthenLowering helseLowering
-  by_cases htag : info.cidx = sourceTag
-  · have hselectedBody : selectedBody = thenCode := by
-      simpa [htag] using hselected
-    subst selectedBody
-    have hinitial :
-        generated.bodyInitialLoweringState = conditionState := by
-      simpa [htag] using hbodyInitial
-    apply
-      BasicBlockSimulation.optimizedCases
-        (bodyFinalLoweringState := thenState)
-        (decision := true)
-        generated hcaseEmission hcaseLowering
-        hthenEmission
-    · rw [hinitial]
-      exact hthenLowering
-    · rfl
-    · exact hsourceRead
-    · exact hsourceTag
-    · change
-        selectAlt? sourceTag
-            [.ctorAlt info thenCode, .default elseCode] =
-          some thenCode
-      exact hsourceSelection
-    · exact hsetup
-    · exact heval
-    · simpa [htag] using hcomparison
-  · have hselectedBody : selectedBody = elseCode := by
-      simpa [htag] using hselected
-    subst selectedBody
-    have hinitial :
-        generated.bodyInitialLoweringState = thenState := by
-      simpa [htag] using hbodyInitial
-    apply
-      BasicBlockSimulation.optimizedCases
-        (bodyFinalLoweringState := finalLoweringState)
-        (decision := false)
-        generated hcaseEmission hcaseLowering
-        helseEmission
-    · rw [hinitial]
-      exact helseLowering
-    · rfl
-    · exact hsourceRead
-    · exact hsourceTag
-    · change
-        selectAlt? sourceTag
-            [.ctorAlt info thenCode, .default elseCode] =
-          some elseCode
-      exact hsourceSelection
-    · exact hsetup
-    · exact heval
-    · simpa [htag] using hcomparison
+  exact simulateBranch (test := info.cidx = sourceTag)
+    generated hselected hcaseEmission hthenEmission helseEmission
+    hconditionLowering hthenLowering helseLowering hbodyInitial
+    hsourceRead hsourceTag hsourceSelection hsetup heval hcomparison
+
+end
 
 end CertiLean.EmitC.SemanticBridge
 

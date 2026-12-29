@@ -24,7 +24,8 @@ private def assembly : MessageData :=
   m!"Level 3 · Lean source → assembly   not run (requires a separate compilation proof)"
 
 /-- Keep the theorem links live in Infoview. A computation theorem need not involve LCNF. -/
-private def report (f : Name) (c : Certified) (used : Array Name) : MessageData := Id.run do
+private def report (f : Name) (c : Certified) (used : Array Name)
+    (readback? : Option Name) : MessageData := Id.run do
   let mut lines := #[m!"{f} · under the conditions of each theorem"]
   let claim := fun (n : Name) => MessageData.ofConst (mkConst n)
   let ir := m!"Level 1 · Optimized Lean → C"
@@ -33,13 +34,18 @@ private def report (f : Name) (c : Certified) (used : Array Name) : MessageData 
     else m!"{ir}   no separate refinement theorem")
   if let some n := c.total? then
     lines := lines.push m!"{source}   proved by {claim n}"
+  else if let some read := readback? then
+    lines := lines.push m!"{source}   static data proved by {claim read}"
+  else if c.fragment == groundConstantFragment then
+    lines := lines.push m!"{source}   static data, no function call"
   else
     lines := lines.push m!"{source}   no total correctness proof"
   lines := lines.push assembly
   if c.kind == .computes then lines := lines.push m!"C computation   {claim c.refines}"
   for n in [c.returns?, c.returnsAtCalls?, c.returnsValue?].filterMap id do
     lines := lines.push m!"Return   {claim n}"
-  for reason in [c.totalReason?, c.returnsReason?, c.groundFallback?].filterMap id |>.eraseDups do
+  let reason? := if readback?.isSome then none else c.totalReason?
+  for reason in [reason?, c.returnsReason?, c.groundFallback?].filterMap id |>.eraseDups do
     lines := lines.push m!"Detail   {reason}"
   let deps := if used.isEmpty then "none" else ", ".intercalate (used.toList.map toString)
   return MessageData.joinSep (lines.push m!"Axioms   {deps}").toList Format.line
@@ -63,7 +69,11 @@ private def failure (f : Name) (env : Environment) (reason : MessageData) : Mess
   let saved ← getEnv
   try
     let (cert, used) ← certifyAudited (← `(certilean $id))
-    logInfo (report f cert used)
+    let env ← getEnv
+    let readback? := if cert.fragment == groundConstantFragment then
+        staticReadback? env f
+      else none
+    logInfo (report f cert used readback?)
   catch e =>
     let .error _ reason := e | throw e
     setEnv saved

@@ -7,7 +7,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 import externs
-from census import RUNS
+from census import RUNS, report_rows
 
 PREMISE = "ByteWrite.Tied caller"
 
@@ -52,6 +52,27 @@ class ExternsTest(unittest.TestCase):
     def rejects(self, message, change, allowed=()):
         with self.assertRaisesRegex(ValueError, message):
             self.compare(change, allowed)
+
+    def test_report_inputs(self):
+        """The census includes subdirectories, while comparisons need counted top-level reports."""
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            root = Path(temp)
+            sub = root / "sub"
+            sub.mkdir()
+            old = dict(module="Old", functions=[certified("g")])
+            (sub / "Old.json").write_text(json.dumps(old))
+            path = root / "M.json"
+            doc = dict(module="M", functions=[certified("f")], certified=1, notCertified=0)
+            path.write_text(json.dumps(doc))
+            self.assertEqual(set(externs.reports(root, None)), {"M"})
+            self.assertEqual({r.module for r in report_rows(root)}, {"M", "Old"})
+            with self.assertRaisesRegex(ValueError, "incomplete report"):
+                externs.reports(sub, None)
+            # A matching total cannot hide swapped certification counts.
+            path.write_text(json.dumps(dict(doc, certified=0, notCertified=1)))
+            for read in (report_rows, lambda d: externs.reports(d, None)):
+                with self.assertRaisesRegex(ValueError, "incomplete report"):
+                    read(root)
 
     def test_same(self):
         self.assertIn("Compared 4 functions, 0 regressions, 0 changes to review", self.compare(lambda _: None))
@@ -152,6 +173,15 @@ class ExternsTest(unittest.TestCase):
     def test_listed_domain_is_printed(self):
         printed = self.compare(lambda by: by["p"]["listedClaims"][0].update(domains=["reachedNumbers: below 2^63"]))
         self.assertIn("review M p trees p.certified.refines_trees domains None -> ['reachedNumbers: below 2^63']", printed)
+
+    def test_argument_domains_are_printed(self):
+        def restrict(by):
+            by["a"]["argumentDomains"] = ["scalar"]
+            by["p"]["listedClaims"][0]["argumentDomains"] = ["bounded"]
+        printed = self.compare(restrict)
+        self.assertIn("review M a argumentDomains None -> ['scalar']", printed)
+        self.assertIn("review M p trees p.certified.refines_trees argumentDomains None -> ['bounded']", printed)
+        self.assertIn("2 changes to review", printed)
 
     def test_new_runs_of_initializers(self):
         """They are no premise of the report, and a claim that assumes them says less all the same."""

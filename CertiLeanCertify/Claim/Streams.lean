@@ -6,13 +6,15 @@ module
 
 public import CertiLeanCertify.Claim.Scopes
 public import CertiLean.Tactic.Certify.Streams.Programs
+public import CertiLean.Tactic.Certify.Streams.MethodGraphs
 
 /-!
 # Claims for a caller of a thread-local stream getter
 
 The ordinary call quantifies over placements. Its graph corollary constructs
 the placement before the thread selects its streams. Both retain the same
-condition on all callbacks. Read the entry, switches and static table from
+condition on all callbacks. A second graph theorem derives the callback
+runs from the certificates of the program’s methods. Read the entry, switches and static table from
 the file in the statement, including when the claim is published by a retry.
 -/
 
@@ -93,37 +95,55 @@ private def staticPlan (env : Environment) (input plan names : Expr) (statics : 
       entry.getArg! 2 == stored.getArg! 2 && stored.appArg! ==
         mkApp (mkConst ``CertiLean.EmitC.LP64ClightContext.sourceIdentifier) entry.appArg!
 
+/-- The world supplies proofs of the callees at every depth. It need
+only agree with the program on code pointers and shared tables. -/
+def methodWorld : String :=
+  "HeaderWorld (certified callbacks with matching code pointers and shared tables)."
+
 /-- Recognize only the quantified forms produced by the checked-file
 generator. In particular, an extra assumption prevents classification. -/
 def read? (env : Environment) (type : Expr) : Option (Array String × String × ClaimMemories) := do
   let body := type.consumeMData
   let bare := body.isAppOfArity ``StdStream.ProgramGraphs 3
   let stored := body.isAppOfArity ``StdStream.StaticProgramGraphs 5
-  guard (bare || stored || body.isAppOfArity ``StdStream.ProgramRuns 3)
+  let methods := body.isAppOfArity ``StdStream.ProgramMethods 4
+  guard (bare || stored || methods || body.isAppOfArity ``StdStream.ProgramRuns 3)
   let input := body.getArg! 0
   guard (body.getArg! 2 == input)
   let (config, statics) ← checkedFile? env input (body.getArg! 1)
-  if !bare && !stored then
-    let warm := if statics.isEmpty then #[] else #[placedAtPremise]
-    let premises := warm ++ #["CountsReady entry"] ++ routePremises config ++
-      #["CodePointers program context codes", placement, callbacks]
+  let warm := if statics.isEmpty then #[] else #[placedAtPremise]
+  let premises := warm ++ #["CountsReady entry"] ++ routePremises config ++
+    #["CodePointers program context codes", placement, callbacks]
+  if !bare && !stored && !methods then
     let runtime : CountedRuntime := {
       nested := true
       externs := true
       asked := ["lean_get_stdin, lean_get_stdout and lean_get_stderr"] }
     return (premises, runtime.scope ++ "." ++ scope, .any)
-  if bare then
-    guard statics.isEmpty
+  -- Both graph theorems must describe the same checked static layout.
+  if statics.isEmpty then
+    guard (bare || (methods && (body.getArg! 3).isAppOfArity ``Option.none 1))
   else
-    guard (staticPlan env input (body.getArg! 3) (body.getArg! 4) statics)
-  let start := if bare then "the empty initial world" else "the checked static objects of the file"
+    let (plan, names) ← if methods then do
+        let data := body.getArg! 3
+        guard (data.isAppOfArity ``Option.some 2 && data.appArg!.isAppOfArity ``Prod.mk 4)
+        pure (data.appArg!.getArg! 2, data.appArg!.getArg! 3)
+      else do
+        guard stored
+        pure (body.getArg! 3, body.getArg! 4)
+    guard (staticPlan env input plan names statics)
+  let start := if statics.isEmpty then "the empty initial world" else "the checked static objects of the file"
   let graphs := "CheckedTable.canonical with the counted header and table contracts, the stream \
       getter contracts and nested lean_apply_n, at every depth. Every finite HeapGraph.Extended over " ++
     start ++ " has a constructed target heap. The thread may bind all three slots to any live \
       roots in that graph, including aliases. Graphs include shared objects, closures, arrays, \
       strings, references, big numbers, task snapshots, promises and external objects. Graph \
       construction covers no cycles, finalizers or scheduler transitions."
-  return (#[callbacks], graphs ++ scope, .reached (.graph "HeapGraph.Extended" #[routeTiePremise]))
+  let (premise, detail) := if methods then
+      (methodWorld, " The callback certificates supply the runs at every nesting depth. " ++
+        "Outside methods may vary when unreachable from the call and its stream roots.")
+    else (callbacks, "")
+  return (#[premise], graphs ++ scope ++ detail, .reached (.graph "HeapGraph.Extended" premises))
 
 end StreamClaim
 

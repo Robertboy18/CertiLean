@@ -62,9 +62,11 @@ namespace CertiLeanTest.Header.OfNat
 /-- `n` as a `UInt8`, `n` modulo `2 ^ 8`. -/
 def toByte (n : Nat) : UInt8 := n.toUInt8
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toByte
+
+#assert_axioms toByte.certified.refines toByte.certified.total
 
 /-- The claim of `toByte`: its Clight function refines its body under the contracts. -/
 theorem toByte_contractCallRefines :
@@ -78,9 +80,11 @@ example : toByte.certified.input.inlineClosure = false := rfl
 /-- `n` as a `UInt16`, through the `(int16_t)` cast of `lean_uint16_of_nat`. -/
 def toHalf (n : Nat) : UInt16 := n.toUInt16
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toHalf
+
+#assert_axioms toHalf.certified.refines toHalf.certified.total
 
 /-- The claim of `toHalf`: its Clight function refines its body under the contracts. -/
 theorem toHalf_contractCallRefines :
@@ -91,9 +95,11 @@ theorem toHalf_contractCallRefines :
 /-- `n` as a `UInt32`. -/
 def toWord (n : Nat) : UInt32 := n.toUInt32
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toWord
+
+#assert_axioms toWord.certified.refines toWord.certified.total
 
 /-- The claim of `toWord`: its Clight function refines its body under the contracts. -/
 theorem toWord_contractCallRefines :
@@ -104,9 +110,11 @@ theorem toWord_contractCallRefines :
 /-- `n` as a `UInt64`. -/
 def toWide (n : Nat) : UInt64 := n.toUInt64
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toWide
+
+#assert_axioms toWide.certified.refines toWide.certified.total
 
 /-- The claim of `toWide`: its Clight function refines its body under the contracts. -/
 theorem toWide_contractCallRefines :
@@ -145,9 +153,11 @@ theorem sameByte_contractCallRefines :
 of its result. -/
 def toInt8 (n : Nat) : Int8 := n.toInt8
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toInt8
+
+#assert_axioms toInt8.certified.refines toInt8.certified.total
 
 /-- The claim of `toInt8`: its Clight function refines its body under the contracts. -/
 theorem toInt8_contractCallRefines :
@@ -158,9 +168,11 @@ theorem toInt8_contractCallRefines :
 /-- `n` as an `Int16`. -/
 def toInt16 (n : Nat) : Int16 := n.toInt16
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toInt16
+
+#assert_axioms toInt16.certified.refines toInt16.certified.total
 
 /-- The claim of `toInt16`: its Clight function refines its body under the contracts. -/
 theorem toInt16_contractCallRefines :
@@ -171,9 +183,11 @@ theorem toInt16_contractCallRefines :
 /-- `n` as an `Int32`. -/
 def toInt32 (n : Nat) : Int32 := n.toInt32
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toInt32
+
+#assert_axioms toInt32.certified.refines toInt32.certified.total
 
 /-- The claim of `toInt32`: its Clight function refines its body under the contracts. -/
 theorem toInt32_contractCallRefines :
@@ -184,9 +198,11 @@ theorem toInt32_contractCallRefines :
 /-- `n` as an `Int64`. -/
 def toInt64 (n : Nat) : Int64 := n.toInt64
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toInt64
+
+#assert_axioms toInt64.certified.refines toInt64.certified.total
 
 /-- The claim of `toInt64`: its Clight function refines its body under the contracts. -/
 theorem toInt64_contractCallRefines :
@@ -224,9 +240,11 @@ theorem byteBoth_contractCallRefines :
 `lean_int8_of_int` and the `(uint8_t)` cast of its result. -/
 def fromInt8 (i : Int) : Int8 := i.toInt8
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean fromInt8
+
+#assert_axioms fromInt8.certified.refines fromInt8.certified.total
 
 /-- The claim of `fromInt8`: its Clight function refines its body under the contracts. -/
 theorem fromInt8_contractCallRefines :
@@ -240,9 +258,11 @@ example : fromInt8.certified.input.inlineClosure = false := rfl
 /-- `i` as an `Int16`. -/
 def fromInt16 (i : Int) : Int16 := i.toInt16
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean fromInt16
+
+#assert_axioms fromInt16.certified.refines fromInt16.certified.total
 
 /-- The claim of `fromInt16`: its Clight function refines its body under the contracts. -/
 theorem fromInt16_contractCallRefines :
@@ -253,9 +273,11 @@ theorem fromInt16_contractCallRefines :
 /-- `i` as an `Int32`. -/
 def fromInt32 (i : Int) : Int32 := i.toInt32
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean fromInt32
+
+#assert_axioms fromInt32.certified.refines fromInt32.certified.total
 
 /-- The claim of `fromInt32`: its Clight function refines its body under the contracts. -/
 theorem fromInt32_contractCallRefines :
@@ -267,9 +289,11 @@ theorem fromInt32_contractCallRefines :
 `lean_scalar_to_int64`. -/
 def fromInt64 (i : Int) : Int64 := i.toInt64
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean fromInt64
+
+#assert_axioms fromInt64.certified.refines fromInt64.certified.total
 
 /-- The claim of `fromInt64`: its Clight function refines its body under the contracts. -/
 theorem fromInt64_contractCallRefines :

@@ -67,9 +67,11 @@ namespace CertiLeanTest.Heap.RunModule
 @[export certilean_test_drop_pair]
 def dropPair (_o : Option (UInt32 × UInt32)) (a b : Nat) : Nat × Nat := pairOf a b
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pairOf
+#assert_axioms pairOf.certified.refines
+#assert_axioms pairOf.certified.total
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

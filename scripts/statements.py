@@ -95,23 +95,27 @@ def made(base, t, n):
 
 def load(path):
     out = {}
-    for line in open(path, encoding='utf-8'):
-        name, *fields = line.rstrip('\n').split('\t')
-        out[name] = Row(*fields)
+    with open(path, encoding='utf-8') as rows:
+        for line in rows:
+            name, *fields = line.rstrip('\n').split('\t')
+            out[name] = Row(*fields)
     return out
 
 
 def exceptions(paths):
     out = {}
-    for path, n, line in ((p, n, line) for p in paths if os.path.exists(p)
-                          for n, line in enumerate(open(p, encoding='utf-8'), 1)):
-        line = line.split('#', 1)[0].strip()
-        if not line:
+    for path in paths:
+        if not os.path.exists(path):
             continue
-        name, sep, reason = line.partition(':')
-        if not sep or not reason.strip():
-            sys.exit(f'{path}:{n}: an exception is `name: reason`')
-        out[name.strip()] = reason.strip()
+        with open(path, encoding='utf-8') as rows:
+            for n, line in enumerate(rows, 1):
+                line = line.split('#', 1)[0].strip()
+                if not line:
+                    continue
+                name, sep, reason = line.partition(':')
+                if not sep or not reason.strip():
+                    sys.exit(f'{path}:{n}: an exception is `name: reason`')
+                out[name.strip()] = reason.strip()
     return out
 
 
@@ -139,7 +143,8 @@ def approvals(path):
     """The digests of the approved statements in the file `path`, by name."""
     if not os.path.exists(path):
         return {}
-    return dict(line.split() for line in open(path, encoding='utf-8') if line.strip() and not line.startswith('#'))
+    with open(path, encoding='utf-8') as rows:
+        return dict(line.split() for line in rows if line.strip() and not line.startswith('#'))
 
 
 # ---- The source of definitions, for a base without digests
@@ -265,7 +270,10 @@ def toolchain(root, commit=None):
         command = ['git', '-C', root, 'show', f'{commit}:lean-toolchain']
         return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode().strip()
     path = os.path.join(root, 'lean-toolchain')
-    return open(path, encoding='utf-8').read().strip() if os.path.exists(path) else ''
+    if not os.path.exists(path):
+        return ''
+    with open(path, encoding='utf-8') as file:
+        return file.read().strip()
 
 
 def source(root, place):

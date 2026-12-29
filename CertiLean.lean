@@ -87,6 +87,7 @@ public import CertiLean.Contract.ShapedHeaders
 public import CertiLean.Contract.TablesModule
 public import CertiLean.EmitC.Direct.ClosureEntry
 public import CertiLean.EmitC.Upstream
+public import CertiLean.EndToEnd.Backend
 public import CertiLean.EndToEnd.Certify.ArrayCallLet
 public import CertiLean.EndToEnd.Certify.StringWritable
 public import CertiLean.EndToEnd.Claim.Retained.Bounds
@@ -280,6 +281,7 @@ public import CertiLean.Source.Claim.ArrayToListStep
 public import CertiLean.Source.Claim.Transfer
 public import CertiLean.Source.Claim.ExactCall
 public import CertiLean.Source.Claim.NumberSteps
+public import CertiLean.Source.Claim.Cut
 public import CertiLean.Source.Claim.ScalarPayload
 public import CertiLean.Source.Claim.StringWriteResult
 public import CertiLean.Source.Claim.TableSteps

@@ -373,23 +373,6 @@ private theorem coldEffectAfterMark {slot cell init m locked initialized stored 
       cases unlock.symm.trans unlock'
       exact ⟨Option.some.inj (read'.symm.trans read), rfl⟩
 
-/-- The locked cell reads zero, ruling out a warm call. The initializer’s
-unique return fixes the value published before the cell is unlocked. -/
-private theorem coldEffect {slot cell init m locked initialized stored published final v result f}
-    (unlocked : OnceCellUnlocked m cell)
-    (lock : m.store .int32 cell 4 (.int 1) = some locked)
-    (zero : locked.load .int32 cell 0 = some (.int 0))
-    (lookup : (clightModel p base).findFunction init = some (.internal f))
-    (run : Returned (p := p) (base := base) (.calling (.internal f) [] .stop locked) (v, initialized))
-    (write : initialized.store .int64 slot 0 v = some stored)
-    (mark : MarkPersistentMemoryRun p.input [v] stored [] stored)
-    (publish : stored.store .int32 cell 0 (.int 1) = some published)
-    (unlock : published.store .int32 cell 4 (.int 0) = some final)
-    (read : final.load .int64 slot 0 = some result) :
-    Effect (onceLayer p base) onceExternal
-      [.pointer slot Offset.zero, .pointer cell Offset.zero, init] m (result, final) := by
-  exact coldEffectAfterMark unlocked lock zero lookup run write mark publish unlock read
-
 /-- A second reader can acquire the lock after another reader has published.
 State one rules out a second initialization. The slot is read after unlocking. -/
 private theorem warmEffect {slot cell init m locked final result}

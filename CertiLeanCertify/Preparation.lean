@@ -39,12 +39,16 @@ namespace CertiLeanCertify
 /-- The options of a run. -/
 structure Arguments where
   selection : Selection String := .all
+  /-- Additional parts of one partition, in output order. -/
+  moreShards : Array Nat := #[]
   /-- Attempt an additional proof for the closures of this module (`--world`). -/
   world : Bool := false
   /-- Whether every certified function gets the claims over worlds of certified functions, also one
   that applies no closures (`--members`). Such a function can be one that the claim of another
   function needs in its worlds (`EveryWorldClaim.needs`). -/
   members : Bool := false
+  /-- Full-module report whose existing certificates the new run should preserve. -/
+  against? : Option String := none
   json : Bool := false
   statements : Bool := false
   strict : Bool := false
@@ -140,6 +144,9 @@ def parseArguments : List String → Arguments → Option Arguments
   | [], parsed => if parsed.module.isAnonymous then none else some parsed
   | "--world" :: rest, parsed => parseArguments rest { parsed with world := true }
   | "--members" :: rest, parsed => parseArguments rest { parsed with members := true }
+  | "--against" :: path :: rest, parsed =>
+      if parsed.against?.isSome || path.startsWith "--" then none
+      else parseArguments rest { parsed with against? := some path }
   | "--json" :: rest, parsed => parseArguments rest { parsed with json := true }
   | "--statements" :: rest, parsed => parseArguments rest { parsed with json := true, statements := true }
   | "--strict" :: rest, parsed => parseArguments rest { parsed with strict := true }
@@ -151,6 +158,15 @@ def parseArguments : List String → Arguments → Option Arguments
   | "--functions" :: file :: rest, parsed =>
       (Selection.parse? parsed.selection "--functions" file).bind fun selection =>
         parseArguments rest { parsed with selection }
+  | "--shards" :: parts :: rest, parsed => do
+      let first :: more := parts.splitOn "," | none
+      let .shard i n ← Selection.parse? parsed.selection "--shard" first | none
+      let mut indices := #[]
+      for part in more do
+        let .shard j m ← Selection.parse? .all "--shard" part | none
+        guard (n == m && i != j && !indices.contains j)
+        indices := indices.push j
+      parseArguments rest { parsed with selection := .shard i n, moreShards := indices, json := true }
   | "--shard" :: part :: rest, parsed =>
       (Selection.parse? parsed.selection "--shard" part).bind fun selection =>
         parseArguments rest { parsed with selection }
@@ -502,6 +518,13 @@ partial def missingDependencies (moduleEnv env : Environment) (roots : List Name
     else none
   let state := equations.foldl (init := state) fun state equation =>
     (visit equation state).toOption.getD state
+  -- The kernel creates the primitive recursor. Source proofs by cases
+  -- also use the generated eliminator. Check it like any other dependency,
+  -- and keep the original copy if this extra declaration is unavailable.
+  let state := state.2.2.foldl (init := state) fun state info =>
+    match info with
+    | .inductInfo type => (visit (type.name ++ `casesOn) state).toOption.getD state
+    | _ => state
   return state.2.2
 where
   visit (n : Name) (state : NameSet × NameSet × Array ConstantInfo) :
@@ -547,11 +570,12 @@ A definition by recursion comes with what Lean notes of it beside the constant, 
 (`Lean.Meta.isRecursiveDefinition`) and its reducibility, so that the call route reads a loop here
 as in the module (`Calls.recursionOf`, `Calls.bodyOf`).
 
-An inductive type comes with the layouts of its constructors in the environment `compiled`
+An inductive type comes with its representation and constructor layouts in `compiled`
 (`withCtorLayouts`), that of certify's compilation of the module (`ControlledCompilation.env`). The
 kernel adds none: Lean's compiler computes the layouts of a type when it compiles the type
 (`Lean.Compiler.LCNF.compileInductives`), which the copy does not do, and reads them from its cache
-(`Lean.Compiler.LCNF.getCtorLayout`, for the shaped route `Shaped.ctorLayouts?`).
+(`Lean.Compiler.LCNF.getCtorLayout` for the shaped route and the trivial-structure
+entries for reading fields through wrappers).
 -/
 def addDependencies (moduleEnv compiled : Environment) (infos : Array ConstantInfo) :
     CoreM Unit := do

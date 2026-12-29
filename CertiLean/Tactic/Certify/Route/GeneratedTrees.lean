@@ -91,15 +91,25 @@ variable {input : Input} (graph : TreeCheck input) {p : CertiLean.Runtime.Primit
 
 include graph in
 /-- Restrict the runtime's functionality theorem to the external calls of this graph. -/
-theorem functional :
-    ClightSemantics.ExternalsFunctional (clightModel input.program input.treeRuntime)
+theorem functionalAt (ids : ProjectionHeaderClight.Identifiers) :
+    ClightSemantics.ExternalsFunctional
+      (clightModel input.program (GeneratedRuntime Concrete.Runtime.Interface.empty input.program ids))
       (CalledExternals input.program (input.identifier :: input.treeHelpers)) := by
   intro external _ _ _ _ _ _ _ _ h left right
-  have func : ClightSemantics.ExternalsFunctional (clightModel input.program input.treeRuntime)
+  have func : ClightSemantics.ExternalsFunctional
+      (clightModel input.program (GeneratedRuntime Concrete.Runtime.Interface.empty input.program ids))
       (fun e => GeneratedRuntime.Payload e ∨ ReleaseExternal e) :=
     externalsFunctional_generated_payloadRelease _ _ _
   exact func (payloadRelease_of_mem_dispatcherExternals _ (mem_of_calledExternalsCheck
     (calledExternalsCheck_of_key graph.checked) h)) left right
+
+
+include graph in
+/-- Specialize the graph to the inline header identifiers. -/
+theorem functional :
+    ClightSemantics.ExternalsFunctional (clightModel input.program input.treeRuntime)
+      (CalledExternals input.program (input.identifier :: input.treeHelpers)) :=
+  graph.functionalAt _
 
 /-- Every source input has an actual reached memory and cast argument list.
 All such calls belong to the input representation. -/

@@ -2,12 +2,11 @@
 
 import argparse
 import csv
-import json
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from census import STATUSES, Row, conditions, report_row, stated_assumptions
+from census import STATUSES, Row, conditions, module_entries, report_row, stated_assumptions
 
 
 @dataclass(frozen=True)
@@ -31,6 +30,12 @@ def asked(claim):
     return None if found is None else frozenset(found)
 
 
+def scopes(claim, prefix=""):
+    """Keep the same scopes and both forms of input domain for primary and nested claims."""
+    return {prefix + key: value for key, value in claim.items()
+            if key.lower().endswith("scope") or key in ("domains", "argumentDomains")}
+
+
 def report(module, entry):
     row = report_row(module, entry)
     if entry["status"] != "certified":
@@ -41,15 +46,14 @@ def report(module, entry):
     roles = {name: set() for name in claims}
     for role, name in [(entry.get("certificate", "refines"), theorems[0])] + named:
         roles[name].add(role)
-    texts = {field: entry.get(field) for field in ("level1Scope", "level3Scope", "reachedScope", "domains")}
+    texts = scopes(entry)
     nested = [(field, entry[field + "Claim"]) for field in ("cold", "initial", "reachedInitial")
               if field + "Claim" in entry]
     for role, claim in nested + [(claim["role"], claim) for claim in entry.get("listedClaims", [])]:
         name = claim["theorem"]
         claims[name] = asked(claim)
         roles.setdefault(name, set()).add(role)
-        texts.update({f"{role} {name} {field}": text for field, text in claim.items()
-                      if field.lower().endswith("scope") or field == "domains"})
+        texts.update(scopes(claim, f"{role} {name} "))
     # What each claim assumes about the runs of the functions of closures is for a reader to judge.
     texts.update({f"closures run of {claim['theorem']}": (claim["arguments"], claim["built"])
                   for claim in entry.get("closuresRun", [])})
@@ -65,23 +69,15 @@ def report(module, entry):
 def reports(directory, names):
     """Use the census classification, counting a declaration only once per extern."""
     modules = {}
-    for path in sorted(directory.glob("*.json")):
-        doc = json.loads(path.read_bytes())
-        module = doc["module"]
-        if module in modules:
-            raise ValueError(f"duplicate report for {module}")
+    for module, entries in module_entries(directory.glob("*.json")):
         rows = modules[module] = {}
-        if len(doc["functions"]) != doc["certified"] + doc["notCertified"]:
-            raise ValueError(f"incomplete report for {module}")
-        for entry in doc["functions"]:
+        for entry in entries:
             name = entry["name"]
             if names is not None and (module, name) not in names:
                 continue
             if name in rows:
                 raise ValueError(f"duplicate function {module} {name}")
             rows[name] = report(module, entry)
-    if not modules:
-        raise ValueError(f"no reports in {directory}")
     return modules
 
 
@@ -148,7 +144,7 @@ def reviews(a, b, allowed=frozenset()):
     found = [f"new assumption {name}" for name in new_assumptions(a, b, allowed)[1]]
     for name in sorted(a.roles.keys() & b.roles.keys()):
         found += [f"new role of {name}: {role}" for role in sorted(b.roles[name] - a.roles[name])]
-    if a.texts and b.texts:
+    if a.row.status != "left" and b.row.status != "left":
         for field in sorted(a.texts.keys() | b.texts.keys()):
             old, new = a.texts.get(field), b.texts.get(field)
             if old != new:

@@ -6,14 +6,18 @@
 
 writes census/<Module>.json, the report of `certify --json --blockers`, for every module of Init and Std
 that the toolchain has. Use `--library Lean` or `--library Lake` in separate output directories
-to measure those libraries instead. `--modules FILE` names other modules, one on each line. Everything after `--` goes
-to certify, except `--shard` and `--functions`, which would leave functions out, and `--strict`.
+to measure those libraries instead. Use `--toolchain` for every installed Lean module, including
+the standalone compiler tools and LakeMain. `--modules FILE` names other modules, one on each line. Everything after `--` goes
+to certify, except selection flags, `--against` and `--strict`.
 Use `certify --strict` directly to enforce trust and certification policy. This runner checks collection only.
 
 The longest modules start first. Their times come from scripts/census-times.tsv, which has the processor
 seconds, the memory and the number of functions of each module in an earlier run. A run writes
 census/times.tsv in the same form, and `--times FILE` reads it the next time. A module of more than about
 --part-seconds runs in parts (`certify --shard I/N`), and scripts/join_shards.py makes one report of them.
+--batch-shards N lets up to N sibling parts share their module preparation. Each retains its own
+proof budgets. The batch has one wall and memory limit. If it fails, its parts run separately.
+The first part records the shared process time, memory and diagnostics in progress.log.
 
 certify writes its report at the end, so a run that is stopped leaves nothing. A part is stopped when it
 runs longer than --wall seconds or needs more than --part-memory gigabytes. Its functions then run again
@@ -96,7 +100,7 @@ HELP_AFTER = 300
 """The seconds after which idle workers take a running part apart."""
 PATIENCE = 600
 """The seconds for which smaller parts may pass one that waits for room."""
-SELECTORS = {"--shard", "--functions"}
+SELECTORS = {"--shard", "--shards", "--functions"}
 """The options with which certify leaves functions out. Only the driver gives them."""
 COMPILED = [".olean", ".olean.server", ".olean.private", ".ir", ".ir.sig"]
 """The endings of the compiled files of a module that Lean loads."""
@@ -123,6 +127,8 @@ class Part:
         self.label = f"{index}/{count}"
         self.file = f"{module.name}.shard-{index}-{count}"
         self.children = []
+        self.batch = []  # sibling leaves started in the same process
+        self.solo = False  # retry an interrupted batch individually
         self.result = None  # DONE, or the reason why there will be no report
         self.why = None  # why it runs with the smaller limits, when it does
         self.process = None
@@ -278,10 +284,11 @@ def environment(root):
 
 
 def toolchain_modules(env, roots=("Init", "Std")):
-    """Every module under the requested toolchain roots."""
+    """List installed modules. With roots=None include every toolchain root and standalone module."""
     library = Path(env["LEAN_SYSROOT"]) / "lib/lean"
-    return sorted(".".join(path.relative_to(library).with_suffix("").parts) for root in roots
-                  for path in [library / f"{root}.olean", *(library / root).rglob("*.olean")])
+    files = library.rglob("*.olean") if roots is None else (
+        path for root in roots for path in [library / f"{root}.olean", *(library / root).rglob("*.olean")])
+    return sorted(".".join(path.relative_to(library).with_suffix("").parts) for path in files)
 
 
 def module_path(name):
@@ -488,9 +495,14 @@ class Census:
     """The parts that wait and run, and the files of the run."""
 
     def __init__(self, out, modules, table, certify, options=(), root=HERE.parent, env=None, workers=1, memory=None,
-                 part_memory=34.0, part_seconds=600.0, wall=3600.0, tick=0.5):
+                 part_memory=34.0, part_seconds=600.0, wall=3600.0, tick=0.5, batch_shards=1):
+        if not 1 <= batch_shards <= FEW:
+            raise ValueError(f"batch_shards must be between 1 and {FEW}")
+        self.batch_shards = batch_shards
         if "--strict" in options:
             raise ValueError("run certify --strict directly to enforce policy, including on a resumed census")
+        if "--against" in options:
+            raise ValueError("compare complete modules directly with certify --against")
         if SELECTORS & set(options):
             raise ValueError(f"{' and '.join(sorted(SELECTORS & set(options)))} would leave functions out")
         self.out, self.parts, self.root = Path(out).resolve(), Path(out).resolve() / "parts", Path(root)
@@ -698,7 +710,7 @@ class Census:
     def help(self, idle):
         """Run the functions of the part that has run longest again in smaller parts, on `idle` workers."""
         now = time.monotonic()
-        long = [p for p in self.running if not p.children and not p.why and p.size() != 1 and
+        long = [p for p in self.running if not p.children and not p.batch and not p.why and p.size() != 1 and
                 now - p.started >= HELP_AFTER]
         if long:
             part = min(long, key=lambda p: p.started)
@@ -706,8 +718,20 @@ class Census:
             self.waiting += part.divide(min(part.size() or FEW, max(4, 2 * idle), FEW))
 
     def start(self, part):
-        command = [*self.certify, *self.options, *(LEAST if part.why else []),
-                   *(["--shard", part.label] if part.count > 1 else []), part.module.name]
+        # Coalesce only sibling leaves. A speculative parent's result then
+        # supersedes the whole batch together. Keep enough work for idle slots.
+        selector = ["--shard", part.label] if part.count > 1 else []
+        spare = len(self.waiting) - (self.workers - len(self.running) - 1)
+        if self.batch_shards > 1 and part.parent and not (part.why or part.solo or part.children) and spare > 0:
+            for other in part.parent.children:
+                if other in self.waiting and not (other.why or other.solo or other.children):
+                    self.waiting.remove(other)
+                    part.batch.append(other)
+                    if len(part.batch) >= min(spare, self.batch_shards - 1):
+                        break
+            if part.batch:
+                selector = ["--shards", ",".join(p.label for p in [part, *part.batch])]
+        command = [*self.certify, *self.options, *(LEAST if part.why else []), *selector, part.module.name]
         with open(self.path(part, ".tmp"), "wb") as out, open(self.path(part, ".err"), "wb") as err:
             part.process = subprocess.Popen(command, cwd=self.root, env=self.env, stdin=subprocess.DEVNULL, stdout=out,
                                             stderr=err, start_new_session=True, preexec_fn=with_parent)
@@ -762,10 +786,51 @@ class Census:
             self.stop(part)
             self.log(part, "waits for room")
             part.room = min(max(1.5 * part.used, part.room), self.part_memory)
-            self.waiting.insert(0, part)
+            if part.batch:
+                self.retry_batch(part, "memory pressure")
+            else:
+                self.waiting.insert(0, part)
+
+    def retry_batch(self, part, reason):
+        """A batch failure gives no evidence that any one shard needs smaller limits."""
+        self.log(part, "retry separately: " + reason)
+        group = [part, *part.batch]
+        part.batch = []
+        for p in group:
+            p.solo = True
+        self.waiting[:0] = group
+
+    def take_batch(self, part, code):
+        """Accept only a successful, ordered stream. Publish via the ordinary
+        shard checker. Charge shared costs and stderr once, to the first part."""
+        if code:
+            return self.retry_batch(part, f"exit {code}")
+        group = [part, *part.batch]
+        try:
+            with self.path(part, ".tmp").open("rb") as stream:
+                for p in group:
+                    line = stream.readline()
+                    report = json.loads(line)
+                    if (report["module"], report["shard"]) != (p.module.name, p.label):
+                        raise ValueError("unexpected shard")
+                    if p is not part:
+                        self.path(p, ".err").write_bytes(b"")
+                        self.path(p, ".tmp").write_bytes(line)
+                    else:
+                        first = line
+                if stream.read(1):
+                    raise ValueError("extra output")
+        except (KeyError, TypeError, ValueError):
+            return self.retry_batch(part, "invalid shard stream")
+        part.batch = []
+        self.path(part, ".tmp").write_bytes(first)
+        for p in group:
+            self.take(p, 0)
 
     def take(self, part, code):
         """The result of a part that ended by itself."""
+        if part.batch:
+            return self.take_batch(part, code)
         errors = self.path(part, ".err").read_text(encoding="utf-8", errors="replace")
         try:
             report = json.loads(self.path(part, ".tmp").read_bytes())
@@ -798,6 +863,8 @@ class Census:
 
     def stopped(self, part, reason):
         """A part has no report: divide it, or give its only function the smaller limits, or record the reason."""
+        if part.batch:
+            return self.retry_batch(part, reason)
         module = part.module
         module.stops += 1
         size, hopeless = part.size(), module.stops >= GIVE_UP and not module.finished
@@ -901,6 +968,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("directory", type=Path, help="for the reports")
     selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--toolchain", action="store_true",
+                           help="all installed Lean modules, including standalone tools")
     selection.add_argument("--library", choices=("Init", "Std", "Lean", "Lake"),
                            help="measure just this library, keeping the default Init and Std census separate")
     selection.add_argument("--modules", type=Path, help="one module name on each line (default: all of Init and Std)")
@@ -913,6 +982,8 @@ def main():
                         help="parts at the same time (default: half of the processors, here %(default)s)")
     parser.add_argument("--memory", type=float,
                         help="gigabytes for all parts together (default: 90%% of the free ones)")
+    parser.add_argument("--batch-shards", type=int, default=1, choices=range(1, FEW + 1),
+                        help="reuse one elaboration for up to this many sibling shards (default 1)")
     parser.add_argument("--part-memory", type=float, default=34,
                         help="most gigabytes for one part (default %(default)s)")
     parser.add_argument("--part-seconds", type=float, default=600,
@@ -930,13 +1001,15 @@ def main():
         env = environment(args.root)
         if args.modules:
             names = args.modules.read_text(encoding="utf-8").split()
+        elif args.toolchain:
+            names = toolchain_modules(env, None)
         elif args.library:
             names = toolchain_modules(env, [args.library])
         else:
             names = toolchain_modules(env)
         names = list(dict.fromkeys(names))
         census = Census(args.directory, names, read_times(args.times), [str(certify)], args.options, args.root, env,
-                        args.workers, args.memory, args.part_memory, args.part_seconds, args.wall)
+                        args.workers, args.memory, args.part_memory, args.part_seconds, args.wall, batch_shards=args.batch_shards)
         hours = sum(m.seconds or 0 for m in census.open) / 3600
         print(f"{len(census.open)} of {len(names)} modules in {len(census.waiting)} parts, {hours:.1f} hours of one "
               f"processor by the table, {args.workers} at a time, {census.memory:.0f} GB", flush=True)

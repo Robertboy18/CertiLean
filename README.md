@@ -8,12 +8,13 @@ Lean’s kernel checks the proofs. Our goal is verified compilation, build decis
 and machine code generation for any Lean project, including Lean itself.
 
 - **Check your own code.** Write `#certilean f` to see what Lean proved, the conditions on the result and the axioms used.
-- **Carry proofs from source to C.** For example, our [compiled bubble sort](#what-does-certilean-add-to-bubble-sort) returns a sorted permutation for lists of any length.
-- **Verify Lean with Lean.** We proved [how Lean’s compiler recognizes external declarations](docs/TOOLCHAIN.md#leans-compiler) and carried that result through to the generated C model.
-- **Check Lake’s build decisions.** We proved [when Lake’s hash check agrees with a clean build](docs/TOOLCHAIN.md#lakes-decision-to-reuse-an-output), including the assumptions about inputs and saved files.
+- **Carry proofs from source to C.** For example, our [compiled bubble sort](#what-does-certilean-add-to-bubble-sort) returns a sorted permutation for lists of any length. See how to check [constructors and nested fields](docs/GUIDE.md#what-does-a-source-proof-cover) in your own data types.
+- **Verify Lean with Lean.** Check the [compiler, elaborator and tactics](docs/TOOLCHAIN.md#lean-itself). We proved how the compiler recognizes external declarations, carried that decision through to C and checked when removing unused bindings preserves observable results.
+- **Trace the impact of an edit.** We proved [which modules can be affected](docs/TOOLCHAIN.md#which-modules-can-an-edit-affect) and when a stable interface lets a selective build agree with a clean one.
+- **Verify Lake itself.** We proved [how Lake decides to reuse build outputs](docs/TOOLCHAIN.md#lakes-decision-to-reuse-an-output), which files it checks and when a mix of cached and rebuilt targets agrees with a clean build.
 - **Replace `native_decide` with checked proofs.** In our [benchmark](#how-often-can-certified_decide-replace-native_decide), `certified_decide` proved every sampled goal at 290 of 344 locations without trusting the native result.
 - **Follow selected calls to [x86-64](https://robertboy18.github.io/CertiLean/assembly.html).** CompCert4Lean connects checked C programs to modeled assembly.
-- **Check proofs independently.** Export a theorem and replay it with [con-leche, con-ron or Lean4Lean](#check-compilation-with-a-verified-kernel).
+- **Choose your proof checker.** [Replay exported proofs](#check-compilation-with-a-verified-kernel) with con-leche, con-ron, Lean4Lean or any compatible Lean kernel.
 
 ## How the proofs fit together
 
@@ -33,12 +34,14 @@ flowchart TD
     P --> E["Check entry and CompCert4Lean compilation"]
     E --> A["x86-64 model · selected calls"]
     F -. Level 3 .-> A
+    A -. "Assemble and link · outside the proof" .-> D["Linux executable"]
+    D --> N["Optional Rattle x86-run cross-check"]
     P --> T["Lean checks the proof"]
     A --> T
     B --> T
     T -->|Optional export| X["Independent proof checking"]
     X --> V["Verified mode · con-leche or con-ron"]
-    X --> Q["Lean4Lean"]
+    X --> Q["Lean4Lean or another compatible kernel"]
     classDef source fill:#e5f3ed,stroke:#32806a,color:#163f36
     classDef target fill:#e7effb,stroke:#406b99,color:#193c62
     classDef check fill:#f0edfc,stroke:#7868ad,color:#403579
@@ -132,6 +135,22 @@ Run `lake update certiLean` once, then `lake build @certiLean/CertiLean`. Keep
 `lake-manifest.json` to pin the resolved revision. Open your file in Lean or run
 `lake env lean YourFile.lean` at the project root.
 
+### Try it on Lake itself
+
+Your dependency can check the build tool that just compiled your project.
+Ask for the function that compares a saved hash with the current dependency trace.
+
+<!-- example lake-check.sh -->
+```bash
+printf '%s\n' Lake.BuildTrace.checkAgainstHash > targets.txt
+lake exe certiLean/certify --json --functions targets.txt Lake.Build.Trace > lake-proof.json
+```
+
+In the report, `Lake.BuildTrace.checkAgainstHash.certified.refines` relates
+optimized Lean to C under a condition on callbacks. The [source proof](audit/Toolchain.lean)
+answers a different question. Even when the hashes match, Lake still checks
+that the output exists. [Try the same command on the compiler, elaborator and tactics](docs/TOOLCHAIN.md#lean-itself).
+
 ### Check compilation with a verified kernel
 
 For a second check, export the theorem that `#certilean` reports. Here’s an example
@@ -161,8 +180,9 @@ Assembly and the executable need separate evidence.
 
 For your own code, substitute your module and the exact theorem name from Infoview.
 Use `.certified.total` for a source-to-C result when available. A `.certified.refines`
-theorem starts at optimized Lean. You can give the same export to any checker that
-supports its format and Lean features, or use [Comparator with Lean4Lean](audit/comparator/README.md).
+theorem starts at optimized Lean. Any Lean kernel that reads the `leanexport` NDJSON format
+and supports the Lean features used by the proof can check it without running
+CertiLean. [Comparator](audit/comparator/README.md) also checks the statement and allowed axioms.
 Check each function you rely on and review its assumptions before describing a whole project as verified.
 
 Lean 4.37 also lets you replay the same export directly with Lean4Lean or
@@ -178,14 +198,30 @@ If an AI changes your code, keep the original specification in a separate
 test and check the new proof against it. A kernel can accept a proof of a
 weaker statement. [See how to check the statement and its assumptions](docs/PROOF_PLAN.md#a-workflow-for-ai-written-changes).
 
+### Catch proof regressions in CI
+
+Save the evidence for a module before editing it. After the edit, ask Lake
+which guarantees changed, even if the number of certified functions stayed the same.
+
+<!-- example compare.sh -->
+```bash
+lake exe certiLean/certify --statements Shop > before.json
+# Edit Shop.lean, then compare with the saved report.
+lake exe certiLean/certify --against before.json Shop
+```
+
+If `advance` loses its source proof or its recorded C changes, the command names
+it and exits with code 1.
+Review changed statements against your specification. [Comparison rules](docs/GUIDE.md#compare-reports)
+
 ## Library coverage
 
 | Library | What it contains | Certificate coverage |
 | --- | --- | --- |
 | `Init` | Lean’s core library, including natural numbers, lists and arrays | All functions in scope |
 | `Std` | The standard library, including maps, time and HTTP | All functions in scope |
-| `Lean` | The elaborator, tactics and compiler | In progress |
-| `Lake` | Lean’s build tool | In progress |
+| `Lean` | The elaborator, tactics and compiler | [Verified functions](docs/TOOLCHAIN.md#lean-itself) · measurement in progress |
+| `Lake` | Lean’s build tool | [All modules measured](docs/TOOLCHAIN.md#lake-compilation-coverage) · [trace and reuse proofs](docs/TOOLCHAIN.md#lakes-decision-to-reuse-an-output) |
 
 [Look up a function](https://robertboy18.github.io/CertiLean/search.html) to see what Lean proved
 and what the caller must guarantee. The [coverage report](docs/COVERAGE.md) explains which

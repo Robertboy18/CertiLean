@@ -149,7 +149,11 @@ private partial def constructorCases (unpack : Bool) (x : Expr) (goal : MVarId)
     let some ctor := branch.ctorName | throwError "missing constructor"
     if unpack && branches.size == 1 then
       let info ← getConstInfoInduct (← getConstInfoCtor ctor).induct
-      if !info.isRec && isStructure (← getEnv) info.name then
+      -- Kernel copies of local inductives need not carry structure syntax.
+      -- Lean's controlled compilation records which wrappers it erased.
+      if !info.isRec && (isStructure (← getEnv) info.name ||
+          (← hasTrivialStructure? info.name).isSome ||
+          (← hasTrivialImpureStructure? info.name).isSome) then
         let fields ← branch.mvarId.withContext do
           branch.fields.filterM fun field => return !(← isProof field)
         if let #[field] := fields then
@@ -167,6 +171,25 @@ private def constructorShape (unpack : Bool) (x : Expr) : MetaM Expr := do
     let fits ← mkDecideProof (← mkAppM ``LT.lt #[n, mkConst ``UInt32.size])
     branch.assign (mkApp2 (mkConst ``ObjectIndexTarget.Discriminant.mk) n fits)
   mkLambdaFVars #[x] (← instantiateMVars goal)
+
+/-- Observe the tag after erasing structure wrappers and prove that its
+fiber over the emitted constant is a singleton. Constructors with a
+different ordinal impose no restriction on their fields. -/
+def uniqueTag (result : Expr) (n : Nat) : MetaM (Expr × Expr) := do
+  withLocalDeclD `b (← inferType result) fun b => do
+    let shape ← constructorShape true b
+    let index := mkApp (mkConst ``ObjectIndexTarget.Discriminant.index) (mkApp shape b)
+    let same ← mkEq index (mkNatLit n)
+    let goal ← mkFreshExprSyntheticOpaqueMVar (← mkArrow same (← mkEq b result))
+    constructorCases true b goal.mvarId! fun branch ctor => do
+      let (h, target) ← branch.intro1
+      let tag := (← getConstInfoCtor ctor).cidx
+      if tag == n then
+        target.refl
+      else target.withContext do
+        let different ← mkDecideProof (mkNot (← mkEq (mkNatLit tag) (mkNatLit n)))
+        target.assign (← mkFalseElim (← target.getType) (mkApp different (mkFVar h)))
+    return (← mkLambdaFVars #[b] index, ← mkLambdaFVars #[b] (← instantiateMVars goal))
 
 /-- A representation of the input with a proof that it covers every
 source value. Only used for quotients and single-field wrappers of them. -/
@@ -202,6 +225,15 @@ private partial def representatives? (type : Expr) : MetaM (Option Representativ
   let all ← mkAppOptM ``Function.Surjective.comp
     #[none, none, none, some wrap, some rep.pack, some onto, some rep.onto]
   return some ⟨rep.type, pack, all⟩
+
+/-- Recover the representative constructed by the source equation and its quotient map. -/
+def representative? (value : Expr) : MetaM (Option (Expr × Expr)) := do
+  let some rep ← representatives? (← inferType value) | return none
+  let b ← mkFreshExprMVar rep.type
+  unless ← isDefEq (mkApp rep.pack b) value do return none
+  let known ← instantiateMVars b
+  if known.hasMVar then return none
+  return some (rep.pack, known)
 
 /-- Compare the value of the test with the source by constructor reduction.
 The caller may first map this representative into a quotient. -/

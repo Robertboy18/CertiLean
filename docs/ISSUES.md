@@ -42,7 +42,9 @@ from `lake exe certify --json --blockers Lake.Build.Trace`, for example
 `Lake.BuildTrace.instCoeHash`. A global can represent a Lean value in initial memory.
 That fact alone says nothing about executing a closure stored there. The report now explains the gap. With a checked layout the
 route also emits `groundValue`, a theorem about the Lean value in initial memory.
-Run `lake build CertiLeanTest.Program.GroundBatch` to exercise the distinction.
+When the decoder reconstructs the source definition, `staticReadback` points to
+the `groundDecoded` theorem. Run `lake build CertiLeanTest.Program.GroundHook`
+to check both claims.
 
 ## CL-05 · Repeated work during linking · Investigating
 
@@ -82,3 +84,68 @@ Require a full source theorem before counting the whole function.
 The first state fallback could discard an exception when it kept an existing
 certificate. It now records the failed totality attempt through `claimFails`.
 Run `python3 scripts/dropped.py --sources` to detect unrecorded handlers.
+
+## CL-10 · Stream callback proofs missing from reports · Fixed
+
+The report now lists `over_stream_methods` beside the ordinary graph claim.
+The method certificates supply callback runs when code pointers and shared
+tables match. The ordinary claim still covers callers that supply the runs
+themselves. Run `lake build CertiLeanTest.Certify.StreamProgram` to check
+all six callers, with and without static data.
+
+## CL-11 · Local types lost their representation · Fixed
+
+Checking a file on its own restored constructor layouts but omitted the
+compiler's representation of single-field wrappers. A projection could
+therefore get a source proof on import and lose it during a module check.
+The checker now restores the local type information from the same compilation
+and includes the generated case eliminator among the checked dependencies.
+Compare the `total` field for `Lake.Package.name` with its imported result.
+
+```sh
+printf '%s\n' Lake.Package.name > targets.txt
+lake exe certify --json --functions targets.txt Lake.Config.Package
+```
+
+## CL-12 · A static value proof displaced a graph proof · Fixed
+
+For `blockTagNames` in `Lean.Data.Markdown.Parser.Html`, elaborating the
+optional readback could exhaust the recursion budget. Constructing the proof
+with explicit program and graph arguments avoids that reduction. If readback
+still fails, the checker keeps the original `groundRefines` proof and reports
+the failure separately.
+
+## CL-13 · Missing callees discovered after expensive proofs · Fixed
+
+The checked call table could build every entry proof before discovering a
+missing target. It now scans the bodies first, allowing every possible table
+family. The kernel still checks the chosen family and the exact call indices.
+To time a rejection, inspect `Lean.Meta.isNonZeroNatValue` in this report.
+
+```sh
+lake exe certify --json --timings --shard 29/32 Lean.Meta.LitValues
+```
+
+## Upstream regression checks
+
+A source proof should rule out a wrong result whenever the actual call
+satisfies its hypotheses and the model represents the behavior in question.
+For each discrepancy, compare the source equation, optimized code and emitted
+C separately. Record the affected version and check the fix on a released
+toolchain before marking the regression resolved.
+
+- [Persistent map fold #17597](https://github.com/leanprover/lean4/issues/17597).
+  Run `lake env lean audit/NewEntries.lean`. On Lean 4.37.0 the source
+  equality holds by reflexivity for every map. On a shared map whose key
+  comparison is nonreflexive, the replacement returns 0 and the defining
+  fold returns 1 in `#eval`. CertiLean refuses the replacement at recording.
+  The separate caller check stops at a call to the replacement. Neither
+  rejection alone proves the discrepancy.
+- [Computed fields #16926](https://github.com/leanprover/lean4/issues/16926).
+  The report includes 4.37.0-rc1. Upstream merged
+  [#17055](https://github.com/leanprover/lean4/pull/17055). Verify the
+  exact release before counting it. An incorrect tag introduced before
+  impure LCNF requires a source comparison.
+- [Hardware concurrency #17514](https://github.com/leanprover/lean4/issues/17514).
+  Closed without a planned change. A result that varies by host needs a
+  machine parameter or an explicit runtime contract.

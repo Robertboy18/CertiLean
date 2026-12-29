@@ -17,7 +17,9 @@
 <li><a href="start.html#function"><code>#certilean</code></a> checks your function and reports its proofs.</li>
 <li><a href="#what-does-certified_decide-prove"><code>certified_decide</code></a> proved most sampled goals without trusting the native result.</li>
 <li><a href="source.html">Source-to-C proofs</a> carry properties of Lean functions to C.</li>
-<li><a href="#toolchain">Lean and Lake</a> are part of the project too. Explore proofs about the compiler and build reuse.</li>
+<li><a href="{{blob:docs/TOOLCHAIN.md}}#lean-itself">Verify Lean with Lean.</a> Check functions in the compiler, elaborator and tactics.</li>
+<li><a href="{{blob:docs/TOOLCHAIN.md}}#which-modules-can-an-edit-affect">Which imports can an edit affect?</a> See when the proof lets you stop at an unchanged interface.</li>
+<li><a href="start.html#lake">Verify Lake itself.</a> See when reusing saved files agrees with a clean build.</li>
 <li><a href="assembly.html">x86-64 proofs</a> cover selected calls. Our goal is to extend them to arbitrary programs.</li>
 </ul>
 <a href="progress.html">See coverage by proof level →</a>
@@ -43,10 +45,10 @@
 <article><h3>How does Lean recognize an external declaration?</h3>
 <p>We proved that <code>Lean.IR.Decl.isExtern</code> returns true exactly for external declarations. Its source-to-C certificate connects that decision to the generated C model.</p></article>
 <article><h3>Can Lake reuse a saved file?</h3>
-<p>Even if the input hash matches, Lake checks whether the output exists. We proved when a successful hash check agrees with a clean build. The inputs must be fully tracked, their hashes must distinguish them, and the file must still contain the saved result.</p></article>
+<p>We proved exactly when Lake reports a hash hit and what files it looks for. Across a dependency graph, reuse agrees with a clean build when each decision covers all inputs, hashes distinguish the inputs compared and saved outputs are intact.</p></article>
 </div>
-<p><a href="start.html#kernel">Check a proof with an external kernel</a>. For example, export the theorem that compiled addition wraps around correctly for every <code>UInt32</code>. Replay it with <code>con-leche --verified</code>, <code>con-ron --verified</code> or Lean4Lean. The second checker verifies the same statement with the same assumptions.</p>
-<p class="sample-links"><a href="{{blob:docs/TOOLCHAIN.md}}">Read the specifications</a> · <a href="{{blob:audit/Toolchain.lean}}">Lake proofs</a> · <a href="{{blob:audit/Compiler.lean}}">Compiler proof</a> · <a href="{{blob:docs/ISSUES.md}}">Follow open issues</a></p>
+<p><a href="start.html#kernel">Check a proof with an external kernel</a>. For example, export the theorem that compiled addition wraps around correctly for every <code>UInt32</code>. Replay it with <code>con-leche --verified</code>, <code>con-ron --verified</code>, Lean4Lean or any other kernel that supports the export format and the Lean features used in the proof. The second checker verifies the same statement with the same assumptions.</p>
+<p class="sample-links"><a href="{{blob:docs/TOOLCHAIN.md}}">Read the specifications</a> · <a href="{{blob:audit/Lake/Replay.lean}}">Lake replay</a> · <a href="{{blob:audit/Lake/Dependencies.lean}}">Dependency graphs</a> · <a href="{{blob:audit/Compiler.lean}}">Compiler proof</a> · <a href="{{blob:docs/ISSUES.md}}">Follow open issues</a></p>
 </section>
 
 <section class="sort" aria-labelledby="sort-title">

@@ -322,9 +322,11 @@ example : CountedNatArithModuleCallRefines remainderOf.certified.program
 /-- The zero of `Fin n` at an instance of `NeZero n`. The 4.37 body returns a natural literal. -/
 @[instance_reducible] def zeroFin (n : Nat) [NeZero n] : Inhabited (Fin n) := ⟨Fin.ofNat n 0⟩
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean zeroFin
+
+#assert_axioms zeroFin.certified.refines zeroFin.certified.total
 
 open Lean.Compiler.LCNF CertiLean.CompCert.V318.Concrete.Runtime CertiLean.EmitC
   CertiLean.Tactic.Header in

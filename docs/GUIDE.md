@@ -291,6 +291,61 @@ with [`Array.allDiff`](https://robertboy18.github.io/CertiLean/coverage/Init/Dat
 For the character test, look for the result about the Lean definition. For the array function,
 check what the caller must guarantee about memory and callbacks.
 
+### What does a source proof cover?
+
+Consider a function that builds a pair and another that reads a nested field.
+The first must allocate an object with the right tag and fields. The second
+must return the right value even when every other field changes.
+
+```lean
+import CertiLean
+
+def store {α β : Type} (key : α) (value : β) := (key, value)
+def current {α β γ : Type} (x : (α × β) × γ) := x.1.2
+
+#certilean store
+#certilean current
+```
+
+Open the `total` theorem in Infoview. For these proofs, each input is a
+tree of objects or tagged values that fits in the modeled runtime. The theorem
+covers every call with that representation. It proves termination and identifies
+the Lean value represented by the result in final memory. The
+[constructor proof](../CertiLean/Tactic/Certify/Route/Constructor.lean)
+checks the order of the fields. The [projection proof](../CertiLean/Tactic/Certify/Project.lean)
+follows the compiler's object slots and checks the corresponding Lean projections.
+For a field shared by several constructors, CertiLean checks the field path
+and the source equation for every possible constructor. For a dependent
+projection such as `List.head`, the proof also shows why the precondition
+rules out each remaining constructor.
+When Lean puts the projection in a helper that omits type arguments, the
+proof follows the actual call and checks which arguments reach that helper.
+
+For a structure with both object and scalar fields, the proof records the
+full layout. The [source execution](../CertiLean/EndToEnd/Claim/Focus.lean)
+of the projections works for arbitrary scalar contents. The C theorem here
+uses fresh trees, whose scalar slots start at zero. If the compiler omits
+the tag check on a reference count increment, the projected value must be
+an allocated object. The theorem states that requirement explicitly.
+For a dependent constructor, proof fields restrict which combinations of
+stored values are valid. If the compiler drops the state token, the
+constructor proof checks that the Lean result carries exactly the input
+token. This covers `EST.pure` and `EST.throw`. An action that changes
+the token needs a proof of that change.
+
+The [numeric conversion rule](../CertiLean/EndToEnd/Evaluation/NarrowCall.lean)
+checks the emitted call and the bit pattern of the result. For `UInt32.ofFin`,
+the source type proves that every input fits the tagged representation.
+For a general natural number the rule requires `n < 2 ^ 63`. For signed
+inputs it requires `-2 ^ 31 ≤ i ∧ i < 2 ^ 31`. These bounds describe this
+proof of the scalar path. Larger inputs need a big-number proof.
+
+A constant can instead live directly in C's initial memory. In a JSON report,
+`staticReadback` names a proof that reading the symbol and decoding its data
+recovers exactly the Lean definition. We count these separately from `total`,
+which concerns function calls. Reading a stored closure still leaves its
+behavior on arguments to prove.
+
 [All verdicts and exclusions](COVERAGE.md) · [Find a function](https://robertboy18.github.io/CertiLean/names/A.html) · [Download coverage data](https://robertboy18.github.io/CertiLean/census.tsv)
 
 <details>
@@ -705,6 +760,31 @@ lake exe certify <Module>        # a verdict and the theorems for each function 
   of all functions of the module, and shards that differ in them do not join. Each shard gets its own
   `--publication-budget` (default 9,000,000), so a retry that a whole run skips can succeed.
   Compare runs with the same partition.
+- To reuse imports and elaboration across parts, run
+  `python3 scripts/run_census.py --batch-shards 3 DIR`. The driver groups waiting parts
+  when there is enough work to keep other workers busy. A failed batch is retried
+  as separate parts. Each part has its own proof budgets and certificate environment.
+  Use the default of one for isolation or when single parts already approach the time limit.
+- For a single module, `lake exe certify --shards 1/3,2/3,3/3 Lean.Data.LBool`
+  writes one JSON report per line in the requested order. Use distinct indices with
+  the same denominator. The module’s commands run once, so use this for reproducible inputs.
+
+### Compare reports
+
+- Save a complete module report with `lake exe certiLean/certify --statements Shop > before.json`.
+  After editing, run `lake exe certiLean/certify --against before.json Shop` with the same options.
+  The comparison matches structured function names and ignores timing and row order.
+  It flags new rejections, missing certificates, lost source proofs, changed scopes,
+  added premises or dependencies, and changed or missing recorded statements.
+  If the baseline has a C recording digest, a changed or missing digest also triggers review.
+  Recordings can include callees. A digest detects accidental edits and cannot establish
+  program equivalence or authenticate a build.
+  A `--json` baseline without `--statements` omits the statement comparison.
+  A stronger statement can also trigger review. Keep independent checks of the intended specification.
+- Differences go to standard error and set exit code 1. Add `--json` to write a fresh report to
+  standard output. Use a different filename to preserve the baseline. Invalid input, a different
+  module or a partial selection gives exit code 2. Existing rejections alone pass unless you add
+  `--strict`.
 - Each selection keeps the module’s trust checks and, with `--blockers`, all remaining auxiliaries.
   With `--strict`, the exit code is 1 when a listed function isn’t certified or the trust policy
   names anything beyond the three axioms without a matching `--allow-axiom`.

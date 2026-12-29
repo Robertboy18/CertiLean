@@ -124,9 +124,11 @@ example : ends.certified.input.DefinesWords := Closing.Input.definesWords_withWo
 /-- One item to the front: a function without such a literal. -/
 def onto (n : Nat) (rest : List Nat) : List Nat := n :: rest
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean onto
+#assert_axioms onto.certified.refines
+#assert_axioms onto.certified.total
 
 -- The scope in the report names both entries for a claim about such a program, none for another.
 run_meta do

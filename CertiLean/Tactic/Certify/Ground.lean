@@ -23,6 +23,7 @@ public import CertiLean.EndToEnd.Evaluation
 public import CertiLean.Program.Ground.Layout
 public import CertiLean.Program.Ground.Shapes
 public import CertiLean.Simulation.Ground.Refines
+public import CertiLean.Tactic.Certify.GroundReader
 public import CertiLean.Tactic.Certify.Record
 public import CertiLean.ToClight.Identifier
 
@@ -182,7 +183,9 @@ it, or with `x.certified.groundClaim` (`Closing.GroundClaim`) when the route add
 for a value with closures, together with `groundFunctions`. There the route runs with
 `verdict` (`certifyGround`): it adds no `x.certified.ground` (`x.certified.groundRefines` proves that
 memory fact itself). When the Lean layout equation is available, it also publishes the
-source value in initial memory as `x.certified.groundValue`. It stops before the kernel's work when it could not add
+source value in initial memory as `x.certified.groundValue`. When the static decoder recovers the
+Lean definition, `x.certified.groundDecoded` gives its unique readback from the represented graph.
+It stops before the kernel's work when it could not add
 `x.certified.groundSource` (`groundSourceAgrees` or `ToClight.groundNamesCheck` fails, or `F` is not
 `fun _ => none` and `Closing.groundFunctionsCheck` fails on it), so a declaration that it does not
 certify costs no kernel check. Otherwise phase S rejects it; with the option
@@ -922,10 +925,8 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
             no `GroundLayout` instance. It is an input, the closed term Lean's compiler stored \
             for `{x}` (`detectSimpleGround`), which the recording holds; see \
             `Tactic.Certify.Ground`")
-    -- Keep the explicit command's name free for a separate recording. A static
-    -- value theorem is meaningful without a call only when we checked its layout.
     let groundName := x ++ `certified ++ (if verdict then `groundValue else `ground)
-    if !verdict || equation?.isSome then
+    let addValue : TermElabM Unit := do
       addGroundTheorem groundName
         (← `(∃ memory,
           initialMemory (CertiLean.EmitC.Program.Certificate.program $certificateI) =
@@ -953,6 +954,31 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
           represents {valueDoc} (`GroundRepresents`). The bridge check, run by the interpreter \
           before this theorem was added, compared that C with Lean's `EmitC` output; no \
           theorem depends on it."
+    if !verdict || equation?.isSome then addValue
+    -- Decoding is optional. A deep graph may exhaust recursion during
+    -- elaboration even when its refinement has a short proof. Roll back
+    -- only this extra work, including an auxiliary representation theorem.
+    if verdict then
+      let decoded := x ++ `certified.groundDecoded
+      attemptOr (do
+        let some decode ← groundDecoder? x rhs.appArg! | return ()
+        if equation?.isNone then addValue
+        let answer ← mkAppM ``Option.some #[Lean.mkConst x]
+        -- Supply the graph and program explicitly. Inferring them by
+        -- unification would decode the whole graph again in the elaborator.
+        let ty ← inferType (Lean.mkConst x)
+        let program ← mkAppM ``CertiLean.EmitC.Program.Certificate.program
+          #[Lean.mkConst certificateName]
+        let symbol := mkStrLit cName
+        let result := mkAppN (Lean.mkConst ``Cached.StaticResult)
+          #[ty, program, symbol, decode, Lean.mkConst x]
+        let proof := mkAppN (Lean.mkConst ``Cached.StaticResult.of_graph)
+          #[ty, program, symbol, rhs.appArg!, Lean.mkConst groundName, decode,
+            Lean.mkConst x, ← mkEqRefl answer]
+        if ← addGroundTheoremIfChecked decoded result proof then
+          addDocStringCore decoded s!"The initial memory at `{cName}` represents a graph whose \
+            complete readback is precisely `{x}`.")
+        (fun error => do stepFails decoded error)
     if sourced then
       let refinesName := x ++ `certified ++ `groundRefines
       let functionsT ← exprToSyntax functionsE

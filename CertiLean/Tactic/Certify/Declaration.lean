@@ -19,8 +19,11 @@ public import CertiLean.Tactic.Certify.Counted.Route
 public meta import CertiLean.Tactic.Certify.CheckedTable.Dispatch
 public import CertiLean.Tactic.Certify.Counted.Source
 public import CertiLean.Tactic.Certify.Covered.Keep
+public import CertiLean.Tactic.Certify.Fresh
+public import CertiLean.Tactic.Certify.Project
 public import CertiLean.Tactic.Certify.GroundVerdict
 public import CertiLean.Tactic.Certify.DirectCall
+public import CertiLean.Tactic.Certify.Independent
 public import CertiLean.Tactic.Certify.OwnAccount
 public import CertiLean.Tactic.Certify.RetainedHelper
 public import CertiLean.Tactic.Certify.Selected
@@ -939,10 +942,18 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
     objectTestTotal spec f recording result
   else pure result
   if result.total?.isSome then return result
+  let result ← independentTotal spec f recording result
+  if result.total?.isSome then return result
   let result ← retainTotal spec f recording result
   if result.total?.isSome then return result
   let result ← directCallTotal spec f recording result
   let result ← stateTotal spec f recording result
+  -- Preserve specialized source results, including unbounded numeric fields,
+  -- before attempting generic tree representations.
+  if result.total?.isSome then return result
+  let result ← Project.total spec f recording result
+  if result.total?.isSome then return result
+  let result ← Fresh.total spec f recording result
   if result.total?.isSome || certified.deferCached.get (← getOptions) then return result
   CachedRoute.total spec f recording result
 

@@ -1,8 +1,10 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
 
-import CertiLean.Source.Claim.Contract
+module
+
+public import CertiLean.Source.Claim.Contract
 import CertiLean.Tactic.Axioms
-import CertiLeanTest.Source.ReturnOrLoop
+public import CertiLeanTest.Source.ReturnOrLoop
 
 /-!
 # Checking contract proofs against divergence and wrong replacements
@@ -10,6 +12,8 @@ import CertiLeanTest.Source.ReturnOrLoop
 The same contract works for an opaque value on two systems. Only one
 terminates. A replacement for the identity works on a restricted domain.
 -/
+
+public section
 
 namespace CertiLeanTest.Source.SourceBridge
 
@@ -66,7 +70,7 @@ theorem opaqueTotal :
     exact ⟨trivial, Nat.zero_lt_one⟩
 
 /-- Reuse a checked implementation on just the zero input. -/
-private def naturals : Inputs Nat Unit where
+@[expose] def naturals : Inputs Nat Unit where
   Rep _ _ := True
   covers _ := ⟨(), trivial⟩
 

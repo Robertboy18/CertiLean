@@ -42,6 +42,12 @@ writes output, which a printed program never does, that changes its executable, 
 than the option `certified.timeout` is an error as well. No axiom is added then.
 -/
 
+/-- Also require Rattle's x86 model to observe the executable's exit status. -/
+register_option certified.rattle : Bool := {
+  defValue := false
+  descr := "Cross-check the static ELF with Rattle's x86-run during certified_decide +native."
+}
+
 namespace CertiLean.Native
 
 open Lean Meta Elab Term Command
@@ -152,6 +158,15 @@ def run (seconds : Nat) (asm : String) : CoreM Run := IO.FS.withTempDir fun dir 
   unless answer ≤ 1 do
     throwError "certified_decide +native: the executable ends with status {out.exitCode}, neither \
       {statusMask} (false) nor {statusMask + 1} (true) (SHA-256 {hash})"
+  -- Both observations refer to the same ELF. A model run is an extra
+  -- rejection check and never supplies a proof or replaces the native run.
+  if certified.rattle.get (← getOptions) then
+    let model ← output seconds "x86-run" #[image.toString] (cwd := dir)
+    unless model.exitCode == out.exitCode && model.stdout.isEmpty && model.stderr.isEmpty do
+      throwError "certified_decide +native: Rattle disagrees or produced output \
+        (native {out.exitCode}, x86-run {model.exitCode}, SHA-256 {hash})"
+    unless (← sha256 image) == hash do
+      throwError "certified_decide +native: the executable changed during x86-run (SHA-256 {hash})"
   return { text, image := hash, answer := answer == 1 }
 
 /-- Why the executables of this module cannot run on the platform `target`, if they cannot: they are

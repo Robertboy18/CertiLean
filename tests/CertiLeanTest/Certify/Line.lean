@@ -58,9 +58,11 @@ example :
 /-- The pair of two natural numbers: a constructor application on object parameters. -/
 def pairOf (x y : Nat) : Nat × Nat := (x, y)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pairOf
+#assert_axioms pairOf.certified.refines
+#assert_axioms pairOf.certified.total
 
 /-- `pairOf.certified.ready` is the readiness of the line route. -/
 example : CertiLean.EndToEnd.Closing.Input.LineCalleeReady pairOf.certified.input :=
@@ -92,9 +94,11 @@ example :
 does. -/
 def someOption (o : Option UInt32) : Option (Option UInt32) := some o
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean someOption
+#assert_axioms someOption.certified.refines
+#assert_axioms someOption.certified.total
 
 /-- `someOption.certified.ready` is the readiness of the line route, on an input under
 `Config.lp64`, not under the configuration `Config.lp64InlineClosure` of the object-tag route. -/

@@ -8,6 +8,7 @@ module
 
 public import CertiLean.Contract.Allocate
 public import CertiLean.Contract.Rows.Inline.ColdTests
+public import CertiLean.Runtime.Header.Basic
 
 /-!
 # The functions of `lean.h` that make objects
@@ -59,6 +60,7 @@ def tagField : Field where
 namespace ObjectBody
 
 open CertiLean.EmitC.ScalarClight (signedIntType boolType uint32Type)
+open CertiLean.EmitC.RuntimeHeaderClight (voidPointerType)
 open CertiLean.CompCert.V318.Clight (Expr CType Statement noAttr)
 
 /-- `SIZE_MAX`. -/
@@ -226,7 +228,7 @@ def allocArray : Clight.Function where
   parameters := [(cName "size", size), (cName "capacity", size)]
   variables := [(cName "o", Made.array.pointer)]
   temporaries := [(t3, object), (t2, size), (t1, size)]
-  body := Made.array.construct (Made.array.allocation (.sizeOf (.pointer .void noAttr) size)) t3
+  body := Made.array.construct (Made.array.allocation (.sizeOf voidPointerType size)) t3
     (.constInt 0 signedIntType) (var "size" size) (var "capacity" size)
 
 /-- `lean_alloc_sarray` (lean.h:1241-1249)
@@ -286,9 +288,6 @@ def align : Clight.Function :=
       (.binary .mul (var "a" size) (.binary .notEqual (.binary .mod (var "v" size) (var "a" size)
         size) (.constInt 0 signedIntType) signedIntType) size) size)
 
-/-- `void *`. -/
-abbrev anything : CType := .pointer .void noAttr
-
 /-- `lean_alloc_small_object` (lean.h:527-549), with `LEAN_MIMALLOC`
 ```c
 static inline lean_object * lean_alloc_small_object(unsigned sz) {
@@ -308,24 +307,24 @@ def allocSmall : Clight.Function where
   returnType := object
   callingConvention := Clight.defaultCallingConvention
   parameters := [(cName "sz", uint32Type)]
-  variables := [(cName "mem", anything), (cName "o", object)]
-  temporaries := [(t3, anything), (t2, object), (t1, size)]
+  variables := [(cName "mem", voidPointerType), (cName "o", object)]
+  temporaries := [(t3, voidPointerType), (t2, object), (t1, size)]
   body :=
     .sequence (store [⟨t1, cName "lean_align", align,
       [var "sz" uint32Type, .constInt 8 signedIntType]⟩] (var "sz" uint32Type)
       (.tempVariable t1 size)) <|
     .sequence (branch [] (.binary .lessEqual (var "sz" uint32Type)
-        (.binary .mul (.constInt 128 signedIntType) (.sizeOf anything size) size) signedIntType)
+        (.binary .mul (.constInt 128 signedIntType) (.sizeOf voidPointerType size) size) signedIntType)
       (returnedExternal t2 "lean_alloc_small_object_core" [uint32Type] [var "sz" uint32Type])
       .skip) <|
     .sequence (Statement.makeSeq [.call none (.variable (cName "lean_inc_heartbeat")
       (.function [] .void Clight.defaultCallingConvention)) []]) <|
     .sequence (.sequence (Statement.makeSeq [.call (some t3) (.variable (cName "mi_malloc")
-        (.function [size] anything Clight.defaultCallingConvention)) [var "sz" uint32Type]])
-      (.assign (var "mem" anything) (.tempVariable t3 anything))) <|
-    .sequence (branch [] (.binary .equal (var "mem" anything) (.constInt 0 signedIntType)
+        (.function [size] voidPointerType Clight.defaultCallingConvention)) [var "sz" uint32Type]])
+      (.assign (var "mem" voidPointerType) (.tempVariable t3 voidPointerType))) <|
+    .sequence (branch [] (.binary .equal (var "mem" voidPointerType) (.constInt 0 signedIntType)
       signedIntType) (panics "lean_internal_panic_out_of_memory" [] []) .skip) <|
-    .sequence (declare "o" object [] (.cast (var "mem" anything) object)) <|
+    .sequence (declare "o" object [] (.cast (var "mem" voidPointerType) object)) <|
     .sequence (store [] (.field (.dereference (var "o" object)
       (.struct (cName "lean_object") noAttr)) (cName "m_cs_sz") signedIntType)
       (var "sz" uint32Type)) <|

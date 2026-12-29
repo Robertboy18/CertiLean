@@ -1,3 +1,4 @@
+module
 import Lean
 import Std
 
@@ -18,6 +19,8 @@ why a proof is missing, the compiled ABI or eligibility for assembly.
 -/
 
 open Lean
+
+meta section
 
 namespace SourceShapes
 
@@ -71,7 +74,9 @@ run_meta do
   IO.println s!"Green rows with source proof {present}, without {rows.size - present}"
   let mut heads : Std.HashMap Name Nat := {}
   let mut candidates := #[]
-  let env ← getEnv
+  -- The census includes private compiler helpers, even in transitive imports.
+  -- Load their signatures without changing the visibility of this module.
+  let env ← Lean.importModules #[{ module := `Lean }, { module := `Std }] {} (level := .private)
   for mod in env.header.moduleNames, data in env.header.moduleData do
     let moduleName := toString mod
     for n in data.constNames do

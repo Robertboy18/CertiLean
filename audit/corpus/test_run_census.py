@@ -160,6 +160,14 @@ class RunCensus(unittest.TestCase):
         times = run_census.read_times(self.out / "times.tsv")
         self.assertEqual({name: row[2] for name, row in times.items()}, dict(Short=3, Long=7, New=2, Middle=1))
 
+    def test_invalid_batch_retries_original_shards(self):
+        """The single-report fixture ignores --shards. Never accept that as a batch."""
+        census = self.census(dict(M=functions(4)), dict(M=(1200, 0.1, 4)), workers=1, batch_shards=2)
+        self.assertFalse(census.run())
+        self.assertEqual([call[2:-1] for call in self.calls()],
+                         [["--shards", "1/2,2/2"], ["--shard", "1/2"], ["--shard", "2/2"]])
+        self.assertEqual(self.report("M"), self.whole("M"))
+
     def test_wall_limit(self):
         """One endless function: the others keep their rows, and it gets the smaller limits."""
         modules = dict(M=functions(40, f17=dict(seconds=99, limits=1, externs=["late"])))
@@ -628,6 +636,11 @@ class RunCensus(unittest.TestCase):
                     self.toolchain / "Lake/Build/Trace.olean": compiled(), lake: b"import Init"})
         self.assertEqual(run_census.toolchain_modules(self.env, ["Lake"]), ["Lake", "Lake.Build.Trace"])
         self.assertEqual(run_census.toolchain_modules(self.env, ["Lean"]), ["Lean"])
+        (self.toolchain / "LakeMain.olean").write_bytes(compiled())
+        installed = run_census.toolchain_modules(self.env, None)
+        self.assertIn("LakeMain", installed)
+        self.assertIn("Lake.Build.Trace", installed)
+        self.assertEqual(installed, sorted(set(installed)))
         self.assertEqual(run_census.toolchain_modules(self.env), ["Init", "Init.B", "Std", "Std.C"])
 
         def digest():

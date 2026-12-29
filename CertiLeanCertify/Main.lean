@@ -6,14 +6,15 @@ Authors: Robert Joseph George
 
 module
 
+public meta import CertiLeanCertify.Baseline
 public import CertiLeanCertify.Generate
 public import CertiLeanCertify.Supplier
 
 /-!
 # `lake exe certify`
 
-`lake exe certify [--json] [--statements] [--strict] [--timings] [--world] [--members] [--ground] [--ground-batch <n>]
-[--blockers] [--functions FILE | --shard I/N] [--auxiliaries] [--linked-heartbeats <n>] [--cells-heartbeats <n>]
+`lake exe certify [--against FILE] [--json] [--statements] [--strict] [--timings] [--world] [--members] [--ground] [--ground-batch <n>]
+[--blockers] [--functions FILE | --shard I/N | --shards I/N,J/N,...] [--auxiliaries] [--linked-heartbeats <n>] [--cells-heartbeats <n>]
 [--kernel-heartbeats <n>] [--large-recordings] [--package <Package>] <Module>`
 elaborates
 the source of the module `<Module>` (found under the working directory, then `tests/`, then the
@@ -1223,82 +1224,14 @@ private def cDigest (text : String) : String :=
   toString (text.toUTF8.foldl (init := (0xcbf29ce484222325 : UInt64)) fun h b =>
     (h ^^^ b.toUInt64) * 0x100000001b3)
 
-/-- Certify the functions of the module and print the report; the exit code. -/
-def run (arguments : Arguments) : IO UInt32 := do
-  let some selection ← arguments.selection.read | return 2
-  let sysroot ← findSysroot
-  let some (path, isLocal) ← moduleSource? arguments.module sysroot
-    | IO.eprintln s!"certify: no source file for {arguments.module}"; return 2
-  initSearchPath sysroot
-  enableInitializers
-  let input ← IO.FS.readFile path
-  let started ← IO.monoMsNow
-  let options := Elab.async.set {} false
-  let decisionOptions := if arguments.ground then certified.ground.set options true else options
-  let decisionOptions := certified.callerHeaps.set decisionOptions true
-  let decisionOptions := arguments.cellsHeartbeats?.elim decisionOptions
-    (certified.cellsHeartbeats.set decisionOptions)
-  let decisionOptions := Lean.maxHeartbeats.set decisionOptions arguments.kernelHeartbeats
-  let decisionOptions := certified.largeRecordings.set decisionOptions arguments.largeRecordings
-  let inputCtx := Parser.mkInputContext input path.toString
-  let (header, parserState, messages) ← Parser.parseHeader inputCtx
-  let header : HeaderSyntax := header
-  let (env, messages) ← processHeaderCore header.startPos header.imports header.isModule
-    commandLineOptions messages inputCtx (mainModule := arguments.module)
-    (package? := ← match arguments.package? with
-      | some package => pure (some package)
-      | none => if isLocal then manifestPackage? else pure none)
-    (headerStx? := header)
-  let context : Context :=
-    { fileName := path.toString, fileMap := inputCtx.fileMap, options := decisionOptions }
-  -- The certifying environment is imported here, after the module's imports and before its first
-  -- command: code that the module runs while it elaborates comes later, so it cannot change the
-  -- .olean files certify checks the certificates with before certify reads them (the threat
-  -- model, "Untrusted modules").
-  let importStarted ← IO.monoMsNow
-  let certifyingEnv ← certifyingEnvironment env.header context.options
-  -- The module's imports at the private level, with their `.ir` data, where the mono-phase
-  -- declarations of the functions of other modules have their bodies (`Decide.linkCallee`): for
-  -- the same reason read here, before the module's first command, and the only environment that
-  -- the functions of other modules are linked from. The certifying environment imports them at
-  -- that level when it imports them at all; so do the imports of a module that is not a module of
-  -- the module system (`env`).
-  let linkSource ← if header.imports.all (certifyingEnv.getModuleIdx? ·.module |>.isSome) then
-      pure certifyingEnv
-    else if !header.isModule then pure env else
-    try
-      importModules header.imports options (loadExts := true) (level := .private)
-    catch error =>
-      if arguments.timings then
-        IO.eprintln s!"certify: the imports of {arguments.module} at the private level: {error}"
-      pure env
-  -- Load the world theorems before executing any command of the input. The additional proof
-  -- needs only the recorded program. Keep its names out of the ordinary certifying environment.
-  let worldEnv? ← if arguments.world then do
-      let imports : Array Import := #[{ module := `CertiLean.Tactic.Certify.Certify },
-        { module := `CertiLean.EndToEnd.Closing.Closure.World }]
-      enableInitializers
-      let worldEnv ← importModules imports options (loadExts := true)
-      pure (some (worldEnv.setMainModule env.header.mainModule))
-    else pure none
-  let importMs := (← IO.monoMsNow) - importStarted
-  let elaborated ← elaborateCommands inputCtx parserState
-    (Command.mkState env messages commandLineOptions)
-  let messages := elaborated.state.messages
-  if messages.hasErrors then
-    for message in messages.toList do
-      if message.severity == .error then IO.eprintln (← message.toString)
-    IO.eprintln s!"certify: {arguments.module} does not elaborate"
-    return 2
+/-- Check one selection. The input environments are immutable. Copies, replay
+state, supplier maps and publication limits belong to this invocation only. -/
+private def checkSelection (arguments : Arguments) (printJson : Bool)
+    (baseline? : Option Baseline.Snapshot) (env certifyingEnv linkSource : Environment)
+    (worldEnv? : Option Environment) (context : Context) (elaborated : Elaborated)
+    (certificates : Std.HashMap Name (Array Name)) (functions moduleAxiomNames moduleCsimp : Array Name)
+    (provenance : Provenance) (selection : Selection (Array String)) : IO UInt32 := do
   let moduleEnv := elaborated.state.env
-  if arguments.timings then
-    IO.eprintln s!"certify: elaborated {arguments.module} in \
-      {(← IO.monoMsNow) - started - importMs} ms"
-    IO.eprintln s!"certify: compiled {arguments.module} again from its final definitions in \
-      {elaborated.controlled.milliseconds} ms"
-  let certificates := certificatesOf moduleEnv
-  let functions := (moduleEnv.constants.map₂.foldl (init := #[]) fun acc name info =>
-    if isReported moduleEnv name info then acc.push name else acc).qsort nameLt
   let controlledImpure := Compiler.LCNF.impureExt.getState elaborated.controlled.env
   let functions := match selection with
     | .functions requested =>
@@ -1336,15 +1269,6 @@ def run (arguments : Arguments) : IO UInt32 := do
   -- The environment of the module's imports, where the kernel checks again the constants of the
   -- module that each certified function and its certificates in the module depend on.
   let mut replayed : Kernel.Environment × NameSet := (env.toKernelEnv, {})
-  let (moduleAxiomNames, _) ← context.run moduleEnv (moduleAxioms linkSource)
-  -- Where the impure LCNF declarations of the module come from (`Provenance.rejection?`).
-  let provenance : Provenance := {
-    controlled := elaborated.controlled
-    importedFrom := fun name => (moduleEnv.getModuleIdxFor? name).bind
-      (moduleEnv.header.moduleNames[·.toNat]?) }
-  -- The `@[csimp]` theorems of the module in force after its last command.
-  let moduleCsimp := (csimpEntries moduleEnv).toArray.filterMap fun entry =>
-    if (moduleEnv.getModuleIdxFor? entry.thmName).isNone then some entry.thmName else none
   if arguments.groundBatch > 0 then
     if let some env := certifying then
       certifying := some (← batchGround context moduleEnv provenance certificates copied
@@ -1801,6 +1725,10 @@ def run (arguments : Arguments) : IO UInt32 := do
         codeFront? := claims?.bind (·.2.codeFront?)
         listed := claims?.elim #[] (·.2.listed) ++ ofWorld
         reachedInitial?, warmTotal?, warmScope?, headerRow?, statements?
+        staticReadback? := match verdict, certifying with
+          | .certified c, some env =>
+            if c.fragment == groundConstantFragment then staticReadback? env name else none
+          | _, _ => none
         layouts := match verdict, certifying with
           | .certified certified, some env => claimLayouts env certified.refines
           | _, _ => #[]
@@ -1928,9 +1856,10 @@ def run (arguments : Arguments) : IO UInt32 := do
   let listText (texts : List String) := if texts.isEmpty then "none" else ", ".intercalate texts
   let hasWorld := entries.any fun e => e.closureWorld?.isSome || e.localWorld?.isSome
   let callScope := "Trusted call lists cover ordinary entries only. Additional closure world calls are excluded."
+  let mut needsReview := false
   if arguments.json then
     let revision ← checkoutRevision
-    IO.println <| Json.compress <| Json.mkObj <| ([
+    let report := Json.mkObj <| ([
       ("module", toString arguments.module),
       ("commit", toJson revision), ("leanVersion", Lean.versionString),
       ("worldPremises", toJson (WorldsClaim.common.push typedTermsPremise)),
@@ -1964,6 +1893,17 @@ def run (arguments : Arguments) : IO UInt32 := do
        | .all => []) ++
       (if arguments.statements then [("statementSchema", toJson 1)] else []) ++
       (if arguments.blockers then [("auxiliaries", Json.arr auxiliaries)] else [])
+    if printJson then IO.println report.compress
+    if let some baseline := baseline? then
+      match Baseline.read (toString arguments.module) report with
+      | .error msg =>
+        IO.eprintln s!"certify: invalid current report: {msg}"
+        return 2
+      | .ok current =>
+        let issues := Baseline.compare baseline current
+        needsReview := !issues.isEmpty
+        for issue in issues do IO.eprintln issue
+        IO.eprintln s!"{arguments.module}: {certifiedCount} certified, {rejectedCount} not certified, {issues.size} changes to review"
   else
     IO.println s!"module {nameText arguments.module}"
     match selection with
@@ -2475,6 +2415,117 @@ def run (arguments : Arguments) : IO UInt32 := do
   if arguments.strict && !unadmitted.isEmpty then
     IO.eprintln s!"certify: --strict: no --allow-axiom admits \
       {", ".intercalate (unadmitted.toList.map nameText)} of the trusted base"
-  return if arguments.strict && (rejectedCount > 0 || !unadmitted.isEmpty) then 1 else 0
+  return if needsReview || (arguments.strict && (rejectedCount > 0 || !unadmitted.isEmpty)) then 1 else 0
+
+/-- Prepare the module once. A batch emits a standalone JSON line for each
+shard, preserving the same order, budgets and checks as separate invocations. -/
+def run (arguments : Arguments) : IO UInt32 := do
+  let printJson := arguments.json
+  let some selection ← arguments.selection.read | return 2
+  let mut baseline? : Option Baseline.Snapshot := none
+  if let some path := arguments.against? then
+    unless selection matches .all do
+      IO.eprintln "certify: --against requires a full module, without --functions or --shard"
+      return 2
+    try
+      baseline? := some (← Baseline.load (toString arguments.module) path)
+    catch e =>
+      IO.eprintln s!"certify: --against {path}: {e}"
+      return 2
+  -- Match the baseline's observation mode even when only the diff is printed.
+  let arguments : Arguments := { arguments with
+    json := arguments.json || baseline?.isSome
+    statements := arguments.statements || baseline?.any (·.header.getObjValD "statementSchema" != .null) }
+  let sysroot ← findSysroot
+  let some (path, isLocal) ← moduleSource? arguments.module sysroot
+    | IO.eprintln s!"certify: no source file for {arguments.module}"; return 2
+  initSearchPath sysroot
+  enableInitializers
+  let input ← IO.FS.readFile path
+  let started ← IO.monoMsNow
+  let options := Elab.async.set {} false
+  let decisionOptions := if arguments.ground then certified.ground.set options true else options
+  let decisionOptions := certified.callerHeaps.set decisionOptions true
+  let decisionOptions := arguments.cellsHeartbeats?.elim decisionOptions
+    (certified.cellsHeartbeats.set decisionOptions)
+  let decisionOptions := Lean.maxHeartbeats.set decisionOptions arguments.kernelHeartbeats
+  let decisionOptions := certified.largeRecordings.set decisionOptions arguments.largeRecordings
+  let inputCtx := Parser.mkInputContext input path.toString
+  let (header, parserState, messages) ← Parser.parseHeader inputCtx
+  let header : HeaderSyntax := header
+  let (env, messages) ← processHeaderCore header.startPos header.imports header.isModule
+    commandLineOptions messages inputCtx (mainModule := arguments.module)
+    (package? := ← match arguments.package? with
+      | some package => pure (some package)
+      | none => if isLocal then manifestPackage? else pure none)
+    (headerStx? := header)
+  let context : Context :=
+    { fileName := path.toString, fileMap := inputCtx.fileMap, options := decisionOptions }
+  -- The certifying environment is imported here, after the module's imports and before its first
+  -- command: code that the module runs while it elaborates comes later, so it cannot change the
+  -- .olean files certify checks the certificates with before certify reads them (the threat
+  -- model, "Untrusted modules").
+  let importStarted ← IO.monoMsNow
+  let certifyingEnv ← certifyingEnvironment env.header context.options
+  -- The module's imports at the private level, with their `.ir` data, where the mono-phase
+  -- declarations of the functions of other modules have their bodies (`Decide.linkCallee`): for
+  -- the same reason read here, before the module's first command, and the only environment that
+  -- the functions of other modules are linked from. The certifying environment imports them at
+  -- that level when it imports them at all; so do the imports of a module that is not a module of
+  -- the module system (`env`).
+  let linkSource ← if header.imports.all (certifyingEnv.getModuleIdx? ·.module |>.isSome) then
+      pure certifyingEnv
+    else if !header.isModule then pure env else
+    try
+      importModules header.imports options (loadExts := true) (level := .private)
+    catch error =>
+      if arguments.timings then
+        IO.eprintln s!"certify: the imports of {arguments.module} at the private level: {error}"
+      pure env
+  -- Load the world theorems before executing any command of the input. The additional proof
+  -- needs only the recorded program. Keep its names out of the ordinary certifying environment.
+  let worldEnv? ← if arguments.world then do
+      let imports : Array Import := #[{ module := `CertiLean.Tactic.Certify.Certify },
+        { module := `CertiLean.EndToEnd.Closing.Closure.World }]
+      enableInitializers
+      let worldEnv ← importModules imports options (loadExts := true)
+      pure (some (worldEnv.setMainModule env.header.mainModule))
+    else pure none
+  let importMs := (← IO.monoMsNow) - importStarted
+  let elaborated ← elaborateCommands inputCtx parserState
+    (Command.mkState env messages commandLineOptions)
+  let messages := elaborated.state.messages
+  if messages.hasErrors then
+    for message in messages.toList do
+      if message.severity == .error then IO.eprintln (← message.toString)
+    IO.eprintln s!"certify: {arguments.module} does not elaborate"
+    return 2
+  let moduleEnv := elaborated.state.env
+  if arguments.timings then
+    IO.eprintln s!"certify: elaborated {arguments.module} in \
+      {(← IO.monoMsNow) - started - importMs} ms"
+    IO.eprintln s!"certify: compiled {arguments.module} again from its final definitions in \
+      {elaborated.controlled.milliseconds} ms"
+  let certificates := certificatesOf moduleEnv
+  let functions := (moduleEnv.constants.map₂.foldl (init := #[]) fun acc name info =>
+    if isReported moduleEnv name info then acc.push name else acc).qsort nameLt
+  let (moduleAxiomNames, _) ← context.run moduleEnv (moduleAxioms linkSource)
+  -- Where the impure LCNF declarations of the module come from (`Provenance.rejection?`).
+  let provenance : Provenance := {
+    controlled := elaborated.controlled
+    importedFrom := fun name => (moduleEnv.getModuleIdxFor? name).bind
+      (moduleEnv.header.moduleNames[·.toNat]?) }
+  -- The `@[csimp]` theorems of the module in force after its last command.
+  let moduleCsimp := (csimpEntries moduleEnv).toArray.filterMap fun entry =>
+    if (moduleEnv.getModuleIdxFor? entry.thmName).isNone then some entry.thmName else none
+  let check := checkSelection arguments printJson baseline? env certifyingEnv linkSource worldEnv?
+    context elaborated certificates functions moduleAxiomNames moduleCsimp provenance
+  let mut status ← check selection
+  if let .shard _ n := selection then
+    for i in arguments.moreShards do
+      if status == 2 then break
+      (← IO.getStdout).flush
+      status := max status (← check (.shard i n))
+  return status
 
 end CertiLeanCertify

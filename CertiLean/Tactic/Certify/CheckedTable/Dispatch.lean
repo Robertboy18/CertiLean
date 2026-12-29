@@ -97,6 +97,21 @@ def untaken? (f : Name) (recording : Recording) (roots : List Name) : Option Str
 including the ordinary entry checks and axiom audit. -/
 private def generate (run : Generator) (f ns : Name) (recording : Recording)
     (evaluation : Evaluation) (members : List Nat) : DecisionM Certified := do
+  -- A table can explain a missing ordinary operation, never a missing
+  -- call to another function. Check all the bodies before constructing
+  -- entry proofs. Overestimate the available operations here, then check
+  -- the exact indices and the selected family in the kernel as usual.
+  let declarations := CountedRoute.declarationsOf evaluation members
+  let reads := CountedRoute.readsOf recording evaluation members
+  let possible (name : Name) :=
+    if CountedRoute.possibleTarget declarations name || (generator? name).isSome ||
+        familyNames.contains name
+    then some 0 else none
+  for d in declarations do
+    let .code code := d.value | continue
+    if let .error reason := CountedRoute.witness (reads.node? possible) d.name
+        (CountedRoute.localNames d code) code then
+      reject "G (checked calls)" s!"{d.name}: {reason}"
   let (axioms, kernelHeartbeats, costs) ←
     Forward.checkMembers f ns "G (checked calls)" evaluation members
       fun hooks optional ctx input => run hooks optional ctx ns recording input

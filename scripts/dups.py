@@ -24,6 +24,7 @@ The resolution follows Lean's: a name is looked up in every enclosing namespace,
 namespaces and among the private names of the file, and a name that resolves nowhere loses its last component as a
 projection. Names declared by commands other than the declaration keywords are not known to it, so it can miss a
 duplicate but does not merge two statements whose identifiers resolve to different library declarations."""
+from pathlib import Path
 import argparse, collections, hashlib, json, os, random, re, subprocess, sys
 
 OPEN, CLOSE = '([{⟨⦃', ')]}⟩⦄'
@@ -220,7 +221,7 @@ def scan(tree, libs):
     """Declarations of the library with their scope: namespace, opens, variables, attributes."""
     decls, attributes = [], collections.defaultdict(set)
     for p in files_of(tree, libs):
-        raw = open(p, encoding='utf-8').read()
+        raw = Path(p).read_text(encoding='utf-8')
         s = strip(raw)
         rel = os.path.relpath(p, tree)
         events = [(m.start(), 'scope', m) for m in SCOPE.finditer(s)] + [(m.start(), 'decl', m) for m in DECL.finditer(s)]
@@ -489,7 +490,7 @@ def unused(tree, decls):
     count = collections.Counter()
     for f in code_files(tree):
         try:
-            text = open(os.path.join(tree, f), encoding='utf-8').read()
+            text = Path(tree, f).read_text(encoding='utf-8')
         except OSError:
             continue
         if f.endswith('.lean'): text = strip(text)
@@ -599,10 +600,12 @@ def main():
             print(f"  equivalence {r['file']}:{r['line']} {r['name']}: {r['left']} ~ {r['right']}")
     if a.json:
         brief = lambda x: {k: x[k] for k in ('full', 'kind', 'file', 'line', 'lines')}
-        json.dump(dict(thm=[[brief(x) for x in g] for g in tg], dfn=[[brief(x) for x in g] for g in dg],
+        report = dict(thm=[[brief(x) for x in g] for g in tg], dfn=[[brief(x) for x in g] for g in dg],
                        thm_first=[[brief(x) for x in g] for g in tg1], dfn_first=[[brief(x) for x in g] for g in dg1],
                        near_defs=[[brief(x) for x in c] for c in nd], unused=[brief(x) for x in un],
-                       props=props, funs=funs), open(a.json, 'w'), indent=1)
+                       props=props, funs=funs)
+        with open(a.json, 'w', encoding='utf-8') as out:
+            json.dump(report, out, indent=1)
 
 
 if __name__ == '__main__':

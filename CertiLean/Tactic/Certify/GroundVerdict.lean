@@ -46,13 +46,28 @@ open CertiLean.EndToEnd
 (`groundVerdict?`). -/
 def groundConstantFragment : String := "groundConstant"
 
+/-- Read the static data theorem only for the same definition, program and
+global symbol as the refinement. This also covers a shared batch recording. -/
+def staticReadback? (env : Environment) (f : Name) : Option Name := do
+  let ns := certileanNamespace env f
+  let name := ns ++ `groundDecoded
+  let some (.thmInfo decoded) := env.find? name | none
+  let some (.thmInfo refined) := env.find? (ns ++ `groundRefines) | none
+  let (``Cached.StaticResult, #[_, p, symbol, reader, value]) := decoded.type.getAppFnArgs | none
+  let (``CertiLean.EmitC.ToClight.GroundRefines, #[program, key, _, _, _, _]) :=
+    refined.type.getForallBody.getAppFnArgs | none
+  guard (p == program && symbol == key && value == Lean.mkConst f)
+  guard (reader.isApp && reader.appArg!.isAppOfArity ``List.nil 1)
+  return name
+
 /--
 The certificate of the fragment `groundConstantFragment` on `f` once the ground route has added
 `f.certified.groundRefines` (`groundVerdict?`): its principal certificate is `f.certified.groundClaim`
 when the route added it and `f.certified.groundRefines` otherwise (kind `refines`, no return theorem
 and no total), after the audit of its axioms, with those of `groundFunctions` of the recording
 when the route added it. A checked Lean layout also yields an audited initial-memory
-theorem `groundValue`, separate from totality of a function call. Its heartbeats are those since `mark`.
+theorem `groundValue`. A checked readback yields `groundDecoded`, separate from totality
+of a function call. Its heartbeats are those since `mark`.
 -/
 def groundCertified (f : Name) (mark : Mark) : DecisionM Certified := do
   let ns := certileanNamespace (← getEnv) f
@@ -65,8 +80,13 @@ def groundCertified (f : Name) (mark : Mark) : DecisionM Certified := do
   let value := ns ++ `groundValue
   let hasValue := env.contains value && env.contains (ns ++ `groundLayout)
   let claims := if env.contains functions then [principal, functions] else [principal]
-  let axioms ← auditedAxioms (if hasValue then value :: claims else claims)
-  let reason := if hasValue then
+  let decoded := ns ++ `groundDecoded
+  let hasDecoded := (staticReadback? env f).isSome
+  let claims := if hasValue then value :: claims else claims
+  let axioms ← auditedAxioms (if hasDecoded then decoded :: claims else claims)
+  let reason := if hasDecoded then
+      s!"{decoded} proves the static C data decodes to the Lean value. There is no C function to call."
+    else if hasValue then
       s!"{value} proves the Lean value is represented in initial memory. There is no C function to call."
     else if principal == claim then
       "The static object contains a closure. Its layout and arity do not prove what calling it returns."

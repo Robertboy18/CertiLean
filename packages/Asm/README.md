@@ -332,6 +332,22 @@ IEEE.ToInt.
     8. the simulation: Simulation reduces H1 to a lockstep simulation (`ClightSimulation.clightAgrees`), and
        Lockstep proves one for every checked program and translation (`Lockstep.lockstep`).
 
+## Supporting another backend
+
+[Target.Correct](../../CertiLean/EndToEnd/Backend.lean) relates the source claim
+and the evidence for a compilation to the exact set of target behaviors.
+[CompCert4Lean](CertiLeanAsm/Headline.lean) uses a checked Clight program with
+a nonempty set of initial states. [Meta’s port](../MetaAsm/CertiLeanMeta/Decision.lean)
+uses an entry with a C correspondence proof and a checked compiler certificate.
+
+For a new backend, define its artifacts, environments, possible outcomes
+and silent return. Prove `Target.Correct` for its compilation relation.
+`Correct.family` then lifts individual compilation witnesses to an entire
+input family. For another step such as linking, `Target.Extension` requires
+existence of a target behavior in each environment, a matching earlier
+behavior for every target behavior and preservation of the returned word.
+`Correct.extend` composes these proofs.
+
 ## `certified_decide +native`
 
 `CertiLeanAsm.Native` adds the option `+native` of `certified_decide`. For a closed goal `p`:
@@ -360,6 +376,24 @@ Any other status is an error, `0` and `1` included: a trap, a signal or a failed
 So is a run that writes output, changes its executable or takes longer than `(timeout := n)` seconds
 (`certified.timeout`, 600 by default). Each program that the tactic starts has this limit, and it ends
 when the elaboration is cancelled. The executables need x86-64 Linux.
+
+### Cross-check a native decision with Rattle
+
+Build [Anthropic’s x86-run](https://github.com/anthropics/rattle/tree/main/x86-model/x86-run)
+with its own toolchain and put the resulting executable on `PATH`. For a trusted
+project on x86-64 Linux 6.7 or later, enable the extra check locally.
+
+```lean
+set_option certified.rattle true in
+example : (7 : UInt32) < 9 := by certified_decide +native
+```
+
+CertiLean runs the same static ELF on the host and in Rattle’s x86 model.
+Both runs must finish silently with the same exit status. A missing runner,
+a timeout, or a changed binary also stops the tactic. The check is off by
+default. It keeps the observed-exit axiom of `+native`. Use only trusted
+inputs because the runner can perform host system calls.
+
 
 So `#print axioms` of the theorem shows `g.native.observed` and at most `propext`,
 `Classical.choice` and `Quot.sound`. Before the tactic closes the goal, it checks that the finished

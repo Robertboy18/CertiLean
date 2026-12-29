@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EndToEnd.Backend
 import CertiLean.EndToEnd.EntryCheck.Calls
 import CertiLeanAsm.ClightAsm
 import CertiLeanAsm.Declarations
@@ -63,6 +64,38 @@ open CompCert4Lean.Backend
 open CompCert4Lean.X86
 open CompCert4Lean.Driver.Compiler
 
+/-- A model with no external transitions witnesses that the domain of
+external-call models is inhabited. The proof still covers all models. -/
+private theorem externalModels : Nonempty ExternalCalls := by
+  let none : extcall_sem := fun _ _ _ _ _ _ => False
+  have laws : ∀ sg, extcall_properties none sg := by
+    intro sg
+    constructor <;> intros <;> contradiction
+  exact ⟨⟨⟨fun _ _ => none, fun _ => laws⟩, ⟨fun _ _ => none, fun _ => laws⟩⟩⟩
+
+/-- x86-64 assembly with the exact event traces of CompCert4Lean. -/
+def x86Target (cfg : CompCert4Lean.Config.CompilerConfig) :
+    EndToEnd.Target Asm.program ExternalCalls program_behavior where
+  behaves tp xi := program_behaves (Asm.semantics cfg xi tp)
+  returns w := Terminates E0 (Translate.int32 w)
+  worlds := externalModels
+  faithful := fun _ _ h => Values.int32_injective (program_behavior.Terminates.inj h).2
+
+/-- Record a successful translation and compilation with any valid oracle choices. -/
+def compiledX86 (cfg : CompCert4Lean.Config.CompilerConfig) (p : CheckedProgram)
+    (tp : Asm.program) : Prop :=
+  ∃ q selection inlineCfg allocation order,
+    Translate.program p.input = .OK q ∧
+    transf_clight_program cfg selection inlineCfg allocation order q = .OK tp
+
+/-- The CompCert4Lean backend discharges the generic preservation obligation.
+The initial state comes from the entry proof, independently of the compiler. -/
+theorem x86Correct (cfg : CompCert4Lean.Config.CompilerConfig) :
+    (x86Target cfg).Correct (fun p => EndToEnd.EntryResult p closed) (compiledX86 cfg) := by
+  rintro p tp w ⟨q, selection, inlineCfg, allocation, order, translated, compiled⟩ entry xi b
+  exact ClightAsm.asm_behaves_iff compiled
+    (Lockstep.hypotheses.clight q translated w entry.initial entry.runs xi) trivial b
+
 variable {input : Clight.ProgramInput} {callee entry temp : Clight.Ident}
     {fn : Clight.Function} {arguments : List CertiLean.Runtime.Scalar}
     {result : CertiLean.Runtime.Scalar} {w : UInt32} {c : EndToEnd.EntryCheck.Certificate}
@@ -96,9 +129,9 @@ theorem behaves_of_runs
       EndToEnd.RunsToFinal program closed state w)
     (xi : ExternalCalls) (b : program_behavior) :
     program_behaves (Asm.semantics cfg xi tp) b ↔ b = Terminates E0 (Translate.int32 w) :=
-  ClightAsm.asm_behaves_iff compiled
-    (Lockstep.hypotheses.clight q translated w (initialCheck_sound initial closed) runs xi)
-    trivial b
+  x86Correct cfg (p := program) (a := tp) (w := w)
+    ⟨q, selectionOracle, inlineCfg, regallocOracle, enumerationService, translated, compiled⟩
+    ⟨initialCheck_sound initial closed, runs⟩ xi b
 
 include fresh entryProgram
 

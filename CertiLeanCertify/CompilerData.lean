@@ -91,18 +91,23 @@ def withImportedCompilerData (imports env : Environment) : Environment :=
   |> withStateOf imports simpleGroundDeclExt
   |> withStateOf imports IR.declMapExt.toEnvExtension
 
-/--
-`env` with the layout of each constructor of the inductive type `type` that the environment
-`compiled` has (`ctorLayoutExt`, which `compileInductives` fills when Lean's compiler compiles the
-type), for each constructor that `env` declares and has no layout of. Lean's compiler reads these
-layouts (`getCtorLayout`) and computes them only when it compiles the type.
--/
+/-- Copy a single compilation result for a local declaration. Preserve the
+imported entries and anything the checking environment already knows. -/
+private def withEntry {α : Type} [Inhabited α] (compiled : Environment) (name : Name)
+    (ext : MapDeclarationExtension α) (env : Environment) : Environment :=
+  match env.getModuleIdxFor? name, ext.find? compiled name, ext.find? env name with
+  | none, some value, none => ext.insert env name value
+  | _, _, _ => env
+
+/-- Restore the representation of a kernel-checked inductive from its
+controlled compilation. Lean caches whether a wrapper disappears separately
+from the offsets of its fields. Both are needed to read projections. -/
 def withCtorLayouts (compiled env : Environment) (type : InductiveVal) : Environment :=
-  type.ctors.foldl (init := env) fun env ctor =>
-    match env.getModuleIdxFor? ctor, ctorLayoutExt.find? compiled ctor,
-        ctorLayoutExt.find? env ctor with
-    | none, some layout, none => ctorLayoutExt.insert env ctor layout
-    | _, _, _ => env
+  let env := env
+    |> withEntry compiled type.name trivialStructureInfoExt
+    |> withEntry compiled type.name impureTrivialStructureInfoExt
+    |> withEntry compiled type.name impureTypeExt
+  type.ctors.foldl (init := env) fun env ctor => withEntry compiled ctor ctorLayoutExt env
 
 /-- Lean compiles a constructor's elimination function *before* tagging it as a sparse `casesOn`.
 Remove such later tags on the declarations being compiled and return the operation restoring just

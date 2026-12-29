@@ -28,6 +28,9 @@ class Row:
     level3: bool = False
     labels: tuple = ()
     callees: tuple = ()
+    fragment: str = ""
+    source_reason: str = ""
+    static_readback: str = ""
 
 
 def site_rows(directory):
@@ -104,7 +107,9 @@ def report_row(module, entry):
         status = ("premise" if asked is None or set(asked) - {RUNS} else "initializers" if asked else
                   "assumed" if assumptions else "done")
         return Row(module, name, status, "unclassified" if asked is None else ", ".join(labels),
-                   bool(entry.get("total")), labels)
+                   bool(entry.get("total")), labels, fragment=entry.get("fragment") or "",
+                   source_reason=entry.get("totalReason") or "",
+                   static_readback=entry.get("staticReadback") or "")
     if entry["status"] != "not certified":
         raise ValueError(f"Unexpected status for {module} {name}")
     nodes = entry["blockers"] or []
@@ -121,24 +126,37 @@ def report_row(module, entry):
                labels=labels, callees=tuple(sorted(targets)))
 
 
+def module_entries(paths, *, require_counts=True):
+    """Read each module once. Older census snapshots can omit both verdict counts."""
+    seen = set()
+    for path in sorted(paths):
+        report = json.loads(path.read_bytes())
+        module, entries = report["module"], report["functions"]
+        if module in seen:
+            raise ValueError(f"Duplicate report for {module}")
+        seen.add(module)
+        if require_counts or "certified" in report or "notCertified" in report:
+            counts = Counter(entry["status"] for entry in entries)
+            if (report.get("certified") != counts["certified"] or
+                    report.get("notCertified") != counts["not certified"] or
+                    counts["certified"] + counts["not certified"] != len(entries)):
+                raise ValueError(f"incomplete report for {module}")
+        yield module, entries
+    if not seen:
+        raise ValueError("No JSON reports found")
+
+
 def report_rows(directory):
     rows = []
-    modules = set()
     scopes = Counter()
-    for path in sorted(directory.rglob("*.json")):
-        report = json.loads(path.read_text(encoding="utf-8"))
-        module = report["module"]
-        if module in modules:
-            raise ValueError(f"Duplicate report for {module}")
-        modules.add(module)
-        for entry in report["functions"]:
+    reports = module_entries(directory.rglob("*.json"), require_counts=False)
+    for count, (module, entries) in enumerate(reports, 1):
+        for entry in entries:
             rows.append(report_row(module, entry))
             for field in ("phase", "level1Scope", "level3Scope"):
                 if entry.get(field):
                     scopes[field, json.dumps(entry[field], sort_keys=True, ensure_ascii=False)] += 1
-    if not modules:
-        raise ValueError("No JSON reports found")
-    print("Unfiltered reports", len(modules))
+    print("Unfiltered reports", count)
     for (field, scope), n in scopes.most_common():
         print(field, n, scope)
     return rows
@@ -149,6 +167,11 @@ def summarize(rows, output):
         raise ValueError("Duplicate function in a module")
     print("Functions", len(rows), dict(Counter(row.status for row in rows)))
     print("Lean source → C", sum(row.level3 for row in rows))
+    print("Lean source → static C data", sum(bool(r.static_readback) for r in rows))
+    gaps = Counter((r.fragment, r.source_reason) for r in rows
+                   if r.status != "left" and not r.level3 and not r.static_readback)
+    for (fragment, reason), n in gaps.most_common(10):
+        print("Missing source proof", n, fragment or "unknown fragment", reason or "no diagnostic")
     for status in STATUSES:
         subset = [r for r in rows if r.status == status]
         print(status, "by number of distinct labels", sorted(Counter(len(r.labels) for r in subset).items()))
@@ -165,10 +188,12 @@ def summarize(rows, output):
     if output:
         with output.open("x", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream, dialect="excel-tab")
-            writer.writerow(["module", "function", "status", "level3", "labels", "reason", "call targets"])
+            writer.writerow(["module", "function", "status", "level3", "labels", "reason", "call targets",
+                             "fragment", "totalReason", "staticReadback"])
             for r in sorted(rows, key=lambda r: (r.module, r.name)):
                 writer.writerow([r.module, r.name, r.status, int(r.level3), " + ".join(r.labels),
-                                 r.reason, ", ".join(name for _, name in r.callees)])
+                                 r.reason, ", ".join(name for _, name in r.callees),
+                                 r.fragment, r.source_reason, r.static_readback])
 
 
 def main():

@@ -29,7 +29,7 @@ def checkCaller (f : Name) : TermElabM Unit := do
         discard <| TableRoute.addStreams hooks ctx ns recording input
   if let .error bad ← attempt.run then throwError "{bad.phase} {bad.reason}"
 
-/-- Verify the selected declaration and both scopes by inspecting the
+/-- Verify the selected declaration and all three scopes by inspecting the
 theorems in the same environment as the report. A further hypothesis
 must prevent the exact stream form from matching. -/
 def checkReport (f : Name) (stored : Bool) : TermElabM Unit := do
@@ -73,8 +73,14 @@ def checkReport (f : Name) (stored : Bool) : TermElabM Unit := do
     let type := (← getConstInfo name).type
     if (claimForm? env (← mkArrow (mkConst ``True) type)).isSome then
       throwError "extra hypothesis hidden for {name}"
+  let world ← readClaim f takes methods
+  unless world.premises? == some #[StreamClaim.methodWorld] &&
+      world.memories? == placed.memories? && world.scope.contains StreamClaim.scope &&
+      (claimForm? env (← mkArrow (mkConst ``True) type)).isNone do
+    throwError "unexpected scope for {methods}"
   let report ← reportedClaim f principal #[principal, graph, methods]
-  unless report.reported == graph && report.premises? == some second &&
+  unless report.others.contains ("streamMethods", methods) &&
+      report.reported == graph && report.premises? == some second &&
       report.domains.isEmpty && report.memories? == placed.memories? do
     throwError "selected {report.reported} with {report.premises?} for {f}"
 

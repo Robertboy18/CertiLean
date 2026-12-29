@@ -576,6 +576,21 @@ def wideConstructor? (declaration : Decl .impure) : Option String := do
     scalar bytes beside reads of scalar fields, in {declaration.name}: \
     {codeText (localNames declaration code) node}"
 
+/-- Possible member, header and arithmetic targets before the call table
+is built. The witness check later resolves the exact index of each call. -/
+def possibleTarget (declarations : List (Decl .impure)) (name : Name) : Bool :=
+  let call : Code .impure := .let ⟨⟨.anonymous⟩, .anonymous, ImpureType.object, .fap name #[]⟩
+    RouteWitness.stop
+  -- `Calls.conversionNodes` checks the symbol and the body. These conversions
+  -- have no ordinary header row, even when the name is the canonical one.
+  let canonical := Source.canonical name
+  declarations.any (·.name == name) || (Source.rowOf? name).isSome ||
+    Source.Model.narrowToNatNames.contains canonical ||
+    canonical == ``USize.toNat || canonical == ``UInt64.toNat ||
+    (Contract.contractCallee? call).isSome || (Calls.natArithCall? call).isSome ||
+    (Calls.intArithCall? call).isSome || Calls.natToIntNames.contains name ||
+    Calls.natAbsNames.contains name
+
 /-- Whether the route may take the module of the definitions `members` of `evaluation`, or the first
 reason why not: every member with a join point receives its parameters individually
 (`joinEntries`), each node has a case (`witness`), each `let` is an exclusiveness test, a box, an
@@ -592,18 +607,7 @@ def checkModule (recording : Recording) (evaluation : Evaluation) (members : Lis
     (applies : Bool := false) : Except String Unit := do
   let declarations := declarationsOf evaluation members
   let reads := readsOf recording evaluation members
-  let known (name : Name) : Bool :=
-    let call : Code .impure := .let ⟨⟨.anonymous⟩, .anonymous, ImpureType.object, .fap name #[]⟩
-      RouteWitness.stop
-    -- `Calls.conversionNodes` checks the symbol and the body. These conversions
-    -- have no ordinary header row, even when the name is the canonical one.
-    let canonical := Source.canonical name
-    declarations.any (·.name == name) || (Source.rowOf? name).isSome ||
-      Source.Model.narrowToNatNames.contains canonical ||
-      canonical == ``USize.toNat || canonical == ``UInt64.toNat ||
-      (Contract.contractCallee? call).isSome || (Calls.natArithCall? call).isSome ||
-      (Calls.intArithCall? call).isSome || Calls.natToIntNames.contains name ||
-      Calls.natAbsNames.contains name
+  let known := possibleTarget declarations
   unless joinEntries LeanHeader.constants.closureMaxArgs declarations do
     throw "a boxed entry with join points takes an argument array"
   let need := needsOf evaluation (bodiesOf declarations) applies

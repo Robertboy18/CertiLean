@@ -70,9 +70,11 @@ def mkItems : List Surface.ExternalItem :=
 /-- `UInt8.ofBitVec` on a bit vector: one call of `lean_uint8_of_nat_mk`. -/
 def ofBits (x : BitVec 8) : UInt8 := UInt8.ofBitVec x
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean ofBits
+
+#assert_axioms ofBits.certified.refines ofBits.certified.total
 
 -- The lowered file of `ofBits` repeats no declaration of the header, at both configurations.
 #guard [(Config.lp64, false, ``Config.lp64),

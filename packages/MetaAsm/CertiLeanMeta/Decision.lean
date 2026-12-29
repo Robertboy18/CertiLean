@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EndToEnd.Backend
 import CertiLean.Tactic.Decide
 import CertiLean.Tactic.Axioms
 import CompCert.common.Behaviors
@@ -76,11 +77,31 @@ abbrev Entry.closed (source : Load.LoadedProgram) (certificate : X86Certificate.
 def Entry.returns (e : Entry input args) (r : UInt32) : Prop :=
   ∀ b, program_behaves (Asm.semantics e.runtime e.target) b ↔ b = exited r
 
+/-- Each artifact carries the precise external-call model used to check it. -/
+def machine : Target (ExtSpec × Asm.program) Unit program_behavior where
+  behaves image _ := program_behaves (Asm.semantics image.1 image.2)
+  returns := exited
+  worlds := ⟨()⟩
+  faithful := by
+    intro a b h
+    unfold exited at h
+    injection h with _ eq
+    have same : UInt32.ofNat a.toNat = UInt32.ofNat b.toNat := UInt32.toBitVec_inj.mp eq
+    simpa only [UInt32.ofNat_toNat] using same
+
+/-- The scalar result and its C entry word for a particular call. -/
+def sourceWord (call : Closing.Input × List CertiLean.Runtime.Scalar) (r : UInt32) : Prop :=
+  ∃ result, exitWord result = some r ∧ Returns call.1.program call.1.function call.2 result
+
+/-- Supply both the C correspondence and the checked compilation for this call. -/
+def compiled (call : Closing.Input × List CertiLean.Runtime.Scalar)
+    (image : ExtSpec × Asm.program) : Prop :=
+  ∃ e : Entry call.1 call.2, (e.runtime, e.target) = image
+
 /-- The source agreement excludes wrong behavior, so backward simulation fixes
 every assembly exit. Existence of a target behavior supplies the reverse implication. -/
-theorem Entry.computes (e : Entry input args) {result : CertiLean.Runtime.Scalar} {r : UInt32}
-    (word : exitWord result = some r)
-    (run : Returns input.program input.function args result) : e.returns r := by
+theorem correct : machine.Correct sourceWord compiled := by
+  rintro call image r ⟨e, rfl⟩ ⟨result, word, run⟩
   have sim := X86Certificate.compileCheckedCorrect e.runtime e.properties e.single e.receptive
     e.source e.certificate e.target e.compiled
   have safe : ∀ b, program_behaves (Csem.semantics e.runtime e.source.prog) b → not_wrong b := by
@@ -89,12 +110,15 @@ theorem Entry.computes (e : Entry input args) {result : CertiLean.Runtime.Scalar
     exact True.intro
   have uniqueExit := fun b h => e.agrees result r word run b
     (backward_simulation_same_safe_behavior _ _ sim safe b h)
-  intro b
-  refine ⟨uniqueExit b, ?_⟩
-  intro hb
-  obtain ⟨actual, h⟩ := program_behaves_exists (Asm.semantics e.runtime e.target)
-  rw [hb, ← uniqueExit actual h]
-  exact h
+  exact Target.exact_of_live (fun _ => program_behaves_exists (Asm.semantics e.runtime e.target))
+    (fun _ => uniqueExit)
+
+/-- Apply the backend theorem to the selected call and its exact artifact. -/
+theorem Entry.computes (e : Entry input args) {result : CertiLean.Runtime.Scalar} {r : UInt32}
+    (word : exitWord result = some r)
+    (run : Returns input.program input.function args result) : e.returns r :=
+  correct (p := (input, args)) (a := (e.runtime, e.target)) (w := r)
+    ⟨e, rfl⟩ ⟨result, word, run⟩ ()
 
 /-- The source decision and the assembly exit status in a single checked statement. -/
 theorem completeDecision {p : Prop} [Decidable p] (e : Entry input [])

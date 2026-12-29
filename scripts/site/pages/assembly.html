@@ -62,6 +62,21 @@
 <p>The <a href="{{tree:packages/Asm/CertiLeanAsm/FrontEnd}}">emitted C route</a> starts further back, at the text. It checks reader coverage and agreement at RTL and relies on the stated C reader and elaborator.</p>
 <h3 id="native">What changes when we run the executable?</h3>
 <p><code>certified_decide +native</code> uses CompCert4Lean and runs the executable once. It takes that observed exit status as an additional axiom. The ordinary <a href="index.html#what-does-certified_decide-prove">decision tactic</a> needs no such observation.</p>
+<p>For an extra check, enable <code>set_option certified.rattle true</code> with
+<a href="https://github.com/anthropics/rattle/tree/main/x86-model/x86-run">Anthropic’s x86-run</a>
+on your path. CertiLean runs the same executable in Rattle’s x86 model and
+rejects a different answer. This leaves the observed-exit axiom in place.
+<a href="{{blob:packages/Asm/README.md}}#certified_decide-native">Setup and limits</a>.</p>
+<h2 id="backends">What must an assembly backend prove?</h2>
+<p>Both CompCert ports now use <code>Target.Correct</code>. For every accepted
+compilation, the target must be able to return the predicted word. Every possible
+behavior must be that same silent return. The compilation evidence is specific
+to the backend.</p>
+<p>With a successful compilation for each input, <code>Correct.family</code>
+gives the result for the entire family. Each input can have its own entry
+program. <code>Correct.extend</code> carries the result through another
+translation once its proof accounts for every target behavior and rules out
+an empty set of executions.</p>
 <h2 id="meta">Optional route through Meta’s Lean CompCert</h2>
 <p><a href="{{blob:packages/MetaAsm/CertiLeanMeta/Decision.lean}}"><code>Entry.computes</code></a> works with <a href="https://github.com/facebookresearch/lean-compcert">Meta’s port</a>. Supply a matching C entry, a proof that its behavior agrees with the CertiLean call, a runtime model satisfying the compiler’s conditions and evidence that compilation succeeds.</p>
 <p>The repository ships no such evidence for a generated program yet. Generating it is the next step.</p>

@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import CertiLean.EndToEnd.Evaluation.Retain
+public import CertiLean.Tactic.Certify.Payload
 public import CertiLean.Tactic.Certify.ObjectIndexRoute
 
 /-!
@@ -35,60 +36,75 @@ def parameter? (d : Decl .impure) : Option (Nat × Bool) := do
   guard (EmitC.Direct.isObjectType d.params[i]!.type)
   return (i, check)
 
-/-- A structure wrapper with one data field. Do not descend through
-recursive data or fields whose types depend on the wrapped value. -/
-private def field? (x : Expr) : MetaM (Option Expr) := do
-  let type ← whnf (← inferType x)
-  let some n := type.getAppFn.constName? | return none
-  let env ← getEnv
-  unless isStructure env n do return none
-  let info ← getConstInfoInduct n
-  if info.isRec then return none
-  let fields ← (getStructureFields env n).mapM (mkProjection x)
-  let #[f] ← fields.filterM fun e => return !(← isProof e) | return none
-  return some f
+/-- A container of subtypes has the same elements after proof erasure.
+Use the container's map injection law to recover equality of the entire result. -/
+private def forgetProofs (checked arg value : Expr) : TermElabM Expr := do
+  let source ← inferType arg
+  let target ← inferType value
+  let some head := target.getAppFn.constName? | throwError "not a container"
+  let map := mkCIdent (head ++ `map)
+  let inj := mkCIdent (head ++ `map_inj_right)
+  let forget := mkCIdent (head ++ `attach_map_subtype_val)
+  unless (← getEnv).contains (head ++ `attach_map_subtype_val) do throwError "no map law for {head} ({target})"
+  Term.withoutErrToSorry do
+    let view ← Term.elabTermAndSynthesize (← `($map Subtype.val)) (← mkArrow target source)
+    let injective ← Term.elabTermAndSynthesize
+      (← `(by
+        intro a b h
+        exact ($inj (f := Subtype.val) (fun _ _ e => Subtype.ext e)).mp h))
+      (← mkAppM ``Function.Injective #[view])
+    let same ← Term.elabTermAndSynthesize (← `(by apply $forget))
+      (← mkEq (mkApp view value) arg)
+    mkAppM ``Keep.total #[checked, arg, view, injective, value, same]
 
-/-- Payload candidates stop at the first repeated structure. Acyclic
-wrappers may be nested arbitrarily deeply. -/
-partial def payloads (x : Expr) (seen : NameSet := {}) : MetaM (Array Expr) := do
-  let some n := (← whnf (← inferType x)).getAppFn.constName? | return #[x]
-  if seen.contains n then return #[x]
-  let some next ← field? x | return #[x]
-  return #[x] ++ (← payloads next (seen.insert n))
+/-- Prove a change of index by reducing each reachable constructor.
+The equality parameter rules out impossible branches. -/
+private def branchAgreement (xs : Array Expr) (target : Expr) : MetaM Expr := do
+  for h in xs do
+    let some (_, lhs, rhs) := (← inferType h).eq? | continue
+    -- An equality between free indices needs no constructor split.
+    if lhs.isFVar && rhs.isFVar then
+      if let some proof ← observing? do
+        let goal ← mkFreshExprSyntheticOpaqueMVar target
+        for branch in ← goal.mvarId!.cases h.fvarId! do
+          branch.mvarId.hrefl
+        instantiateMVars goal
+      then return proof
+    for side in [lhs, rhs] do
+      unless side.isApp do continue
+      let t := side.appArg!
+      unless t.isFVar && xs.contains t do continue
+      if let some proof ← observing? do
+        let goal ← mkFreshExprSyntheticOpaqueMVar target
+        for branch in ← goal.mvarId!.cases t.fvarId! do
+          let eq := branch.subst.get h.fvarId!
+          unless eq.isFVar do throwError "index equality was consumed"
+          for leaf in ← branch.mvarId.cases eq.fvarId! do
+            leaf.mvarId.hrefl
+        instantiateMVars goal
+      then return proof
+  throwError "no index transport identifies the retained payload"
 
-/-- Check that the observed projection distinguishes all outputs. -/
-private def injective (view : Expr) (identity : Bool) : TermElabM Expr := do
-  let type ← mkAppM ``Function.Injective #[view]
-  let term ← if identity then `(fun _ _ h => h) else
-    `(by
-      intro a b h
-      cases a
-      cases b
-      cases h
-      rfl)
-  Term.withoutErrToSorry <| Term.withSynthesize do
-    let proof ← Term.elabTermEnsuringType term type
-    Term.synthesizeSyntheticMVarsNoPostponing
-    instantiateMVars proof
-
-/-- Certify the whole observation by composing one projection at a time.
-In particular an equality on a nested numerical field can be lifted back to
-an equality on the original, possibly indexed, structure. -/
-def payloadInjection (x field : Expr) : TermElabM Expr := do
-  let mut inj? : Option Expr := none
-  for out in ← payloads x do
-    if out == field then
-      if let some inj := inj? then return inj
-      return ← injective (← mkLambdaFVars #[x] x) true
-    let some next ← field? out | break
-    if (← inferType next).containsFVar x.fvarId! then break
-    let inj ← withLocalDeclD `z (← inferType out) fun z => do
-      let step ← mkLambdaFVars #[z] (next.replace fun e => if e == out then some z else none)
-      injective step false
-    inj? ← match inj? with
-      | none => pure (some inj)
-      | some prev => some <$> mkAppM ``Function.Injective.comp #[inj, prev]
-  throwError "no injective projection from {x} to {field}"
+/-- Carry the retained payload through a dependent return. A universe
+lift, when present, also has no runtime fields beyond the payload. -/
+private def dependent (checked arg value : Expr) (xs : Array Expr) : TermElabM Expr := do
+  let dom ← inferType value
+  let u ← getLevel dom
+  let v ← getLevel (← inferType arg)
+  let (view, inj) ← if ← isLevelDefEq u v then
+      pure (mkApp (mkConst ``id [u]) dom, mkApp (mkConst ``Function.injective_id [u]) dom)
+    else do
+      let up := mkApp (mkConst ``PULift.up [u,u]) dom
+      let ty ← mkAppM ``Function.Injective #[up]
+      let proof ← Term.withoutErrToSorry <|
+        Term.elabTermAndSynthesize (← `(by intro a b h; cases h; rfl)) ty
+      pure (up, proof)
+  let eq ← mkAppM ``HEq #[mkApp view value, arg]
+  let e ← (← unfoldDefinition? value).mapM (fun e => zetaReduce e)
+  let same ← if let some term := e.filter (·.isAppOfArity ``cast 4) then
+      mkAppM ``cast_heq #[term.getAppArgs[2]!, term.appArg!]
+    else branchAgreement xs eq
+  mkAppM ``Keep.transport #[checked, arg, view, inj, value, same]
 
 /-- Derive the source payload equation from the fully applied safe
 definition. The input projections are generated from the parameter alone. -/
@@ -103,6 +119,16 @@ private def agreement (checked arg value : Expr) : TermElabM Expr := do
           let inj ← payloadInjection y out
           let view ← mkLambdaFVars #[y] out
           return ← mkAppM ``Keep.total #[checked, field, view, inj, value, ← mkEqRefl field]
+      let type ← whnf (← inferType actual)
+      if type.isAppOfArity ``Quot 2 then
+        let r := type.appArg!
+        for field in input do
+          unless ← isDefEq (← inferType field) type.getAppArgs[0]! do continue
+          let q ← mkAppM ``Quot.mk #[r, field]
+          unless ← isDefEq actual q do continue
+          let inj ← payloadInjection y out
+          let view ← mkLambdaFVars #[y] out
+          return ← mkAppM ``Keep.quotient #[checked, r, field, view, inj, value, ← mkEqRefl q]
     throwError "no common payload for the retained parameter and the Lean result"
 
 /-- Add the total theorem, keeping the exact binders of the Lean source. -/
@@ -122,7 +148,13 @@ def add (spec : Name) (arity index : Nat) (check : Bool) : TermElabM KernelCost 
   let proof ← forallTelescope (← inferType fn) fun xs _ => do
     unless xs.size == arity do throwError "parameter lists differ"
     let value := mkAppN fn xs
-    mkLambdaFVars xs (← agreement checked xs[index]! value)
+    let result ← match ← observing? (agreement checked xs[index]! value) with
+      | some ok => pure ok
+      | none =>
+        match ← observing? (dependent checked xs[index]! value xs) with
+        | some ok => pure ok
+        | none => forgetProofs checked xs[index]! value
+    mkLambdaFVars xs (← instantiateMVars result)
   if proof.hasMVar then throwError "unresolved metavariables in {name}"
   addTheorem name (← inferType proof) proof
     s!"The compiled function returns the object representing {spec} and retains it once."

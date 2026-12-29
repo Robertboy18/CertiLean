@@ -23,7 +23,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- Calls of standard families are checked by the separate-family rule in
 a profile extended with a new table. -/
-private def familyNames : NameSet :=
+def familyNames : NameSet :=
   (Source.Model.CallFamily.kinds.flatMap fun k => k.all.map k.name).foldl (·.insert ·) {}
 
 /-- Build a witness for an impure body. Keep ordinary suffixes intact.
