@@ -7,7 +7,8 @@
 writes census/<Module>.json, the report of `certify --json --blockers`, for every module of Init and Std
 that the toolchain has. Use `--library Lean` or `--library Lake` in separate output directories
 to measure those libraries instead. `--modules FILE` names other modules, one on each line. Everything after `--` goes
-to certify, except `--shard` and `--functions`, which would leave functions out.
+to certify, except `--shard` and `--functions`, which would leave functions out, and `--strict`.
+Use `certify --strict` directly to enforce trust and certification policy. This runner checks collection only.
 
 The longest modules start first. Their times come from scripts/census-times.tsv, which has the processor
 seconds, the memory and the number of functions of each module in an earlier run. A run writes
@@ -72,7 +73,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re
 import shlex
-import shutil
 import signal
 import struct
 import subprocess
@@ -489,6 +489,8 @@ class Census:
 
     def __init__(self, out, modules, table, certify, options=(), root=HERE.parent, env=None, workers=1, memory=None,
                  part_memory=34.0, part_seconds=600.0, wall=3600.0, tick=0.5):
+        if "--strict" in options:
+            raise ValueError("run certify --strict directly to enforce policy, including on a resumed census")
         if SELECTORS & set(options):
             raise ValueError(f"{' and '.join(sorted(SELECTORS & set(options)))} would leave functions out")
         self.out, self.parts, self.root = Path(out).resolve(), Path(out).resolve() / "parts", Path(root)
@@ -623,8 +625,17 @@ class Census:
 
     # Running
 
+    def clean_parts(self, completed):
+        """Leave interrupted modules outside this run resumable."""
+        for path in self.parts.iterdir():
+            match = re.fullmatch(r"(.+)\.shard-\d+-\d+\.(json|failed|why|err|tmp)", path.name)
+            if match and match[1] in completed:
+                path.unlink()
+
     def run(self):
         """Run all parts. Returns whether a limit or a crash left a module or a function without a report."""
+        # A prior run may have stopped between publishing a report and removing its shards.
+        self.clean_parts({m.name for m in self.modules} - {m.name for m in self.open})
         shown = time.monotonic()
         try:
             for module in list(self.open):
@@ -640,7 +651,8 @@ class Census:
             for part in list(self.running):
                 self.stop(part)
             write_times(self.out / "times.tsv", self.table)
-        shutil.rmtree(self.parts)
+        if not any(self.parts.iterdir()):
+            self.parts.rmdir()
         return any(not reason.startswith("refused") for rows in self.lost.values() for *_, reason in rows)
 
     def show(self):
@@ -758,7 +770,7 @@ class Census:
         try:
             report = json.loads(self.path(part, ".tmp").read_bytes())
             rows, certified = len(report["functions"]), report["certified"]
-            complete = (code in (0, 1) and  # 1 is for `--strict`
+            complete = (code == 0 and
                         (report["module"], report.get("shard", "1/1")) == (part.module.name, part.label))
         except (ValueError, KeyError, TypeError):
             complete = False
@@ -868,8 +880,7 @@ class Census:
             if rest:
                 self.lost[module.name] = [(module.name, p.label, p.result) for p in rest]
         self.write_missing()
-        for path in self.parts.glob(module.name + ".shard-*"):
-            path.unlink()
+        self.clean_parts({module.name})
         self.open.remove(module)
 
     def report(self, module, done, rest):

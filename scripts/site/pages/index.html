@@ -3,21 +3,21 @@
 <p class="byline">Robert Joseph George · Caltech</p>
 <h1 id="title">CertiLean</h1>
 <p class="sub">Verifying Lean’s toolchain in Lean</p>
-<p>Does the C that Lean emits still do what you proved about your function?</p>
+<p>Prove that the C emitted by Lean’s compiler preserves properties of your code.</p>
 <p id="kernels">Add <code>import CertiLean</code> to your imports. After your function, write one command with its name.</p>
 <div class="code"><pre><code><span class="kw">#certilean</span> f</code></pre></div>
 <p>Lean checks the proofs. Infoview shows what they guarantee, their theorem names and the axioms they use. Hover over a theorem to read its conditions.</p>
-<div class="buttons"><a class="btn primary" href="start.html">Try it in your project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/">GitHub</a></div>
+<div class="buttons"><a class="btn primary" href="start.html">Try it in your project</a></div>
 </div>
 <aside class="coverage-lead" aria-label="Coverage of Lean’s core and standard libraries">
-<p>Init and Std · Level 1 · Optimized Lean → C</p>
-<div class="share">{{pct:green/names}} verified</div>
-<p>Every function in scope in Lean’s core and standard libraries has a proof. Checks of Lean itself and Lake are in progress.</p>
+<p>Init and Std · Certificate coverage</p>
+<div class="share">{{pct:green/names}} certified</div>
+<p>Every function in scope across Lean’s core and standard libraries has a checked certificate. Explore the proofs and their assumptions by function.</p>
 <ul class="features">
 <li><a href="start.html#function"><code>#certilean</code></a> checks your function and reports its proofs.</li>
-<li><a href="#what-does-certified_decide-prove"><code>certified_decide</code></a> replaced most sampled uses of <code>native_decide</code> without trusting the native result.</li>
+<li><a href="#what-does-certified_decide-prove"><code>certified_decide</code></a> proved most sampled goals without trusting the native result.</li>
 <li><a href="source.html">Source-to-C proofs</a> carry properties of Lean functions to C.</li>
-<li><a href="#toolchain">Lean and Lake</a> are verification targets too. We check compiler decisions and build reuse.</li>
+<li><a href="#toolchain">Lean and Lake</a> are part of the project too. Explore proofs about the compiler and build reuse.</li>
 <li><a href="assembly.html">x86-64 proofs</a> cover selected calls. Our goal is to extend them to arbitrary programs.</li>
 </ul>
 <a href="progress.html">See coverage by proof level →</a>
@@ -27,13 +27,16 @@
 <section class="applications" aria-labelledby="toolchain">
 <h2 id="toolchain">From your code to Lean itself</h2>
 <p>Our goal is to verify compilation, build decisions and machine code generation for any Lean project. Each proof covers a particular part of the journey from Lean to machine code.</p>
-<a class="toolchain-map" href="assets/toolchain.svg" aria-label="Open the full-size diagram"><img src="assets/toolchain.svg" width="1000" height="492" alt="Level 1 connects optimized Lean to the C model. Level 2 starts at the Lean definition. Level 3 reaches modeled x86-64 assembly for selected calls."></a>
+<a class="toolchain-map" href="assets/toolchain.svg" aria-label="Open the full-size diagram"><img src="assets/toolchain.svg" width="1000" height="724" alt="Lean and CertiLean produce C independently and compare the text before lowering to Clight. Lean checks compilation proofs and the separate Lake reuse proof. Both can be exported for independent checking."></a>
 <div class="mobile-map">
+<p>Your code or Lean’s compiler → optimized Lean → compare emitted and reconstructed C → Clight</p>
 <ol>
 <li>Optimized Lean → C</li>
 <li>Lean source → C</li>
 <li>Lean source → x86-64<br><small>Selected calls</small></li>
 </ol>
+<p>Lake → prove when a saved output agrees with a clean build</p>
+<p>Lean proofs → optional export → con-leche, con-ron or Lean4Lean</p>
 <a href="assets/toolchain.svg">Open the full diagram</a>
 </div>
 <div class="proof-pair">
@@ -42,6 +45,7 @@
 <article><h3>Can Lake reuse a saved file?</h3>
 <p>Even if the input hash matches, Lake checks whether the output exists. We proved when a successful hash check agrees with a clean build. The inputs must be fully tracked, their hashes must distinguish them, and the file must still contain the saved result.</p></article>
 </div>
+<p><a href="start.html#kernel">Check a proof with an external kernel</a>. For example, export the theorem that compiled addition wraps around correctly for every <code>UInt32</code>. Replay it with <code>con-leche --verified</code>, <code>con-ron --verified</code> or Lean4Lean. The second checker verifies the same statement with the same assumptions.</p>
 <p class="sample-links"><a href="{{blob:docs/TOOLCHAIN.md}}">Read the specifications</a> · <a href="{{blob:audit/Toolchain.lean}}">Lake proofs</a> · <a href="{{blob:audit/Compiler.lean}}">Compiler proof</a> · <a href="{{blob:docs/ISSUES.md}}">Follow open issues</a></p>
 </section>
 
@@ -126,7 +130,7 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 
 <section id="applications">
 <h2 id="what-does-certified_decide-prove">Can I replace <code>native_decide</code>?</h2>
-<p>At <strong>{{num:src:replaced}} of {{num:src:uses}} sampled uses</strong>, changing the tactic to <code>certified_decide</code> proved every goal. Lean’s kernel checked the proofs without taking the compiled result as an axiom. This benchmark measures proof automation separately from compiler coverage.</p>
+<p><code>certified_decide</code> proved every sampled goal at <strong>{{num:src:replaced}} of {{num:src:uses}} locations</strong>. Lean’s kernel checked the proofs without taking the compiled result as an axiom. This benchmark measures proof automation separately from compiler coverage.</p>
 <p>Most remaining uses rely on partial or opaque operations. Others exceeded the time limit or needed proofs the tactic could not find. Two propositions are <a href="{{blob:audit/decide/native/results.md}}#goals-that-do-not-count">false under their Lean definitions</a>.</p>
 <p><a href="{{blob:audit/comparator/README.md}}">Comparator</a> lets you check exported proofs with independent kernels, including <a href="https://lean-lang.org/doc/reference/latest/External-Kernels/"><code>con-leche</code> and Lean4Lean</a>. All six checkers accepted the {{num:src:comparator_proofs}} proofs in each mode of our separate replacement test.</p>
 <div class="code"><pre><code><span class="kw">import</span> CertiLean
@@ -139,7 +143,7 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 {{block:goals}}
 <p>All the default proofs succeeded in Lean. We also tested the C route on its own at <a href="{{blob:audit/decide/native/results.md}}"><code>3c2cfc2aab</code></a>. Forcing it with <code>(share := 0)</code> proved {{num:src:compiled}} of the eligible goals.</p>
 <h3>What if a single use has several goals?</h3>
-<p>A use counts as replaced only if every goal at that location passes. The plot includes uses with excluded goals. It covers selected files in each project.</p>
+<p>We count a location only if every sampled goal there passes. A location may have other goals outside the sample. To check a replacement in your project, change the tactic and rebuild the whole file.</p>
 {{block:replacement}}
 <div class="buttons"><a class="btn primary" href="{{blob:audit/decide/native/results.md}}#replacement-by-project">Results by project</a><a class="btn" href="{{blob:audit/decide/native/results.md}}#every-goal">Every goal</a><a class="btn" href="{{blob:audit/comparator/README.md}}">Check with Comparator</a></div>
 <h3>How fast is it compared with <code>native_decide</code>?</h3>

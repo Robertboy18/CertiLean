@@ -22,6 +22,23 @@ def shard(index, *names, all=("a", "b", "c")):
 
 
 class JoinShards(unittest.TestCase):
+    def test_auxiliary_work(self):
+        odd, even = shard(1, "a", "c"), shard(2, "b")
+        for n, part in enumerate((odd, even)):
+            part["auxiliaries"] = [dict(name="aux", status="certified", blockers=[], work=dict(ms=n))]
+        joined = shards.join("M", [even, odd])["auxiliaries"][0]
+        self.assertEqual(joined["workByShard"], {"1/2": {"ms": 0}, "2/2": {"ms": 1}})
+        self.assertNotIn("work", joined)
+        for key, value in (("name", "other"), ("status", "not certified"), ("blockers", ["call"])):
+            changed = dict(even, auxiliaries=[{**even["auxiliaries"][0], key: value}])
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "module checks differ"):
+                shards.join("M", [odd, changed])
+        with self.assertRaisesRegex(ValueError, "module checks differ"):
+            shards.join("M", [odd, dict(even, trustPolicy=dict(standardOnly=False, extra=["x"]))])
+        del even["auxiliaries"][0]["work"]
+        with self.assertRaisesRegex(ValueError, "module checks differ"):
+            shards.join("M", [odd, even])
+
     def test_report_order(self):
         odd, even = shard(1, "a", "c"), shard(2, "b")
         odd["functions"][0]["tableBodies"] = ["x", "y"]

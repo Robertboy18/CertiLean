@@ -6,7 +6,8 @@
 
 | Proof | What Lean checked | Coverage |
 | --- | --- | --- |
-| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | All functions in scope |
+| Green certificate | Lean checked the reported claim under its stated conditions. | All functions in scope |
+| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | Check for `refines` in the report. A direct Level 2 proof can skip this step. |
 | Level 2 · Lean source → C | The C terminates and returns the result of the original Lean definition on every input the proof covers. | [1,753 functions](https://robertboy18.github.io/CertiLean/source.html) |
 | Level 3 · Lean source → assembly | The compiled entry returns the expected result in the x86-64 model. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |
 
@@ -60,10 +61,11 @@ and the conditions on in-place writes before applying the theorem to a call.
 The [archived correction](https://github.com/Robertboy18/CertiLean/blob/e28c2da989a881916743558dd369311c612cbc0b/docs/COVERAGE.md#a-correction)
 explains why this distinction matters.
 
-## Can never be proved
+## Which names have no compiled body here?
 
-A certificate is about the C that Lean generates for a function. Lean 4.37.0 generates none for 247
-of the names, so there is nothing to prove.
+Lean 4.37.0 emits no separate C body for 247 names on this list.
+When the compiler uses a replacement, we can check the code it calls and
+[prove that the replacement agrees with the public definition](PROOF_PLAN.md#one-rule-for-opaque-partial-and-replacement-code).
 
 - **103 have no code of their own.** Lean marks 71 of them `noncomputable` and compiles nothing for
   them. For 53 of the 71, compiled code calls another function instead, e.g. `List.mapTR` for

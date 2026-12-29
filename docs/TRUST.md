@@ -867,11 +867,11 @@ Each item is assumed, not proved, by the results above.
   [`CertiLeanAsm.Axioms`](../packages/Asm/CertiLeanAsm/Axioms.lean), for H1, the headline forms, the `computes` forms and
   `computesEvery`). The one exception is a declaration proved by `certified_decide +native`, which also uses the axiom
   of its run (below). A few other tests declare axioms or skip the kernel's check on purpose, to test that certify
-  catches them. These checks, and the one of a proof that `certified_decide` finished, take the axioms of an imported
-  declaration from the list that Lean stored with its module, and they trust this list. Lean 4.37 can store one that is
-  too short: the entry of an inductive type can lack an axiom that occurs only in the type of one of its constructors
-  (`CollectAxioms.collect`). The entry of the constructor has it. The library and CompCert4Lean declare no axiom, so
-  this matters only for goals about types of other modules that do. Values that compiled code proposes (`kernel_eval`)
+  catches them. The [axiom audit](../CertiLean/Tactic/Axioms.lean) follows dependencies through
+  imported types and bodies. It reads hidden proofs from the compiled modules and treats an
+  unavailable declaration or body as an axiom. It resolves [cycles](../tests/CertiLeanTest/Tactic/AxiomCycles.lean)
+  together so a constructor dependency cannot disappear from the result for its inductive type.
+  Values that compiled code proposes (`kernel_eval`)
   enter only with an equation that the kernel checks. For the evaluation of a recording, certify gives the kernel a
   cheaper form of `evaluate`, `EndToEnd.evaluateInKernel`, or for a large recording such forms of its stages. They enter
   only through the theorems that each form is equal to its definition (`EndToEnd.evaluateInKernel_eq`), which
@@ -1884,7 +1884,9 @@ contracts.
   cover `get` and `uget` on byte and float arrays. The index must lie inside the array.
   The array has fewer than 2^63 bytes or fewer than (2^64 − 24) / 8 doubles.
   Every such array has a memory representation. Each read returns the exact byte or
-  the bits of Lean’s `Float`, including the sign of zero and the payload of a NaN.
+  the [source encoding](../CertiLean/Source/Claim/ScalarPayload.lean) given by `Float.toBits`.
+  The separate [raw-word theorem](../packages/Float/CertiLeanFloat/Array.lean) starts from
+  the eight stored bytes and preserves all their bits, including signed zeros and NaN payloads.
 - **Array and string lengths.** [The size proofs](../CertiLean/EndToEnd/Claim/ObjectLength.lean)
   check the header field access and the return value. The input is a live object whose
   stored count agrees with its contents. Array lengths count elements. The string

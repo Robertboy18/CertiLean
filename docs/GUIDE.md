@@ -280,7 +280,9 @@ the source model alone says nothing about the generated C or termination.
 
 ## How do I read a result?
 
-Green means at least Level 1. The [coverage chart](https://robertboy18.github.io/CertiLean/progress.html#plot-coverage)
+Green means Lean checked the reported claim under its conditions. Look for
+`refines` to confirm Level 1. A direct source proof can skip that step.
+The [coverage chart](https://robertboy18.github.io/CertiLean/progress.html#plot-coverage)
 shows where the proof also covers the original Lean definition. Assembly proofs apply to
 specific entry points and have separate compilation checks.
 
@@ -402,7 +404,7 @@ folds.
 
 ### How often can `certified_decide` replace `native_decide`?
 
-**We replaced 290 of 344 sampled uses (84.3%).** Of the 54 remaining uses,
+**Every sampled goal passed at 290 of 344 locations (84.3%).** Of the 54 remaining uses,
 36 rely on partial or opaque operations with no known proof for these goals,
 14 failed proof search and two hit the time limit. The last two propositions
 are [false under their Lean definitions](../audit/decide/native/results.md#goals-that-do-not-count).

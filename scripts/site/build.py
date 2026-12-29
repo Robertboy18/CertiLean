@@ -245,19 +245,20 @@ class Build:
 
     def progress(self, out):
         n = self.site.num
-        complete = self.census.facts["green"] == self.census.facts["names"] > 0
-        group = "the functions we checked" if complete else f"the {n('names')} functions in our census"
         chart = snapshot.figure(self.census.facts.__getitem__, self.census.area_modules, self.census_commit)
         parts = ['<h1 class="page-title">Coverage of Lean’s core and standard libraries</h1>',
                  f'<p class="page-sub">Latest census · Lean {esc(self.lean)} · {self.census_link()}</p>',
                  '<p>We check a fixed list of functions in <code>Init</code> (core) and <code>Std</code> (standard library). '
                  'The compiler and elaborator in <code>Lean</code>, the Lake build tool and third-party libraries are outside this count.</p>',
+                 f"<p><strong>{self.site.pct('green', 'names')} of the {n('names')} eligible functions</strong> have a green certificate. "
+                 "Lean checked each reported claim under its stated conditions. The table records which proofs start at "
+                 "the source. It does not count separate refinement theorems.</p>",
                  '<dl class="levels">',
                  '<dt>Level 1 · Optimized Lean → C</dt>',
-                 f"<dd><strong>{self.site.pct('green', 'names')} of {group}</strong>. The C can match each terminating run "
-                 "of optimized Lean under the theorem’s conditions.</dd>",
+                 '<dd>Look for <code>refines</code> in the report. The C can match each terminating run '
+                 'of optimized Lean under the theorem’s conditions. A direct Level 2 proof can skip this step.</dd>',
                  '<dt>Level 2 · Lean source → C</dt>',
-                 f'<dd><a href="source.html">{n("green_source")} functions</a> also have a proof that the C terminates '
+                 f'<dd><a href="source.html">{n("green_source")} functions</a> have a proof that the C terminates '
                  'and returns the result of the original Lean definition on every input covered by the proof.</dd>',
                  '<dt id="assembly-coverage">Level 3 · Lean source → assembly</dt>',
                  f'<dd><a href="assembly.html">Selected calls</a>. The assembly package has {n("src:worked_examples")} '
@@ -265,7 +266,7 @@ class Build:
                  'Those targets count entries in the source tree. They do not measure how many functions have an '
                  'assembly proof for every input.</dd></dl>',
                  '<h2>Coverage by library area</h2>',
-                 '<p>We count each function once. Dark green shows the Level 2 subset of Level 1. '
+                 '<p>We count each function once. Dark green marks functions with a Level 2 proof. '
                  'Assembly proofs are separate.</p>', self.plot("coverage", chart),
                  '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
                  '<p><a href="names/A.html">Find a function</a> · <a href="source.html">See Level 2 functions</a> · '
@@ -418,7 +419,7 @@ class Build:
         if r.level3:
             said.append("Level 2 · Lean source → C")
         elif r.now == "green":
-            said.append("Level 1 · Optimized Lean → C")
+            said.append("Green claim · check the module report for the theorem type")
         if r.nolevel3:
             said.append(f"no Lean source → C proof for {esc(NO_LEVEL3[r.nolevel3])}")
         if r.memory:

@@ -64,6 +64,8 @@ if count > 1:
     from join_shards import digest
     report.update(shard="%d/%d" % (index, count), allFunctions=dict(number=len(names), digest=digest([n] for n in names)))
 print(json.dumps(report))
+if "--exit-one" in arguments:
+    sys.exit(1)
 '''
 
 
@@ -243,7 +245,22 @@ class RunCensus(unittest.TestCase):
         self.assertFalse(self.census(modules, dict.fromkeys(modules, (1, 0.5, 1)), memory=1.0).run())
         self.assertEqual({row["result"] for row in self.log()}, {"done"})
         self.out = self.temp / "short"
-        self.assertFalse(self.census(modules, dict.fromkeys(modules, (1, 0.01, 1)), memory=0.45).run())
+        census = self.census(modules, dict.fromkeys(modules, (1, 0.01, 1)), memory=0.45)
+        watch, wait4 = census.watch, os.wait4
+
+        def simultaneous():
+            # Sample both peaks together once, even if a child has already exited.
+            # Reap stopped children normally and use real measurements on retries.
+            census.watch = watch
+            peaks = {part.process.pid: (0.3, 0) for part in census.running}
+            self.assertEqual(len(peaks), 2)
+            with mock.patch.object(run_census, "used_memory", return_value=peaks), \
+                    mock.patch.object(os, "wait4", side_effect=lambda pid, flags:
+                                      (0, 0, None) if flags == os.WNOHANG else wait4(pid, flags)):
+                watch()
+
+        census.watch = simultaneous
+        self.assertFalse(census.run())
         self.assertIn("waits for room", {row["result"] for row in self.log()})
         for name in modules:
             self.assertEqual(self.report(name), self.whole(name))
@@ -287,6 +304,39 @@ class RunCensus(unittest.TestCase):
         self.assertEqual(self.report("N"), self.whole("N"))
         with self.assertRaisesRegex(ValueError, "other options \\(bin/certify\\)"):
             self.census(modules, options=["--statements"])
+
+    def test_resume_after_subset(self):
+        """Finishing N must not discard the first completed shard of M."""
+        modules = dict(M=functions(2), N=functions(1))
+        census = self.census(modules, dict(M=(1200, 0.1, 2)), names=["M"], workers=1)
+        with mock.patch.object(census, "settle", side_effect=[None, KeyboardInterrupt]), \
+                self.assertRaises(KeyboardInterrupt):
+            census.run()
+        saved = self.out / "parts/M.shard-1-2.json"
+        self.assertTrue(saved.exists())
+        self.assertFalse(self.census(modules, names=["N"]).run())
+        self.assertTrue(saved.exists())
+        self.assertFalse(self.census(modules, names=["M"]).run())
+        self.assertEqual(sum("1/2" in call for call in self.calls()), 1)
+        self.assertEqual(self.report("M"), self.whole("M"))
+        self.assertFalse((self.out / "parts").exists())
+
+    def test_strict_requires_direct_check(self):
+        """Never give a successful collection exit status the meaning of a strict verdict."""
+        modules = dict(M=functions(1))
+        for cached in (False, True):
+            if cached:
+                self.assertFalse(self.census(modules).run())
+            with self.subTest(cached=cached), self.assertRaisesRegex(ValueError, "certify --strict"):
+                self.census(modules, options=["--strict"]).run()
+
+    def test_failed_child_with_json(self):
+        """A complete report does not override a failing exit status."""
+        modules = dict(M=functions(1))
+        for _ in range(2):
+            self.assertTrue(self.census(modules, options=["--exit-one"]).run())
+            self.assertFalse((self.out / "M.json").exists())
+            self.assertIn("exit code 1", (self.out / "M.failed").read_text())
 
     def test_other_options(self):
         """Two lists of options are the same only when all of them are, with their spaces."""

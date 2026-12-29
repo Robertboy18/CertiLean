@@ -9,12 +9,49 @@ and machine code generation for any Lean project, including Lean itself.
 
 - **Check your own code.** Write `#certilean f` to see what Lean proved, the conditions on the result and the axioms used.
 - **Carry proofs from source to C.** For example, our [compiled bubble sort](#what-does-certilean-add-to-bubble-sort) returns a sorted permutation for lists of any length.
-- **Verify Lean with Lean.** Every in-scope function in [Init and Std](https://robertboy18.github.io/CertiLean/progress.html) has an optimized Lean → C proof. We’re checking the compiler, elaborator and tactics separately. [See how Lean classifies external declarations](docs/TOOLCHAIN.md#leans-compiler).
+- **Verify Lean with Lean.** We proved [how Lean’s compiler recognizes external declarations](docs/TOOLCHAIN.md#leans-compiler) and carried that result through to the generated C model.
 - **Check Lake’s build decisions.** We proved [when Lake’s hash check agrees with a clean build](docs/TOOLCHAIN.md#lakes-decision-to-reuse-an-output), including the assumptions about inputs and saved files.
-- **Replace most sampled uses of `native_decide`.** In our [benchmark](#how-often-can-certified_decide-replace-native_decide), `certified_decide` proved every goal at 290 of 344 uses without trusting the native result.
+- **Replace `native_decide` with checked proofs.** In our [benchmark](#how-often-can-certified_decide-replace-native_decide), `certified_decide` proved every sampled goal at 290 of 344 locations without trusting the native result.
 - **Follow selected calls to [x86-64](https://robertboy18.github.io/CertiLean/assembly.html).** CompCert4Lean connects checked C programs to modeled assembly.
+- **Check proofs independently.** Export a theorem and replay it with [con-leche, con-ron or Lean4Lean](#check-compilation-with-a-verified-kernel).
 
-![Level 1 checks optimized Lean against C, Level 2 starts at source, and Level 3 reaches modeled assembly. Applications include sorting, Lean compiler decisions and Lake build reuse.](scripts/site/assets/toolchain.svg)
+## How the proofs fit together
+
+```mermaid
+flowchart TD
+    U["Your code · bubble sort"] --> F["Lean definition"]
+    L["Lean itself · IR.Decl.isExtern"] --> F
+    K["Lake · checkAgainstHash"] --> B["Prove when reuse agrees with a clean build"]
+    F --> I["Optimized Lean · impure LCNF"]
+    I --> C["Lean’s C output"]
+    I --> R["CertiLean’s reconstruction"]
+    C --> M["Compare the two texts"]
+    R --> M
+    M --> P["Lower to Clight"]
+    I -. Level 1 .-> P
+    F -. Level 2 .-> P
+    P --> E["Check entry and CompCert4Lean compilation"]
+    E --> A["x86-64 model · selected calls"]
+    F -. Level 3 .-> A
+    P --> T["Lean checks the proof"]
+    A --> T
+    B --> T
+    T -->|Optional export| X["Independent proof checking"]
+    X --> V["Verified mode · con-leche or con-ron"]
+    X --> Q["Lean4Lean"]
+    classDef source fill:#e5f3ed,stroke:#32806a,color:#163f36
+    classDef target fill:#e7effb,stroke:#406b99,color:#193c62
+    classDef check fill:#f0edfc,stroke:#7868ad,color:#403579
+    class U,L,K,F,B source
+    class I,P,A target
+    class T,X,V,Q check
+```
+
+For example, the [compiler proof](audit/Compiler.lean) follows Lean’s external
+declaration test through C. The [Lake proof](audit/Toolchain.lean) starts from
+Lake’s own source and spells out when reusing a file is sound. An
+[external kernel](#check-compilation-with-a-verified-kernel) can independently
+check the exported theorem and its dependencies.
 
 ## Check your own function
 
@@ -58,7 +95,8 @@ conditions and the axioms used. Keep my implementation unchanged.”
 
 | Proof | What Lean checked | Coverage |
 | --- | --- | --- |
-| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | All functions in scope |
+| Green certificate | Lean checked the reported claim under its stated conditions. | All functions in scope |
+| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | Check for `refines` in the report. A direct Level 2 proof can skip this step. |
 | Level 2 · Lean source → C | The C terminates and returns the result of the original Lean definition on every input the proof covers. | [Functions with source proofs](https://robertboy18.github.io/CertiLean/source.html) |
 | Level 3 · Lean source → assembly | The compiled entry returns the expected result in the x86-64 model. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |
 
@@ -127,12 +165,25 @@ theorem starts at optimized Lean. You can give the same export to any checker th
 supports its format and Lean features, or use [Comparator with Lean4Lean](audit/comparator/README.md).
 Check each function you rely on and review its assumptions before describing a whole project as verified.
 
+Lean 4.37 also lets you replay the same export directly with Lean4Lean or
+con-ron. These checks are optional.
+
+<!-- example replay.sh -->
+```bash
+lake env lean4lean --import .lake/advance.ndjson
+lake env con-ron --verified .lake/advance.ndjson
+```
+
+If an AI changes your code, keep the original specification in a separate
+test and check the new proof against it. A kernel can accept a proof of a
+weaker statement. [See how to check the statement and its assumptions](docs/PROOF_PLAN.md#a-workflow-for-ai-written-changes).
+
 ## Library coverage
 
-| Library | What it contains | Optimized Lean → C |
+| Library | What it contains | Certificate coverage |
 | --- | --- | --- |
-| `Init` | Lean’s core library, including natural numbers, lists and arrays | All functions in scope verified |
-| `Std` | The standard library, including maps, time and HTTP | All functions in scope verified |
+| `Init` | Lean’s core library, including natural numbers, lists and arrays | All functions in scope |
+| `Std` | The standard library, including maps, time and HTTP | All functions in scope |
 | `Lean` | The elaborator, tactics and compiler | In progress |
 | `Lake` | Lean’s build tool | In progress |
 
@@ -313,7 +364,8 @@ input. The last line of the report lists the axioms used across the checked clai
 
 ## How often can `certified_decide` replace `native_decide`?
 
-At **290 of 344 sampled uses**, changing just the tactic proved every goal. On the
+`certified_decide` proved every sampled goal at **290 of 344 locations**.
+Some locations have additional goals outside the sample. On the
 296 individual goals all three tactics solved, median times were **8.70 ms** for
 `native_decide`, **86.71 ms** for `certified_decide` and **86.35 ms** for
 `certified_decide +fast`. The tradeoff is an independently checkable proof.
@@ -342,7 +394,7 @@ example you can come up with. Open an [issue](https://github.com/Robertboy18/Cer
 with the definition and the checker output. A small example often points to a
 missing proof that affects a whole family of functions.
 
-See the [roadmap](docs/ROADMAP.md), [toolchain specifications](docs/TOOLCHAIN.md) and [issue log](docs/ISSUES.md).
+See the [project verification plan](docs/PROOF_PLAN.md), [roadmap](docs/ROADMAP.md), [toolchain specifications](docs/TOOLCHAIN.md) and [issue log](docs/ISSUES.md).
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run.
 
 ## AI usage

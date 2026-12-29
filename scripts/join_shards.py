@@ -5,6 +5,7 @@ Use one revision and the same options throughout. The reports carry no source ha
 digest of the names of all functions of the module, so shards of builds with different functions do not join.
 A shard I/N can stand for itself or for the shards I/KN, (I+N)/KN, ... that divide it.
 Joining restores row order, but cannot undo the separate publication budgets.
+For timed auxiliaries, workByShard keeps each measurement under its shard label.
 """
 
 import argparse
@@ -110,16 +111,30 @@ def join(module, reports, missing=()):
     parts = dict(sorted(parts.items(), key=lambda item: shard(item[0])))
     first = next(iter(parts.values()))
     varying = {"functions", "shard", "allFunctions", "trusted", "certified", "notCertified"}
-    header = {k: v for k, v in first.items() if k not in varying}
+
+    def checks(part):
+        # Compare all auxiliary evidence and the presence of timing data, but
+        # never let a difference in measured work change a verdict.
+        header = {k: v for k, v in part.items() if k not in varying}
+        if "auxiliaries" in header:
+            header["auxiliaries"] = [dict(row, work=None) if "work" in row else row
+                                     for row in part["auxiliaries"]]
+        return header
+
+    header = checks(first)
     placed = {}
     for label, part in parts.items():
-        if ({k: v for k, v in part.items() if k not in varying} != header
+        if (checks(part) != header
                 or part["trusted"]["csimp"] != first["trusted"]["csimp"]):
             raise ValueError(f"module checks differ in shard {label}")
         if part["allFunctions"] != first["allFunctions"]:
             raise ValueError(f"the module has other functions in shard {label}")
         index, count = shard(label)
         placed.update((index - 1 + count * k, row) for k, row in enumerate(part["functions"]))
+    for i, aux in enumerate(header.get("auxiliaries", [])):
+        if "work" in aux:
+            del aux["work"]
+            aux["workByShard"] = {label: part["auxiliaries"][i]["work"] for label, part in parts.items()}
     absent = [shard(label) for label in missing]
     number = first["allFunctions"]["number"]
     expected = {place for place in range(number) if not any(place % n == i - 1 for i, n in absent)}
