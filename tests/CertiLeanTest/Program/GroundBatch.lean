@@ -26,6 +26,9 @@ def first : Lean.Name := `batch.first
 /-- A second `Name` literal. -/
 def second : Lean.Name := `batch.second
 
+/-- A static value whose layout can be read directly from the source. -/
+def text : String := "batch"
+
 /-- A third `Name` literal. -/
 def third : Lean.Name := `batch.third
 
@@ -41,6 +44,17 @@ def runBatch (targets : Array Name) : TermElabM (Except String (Array Name)) := 
   let recordName ← addRecordingConstant (← groundBatchRecording targets)
     (groundBatchRecordName targets[0]!)
   groundBatch recordName (← evalRecording recordName) targets
+
+-- A checked static layout gives an initial-memory theorem, without claiming
+-- that there is a callable function or treating every layout as source data.
+run_elab do
+  let .ok _ ← runBatch #[``text] | throwError "failed to check the static string"
+  let recording ← evalRecording (groundBatchRecordName ``text)
+  let .ok (some (.ok result)) ← (groundVerdict? ``text recording).run
+    | throwError "missing verdict for the static string"
+  unless result.total?.isNone && result.totalReason?.isSome &&
+      (← getEnv).contains (``text ++ `certified ++ `groundValue) do
+    throwError "expected a source value in initial memory and no total call"
 
 -- The batch certifies both declarations.
 /-- info: certified: [CertiLeanTest.Program.GroundBatch.first, CertiLeanTest.Program.GroundBatch.second] -/

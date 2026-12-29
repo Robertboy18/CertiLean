@@ -1,16 +1,20 @@
-# CertiLean — Verifying Lean’s compiler in Lean
+# CertiLean — Verifying Lean’s toolchain in Lean
 
 [Website](https://robertboy18.github.io/CertiLean/) · [Use it in your project](#use-certilean-in-your-project) · [Bubble sort](#what-does-certilean-add-to-bubble-sort) · [HTTP retry rule](https://robertboy18.github.io/CertiLean/start.html#retry) · [FloatLib](https://robertboy18.github.io/CertiLean/start.html#float) · [Lean API](https://robertboy18.github.io/CertiLean/api.html) · [Search](https://robertboy18.github.io/CertiLean/search.html) · [Call graph](https://robertboy18.github.io/CertiLean/graph.html) · [Contribute](CONTRIBUTING.md)
 
-**Does the C that Lean generates still do what your Lean code says?**
-CertiLean checks the compiler’s output one function at a time. Lean’s kernel checks
-the proofs. Our goal is to cover any Lean program from source to machine code.
+**Can you trust a compiled Lean program to do what you proved about its source?**
+CertiLean checks the code Lean’s compiler actually produces, one function at a time.
+Lean’s kernel checks the proofs. Our goal is verified compilation, build decisions
+and machine code generation for any Lean project, including Lean itself.
 
-- **Verify the compiler’s output.** We checked [Lean’s core and standard libraries](https://robertboy18.github.io/CertiLean/progress.html). Every function in scope has a proof connecting optimized Lean to the generated C model.
-- **Check your code with `#certilean f`.** Get kernel-checked theorems, their scope and the axioms used in one Infoview message.
-- **Replace most sampled uses of `native_decide`.** In our [public benchmark](#how-often-can-certified_decide-replace-native_decide), `certified_decide` proved every goal at 290 of 344 uses without trusting the native result.
-- **Carry Lean proofs through compilation.** A [source-to-C proof](https://robertboy18.github.io/CertiLean/start.html#sort) lets you transfer properties like sortedness to the compiled program.
-- **Follow selected calls to [x86-64 assembly](https://robertboy18.github.io/CertiLean/assembly.html).** CompCert4Lean connects checked C programs to modeled assembly. Automating this for arbitrary programs is a goal.
+- **Check your own code.** Write `#certilean f` to see what Lean proved, the conditions on the result and the axioms used.
+- **Carry proofs from source to C.** For example, our [compiled bubble sort](#what-does-certilean-add-to-bubble-sort) returns a sorted permutation for lists of any length.
+- **Verify Lean with Lean.** Every in-scope function in [Init and Std](https://robertboy18.github.io/CertiLean/progress.html) has an optimized Lean → C proof. We’re checking the compiler, elaborator and tactics separately. [See how Lean classifies external declarations](docs/TOOLCHAIN.md#leans-compiler).
+- **Check Lake’s build decisions.** We proved [when Lake’s hash check agrees with a clean build](docs/TOOLCHAIN.md#lakes-decision-to-reuse-an-output), including the assumptions about inputs and saved files.
+- **Replace most sampled uses of `native_decide`.** In our [benchmark](#how-often-can-certified_decide-replace-native_decide), `certified_decide` proved every goal at 290 of 344 uses without trusting the native result.
+- **Follow selected calls to [x86-64](https://robertboy18.github.io/CertiLean/assembly.html).** CompCert4Lean connects checked C programs to modeled assembly.
+
+![Level 1 checks optimized Lean against C, Level 2 starts at source, and Level 3 reaches modeled assembly. Applications include sorting, Lean compiler decisions and Lake build reuse.](scripts/site/assets/toolchain.svg)
 
 ## Check your own function
 
@@ -147,6 +151,20 @@ Each report lists the functions that received a certificate, the conditions on e
 and the reasons for any failures. A certificate for a function in the compiler checks how
 Lean compiled that function. Proving that the compiler translates every program correctly
 would also require proving the compiler’s algorithms correct.
+
+You can check a compiler function directly too. Run this in a plain Lean file.
+
+```lean
+import CertiLean
+import Lean.Level
+
+#certilean Lean.Level.Data.depth
+```
+
+The C model returns the depth stored in the input word, for every input.
+[The compiler audit](audit/Compiler.lean) goes a step further. It proves that
+the compiled external-declaration test returns `1` exactly for external declarations.
+[The Lake audit](audit/Toolchain.lean) checks the conditions for reusing a saved output.
 
 ### How does this compare with CertiRocq?
 
@@ -324,7 +342,7 @@ example you can come up with. Open an [issue](https://github.com/Robertboy18/Cer
 with the definition and the checker output. A small example often points to a
 missing proof that affects a whole family of functions.
 
-The [roadmap](docs/ROADMAP.md) has open problems and a few places to start.
+See the [roadmap](docs/ROADMAP.md), [toolchain specifications](docs/TOOLCHAIN.md) and [issue log](docs/ISSUES.md).
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run.
 
 ## AI usage

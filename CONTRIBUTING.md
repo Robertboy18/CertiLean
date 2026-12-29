@@ -3,6 +3,10 @@
 Thanks for helping! [docs/ROADMAP.md](docs/ROADMAP.md) lists the open work, with a check for each item and a list of
 good first tasks. This file says how to build and test, and the rules every contribution keeps.
 
+Record reproducible issues and their regression checks in the [issue log](docs/ISSUES.md).
+For changes to compiler or Lake specifications, run `lake env lean audit/Compiler.lean` and `lake env lean audit/Toolchain.lean`
+and review [what each theorem requires](docs/TOOLCHAIN.md).
+
 ## Building and checking
 
 You need [elan](https://github.com/leanprover/elan), which installs the toolchain in `lean-toolchain` (Lean 4.37.0).

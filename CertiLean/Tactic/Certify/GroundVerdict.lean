@@ -51,7 +51,8 @@ The certificate of the fragment `groundConstantFragment` on `f` once the ground 
 `f.certified.groundRefines` (`groundVerdict?`): its principal certificate is `f.certified.groundClaim`
 when the route added it and `f.certified.groundRefines` otherwise (kind `refines`, no return theorem
 and no total), after the audit of its axioms, with those of `groundFunctions` of the recording
-when the route added it. Its heartbeats are those since `mark`.
+when the route added it. A checked Lean layout also yields an audited initial-memory
+theorem `groundValue`, separate from totality of a function call. Its heartbeats are those since `mark`.
 -/
 def groundCertified (f : Name) (mark : Mark) : DecisionM Certified := do
   let ns := certileanNamespace (← getEnv) f
@@ -60,10 +61,19 @@ def groundCertified (f : Name) (mark : Mark) : DecisionM Certified := do
   let claim := ns ++ `groundClaim
   let principal := if (← getEnv).contains claim then claim else refines
   let functions := ns ++ `groundFunctions
-  let axioms ← auditedAxioms (if (← getEnv).contains functions then [principal, functions]
-    else [principal])
+  let env ← getEnv
+  let value := ns ++ `groundValue
+  let hasValue := env.contains value && env.contains (ns ++ `groundLayout)
+  let claims := if env.contains functions then [principal, functions] else [principal]
+  let axioms ← auditedAxioms (if hasValue then value :: claims else claims)
+  let reason := if hasValue then
+      s!"{value} proves the Lean value is represented in initial memory. There is no C function to call."
+    else if principal == claim then
+      "The static object contains a closure. Its layout and arity do not prove what calling it returns."
+    else
+      "The static object is checked against the optimized body. There is no C function to call."
   return {
-    fragment := groundConstantFragment, refines := principal, returns? := none, axioms,
+    fragment := groundConstantFragment, refines := principal, returns? := none, axioms, totalReason? := some reason,
     kernelHeartbeats := #[("groundRefines", cost.heartbeats)], costs := #[cost] }
 
 /--

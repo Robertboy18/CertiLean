@@ -192,6 +192,38 @@ structure Scope where
   releases : Bool := true
   /-- Direct contract externs and the Lean callers of runtime helpers. -/
   contractFunctions : NameSet := {}
+  /-- Counted operations that match the compiled signature and call site. -/
+  tableCall : Name → Array (Arg .impure) → Expr → Bool := fun _ _ _ => false
+
+open CertiLean.Source.Model in
+/-- Index the counted tables once, including foreign calls whose answers and
+interleavings are relations. The lookup says nothing about determinism. -/
+private def countedRows : NameMap (String × List Bool × Option Name) := Id.run do
+  let mut rows := {}
+  for op in ArrayOp.all do
+    rows := rows.insert op.name (op.symbol, op.dropped, op.resultScalar)
+  for op in NatCallOp.all do
+    rows := rows.insert op.name (op.symbol, List.replicate op.arity false, none)
+  for op in [ExactOp.nat, ExactOp.int] do
+    rows := rows.insert op.name (op.symbol, op.dropped, none)
+  for kind in CallFamily.kinds do
+    for op in kind.all do
+      rows := rows.insert (kind.name op) (kind.symbol op, kind.dropped op, kind.resultScalar op)
+  return rows
+
+open CertiLean.CompCert.V318.Concrete.Runtime CertiLean.EmitC in
+/-- Match the parts of `checkExternCall` available before lowering the caller.
+The validator still checks the C declaration, argument types and memory model. -/
+private def countedCall (env : Environment) (name : Name) (args : Array (Arg .impure))
+    (type : Expr) : Bool := Id.run do
+  let some (symbol, dropped, scalar) := countedRows.find? name | return false
+  let some sig := getSigCore? env impureSigExt name | return false
+  return args.size == dropped.length && getExternNameFor env `c name == some symbol &&
+    sig.params.toList.map (fun p => p.type.isVoid || p.type.isErased) == dropped &&
+    (presentBy dropped args.toList).all isVariableArgument &&
+    match scalar with
+    | some n => isConstType n type
+    | none => decide (Direct.ofImpureType? type = some Surface.CType.leanObjectPointer)
 
 /-- The functions that `Calls.lineHeaders` can take as call targets, the disjuncts of
 `Header.ExternLink`: the functions of the header rows of `env` (`Tactic.Header.headerRows`) that
@@ -231,6 +263,7 @@ def Scope.of (moduleEnv headerEnv : Environment) (declarations : PHashMap Name (
     (getSigCore? moduleEnv impureSigExt name).map (·.params.size)
   external name := isExtern moduleEnv name || (getExternNameFor moduleEnv `c name).isSome
   headerFunctions := headerRowFunctions headerEnv
+  tableCall := countedCall moduleEnv
   contractFunctions := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registeredFunctions headerEnv
 
 /-- Whether a component of `name` starts with `_closed_`. -/
@@ -261,10 +294,10 @@ partial def stripSetters (target : FVarId) : Code .impure → Code .impure
 /-- Direct and transitive diagnostics use the same rows and wrappers. -/
 private def Scope.contractCall (scope : Scope) (code : Code .impure) : Bool := Id.run do
   let .let decl _ := code | return false
-  let .fap name _ := decl.value | return false
+  let .fap name args := decl.value | return false
   if scope.headerFunctions.contains name then return false
   return scope.contractFunctions.contains name ||
-    CertiLean.Source.Model.StringWriteOp.all.any (fun op => op.name == name) ||
+    scope.tableCall name args decl.type ||
     (CertiLean.CompCert.V318.Concrete.Runtime.Contract.ObjectTagNat.functions
       CertiLean.EmitC.LP64ClightContext.sourceIdentifier name).isSome ||
     (Contract.contractCallee? code <|> Calls.natToIntCallee? code <|>

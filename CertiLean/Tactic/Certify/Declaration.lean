@@ -24,6 +24,7 @@ public import CertiLean.Tactic.Certify.DirectCall
 public import CertiLean.Tactic.Certify.OwnAccount
 public import CertiLean.Tactic.Certify.RetainedHelper
 public import CertiLean.Tactic.Certify.Selected
+public import CertiLean.Tactic.Certify.Total.State
 
 /-!
 # The certification of one declaration and the names of its certificates
@@ -941,6 +942,7 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   let result ← retainTotal spec f recording result
   if result.total?.isSome then return result
   let result ← directCallTotal spec f recording result
+  let result ← stateTotal spec f recording result
   if result.total?.isSome || certified.deferCached.get (← getOptions) then return result
   CachedRoute.total spec f recording result
 

@@ -91,6 +91,7 @@ public import CertiLean.EndToEnd.Certify.ArrayCallLet
 public import CertiLean.EndToEnd.Certify.StringWritable
 public import CertiLean.EndToEnd.Claim.Retained.Bounds
 public import CertiLean.EndToEnd.Claim.Retained.Traversal
+public import CertiLean.EndToEnd.Claim.State
 public import CertiLean.EndToEnd.Clight
 public import CertiLean.EndToEnd.Closing.ApplicationDepth
 public import CertiLean.EndToEnd.Closing.BuiltClosures
@@ -293,6 +294,7 @@ public import CertiLean.Source.Record
 public import CertiLean.Source.Sx
 public import CertiLean.Tactic.Body.Callee
 public import CertiLean.Tactic.Body.ClosureProfile
+public import CertiLean.Tactic.Certify.Address.Alias
 public import CertiLean.Tactic.Certify.AppliedModule
 public import CertiLean.Tactic.Certify.Array.SizeReady
 public import CertiLean.Tactic.Certify.ArrayPersistent.Atomic

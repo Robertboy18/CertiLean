@@ -34,7 +34,8 @@ def main (arguments : List String) : IO UInt32 := do
   let old :: new :: named := arguments
     | throw (IO.userError "lean --run scripts/Lost.lean OLD NEW [MODULE ...]")
   let mut (compared, lost, missing) := (0, 0, 0)
-  for module in if named.isEmpty then ← modules old else (named.map String.toName).toArray do
+  let targets ← if named.isEmpty then modules old else pure (named.map String.toName).toArray
+  for module in targets do
     let before ← certificates (modToFilePath old module "olean")
     if before.isEmpty then continue
     compared := compared + 1

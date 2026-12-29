@@ -1,5 +1,8 @@
 # Roadmap
 
+See the [toolchain specifications](TOOLCHAIN.md) and [issue log](ISSUES.md)
+for the Lean and Lake checks.
+
 The goal is a verified compiler for Lean. For every program in a specified source
 language, successful compilation should preserve its observable behavior on every
 valid input. For a total function, that includes termination and the value returned.
@@ -113,6 +116,12 @@ Reuse the Level 1 proof. For a call-free scalar function,
 refinement and an equation for the optimized body into a Level 2 proof. Extend that pattern
 to families of functions.
 
+The [CertiRocq pipeline](https://github.com/CertiRocq/certirocq/wiki/The-CertiRocq-pipeline)
+composes correctness proofs across transformations. In CertiLean we can share
+a proof across compilations by checking the preconditions of a rule against
+the recorded function. For instance, the [state rule](../CertiLean/Tactic/Certify/Total/State.lean)
+checks the argument projection and the final token separately.
+
 1. Group the remaining reports by `totalReason`. Start with mismatches between Lean parameters
    and compiled arguments. Prove how erasure, specialization and unboxing map the inputs.
    Require a proof for every omitted argument that can affect the result.
@@ -124,6 +133,9 @@ to families of functions.
    opaque calls without a source equation separate. A terminating execution on one input
    cannot supply that equation.
 
+- **State.** Move from immediate results with a preserved token to two calls
+  sharing a reference. Relate the intermediate heaps and show that the second
+  call observes the first write. Keep success and failure paths separate.
 - **Heap results.** The [tagged result rule](../CertiLean/Tactic/Certify/Total/NatParam.lean)
   recovers a value from its numeric payload. The [retained input rule](../CertiLean/Tactic/Certify/Retained.lean)
   handles identities and projections on supported heap images. Extend Lean source → C correctness to a

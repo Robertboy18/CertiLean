@@ -689,8 +689,17 @@ def smallNatBound? (goal : Expr) : MetaM (Option Expr) := do
     value.appArg!)
 
 /-- The `LeanScalar` of a Lean type, if it is one: `Bool`, `Char`, an unsigned integer type, an
-enumeration (`byteEnumeration?`) or a structure whose one data field has a `LeanScalar` type (`wrap?`). -/
+enumeration (`byteEnumeration?`) or a structure whose one data field has a `LeanScalar` type
+(`wrap?`). A transparent alias such as `Lean.Level.Data` uses the row of its definition. -/
 partial def ofType? (type : Expr) : MetaM (Option LeanScalar) := do
+  -- Normalize defined types only. An alias can hide the row of an argument, result or
+  -- structure field. The signature still checks that row against the compiled parameter.
+  let type := type.consumeMData
+  let type ← match type.getAppFn.constName? with
+    | some name => match (← getEnv).find? name with
+      | some (.defnInfo _) => withTransparency .default (whnf type)
+      | _ => pure type
+    | none => pure type
   if let .const name [] := type then
     if name == ``Bool then return some .bool
     if name == ``Char then return some .char
@@ -1030,6 +1039,17 @@ structure ParameterSignature where
   /-- `fun a => f a.1 ...`. -/
   fn : Expr
 
+/-- The compiler can expose additional arguments under a result alias, as in
+`UInt8 → ByteMap` with `ByteMap := UInt8 → UInt8`. Open the visible binders first, then
+unfold the tail only up to the compiled arity. Keep all visible binders even when there
+are too many, so the signature checks still reject an arity mismatch. -/
+def withParameterBinders {m : Type → Type} [Monad m] [MonadControlT MetaM m]
+    {α : Type} (type : Expr) (arity : Nat) (k : Array Expr → Expr → m α) : m α :=
+  forallTelescope type fun xs result =>
+    if xs.size < arity then
+      forallBoundedTelescope result (some (arity - xs.size)) fun ys => k (xs ++ ys)
+    else k xs result
+
 /-- The parameter signature of the Lean function `fn` of type `type` (a constant `f.{u, ...}`, or
 a function of the parameters of `f` that are not erased, `withErasedParameters`) with the impure
 parameters `parameters` (`ParameterSignature`), or why it has none: a parameter is neither a
@@ -1048,7 +1068,7 @@ def parameterSignatureWith? (taggedNat : Bool) (fn type : Expr) (parameters : Li
   let type ← match type.getAppFn.constName? with
     | some head => if ← isReducible head then whnfR type else pure type
     | none => pure type
-  forallTelescope type fun xs result => do
+  withParameterBinders type parameters.length fun xs result => do
     let mut scalars := #[]
     for x in xs do
       let decl ← x.fvarId!.getDecl
@@ -1140,7 +1160,7 @@ def withErasedParameters {m : Type → Type} [Monad m] [MonadControlT MetaM m] [
   let f := specName (← (getEnv : MetaM Environment)) f
   let some info := (← (getEnv : MetaM Environment)).find? f
     | return .error s!"{f} is not a declaration"
-  forallTelescope info.type fun xs result => do
+  withParameterBinders info.type parameters.length fun xs result => do
     let mut erased := #[]
     let mut kept := #[]
     let mut leanSlots := #[]
@@ -1219,7 +1239,7 @@ def erasedScalarSignature? (f : Name) (parameters : List (Param .impure)) :
     | .ok _ => return .ok 0
     | .error reason => pure reason
   let some info := (← getEnv).find? f | return .error reason
-  let erasedCount ← forallTelescope info.type fun xs _ =>
+  let erasedCount ← withParameterBinders info.type parameters.length fun xs _ =>
     xs.foldlM (fun n x => return if ← erasedParameter (← x.fvarId!.getType) then n + 1 else n) 0
   if erasedCount == 0 then return .error reason
   let split ← withErasedParameters f parameters fun _ _ fn type kept => do

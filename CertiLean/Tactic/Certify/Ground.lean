@@ -181,7 +181,8 @@ and one `Array.push` per element, which `groundOf?` reads (`ToClight.groundPushe
 it, or with `x.certified.groundClaim` (`Closing.GroundClaim`) when the route adds that one as well,
 for a value with closures, together with `groundFunctions`. There the route runs with
 `verdict` (`certifyGround`): it adds no `x.certified.ground` (`x.certified.groundRefines` proves that
-memory fact itself), and it stops before the kernel's work when it could not add
+memory fact itself). When the Lean layout equation is available, it also publishes the
+source value in initial memory as `x.certified.groundValue`. It stops before the kernel's work when it could not add
 `x.certified.groundSource` (`groundSourceAgrees` or `ToClight.groundNamesCheck` fails, or `F` is not
 `fun _ => none` and `Closing.groundFunctionsCheck` fails on it), so a declaration that it does not
 certify costs no kernel check. Otherwise phase S rejects it; with the option
@@ -921,8 +922,10 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
             no `GroundLayout` instance. It is an input, the closed term Lean's compiler stored \
             for `{x}` (`detectSimpleGround`), which the recording holds; see \
             `Tactic.Certify.Ground`")
-    let groundName := x ++ `certified ++ `ground
-    unless verdict do
+    -- Keep the explicit command's name free for a separate recording. A static
+    -- value theorem is meaningful without a call only when we checked its layout.
+    let groundName := x ++ `certified ++ (if verdict then `groundValue else `ground)
+    if !verdict || equation?.isSome then
       addGroundTheorem groundName
         (← `(∃ memory,
           initialMemory (CertiLean.EmitC.Program.Certificate.program $certificateI) =

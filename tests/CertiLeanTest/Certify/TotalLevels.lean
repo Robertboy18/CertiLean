@@ -165,6 +165,48 @@ info: @subProof.certified.total : ∀ {p : Prop} (_h : p) (runtime : CompCert.V3
 #guard_msgs in
 #check @subProof.certified.total
 
+/-- The final argument of `shiftTyped` is hidden behind this function type. -/
+abbrev ByteMap := UInt8 → UInt8
+
+/-- A type parameter, a visible byte and the byte that enters through `ByteMap`. -/
+def shiftTyped {_α : Type} (x : UInt8) : ByteMap := fun y => x + y
+
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean shiftTyped
+
+/-- The erased type still occupies exactly one C slot. The two inputs range over all
+byte pairs, including the argument hidden behind the result alias. -/
+example (α : Type) (runtime : CompCert.V318.Concrete.Runtime.Interface) :
+    TotalCorrect (clightSystem shiftTyped.certified.program runtime shiftTyped.certified.function)
+      (clightCallInputs shiftTyped.certified.program runtime fun a : UInt8 × UInt8 =>
+        [CompCert.V318.Concrete.Value.long (CompCert.V318.Concrete.Runtime.taggedWord 0),
+         scalarValue (.uint8 a.1), scalarValue (.uint8 a.2)])
+      (clightOutputs shiftTyped.certified.program runtime (fun b => scalarValue (.uint8 b))
+        uint8Value_injective)
+      (fun a => @shiftTyped α a.1 a.2) :=
+  @shiftTyped.certified.total α runtime
+
+/-- A named scalar type, as in `Lean.Level.Data`. -/
+def Word := UInt32
+
+/-- Both the input and output keep their source type. -/
+def addWord (x : Word) : Word := UInt32.add x 1
+
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean addWord
+
+/-- At every runtime, compiled addition computes the Lean result on every word. -/
+example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
+    TotalCorrect (clightSystem addWord.certified.program runtime addWord.certified.function)
+      (clightCallInputs addWord.certified.program runtime fun x : Word =>
+        [scalarValue (.uint32 x)])
+      (clightOutputs addWord.certified.program runtime (fun y => scalarValue (.uint32 y))
+        uint32Value_injective)
+      addWord :=
+  addWord.certified.total runtime
+
 /-- The difference of two bytes, under a proof that the second is at most the first: the type of
 the proof depends on `x` and `y`, so the erased parameter is not quantified outside the input. -/
 def subBelow (x y : UInt8) (_h : y ≤ x) : UInt8 := x - y
