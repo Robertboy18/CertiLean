@@ -286,9 +286,10 @@ def isAtomicName : Lean.Name → Bool
   | .num .anonymous _ => true
   | _ => false
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean isAtomicName
+#assert_axioms isAtomicName.certified.refines isAtomicName.certified.total
 
 /-- `refines` of `isAtomicName` is the claim of the covered route for object `cases` at cost 0. -/
 example : CoveredCasesEntryRefines

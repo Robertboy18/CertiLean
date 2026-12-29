@@ -18,12 +18,12 @@ open Lean.Compiler.LCNF
 /-- Generate a reader from the compiler's layout. Read nondependent
 object fields and a Boolean at scalar offset zero. Unsupported branches
 are left out, so encountering their tag rejects the read.
-Recursion uses the explicit readers below. -/
+A repeated recursive head stops only the branch that needs it. -/
 private def fromLayout? (child : Expr → MetaM (Option Expr)) (t : Expr) :
     MetaM (Option Expr) := do
   let .const n levels := t.getAppFn | return none
   let some (.inductInfo info) := (← getEnv).find? n | return none
-  if info.isRec || info.numIndices != 0 || info.isUnsafe then return none
+  if info.numIndices != 0 || info.isUnsafe then return none
   unless ← isDefEq (← inferType t) (mkSort .one) do return none
   let erased := (← hasTrivialStructure? n).isSome || (← hasTrivialImpureStructure? n).isSome
   let mut result := mkApp (mkConst ``noTag) t
@@ -33,7 +33,7 @@ private def fromLayout? (child : Expr → MetaM (Option Expr)) (t : Expr) :
     let ctor := mkAppN (mkConst name levels) t.getAppArgs
     let args ← forallTelescope (← inferType ctor) fun xs _ => do
       let fields ← xs.mapM inferType
-      if fields.any (·.hasFVar) then return none
+      if fields.any (fun ty => xs.any fun x => ty.containsFVar x.fvarId!) then return none
       return some fields
     let some fields := args | continue
     if erased then
@@ -60,8 +60,10 @@ private def fromLayout? (child : Expr → MetaM (Option Expr)) (t : Expr) :
   return if added then some result else none
 
 /-- Construct a decoder for an object position. Only reducible type aliases
-are unfolded. The kernel still checks every field against the definition. -/
-private partial def objectReader? (type : Expr) (fuel : Expr) : MetaM (Option Expr) := do
+are unfolded. The kernel still checks every field against the definition.
+Remember recursive type heads along this path, including through arrays
+and mutual recursion. A leaf of a recursive sum needs no recursive call. -/
+private partial def objectReader? (type : Expr) (fuel : Expr) (parents : List Name := []) : MetaM (Option Expr) := do
   let t ← withReducible (whnf type)
   match t.getAppFnArgs with
   | (``Lean.Name, #[]) => return some (mkApp (mkConst ``Cached.name) fuel)
@@ -70,19 +72,27 @@ private partial def objectReader? (type : Expr) (fuel : Expr) : MetaM (Option Ex
   | (``String, #[]) => return some (mkConst ``text)
   | (``Nat, #[]) => return some (mkConst ``nat)
   | (``List, #[a]) =>
-    let some read ← objectReader? a fuel | return none
+    let some read ← objectReader? a fuel parents | return none
     return some (← mkAppM ``Cached.list #[read, fuel])
   | (``Array, #[a]) =>
-    let some read ← objectReader? a fuel | return none
+    let some read ← objectReader? a fuel parents | return none
     return some (← mkAppM ``readArray #[read])
-  | _ => fromLayout? (objectReader? · fuel) t
+  | (n, _) =>
+    if parents.contains n then return none
+    let some (.inductInfo info) := (← getEnv).find? n | return none
+    let parents := if info.isRec then n :: parents else parents
+    fromLayout? (objectReader? · fuel parents) t
 
-/-- Build the same root decoder for static data and once cells. The caller
-must prove the result of decoding its own graph equal to the Lean value. -/
+/-- Build a reader for a result type. The caller must check the decoded
+graph against its source, at each branch of a switch when necessary. -/
+def typeDecoder? (type : Expr) : MetaM (Option Expr) := do
+  let some (some reader) ← observing? (objectReader? type (mkRawNatLit 512)) | return none
+  return some (mkApp reader (← mkListLit (mkConst ``Edge) []))
+
+/-- Specialize a reader to a closed, safe declaration. -/
 def objectDecoder? (info : ConstantInfo) : MetaM (Option Expr) := do
   unless info.levelParams.isEmpty && !info.isUnsafe do return none
-  let some (some reader) ← observing? (objectReader? info.type (mkRawNatLit 512)) | return none
-  return some (mkApp reader (← mkListLit (mkConst ``Edge) []))
+  typeDecoder? info.type
 
 /-- Select a decoder only when the literal static graph already computes
 to the definition in the kernel. A failed match leaves refinement intact. -/

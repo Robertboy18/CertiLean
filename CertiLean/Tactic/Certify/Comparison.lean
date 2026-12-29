@@ -2,6 +2,7 @@
 
 module
 
+public import CertiLean.EndToEnd.Evaluation.OrderPair
 public import CertiLean.EndToEnd.Evaluation.TextTest
 public import CertiLean.Tactic.Certify.CallArguments
 
@@ -10,7 +11,7 @@ public import CertiLean.Tactic.Certify.CallArguments
 
 Recover the numerical or string operands from the safe declaration. The caller and
 runtime wrappers are checked in the same emitted program. The proof equates
-the result with the actual Boolean or decision returned by the definition.
+the result with the actual Boolean, ordering or decision returned by the definition.
 -/
 
 public meta section
@@ -36,27 +37,46 @@ private def target? (d : Decl .impure) : Option Name := do
 def test? (d : Decl .impure) : Option NatComparison :=
   (target? d).bind NatComparison.ofSource?
 
-/-- Use the existing comparison contracts and their membership proofs.
-Only the wrapper and helpers used by this call need a closed call graph. -/
-def checked (ns : Name) (recording : Recording) (c : NatComparison) :
-    TermElabM Expr := do
-  let name := ns ++ `total
+/-- A comparison in this translation unit, with its checked contract slice. -/
+structure Selected where
+  node : Calls.ContractNode
+  slice : Expr
+
+/-- Retrieve all comparisons from one lowering. Share the program membership
+proofs and include each reachable helper only once. -/
+def select (ns : Name) (recording : Recording) (cs : List NatComparison) :
+    TermElabM (List Selected × Term) := do
   let inline ← Direct.inlineHelpers ns
   let config := if inline then Config.lp64InlineClosure else Config.lp64
   let .ok e := evaluate config recording | throwError "could not lower the comparison"
   let i := mkConst (ns ++ `input)
   let nodes ← Calls.contractNodes e i inline
-  let some n := Calls.nodeAt? nodes c | throwError "no comparison wrapper"
+  let chosen ← cs.mapM fun c => do
+    let some n := Calls.nodeAt? nodes c | throwError "no comparison wrapper"
+    return n
+  let input := mkCIdent (ns ++ `input)
+  let program := mkApp (mkConst ``Closing.Input.program) i
+  let nd ← elabClosed (ns ++ `total) (← `(($input).programCertificate.definitionNamesNodup))
+  let (_, _, slices) ← Calls.contractSelection chosen program nd
+  let yes ← mkEqRefl (mkConst ``Bool.true)
+  let selected := chosen.map fun n =>
+    Selected.mk n (mkApp2 slices (Calls.quoteComparison n.comparison) yes)
+  let fs := chosen.flatMap fun n =>
+    let helpers := if n.clight.fastPath.isInt then
+      n.ids.scalarToInt :: (if inline then [n.ids.unbox] else []) else []
+    n.dec :: n.ids.compare :: helpers
+  return (selected, ← exprToSyntax (Calls.quote fs.eraseDups))
+
+/-- Use the existing comparison contracts and their membership proofs.
+Only the wrapper and helpers used by this call need a closed call graph. -/
+def checked (ns : Name) (recording : Recording) (c : NatComparison) :
+    TermElabM Expr := do
+  let name := ns ++ `total
+  let ([⟨n, proof⟩], fs) ← select ns recording [c] | throwError "expected one comparison"
   let input := mkCIdent (ns ++ `input)
   let fn := mkCIdent (ns ++ `function)
-  let program := mkApp (mkConst ``Closing.Input.program) i
-  let nd ← elabClosed name (← `(($input).programCertificate.definitionNamesNodup))
-  let (_, _, slices) ← Calls.contractSelection [n] program nd
-  let slice ← exprToSyntax (mkApp2 slices (Calls.quoteComparison c) (← mkEqRefl (mkConst ``Bool.true)))
+  let slice ← exprToSyntax proof
   let member ← exprToSyntax n.member
-  let helpers := if n.clight.fastPath.isInt then
-    n.ids.scalarToInt :: (if inline then [n.ids.unbox] else []) else []
-  let fs ← exprToSyntax (Calls.quote (n.dec :: n.ids.compare :: helpers))
   let ce ← exprToSyntax (Calls.quoteComparison c)
   let ids ← exprToSyntax (Calls.quoteIdentifiers n.ids)
   let ok ← elabClosed name (← `((⟨⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩,
@@ -79,7 +99,8 @@ def checkedText (ns : Name) (kind : Name) : TermElabM Expr := do
     (by decide +kernel) (by decide +kernel) (by decide +kernel)))
 
 /-- Use definitional equality when possible. A decision can also follow
-from injectivity. For a derived Boolean equality, check the two branches
+from injectivity. A derived order may append a final equality test.
+For a derived Boolean equality, check the two branches
 of the actual definition, including its dependent proof transports. -/
 private def agree (spec : Name) (arg other field goal : Expr) : TermElabM Expr := do
   let some (_, lhs, rhs) := goal.eq? | throwError "expected a comparison equation"
@@ -92,6 +113,9 @@ private def agree (spec : Name) (arg other field goal : Expr) : TermElabM Expr :
     let proof ← Term.elabTermEnsuringType (← `(by
       first
       | exact decide_eq_decide.mpr (Function.Injective.eq_iff $inj)
+      | cases ($a)
+        cases ($b)
+        exact Ordering.then_eq.symm
       | cases ($a)
         cases ($b)
         simp only [TextTest.Kind.test, $f:term]
@@ -112,9 +136,10 @@ private def addFor (spec : Name) (type : Expr) (checkedTest : TermElabM Expr)
     let a ← Direct.payload xs[xs.size - 2]! type
     let b ← Direct.payload xs.back! type
     let answer := mkAppN fn xs
-    let answer ← if ← isDefEq result (mkConst ``Bool) then pure answer else do
+    let answer ← if (← isDefEq result (mkConst ``Bool)) ||
+        (← isDefEq result (mkConst ``Ordering)) then pure answer else do
       let (``Decidable, #[p]) := (← whnf result).getAppFnArgs
-        | throwError "expected a Boolean or a decision"
+        | throwError "expected a Boolean, ordering or decision"
       pure (mkApp2 (mkConst ``Decidable.decide) p answer)
     let applied := mkApp3 lemma a b answer
     let eqn ← agree spec xs[xs.size - 2]! xs.back! a
@@ -123,6 +148,49 @@ private def addFor (spec : Name) (type : Expr) (checkedTest : TermElabM Expr)
   if proof.hasMVar then throwError "unresolved metavariables in {name}"
   addTheorem name (← inferType proof) proof
     s!"The compiled test returns the Lean result of {spec} on all represented operands."
+
+/-- Prove the complete three-way caller, including both comparison bodies. -/
+private def checkedOrder (ns : Name) (recording : Recording) (signed : Bool) :
+    TermElabM Expr := do
+  let (smaller, equal) : NatComparison × NatComparison :=
+    if signed then (.intLt, .intEq) else (.lt, .eq)
+  let ([a, b], fs) ← select ns recording [smaller, equal] | throwError "expected two comparisons"
+  let valid := fun (s : Selected) (mem : Term) => do
+    let slice ← exprToSyntax s.slice
+    let member ← exprToSyntax s.node.member
+    `(⟨by decide +kernel, $mem, $slice, $member⟩)
+  let input := mkCIdent (ns ++ `input)
+  let fn := mkCIdent (ns ++ `function)
+  let first ← valid a (← `(List.mem_append_right _ (.head _)))
+  let second ← valid b (← `(List.mem_append_right _ (.tail _ (.head _))))
+  let left ← exprToSyntax (Calls.quoteComparison smaller)
+  let right ← exprToSyntax (Calls.quoteComparison equal)
+  let ids ← exprToSyntax (Calls.quoteIdentifiers a.node.ids)
+  let more ← exprToSyntax (Calls.quoteIdentifiers b.node.ids)
+  let name := ns ++ `total
+  let checked ← elabClosed name (← `((⟨rfl, by decide +kernel, by decide +kernel,
+    $first, $second, by decide +kernel, by decide +kernel⟩ :
+    OrderPair.Checked $input ((OrderPair.inspect $fn).get (by decide +kernel))
+      $left $right $ids $more $fs)))
+  let lemma := if signed then ``OrderPair.signed else ``OrderPair.natural
+  mkAppM lemma #[checked]
+
+/-- A less-than test followed by a branch is a candidate. The Clight
+certificate checks both branches and the source equation checks their order. -/
+def ordering (spec : Name) (d : Decl .impure) (recording : Recording) (result : Certified) :
+    DecisionM Certified := do
+  let .code (.let val (.cases _)) := d.value | return result
+  let .fap target _ := val.value | return result
+  let some c := NatComparison.ofSource? target | return result
+  let signed ← match c with
+    | .intLt => pure true
+    | .lt => pure false
+    | _ => return result
+  let rep := if signed then TotalRepresentation.integer else .natural
+  let type := mkConst (if signed then ``Int else ``Nat)
+  withObjectTotal spec result "orderTotal"
+    { runtime := .chosen, inputs := [rep, rep], output := .scalar }
+    (addFor spec type (checkedOrder (spec ++ `certified) recording signed))
 
 /-- The numerical representation is determined by the registered operation. -/
 def add (spec : Name) (recording : Recording) (c : NatComparison)

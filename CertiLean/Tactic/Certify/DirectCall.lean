@@ -9,6 +9,11 @@ public meta import CertiLean.Tactic.Certify.Calls.OfBitVec
 public import CertiLean.EndToEnd.Evaluation.TextMeasure
 public import CertiLean.Tactic.Certify.Arithmetic
 public import CertiLean.Tactic.Certify.Comparison
+public import CertiLean.Tactic.Certify.CompareTree
+public import CertiLean.Tactic.Certify.CompareField
+public import CertiLean.Tactic.Certify.NaturalOperation
+public import CertiLean.Tactic.Certify.MeasureCaller
+public import CertiLean.Tactic.Certify.FieldEquality
 public import CertiLean.Tactic.Certify.NumericField
 public import CertiLean.Tactic.Certify.WordCall
 public import CertiLean.Tactic.Certify.PlatformWord
@@ -190,7 +195,20 @@ def directCallTotal (spec root : Name) (recording : Recording) (result : Certifi
     return result
   if let some (arg, index) := NumericFieldCall.position? d then
     return ← numericFieldTotal spec d.params.size arg index result
-  let .code (.let v (.return _)) := d.value | return ← PlatformWord.total spec recording d result
+  let .code (.let v (.return _)) := d.value | do
+    let result ← PlatformWord.total spec recording d result
+    if result.total?.isSome then return result
+    let result ← Comparison.ordering spec d recording result
+    if result.total?.isSome then return result
+    let result ← Comparison.tree spec d recording result
+    if result.total?.isSome then return result
+    let result ← Comparison.field spec d recording result
+    if result.total?.isSome then return result
+    let result ← NaturalCall.total spec d recording result
+    if result.total?.isSome then return result
+    let result ← MeasureCall.total spec d recording result
+    if result.total?.isSome then return result
+    return ← EqualityCall.total spec d recording result
   if let some k := WordCall.kind? d then
     let some #[index] := Direct.positions? d | return result
     return ← WordCall.total spec k result d.params.size index
@@ -208,6 +226,8 @@ def directCallTotal (spec root : Name) (recording : Recording) (result : Certifi
     return ← Narrow.total spec recording d k .signed result
   if let some k := Concrete.Runtime.Contract.OfNat.ofIntSource? target then
     return ← Narrow.total spec recording d k .integer result
+  let result ← EqualityCall.total spec d recording result
+  if result.total?.isSome then return result
   PlatformWord.total spec recording d result
 
 /-- A dispatcher proof for small tagged arguments remains useful even when the

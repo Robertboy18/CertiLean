@@ -264,9 +264,10 @@ def Tree.minKey? {α β : Type} : Tree α β → Option α
   | .inner _ k _ .leaf _ => some k
   | .inner _ _ _ l@(.inner ..) _ => l.minKey?
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Tree.minKey?
+#assert_axioms Tree.minKey?.certified.refines Tree.minKey?.certified.total
 
 example := (Tree.minKey?.certified.refines : CountedShapedModuleCallRefines _ _ _ _ _ _ _ _ _)
 

@@ -16,15 +16,22 @@ namespace CertiLean.Source.Claim
 open Lean Lean.Compiler.LCNF CertiLean.Runtime
 attribute [local instance high] EmitC.Utf8.Name.bytesDecEq
 
-/-- Evaluate a list of argument slots at both the symbolic and runtime levels. -/
-def operandValues {α : Type} (ps : List (Param .impure)) (values : List α) :
+/-- Evaluate argument slots symbolically. A caller may also provide a
+representation of the erased runtime argument. -/
+def operandValuesWith {α : Type} (erased : Option α)
+    (ps : List (Param .impure)) (values : List α) :
     List (Arg .impure) → Option (List α)
   | [] => some []
+  | .erased :: xs => do
+    return (← erased) :: (← operandValuesWith erased ps values xs)
   | .fvar x :: xs => do
     let index ← parameterSlot x ps
     let field ← values[index]?
-    return field :: (← operandValues ps values xs)
+    return field :: (← operandValuesWith erased ps values xs)
   | _ => none
+
+/-- Constructor fields are selected only from actual parameter slots. -/
+def operandValues {α : Type} := @operandValuesWith α none
 
 /-- A successful symbolic argument selection realizes the corresponding action
 on the bound values and preserves any relation on individual slots. -/
@@ -34,7 +41,8 @@ private theorem operands_read {α : Type} {p : Primitives}
     (bound : bindParams (model p) ps args s = some entry)
     {cur : State} (locals : ∀ x, entry.read x = cur.read x)
     (rel : ∀ (j : Nat) a, values[j]? = some a → ∃ v, args[j]? = some v ∧ R a v)
-    (selection : operandValues ps values xs = some passed) :
+    {erased : Option α} (rep : ∀ a, erased = some a → R a Value.erased)
+    (selection : operandValuesWith erased ps values xs = some passed) :
     ∃ vs : List Value, EvalArgs (model p) cur xs vs ∧ vs.length = passed.length ∧
       ∀ (j : Nat) a, passed[j]? = some a → ∃ v, vs[j]? = some v ∧ R a v := by
   induction xs generalizing passed with
@@ -44,9 +52,17 @@ private theorem operands_read {α : Type} {p : Primitives}
   | cons x xs ih =>
     cases x with
     | type _ h => cases h
-    | erased => contradiction
+    | erased =>
+      obtain ⟨a, hit, tail⟩ := Option.bind_eq_some_iff.mp selection
+      obtain ⟨rest, take, eq⟩ := Option.bind_eq_some_iff.mp tail
+      cases eq
+      obtain ⟨vs, steps, len, reads⟩ := ih take
+      refine ⟨Value.erased :: vs, .cons .erased steps, congrArg Nat.succ len, ?_⟩
+      rintro (_ | j) b hb
+      · cases hb; exact ⟨_, rfl, rep _ hit⟩
+      · exact reads j b hb
     | fvar x =>
-      simp only [operandValues, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      simp only [operandValuesWith, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
         Option.some.injEq] at selection
       obtain ⟨idx, slot, a, selected, tail, rest, rfl⟩ := selection
       obtain ⟨v, found, related⟩ := rel idx a selected
@@ -89,7 +105,7 @@ private theorem fields_read {program : CompCert.V318.Concrete.CheckedProgram}
     exact eq.symm ▸ val
   obtain ⟨vs, steps, len, rel⟩ := operands_read
     (R := fun a v => ∀ t, Keeps entry t → Image.read? depth t v = some a)
-    bound locals related found
+    bound locals related (erased := none) (by simp) found
   refine ⟨vs, steps, ?_⟩
   intro t later
   clear steps found
@@ -473,5 +489,58 @@ theorem rootImages_fit (xs : List RootImage) : ∀ i ∈ rootImages xs, i.Fits :
   intro i hi
   obtain ⟨x, _, rfl⟩ := List.mem_map.mp hi
   exact x.property
+
+/-- The pointer load reads the same machine word for every choice of the
+header identifiers. Constructor readback can therefore be transported
+to the dispatcher used by the existing field decoder. -/
+theorem Image.Holds.withIdentifiers {ids n m i w} (held : Image.Holds ids n m i w)
+    (other : EmitC.ProjectionHeaderClight.Identifiers) : Image.Holds other n m i w := by
+  induction n generalizing i w with
+  | zero => cases held
+  | succ n ih =>
+    cases i with
+    | tagged => exact held
+    | ctor tag fields =>
+      obtain ⟨b, rfl, live, small, read, slots⟩ := held
+      refine ⟨b, rfl, live, small, read, ?_⟩
+      intro j i found
+      obtain ⟨v, load, field⟩ := slots j i found
+      exact ⟨v, load, ih field⟩
+
+/-- Regard a newly constructed value as a field of another constructor.
+The field decoder is used at the actual final memory and depth, even
+when another result shares one of the fields. -/
+def ConstructorFields.argument {A : Type u} {B : Type v}
+    (fields : ConstructorFields A) (roots : List RootImage)
+    (layout : fields.images = rootImages roots)
+    (tag : Nat) (ready : CtorReady RuntimeLimits.lean64 (Image.treeInfo tag fields.images.length))
+    (pack : A → B) : ObjectArgument (pack fields.value) where
+  image := .ctor tag fields.images
+  fits := .ctor ready (by rw [layout]; exact rootImages_fit roots)
+  rep b i := ∃ ys a, i = .ctor tag ys ∧ fields.rep a ys ∧ pack a = b
+  given := ⟨_, _, rfl, fields.given, rfl⟩
+  unique := by
+    rintro ids m n k w i b held also ⟨ys, a, rfl, rep, rfl⟩
+    obtain ⟨_, rfl⟩ := held.pos
+    obtain ⟨_, rfl⟩ := also.pos
+    have shared := (Image.Holds.ctor_ctor (held.withIdentifiers dispatcherIds)
+      (also.withIdentifiers dispatcherIds)).2
+    exact congrArg pack (fields.unique shared rep)
+
+/-- A constructor with no stored fields is returned as a tag. The
+packer still checks any erased fields, including source proofs. -/
+def ConstructorFields.nullary {A : Type u} {B : Type v} (fields : ConstructorFields A)
+    (empty : fields.images = []) (tag : Nat) (small : tag < smallNatBound RuntimeLimits.lean64)
+    (pack : A → B) : ObjectArgument (pack fields.value) where
+  image := .tagged tag
+  fits := (ObjectArgument.immediate tag small).fits
+  rep b i := i = .tagged tag ∧ ∃ a, fields.rep a [] ∧ pack a = b
+  given := ⟨rfl, _, empty ▸ fields.given, rfl⟩
+  unique := by
+    rintro ids m n k w i b _ _ ⟨_, a, rep, rfl⟩
+    apply congrArg pack
+    apply fields.unique (m := m) (n := n) (k := k) _ rep
+    intro j x y _ found
+    simp at found
 
 end CertiLean.Source.Claim

@@ -123,8 +123,9 @@ theorem total (input : Input) (base : Primitives) (members : List (Decl .impure)
     (d : Decl .impure) (code : Code .impure) (fuel : Nat)
     (member : d ∈ members) (body : d.value = .code code)
     (params : d.params.toList.length = f.image.toList.length + 1)
-    (check : Checks l d code fuel f.image)
-    (entry : Traversal.step? 1 input.declaration.params.toList (rootImages roots) input.code =
+    (check : Checks l d code fuel f.image f.base)
+    (entry : Traversal.stepWith? l.format.allocates 1 input.declaration.params.toList
+      (rootImages roots) input.code =
       some (.invoke d.name (path.root.object.val :: f.image.toList))) :
     let machine := clightMemorySystem input.program input.treeRuntime input.function
     let forest := Forest.images (rootImages roots) (rootImages_fit roots)
@@ -143,6 +144,6 @@ theorem total (input : Input) (base : Primitives) (members : List (Decl .impure)
   · obtain ⟨_, fit⟩ := Image.fits_all (rootImages_fit roots)
     intro state args entryState layout bound
     have run := path.run (p := base) member body params check
-    exact Traversal.exec_step fit entry run layout bound
+    exact Traversal.exec_stepWith fit entry run layout bound
 
 end CertiLean.Source.Claim.Spine

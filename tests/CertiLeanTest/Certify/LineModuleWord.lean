@@ -36,9 +36,10 @@ certilean someWord
 route takes (`Module.takesCalls`), so it goes through the line route. -/
 def callWord (o : Option UInt32) : Option (Option UInt32) := someWord o
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean callWord
+#assert_axioms callWord.certified.refines callWord.certified.total
 
 /-- `callWord.certified.refines` is `ModuleCallRefines` over the declarations of `callWord` and
 `someWord`. -/
@@ -56,9 +57,10 @@ route takes the call. -/
 def nestSome {α : Type} (o : α) : Option (Option (Option (Option α))) :=
   some (some (some (some o)))
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean nestSome
+#assert_axioms nestSome.certified.refines nestSome.certified.total
 
 /-- `nestSome.certified.refines` is `ModuleCallRefines` over the declarations of `nestSome` and
 `nestSome._redArg`. -/

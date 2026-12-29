@@ -268,6 +268,51 @@ theorem totalOfExecution (input : Input) (p : Primitives) (ctx : ShapeContext)
   · rintro rfl
     exact ⟨_, _, held, agree ▸ out.given⟩
 
+/-- Helper-call certificates retain the original map of non-void arguments.
+Only the presentation of the generated header changes at the entry. -/
+theorem reachedHeader (input : Input) (inline : input.inlineClosure = true)
+    {p : Primitives} {pre : List Value → State → Prop}
+    (runs : CountedReachedRuns (input.headerProgram inline) (fun _ _ => input.headerRuntime inline)
+      Concrete.Program.GeneratedMainInlineHeader.identifiers.projection p
+      (nonvoidEntries input.declaration.params.toList)
+      input.function input.declaration input.code pre) :
+    CountedReachedRuns input.program (fun _ _ => input.treeRuntime)
+      Concrete.Program.GeneratedMainInlineHeader.identifiers.projection p
+      (nonvoidEntries input.declaration.params.toList)
+      input.function input.declaration input.code pre := by
+  unfold Closing.Input.treeRuntime
+  rw [input.program_eq_headerProgram inline]
+  exact runs
+
+/-- The traversal can finish with a fresh constructor or by invoking a
+closed worker. The same shape check and caller layout cover both cases. -/
+theorem checkedImage (input : Input) (p : Primitives) (ctx : ShapeContext)
+    (graph : Mixed.Closed input)
+    (runs : CountedReachedRuns input.program (fun _ _ => input.treeRuntime)
+      Concrete.Program.GeneratedMainInlineHeader.identifiers.projection p
+      (nonvoidEntries input.declaration.params.toList)
+      input.function input.declaration input.code
+      (fun args s => ParametersShaped ctx s.heap input.declaration.params.toList args))
+    (roots : List RootImage) (arity : roots.length = input.declaration.params.toList.length)
+    (sig : Mixed.signature input (List.replicate roots.length none))
+    (shapes : checks ctx input.declaration.params.toList (rootImages roots) = true)
+    {A : Type u} {a : A} (out : ObjectArgument a) (result : A) (agree : a = result)
+    (computed : ImageProof p input.declaration.params.toList
+      (.images (rootImages roots) (rootImages_fit roots)) input.code out.image) :
+    let machine := clightMemorySystem input.program input.treeRuntime input.function
+    let forest := Forest.images (rootImages roots) (rootImages_fit roots)
+    let calls := (Mixed.inputs input Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+      sig forest ((List.length_map ..).trans ((List.length_map ..).trans arity))).atCalls
+      fun _ _ h => h
+    Terminates machine calls ∧
+      ∀ z, calls.Rep () z → ∀ y, machine.Run z y → ∀ b,
+        (∃ n i, Image.Holds Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+          n y.2 i y.1 ∧ out.rep b i) ↔ b = result := by
+  refine totalOfExecution input p ctx graph runs roots arity sig (parameters shapes) out result agree ?_
+  intro state args entry layout bound
+  exact ImageProof.exec (encoding := Closing.Input.TreeCheck.fixedImage out.image) (b := ())
+    computed layout bound
+
 /-- The checked nonrecursive branch supplies the source execution. -/
 theorem total (input : Input) (p : Primitives) (ctx : ShapeContext)
     (graph : Mixed.Closed input)

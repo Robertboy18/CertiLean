@@ -48,9 +48,10 @@ namespace CertiLeanTest.Certify.GroundNested
 def pickOptions (b : Bool) : Option (Option Nat) :=
   if b then some (some 1) else some (some 2)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickOptions
+#assert_axioms pickOptions.certified.refines pickOptions.certified.total
 
 /-- The table of the ground statics of `pickOptions`: the two closed terms its body reads and the
 two closed terms of their fields. -/
@@ -94,9 +95,10 @@ def nestedOptions : Option (Option Nat) := some (some 5)
 /-- `nestedOptions`, whatever the argument. -/
 def readOptions (_n : Nat) : Option (Option Nat) := nestedOptions
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean readOptions
+#assert_axioms readOptions.certified.refines readOptions.certified.total
 
 /-- The body of `readOptions` reads `nestedOptions` and returns it. -/
 example : CertiLean.EndToEnd.readReturn? readOptions.certified.code = some ``nestedOptions := rfl

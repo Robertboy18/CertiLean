@@ -96,9 +96,10 @@ def optionNats (o : Option Nat) : List Nat :=
   | none => []
   | some n => [n]
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean optionNats
+#assert_axioms optionNats.certified.refines optionNats.certified.total
 
 example := (optionNats.certified.refines : CountedShapedCallRefines _ _ _ _ _ _ _ _)
 example := (optionNats.certified.typed : CountedTypedCallRefines _ _ _ _ _ _ _ _)
@@ -110,9 +111,10 @@ def groupBody (f : Std.Format) : Std.Format :=
   | .group f _ => f
   | _ => .nil
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean groupBody
+#assert_axioms groupBody.certified.refines groupBody.certified.total
 
 example := (groupBody.certified.refines : CountedShapedCallRefines _ _ _ _ _ _ _ _)
 example := (groupBody.certified.typed : CountedTypedCallRefines _ _ _ _ _ _ _ _)
@@ -171,9 +173,10 @@ def tailOpt {α : Type} (xs : List α) : Option (List α) :=
   | [] => none
   | _ :: rest => some rest
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean tailOpt
+#assert_axioms tailOpt.certified.refines tailOpt.certified.total
 
 example := (tailOpt.certified.refines : CountedShapedModuleCallRefines _ _ _ _ _ _ _ _ _)
 

@@ -2,7 +2,7 @@
 
 module
 
-public import CertiLean.Tactic.Certify.Route.Constructor
+public import CertiLean.Tactic.Certify.Construction
 public import CertiLean.Tactic.Certify.ObjectIndexRoute
 
 /-! # Generate source proofs for fresh constructors with object fields -/
@@ -303,13 +303,53 @@ private def generate (spec : Name) (d : Decl .impure) (c : CtorInfo) (slots : Ar
       mkAppM ``TreeCheck.constructOfRuns (#[graph, runs, toExpr head.literals, literal] ++ args)
     mkLambdaFVars xs (← instantiateMVars p)
 
-/-- Try only complete, direct constructor bodies. The proof checks the actual
+/-- Check the field packer for every allocation represented in a result. -/
+def represent (tree : Construction.Tree) (fields : List (Construction.Path × Expr))
+    (value : Expr) (token : Option Expr) : MetaM Expr := do
+  let pack := fun ctor term n operands =>
+    packFields ctor term ((Array.range n).map Slot.argument) operands token
+  tree.represent fields pack value
+
+/-- Build a sequence of nested constructors using the same packers and
+entry representations as a single allocation. -/
+private def sequenceTotal (spec : Name) (d : Decl .impure) (recording : Recording)
+    (result : Certified) : DecisionM Certified := do
+  let some plan := Construction.plan? recording d | return result
+  if plan.projected && !(← getEnv).contains (spec ++ `certified.inline_closure) then return result
+  let mixed := d.params.any fun p => !EmitC.Direct.isObjectType p.type
+  let inputs := d.params.toList.filterMap fun p =>
+    if p.type.isConstOf ``lcErased || p.type.isVoid then none
+    else if EmitC.Direct.isObjectType p.type then some TotalRepresentation.retainedTree
+    else some TotalRepresentation.scalar
+  withObjectTotal spec result "constructionTotal"
+    { runtime := if plan.projected then .headerDispatcher else .dispatcher,
+      inputs, output := .retainedTree } do
+      let ns := spec ++ `certified
+      let info ← getConstInfo spec
+      let f := mkConst spec (info.levelParams.map Level.param)
+      let proof ← forallBoundedTelescope (← inferType f) (some d.params.size) fun xs _ => do
+        unless xs.size == d.params.size do throwError "the source and entry arities differ"
+        let value := mkAppN f xs
+        let token := if d.params.back?.any (·.type.isVoid) then xs.back? else none
+        let views := mixed || (← Construction.needsViews xs (plan.result.paths ++ plan.heap))
+        let sig? ← if views then some <$> Construction.signature ns d.params xs else pure none
+        let p ← Construction.withInputs withArgument d.params xs plan.result.paths plan.heap
+            (views := views) fun vs roots => do
+          let field ← represent plan.result vs value token
+          plan.prove ns roots field value sig?
+        mkLambdaFVars xs (← instantiateMVars p)
+      addTheorem (ns ++ `total) (← inferType proof) proof
+        s!"Every represented call terminates. Reading each constructor from final \
+          memory yields the Lean result of {spec}. The source layout initializes unread \
+          scalar slots to zero. These projections only read object fields."
+
+/-- Start with single allocations. The proof checks the actual
 entry, including its call graph, field order, tag and final return. -/
 def total (spec root : Name) (recording : Recording) (result : Certified) :
     DecisionM Certified := do
   let some d := recording.internalized.declarations.find? (·.name == root) | return result
   let .code code := d.value | return result
-  let some (head, c, args) := prefixOf {} code | return result
+  let some (head, c, args) := prefixOf {} code | return ← sequenceTotal spec d recording result
   let mut slots := #[]
   for arg in args do
     let .fvar x := arg | return result

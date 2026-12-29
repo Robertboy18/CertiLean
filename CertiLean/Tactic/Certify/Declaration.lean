@@ -21,9 +21,11 @@ public import CertiLean.Tactic.Certify.Counted.Source
 public import CertiLean.Tactic.Certify.Covered.Keep
 public import CertiLean.Tactic.Certify.Fresh
 public import CertiLean.Tactic.Certify.Project
+public import CertiLean.Tactic.Certify.GroundLoad
 public import CertiLean.Tactic.Certify.GroundVerdict
 public import CertiLean.Tactic.Certify.DirectCall
 public import CertiLean.Tactic.Certify.Callback
+public import CertiLean.Tactic.Certify.Partial
 public import CertiLean.Tactic.Certify.Arithmetic.Stored
 public import CertiLean.Tactic.Certify.Independent
 public import CertiLean.Tactic.Certify.OwnAccount
@@ -950,6 +952,10 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   let result ← retainTotal spec f recording result
   if result.total?.isSome then return result
   let result ← Stored.total spec f recording result
+  if result.total?.isSome then return result
+  let result ← Getter.total spec f recording result
+  if result.total?.isSome then return result
+  let result ← partialTotal spec f recording result
   if result.total?.isSome then return result
   let result ← callbackTotal spec f recording result
   if result.total?.isSome then return result

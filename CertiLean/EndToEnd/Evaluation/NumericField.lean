@@ -93,10 +93,12 @@ theorem place (k : Kind) (index : Fin 256) (a : k.type) :
     exact congrArg some (Memory.decode_encode_of_canonical rfl (canonical reads))
 
 /-- The two getter helpers preserve the caller's fresh locals. -/
-theorem get {p : CheckedProgram} {rt : Interface} {index : Fin 256}
+theorem getWord {p : CheckedProgram} {rt : Interface} {index : Fin 256}
     (cert : Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate p)
     (layout : p.composites = Laws.GeneratedMain.Clight1Execution.Layout.composites)
-    (holds : Holds k m b index v a) (enter : m.PreservesExistingBlocks t) :
+    (live : m.validBlock b)
+    (load : m.load .int64 b (Int.ofNat (8 + 8 * index.val)) = some v)
+    (shape : Scalar.CanonicalFor object v) (enter : m.PreservesExistingBlocks t) :
     ∃ exit, t.PreservesExistingBlocks exit ∧
       DirectCall.Resume p rt (.internal (Clight1Header.objectGetFunction ids))
         [.pointer b .zero, .int (UInt32.ofNat index.val)] t exit v := by
@@ -104,11 +106,10 @@ theorem get {p : CheckedProgram} {rt : Interface} {index : Fin 256}
       .full v := by
     change t.loadPointer .int64 b (Layout.constructorObjectFieldOffset index.val) = some v
     rw [Memory.State.loadPointer_eq, constructorObjectFieldOffset_intOfNat _ index.isLt]
-    exact ((enter.agrees b holds.live).load _ _).symm.trans holds.load
+    exact ((enter.agrees b live).load _ _).symm.trans load
   obtain ⟨_, _, _, exit, ⟨execution⟩, kept⟩ :=
     Laws.GeneratedMain.Clight1Execution.Represented.Projection.objectGetField p rt cert layout
-      (Nat.lt_trans index.isLt (by decide)) (enter.validBlock holds.live) read
-      (canonical holds.number)
+      (Nat.lt_trans index.isLt (by decide)) (enter.validBlock live) read shape
   refine ⟨exit, kept, ?_⟩
   intro fn tmp locals temps cont
   let callee := execution.callee
@@ -117,6 +118,16 @@ theorem get {p : CheckedProgram} {rt : Interface} {index : Fin 256}
     (LP64ClightContext.sourceIdentifier_ne_freshIdentifier "i" 0)
     tmp locals temps
   exact ⟨_, callee.execute fn cont⟩
+
+/-- Each numerical encoding supplies a canonical object word. -/
+theorem get {p : CheckedProgram} {rt : Interface} {index : Fin 256}
+    (cert : Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate p)
+    (layout : p.composites = Laws.GeneratedMain.Clight1Execution.Layout.composites)
+    (holds : Holds k m b index v a) (enter : m.PreservesExistingBlocks t) :
+    ∃ exit, t.PreservesExistingBlocks exit ∧
+      DirectCall.Resume p rt (.internal (Clight1Header.objectGetFunction ids))
+        [.pointer b .zero, .int (UInt32.ofNat index.val)] t exit v := by
+  exact getWord cert layout holds.live holds.load (canonical holds.number) enter
 
 /-- A writable live count can be incremented. A persistent object with
 count zero is unchanged and therefore requires no store. -/

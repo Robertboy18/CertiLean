@@ -18,7 +18,7 @@ leaves each increment as a hole, and the counted route (`Counted.certify?`) cert
 `body_ready`, a `CalleeBodyReadyAt … true` from one kernel evaluation of `BodyModule.validateAt` at
 `counted = true` (`BodyModule.validateAt_sound`), and `refines`, stated as
 `EndToEnd.EntryCountedRefines` at headroom 0.
-A separate source check also proves `total` for `runExcept`, `instCoeSelf` and `secondNat`.
+A separate source check also proves `total` for `runExcept`, `instCoeSelf`, `secondNat` and `tripleSelf`.
 `EntryCountedRefines` at
 headroom 0 assumes `CountsReady 0` of the caller's memory at the entry
 (compiler IR → C refinement with that premise; stuck counts are accepted and the increments ask no room) and
@@ -86,9 +86,10 @@ certilean secondNat
 /-- The triple `(n, m, n)` of two borrowed natural numbers. -/
 def tripleSelf (n : @& Nat) (m : @& Nat) : Nat × Nat × Nat := (n, m, n)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean tripleSelf
+#assert_axioms tripleSelf.certified.refines tripleSelf.certified.total
 
 /-- `refines` of `tripleSelf` is `EntryCountedRefines` at headroom 0, although the counts of
 `inc[2] n` and `inc m` sum to 3: no room is asked. -/
@@ -97,7 +98,7 @@ example :
       tripleSelf.certified.declaration tripleSelf.certified.code 0 :=
   tripleSelf.certified.refines
 
-/-- info: false -/
+/-- info: true -/
 #guard_msgs in
 #eval show Lean.CoreM Bool from
   return (← Lean.getEnv).contains `CertiLean.Tactic.CountedTests.tripleSelf.certified.total

@@ -21,7 +21,30 @@ structure Candidate where
   source : Name
   child : Nat
   key : Nat
+  second? : Option Nat
+  fuel : Nat
   fallback? : Option Nat
+  optional : Bool
+  heapFallback : Bool
+
+/-- Account for retains between projection and constructor allocation. -/
+private def afterRetains : Code .impure → Code .impure
+  | .inc _ _ _ _ next => afterRetains next
+  | other => other
+
+/-- Recover the order in which the projected fields reach the constructor.
+The second projection may appear before the first one in the body. -/
+private def columns? (code : Code .impure) : Option (Nat × Option Nat) := do
+  let .let a rest := code | none
+  let .oproj i _ := a.value | none
+  let .let b next := afterRetains rest | return (i, none)
+  let .oproj j _ := b.value | return (i, none)
+  let .let ctor _ := afterRetains next | none
+  let .ctor _ args := ctor.value | none
+  let [.fvar x, .fvar y] := args.toList | none
+  if x == a.fvarId && y == b.fvarId then return (i, some j)
+  guard (x == b.fvarId && y == a.fvarId)
+  return (j, some i)
 
 /-- Find candidate slots in the impure declaration, without inspecting
 the names of the library functions or the tags of their constructors. -/
@@ -40,21 +63,25 @@ def candidate? (recording : Recording) (d : Decl .impure) : Option Candidate := 
   let helper ← recording.internalized.declarations.find? (·.name == worker)
   guard (helper.params.size == args.size)
   let .code body := helper.value | none
-  let body ← if fallback?.isSome then do
+  let heapFallback := match helper.params[1]?, body with
+    | some p, .cases c => c.alts.any fun alt => match alt.getCode with
+      | .inc x _ false false _ => x == p.fvarId
+      | _ => false
+    | _, _ => false
+  let fuel := body.size + 1
+  let optional := fallback?.isNone && (body matches .cases ..)
+  let body ← if fallback?.isSome || optional then do
       let .cases cases := body | none
       cases.alts.findSome? fun alt => match alt.getCode with
-        | .let .. => some alt.getCode
+        | .let _ (.cases _) => some alt.getCode
         | _ => none
     else some body
   let .let step (.cases split) := body | none
   let .oproj child _ := step.value | none
   guard (step.fvarId == split.discr)
-  let key ← split.alts.findSome? fun alt => do
-    let .let field _ := alt.getCode | none
-    let .oproj k _ := field.value | none
-    return k
-  guard (key != child)
-  return { pos, worker, source, child, key, fallback? }
+  let (key, second?) ← split.alts.findSome? fun alt => columns? alt.getCode
+  guard (key != child && second? != some child && second? != some key)
+  return { pos, worker, source, child, key, second?, fuel, fallback?, optional, heapFallback }
 
 /-- Bundle the other source fields in a dependent tuple. This lets the
 type of a value depend on a key stored in the same constructor. -/
@@ -97,7 +124,8 @@ private def sourceStep (f : Name) (target : Expr) : MetaM Expr := do
   throwError "no equation for {target}"
 
 /-- Make a frame from all constructor arguments except the child. -/
-private def constructors (ctor : Expr) (child key : Nat) : MetaM (Expr × Expr × Expr) := do
+private def constructors (ctor : Expr) (child key : Nat) (second? : Option Nat)
+    (result : Expr) : MetaM (Expr × Expr × Expr) := do
   forallTelescope (← inferType ctor) fun fields t => do
     unless child < fields.size && key < fields.size do throwError "unknown field"
     let frame ← tuple (fields.eraseIdxIfInBounds child).toList
@@ -108,8 +136,17 @@ private def constructors (ctor : Expr) (child key : Nat) : MetaM (Expr × Expr �
         if child == i then args := args.push xs else
           args := args.push (mkProj ``Sigma 0 tuple)
           tuple := mkProj ``Sigma 1 tuple
+      let chosen ← if let some j := second? then do
+          let some other := args[j]? | throwError "missing second field"
+          let ty ← whnf result
+          let .const name levels := ty.getAppFn | throwError "expected a pair"
+          let ctor ← if name == ``Prod then pure ``Prod.mk
+            else if name == ``Sigma then pure ``Sigma.mk
+            else throwError "expected a product or dependent pair"
+          pure (mkApp2 (mkAppN (mkConst ctor levels) ty.getAppArgs) args[key]! other)
+        else pure args[key]!
       return (frame, ← mkLambdaFVars #[x, xs] (mkAppN ctor args),
-        ← mkLambdaFVars #[x] args[key]!)
+        ← mkLambdaFVars #[x] chosen)
 
 open CertiLean.Simulation.Concrete.Heap
 
@@ -128,7 +165,9 @@ private def recursiveSlots (ctor : Expr) : MetaM (List Nat) := do
 
 /-- Preserve recursive shape on the uninspected branches as required by
 the checked Clight refinement. Sibling keys and other data are arbitrary. -/
-private def layout (empty node : CtorInfo) (child key : Nat) (indices : List Nat) : MetaM Expr := do
+private def layout (empty node : CtorInfo) (child key : Nat) (second? : Option Nat)
+    (indices : List Nat)
+    (format : Expr) : MetaM Expr := do
   let limits := mkConst ``RuntimeLimits.lean64
   let emptyTag := mkRawNatLit empty.cidx
   let small ← mkDecideProof (← mkAppM ``LT.lt #[emptyTag, mkConst ``UInt32.size])
@@ -143,15 +182,18 @@ private def layout (empty node : CtorInfo) (child key : Nat) (indices : List Nat
   let branch := mkApp (mkConst ``Spine.Root) shape
   let mut others := mkConst ``Unit
   for i in (Array.range node.size).reverse do
-    unless i == key || i == child do
+    unless i == key || i == child || second? == some i do
       let ty := if indices.contains i then branch else root
       others ← mkAppM ``Prod #[ty, others]
+  let columns ← if second?.isSome then mkAppM ``Prod #[root, root] else pure root
   let wrap ← withLocalDeclD `extra others fun xs =>
-    withLocalDeclD `key root fun k => withLocalDeclD `next branch fun t => do
+    withLocalDeclD `key columns fun k => withLocalDeclD `next branch fun t => do
       let mut fields := #[]
       let mut rest := xs
       for i in [:node.size] do
-        if i == key then fields := fields.push k
+        if i == key then
+          fields := fields.push (if second?.isSome then mkProj ``Prod 0 k else k)
+        else if second? == some i then fields := fields.push (mkProj ``Prod 1 k)
         else if i == child then fields := fields.push t
         else
           fields := fields.push (mkProj ``Prod 0 rest)
@@ -171,10 +213,10 @@ private def layout (empty node : CtorInfo) (child key : Nat) (indices : List Nat
       let ok ← mkDecideProof (← unfoldDefinition ready)
       let valid ← mkDecideProof (← mkAppM ``Membership.mem #[ls, describe node])
       mkLambdaFVars #[xs, k, t] (mkApp5 (mkConst ``Spine.Root.node) shape tag data ok valid)
-  return mkApp4 (mkConst ``Spine.Layout.mk) shape others nil wrap
+  return mkApp5 (mkConst ``Spine.Layout.mk) shape format others nil wrap
 
 /-- Peel reducible wrappers until reaching the original recursive call.
-Its final two arguments are the object and its nonemptiness proof. -/
+Its last runtime arguments are the tree and any forwarded fallback. -/
 partial def source (target : Name) (value : Expr) (seen : List Name := []) : MetaM Expr := do
   let value := (← whnfCore value).consumeMData
   let some head := value.getAppFn.constName? | throwError "no call of {target}"
@@ -192,17 +234,18 @@ private def schema (c : Candidate) (call : Expr)
     (slot : Name → Nat → MetaM (CtorInfo × Nat)) :
     MetaM (Expr × Expr × Expr × Expr × List Level) := do
   let args := call.getAppArgs
-  let some h := args.back? | throwError "missing nonempty proof"
-  let some t := args.pop.back? | throwError "missing structural argument"
-  let select := call.appFn!.appFn!
+  let some h := args.back? | throwError "missing argument"
+  let some t := (if c.optional then args else args.pop).back?
+    | throwError "missing structural argument"
+  let select := if c.optional then call.appFn! else call.appFn!.appFn!
   let .forallE _ tree rest _ ← inferType select | throwError "expected a function"
   let (valid, select, h) ← withLocalDeclD `tree tree fun x => do
-    let .forallE _ domain _ _ := rest.instantiate1 x | throwError "missing domain"
-    if c.fallback?.isSome then
+    if c.fallback?.isSome || c.optional then
       let valid ← mkLambdaFVars #[x] (mkConst ``True)
       let sel ← withLocalDeclD `trivial (mkConst ``True) fun ok =>
-        mkLambdaFVars #[x, ok] (mkApp2 select x h)
+        mkLambdaFVars #[x, ok] (if c.optional then mkApp select x else mkApp2 select x h)
       return (valid, sel, mkConst ``True.intro)
+    let .forallE _ domain _ _ := rest.instantiate1 x | throwError "missing domain"
     unless ← isProp domain do throwError "expected a predicate"
     return (← mkLambdaFVars #[x] domain, select, h)
   let keyTy ← inferType call
@@ -217,14 +260,25 @@ private def schema (c : Candidate) (call : Expr)
   unless nil.isScalar && info.ssize == 0 && info.usize == 0 &&
       (← getConstInfoCtor node).numFields == info.size do throwError "expected object fields"
   let applied (name : Name) := mkAppN (mkConst name levels) ty.getAppArgs
-  let (frame, insert, key) ← constructors (applied node) child key
+  let second? ← c.second?.mapM fun j => do pure (← slot node j).2
+  let payload ← if c.optional then do
+      let (``Option, #[ty]) := (← whnf keyTy).getAppFnArgs | throwError "expected an option"
+      pure ty
+    else pure keyTy
+  let (frame, insert, key) ← constructors (applied node) child key second? payload
+  let format := mkConst (if second?.isSome then ``Spine.Format.pair else ``Spine.Format.single)
+  let (key, format) ← if c.optional then do
+      let key ← withLocalDeclD `field frame fun x => do
+        mkLambdaFVars #[x] (← mkAppM ``Option.some #[mkApp key x])
+      pure (key, mkApp (mkConst ``Spine.Format.optional) format)
+    else pure (key, format)
   let levels ← [keyTy, frame, tree].mapM levelOf
   let S := mkAppN (mkConst ``Spine.Spec.mk levels) #[keyTy, frame, tree, applied leaf,
     insert, key, valid, select]
   let S ← supply S nonempty
   let S ← supply S (sourceStep c.source)
   let S ← supply S (sourceStep c.source)
-  return (S, ← layout nil info c.child c.key (← recursiveSlots (applied node)), t, h, levels)
+  return (S, ← layout nil info c.child c.key c.second? (← recursiveSlots (applied node)) format, t, h, levels)
 
 /-- Supply reflexivity at the reduced right-hand side. The kernel tests
 the actual impure code, including all parameter and projection indices. -/
@@ -249,7 +303,7 @@ def prove (ns : Name) (c : Candidate) (value call agree graph sig arity : Expr)
   let sub := ns ++ `callee ++ c.worker
   let d := mkConst (sub ++ `declaration)
   let code := mkConst (sub ++ `code)
-  let fuel := mkRawNatLit (if c.fallback?.isSome then 6 else 5)
+  let fuel := mkRawNatLit c.fuel
   let dt ← inferType d
   let member := mkApp3 (mkConst ``List.Mem.head [.zero]) dt d (← mkListLit dt [])
   let body ← mkEqRefl (← mkAppM ``DeclValue.code #[code])
@@ -257,7 +311,8 @@ def prove (ns : Name) (c : Candidate) (value call agree graph sig arity : Expr)
     let path := mkAppN (mkConst ``Spine.Visit levels) #[a, frame, tree, l, S, f, t]
     let params ← mkEqRefl (mkRawNatLit (if arg?.isSome then 2 else 1))
     let img ← mkAppM ``Spine.Fallback.image #[f]
-    let checks ← supply (mkApp5 (mkConst ``Spine.Checks.mk) l d code fuel img) reduction
+    let baseCase ← mkAppM ``Spine.Fallback.base #[f]
+    let checks ← supply (mkApp6 (mkConst ``Spine.Checks.mk) l d code fuel img baseCase) reduction
     let checks ← supply checks reduction
     let checks ← supply checks reduction
     withLocalDeclD `path path fun x => do
@@ -274,12 +329,20 @@ def prove (ns : Name) (c : Candidate) (value call agree graph sig arity : Expr)
             mkConst (ns ++ `inline_closure), reached, args, arity, sig, shapes,
             a, frame, tree, l, S, t, f, x, h, value, agree,
             d, code, fuel, member, body, params, checks, entry])
+  if c.optional then
+    let (``Option, #[ty]) := (← whnf a).getAppFnArgs | throwError "expected an option result"
+    let arg ← mkAppOptM ``Option.none #[some ty]
+    let obj ← mkAppM ``ObjectArgument.none #[ty]
+    let f := mkAppN (mkConst ``Spine.Fallback.present levels)
+      #[a, frame, tree, S, mkConst ``Bool.false, arg, obj, h]
+    return ← finish (← supply f (sourceStep c.source)) none
   if c.fallback?.isNone then
     return ← finish (mkApp4 (mkConst ``Spine.Fallback.absent levels) a frame tree S) none
   let arg := call.appArg!
-  withLocalDeclD `fallback (← mkAppM ``ObjectArgument #[arg]) fun obj => do
-    let f := mkAppN (mkConst ``Spine.Fallback.present levels) #[a, frame, tree, S, arg, obj, h]
+  Fresh.withArgument `fallback arg c.heapFallback fun obj => do
+    let f := mkAppN (mkConst ``Spine.Fallback.present levels)
+      #[a, frame, tree, S, mkConst ``Bool.true, arg, obj, h]
     let f ← supply f (sourceStep c.source)
-    mkLambdaFVars #[obj] (← finish f (some (← mkAppM ``ObjectArgument.root #[obj])))
+    finish f (some (← mkAppM ``ObjectArgument.root #[obj]))
 
 end CertiLean.Tactic.Certify.Descent

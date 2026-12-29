@@ -36,9 +36,10 @@ structure Frac where
 /-- Whether the denominator of `a` is `1`, as `Rat.isInt`. -/
 def Frac.isInt (a : Frac) : Bool := a.den == 1
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Frac.isInt
+#assert_axioms Frac.isInt.certified.refines Frac.isInt.certified.total
 
 /-- The claim of `Frac.isInt`: its Clight function refines its body under the contracts at the
 inline-closure header. -/
@@ -58,9 +59,10 @@ structure Span where
   nano : Int
   deriving DecidableEq
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean instDecidableEqSpan.decEq
+#assert_axioms instDecidableEqSpan.decEq.certified.refines instDecidableEqSpan.decEq.certified.total
 
 /-- The claim of the `DecidableEq` of `Span`: its Clight function refines its body under the
 contracts at the inline-closure header. -/

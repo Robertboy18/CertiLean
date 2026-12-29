@@ -18,6 +18,7 @@ import all CertiLean.EndToEnd.Closing.Route.KernelForm
 import all CertiLean.EndToEnd.Closing.Route.Names
 import all CertiLean.EndToEnd.Config
 import all CertiLean.EndToEnd.Evaluation.KernelForm
+import all CertiLean.EndToEnd.Evaluation.ObjectTest
 import all CertiLean.ToClight.KernelForm
 import all CertiLean.ToClight.Ready.Callable
 import all CertiLean.ToClight.Ready.Labels
@@ -46,5 +47,6 @@ import all Lean.Setup
 Certifying a recording asks the kernel to evaluate the checker and the lowering to Clight.
 Some of the definitions it reaches have hidden bodies, including the emitter's readiness
 checks and the operations on names, strings and impure LCNF. Import those bodies here for
-the kernel. A module using `certilean` can request them with `import all CertiLean`.
+the kernel. Both commands and the library root import this list privately. A client
+can request it with `import all` on any of those entry points.
 -/

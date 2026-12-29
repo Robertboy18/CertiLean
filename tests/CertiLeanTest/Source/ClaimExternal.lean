@@ -100,7 +100,7 @@ theorem loweredClosed :
     simp [isIncCallee, incCallee, incName, incFundef, ClightSemantics.fundefType,
       Clight.Statement.callsWithin]
   · intro expression h
-    have h : expression = incCallee := @of_decide_eq_true _ (Classical.propDecidable _) h
+    simp only [isIncCallee, decide_eq_true_eq] at h
     subst h
     refine ⟨incName, incFundef, rfl, mem_of_lookup lookup_inc,
       Or.inr ⟨_, _, _, _, rfl, Or.inl rfl⟩, ?_⟩

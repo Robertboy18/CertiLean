@@ -1,5 +1,7 @@
-import Lean.Compiler.IR.Basic
-import CertiLean.Tactic.Certify.Certify
+module
+
+import all Lean.Compiler.IR.Basic
+import all CertiLean.Tactic.Certify.Certify
 
 /-!
 # Lean's classifier, from source to its compiled C model

@@ -99,9 +99,10 @@ call of `Nat.sub`, so it is decided at the inline-closure header, whose profile 
 projection facts. -/
 def width (s : Span) : Nat := s.stop - s.start
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean width
+#assert_axioms width.certified.refines width.certified.total
 
 /-- The claim of `width`: its Clight function refines its body at the inline-closure header under
 the contracts of the big-number functions and of the Nat arithmetic. -/
@@ -116,9 +117,10 @@ example : width.certified.input.inlineClosure = true := rfl
 /-- The sum of the fields of a span, as `width` with `Nat.add`. -/
 def total (s : Span) : Nat := s.start + s.stop
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean total
+#assert_axioms total.certified.refines total.certified.total
 
 /-- The claim of `total`, as for `width`. -/
 theorem total_headerNatArithCallRefines :

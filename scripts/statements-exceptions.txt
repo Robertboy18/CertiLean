@@ -1778,8 +1778,8 @@ CertiLean.Tactic.Certify.RouteEverywhere.buildClosures.build: deleted from the p
 CertiLean.Tactic.Certify.Shaped.fieldPath?.projections: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.projectionPath?.back: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.scalarWitness.go: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
-CertiLean.Tactic.Certify.TotalRepresentation: Report callback arguments, closure values, cached data, stored integers and scalar fields separately from existing representations.
-CertiLean.Tactic.Certify.TotalRuntime: Report that a callback proof ranges over runtimes implementing the callback on its represented inputs. Existing runtime descriptions remain.
+CertiLean.Tactic.Certify.TotalRepresentation: Distinguish captured, stored and projected values in reports. Existing representation cases are unchanged.
+CertiLean.Tactic.Certify.TotalRuntime: Distinguish calls that preserve the initialized globals from calls valid with arbitrary initial memory.
 CertiLean.Tactic.Certify.Verdict.Last.Stage.passes: the new keepApplied flag defaults to false. It preserves a checked closure result when choosing which certification pass to run first.
 CertiLean.Tactic.Certify.WholeModule.abstractNames.visit: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.WholeModule.namesOf.visit: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
@@ -1813,9 +1813,9 @@ CertiLean.selectAlt?_rec: the kernel checked definitional equality of the origin
 CertiLean.EmitC.DirectCall.Layout.Check: The former wrapper is CheckPrepared with skip, no extra temporaries and no updates. It checks the same full function, uniqueness, callee visibility and by-value parameters.
 CertiLean.EmitC.WidenCall.Checked: An optional parameter selection generalizes the single-argument wrapper. Its default still requires precisely the original parameter, target, member, signature and closed-call checks.
 CertiLean.EmitC.WidenCall.total: The check uses its default single-word argument. The input, projection equality, runtime and total correctness conclusion are unchanged. The separate totalAt handles unused parameters.
-CertiLean.Source.Claim.ImageProof: Add constructors for checked immediate values and packed fields. Each supplies an execution proof in the same interpreter. Existing constructors are unchanged.
+CertiLean.Source.Claim.ImageProof: Add proofs for a forwarded constructor pack and for traversal. Both supply actual execution evidence in the same semantics.
 CertiLean.Source.Claim.Traversal.Exit: Represent a recursive call on a list of images. The existing unary and direct exits keep their meanings.
-CertiLean.Source.Claim.Traversal.Returns: Keep both existing clauses and require a successful call reading back the specified image for the new list of recursive operands.
+CertiLean.Source.Claim.Traversal.Returns: Specialize ReturnsWith to false, which uses the original image read without a freshness condition.
 CertiLean.Tactic.Certify.CachedRoute.add: Take the decoder expression for the result type instead of a function name. Cached replay still proves that decoding gives the original definition.
 CertiLean.Tactic.Certify.Certified.mk: Record additional total correctness theorems together with their scopes. The primary theorem and all its fields remain available.
 CertiLean.Tactic.Certify.Comparison.add: Choose a theorem name for a comparison on full-width operands. The default is still certified.total.
@@ -1826,3 +1826,31 @@ CertiLean.Tactic.Certify.WordCall.total: Check the position and arity of the act
 CertiLean.Tactic.Certify.arithmeticTotal: Give a second arithmetic theorem a distinct name when a tagged proof already exists. Retain both scopes.
 CertiLean.Tactic.Certify.conversionTotal?: Pass the optional platform width hypothesis through to the proof for conversions requiring it. The original conversions need none.
 CertiLean.Tactic.Certify.withObjectTotal: Publish additional proofs and their input and runtime descriptions without replacing the primary total or its scope.
+CertiLean.EndToEnd.Field.test?: deleted the combined recognizer. selected? checks the discriminant and selected body, then literal? checks the returned variable and its literal. The new path also supports field loads.
+CertiLean.EndToEnd.Field.Access: Keep the original direct projection rules. A branch requires a tag check as well as a projection and cannot pass as an ordinary access.
+CertiLean.EndToEnd.Field.DirectLoad: Reject a branch as a direct load. Only a load at the root can use the original ownership rule.
+CertiLean.EndToEnd.Field.Fits: Add a constructor with evidence for the selected tag, object layout and byte bounds.
+CertiLean.EndToEnd.Field.Getter.borrow: Observe.direct uses exactly the original stored bytes and Access evidence. Observe.test also validates a byte computation.
+CertiLean.EndToEnd.Field.Getter.test: Split selection from the chosen arm. The literal arm uses the original check and withScalars supplies the shaped refinement with no field claims.
+CertiLean.EndToEnd.Field.Path: Add the case where a tag selects the layout of the field. The existing paths retain their meanings.
+CertiLean.EndToEnd.Field.Reads: The new branch case carries both a tag observation and the read on that constructor.
+CertiLean.Source.Claim.Traversal.Runs: Specialize RunsWith to false. The input and output readback relations reduce to the original ones.
+CertiLean.Source.Claim.Spine.Checks: Check the empty result independently of a fallback argument. For the original representation use Format.single and the same image in both positions.
+CertiLean.Source.Claim.Spine.Checks.mk: Supply a distinct image only for a computed empty result. The nonallocating checks still use the same step, stop, next and empty equations.
+CertiLean.Source.Claim.Spine.Checks.empty: The base image describes the result even when no argument is passed. A passed fallback serves as both argument and result.
+CertiLean.Source.Claim.Spine.Checks.next: The original successor equation uses stepWith? false and the original fallback. Only the empty result gains a separate index.
+CertiLean.Source.Claim.Spine.Checks.stop: Read a result from its columns. For a single field this is the original root image, with no allocation.
+CertiLean.Source.Claim.Spine.Fallback.present: Distinguish a passed argument from a computed default. The original constructor supplies true and the same validity and source equation.
+CertiLean.Source.Claim.Spine.Frame.key: Use the columns specified by the layout. A single field remains a RootImage.
+CertiLean.Source.Claim.Spine.Frame.mk: Accept the key in the layout's column format. The single-column constructor uses the original root image unchanged.
+CertiLean.Source.Claim.Spine.Layout.mk: Choose the representation of the selected field. Format.single recovers the original layout with no allocation.
+CertiLean.Source.Claim.Spine.Layout.node: Supply the columns of the selected field to each node. They reduce to RootImage in the single-field case.
+CertiLean.Source.Claim.Spine.Path.last: Use an entry carrying the layout and object evidence. Entry.single accepts every original object argument.
+CertiLean.Source.Claim.Spine.Path.more: Allow the same checked column representation at recursive nodes. Entry.single requires no extra premise.
+CertiLean.Source.Claim.Spine.Visit.empty: Record whether the empty value was supplied as an argument. True retains the original empty visit and its validity evidence.
+CertiLean.Source.Claim.Spine.Visit.run: Separate the base result from the fallback slot. For an original visit they coincide and ReturnsWith false is the original readback.
+CertiLean.Source.Claim.Spine.recursive: Generalize the result to the layout's readback. Format.single and equal fallback and base images recover the original recursive proof.
+CertiLean.Source.Claim.Spine.total: Accept compound results and computed defaults. For Format.single with a passed or absent fallback the original checks suffice and the total correctness conclusion is unchanged.
+CertiLean.Tactic.Certify.Descent.Candidate.mk: Track additional column, optional result and fallback choices during proof search. The kernel checks the selected path.
+CertiLean.Source.Claim.Spine.Path.brecOn.eq: Lean regenerated the course-of-values equation for last and more because both constructors now use Entry. Entry.single lifts the original field.
+CertiLean.Source.Claim.Spine.Path.brecOn.go: Lean regenerated the auxiliary recursion principle for the same Path constructors with Entry in place of a bare object argument.

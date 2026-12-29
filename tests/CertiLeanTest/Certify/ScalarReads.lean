@@ -134,9 +134,10 @@ structure Endpoint where
 /-- The number of the port of an endpoint: an object projection, then a scalar field read. -/
 def endpointPort (e : Endpoint) : UInt16 := e.port.value
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean shouldFlatten
+#assert_axioms shouldFlatten.certified.refines shouldFlatten.certified.total
 example := (shouldFlatten.certified.refines : ScalarShapedCallRefines _ _ _ _ _ _ _ _ _ _)
 example := (shouldFlatten.certified.typed : ScalarTypedCallRefinesWith _ _ _ _ _ _ _ _ _ _ _)
 
@@ -313,9 +314,10 @@ def modeCode (o : Opened) : UInt8 :=
   | .append => 4
   | .create => 8
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean modeCode
+#assert_axioms modeCode.certified.refines modeCode.certified.total
 example := (modeCode.certified.refines : ScalarShapedCallRefines _ _ _ _ _ _ _ _ _ _)
 example := (modeCode.certified.typed : ScalarTypedCallRefinesWith _ _ _ _ _ _ _ _ _ _ _)
 

@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 import CertiLean
 import CertiLeanExamples
+import CertiLean.Source.Claim.Contract
+import CertiLeanCertify.Main
 import CertiLean.Tactic.Axioms
 import CertiLeanTest.EmitC
 import CertiLeanTest.Certify.Everywhere
@@ -615,6 +617,8 @@ def targets : Array Name := #[
   `CertiLean.Examples.BubbleSort.bubbleSort_correct,
   `CertiLean.Examples.BubbleSort.bubbleSortC,
   `CertiLean.Examples.BubbleSort.sortedPermutationC,
+  `CertiLean.Source.Claim.Traversal.returns_invoke,
+  `CertiLean.Source.Claim.Traversal.returnsWith_invoke,
   `CertiLean.Source.Claim.Traversal.exec_step,
   `CertiLean.Source.Claim.Traversal.recursive,
   `CertiLean.EndToEnd.headerRouteBaseAt_empty_includedOn,
@@ -1922,6 +1926,14 @@ def targets : Array Name := #[
   `CertiLean.EmitC.Keep.callGraph,
   `CertiLean.EmitC.Keep.returns,
   `CertiLean.EmitC.Keep.total,
+  `CertiLean.EndToEnd.ProjectTest.inputs_of_complete,
+  `CertiLean.EndToEnd.ProjectTest.shapedInputs_of_complete,
+  `CertiLean.EndToEnd.ProjectTest.Complete.tagReads,
+  `CertiLean.EmitC.GroundLoad.data,
+  `CertiLean.EmitC.GroundLoad.function,
+  `CertiLean.EmitC.GroundSwitch.Checked.computes,
+  `CertiLean.EmitC.Partial.total,
+  `CertiLean.EmitC.Partial.Decodes.invoke,
   `CertiLean.EmitC.TagTest.condition,
   `CertiLean.EmitC.TagTest.arm_returns,
   `CertiLean.EmitC.TagTest.executes,
@@ -2329,3 +2341,4 @@ run_cmd do
 end CertiLean.Audit.Axioms
 
 #assert_axioms prefix CertiLean
+#assert_axioms prefix CertiLeanCertify

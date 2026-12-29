@@ -121,9 +121,10 @@ def lastAt? {α : Type} : List α → Option α
 def joinAt (flag : UInt8) (x : Option UInt32) : UInt64 :=
   (match x with | some _ => 200 | none => 1) - 3
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean headAt
+#assert_axioms headAt.certified.refines headAt.certified.total
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean lastAt?

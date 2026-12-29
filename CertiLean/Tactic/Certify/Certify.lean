@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 module
 
+import all CertiLean.Tactic.Certify.Reduction
+
 public import CertiLean.Base.Names
 public import CertiLean.Contract.Registry
 public import CertiLean.Contract.Rows.Inline.Address
@@ -204,7 +206,12 @@ def certifyAudited (stx : Syntax) (linkLimit? : Option Nat := none) :
       match ← liftTermElabM decision.run with
       | .error rejection =>
           setEnv saved
-          throwError "certilean: {rejection.phase}: {rejection.reason}"
+          let detail := m!"certilean: {rejection.phase}: {rejection.reason}"
+          -- Ordinary module imports may hide both the checker and the bodies
+          -- of LCNF projections. A missing reduction can look like a hole.
+          if let some (.axiomInfo _) := saved.find? ``CertiLean.EndToEnd.evaluateInKernel then
+            throwError "{detail}\nThe checker body is hidden. Use `import all CertiLean` or `import all` on the command module."
+          throwError detail
       | .ok (certified, imported) =>
           let total := certified.kernelHeartbeats.foldl (· + ·.2) 0
           let steps := ", ".intercalate (certified.kernelHeartbeats.toList.map

@@ -75,9 +75,10 @@ def pairSelf (n : @& Nat) : Nat × Nat := (n, n)
 /-- `pairSelf n`. -/
 def callPair (n : @& Nat) : Nat × Nat := pairSelf n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean callPair
+#assert_axioms callPair.certified.refines callPair.certified.total
 
 /-- Two copies of the closure `fun x => x + n`, not inlined: the body partially applies the lifted
 lambda, which is not a member of the module, and increments the closure once. -/

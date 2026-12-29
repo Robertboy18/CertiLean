@@ -61,16 +61,17 @@ the loop header. Bind the module list before the loop. Run
 `lake env lean --run scripts/Lost.lean OLD NEW` with both object directories.
 Check that the command exits with failure when a certificate disappears.
 
-## CL-07 · External classifier in a module file · Open
+## CL-07 · Hidden definitions blocked case analysis · Fixed
 
-On Lean 4.37, `certilean Lean.IR.Decl.isExtern` produced a total proof in
-[the standalone audit](../audit/Compiler.lean). A file using `module` with
-`import all Lean.Compiler.IR.Basic` and `import all CertiLean.Tactic.Certify.Certify`
-reported two holes for the integer literals. Earlier attempts had failed because
-required definitions were hidden in the module environment. Using
-`import all CertiLean` gave a certificate but still no `total`. For this
-classifier use a plain file. Close the issue when both import styles recover
-the same totality theorem and failed attempts report the hidden dependency.
+In a `module` file, importing just the certification command could hide
+`Alt.getCode`. The search then reported holes even for literal branches.
+The broad import also hid the tag reader, so the strongest classifier
+theorem was unavailable.
+
+Both command modules now import the same reductions as the library root.
+Use `import all CertiLean` or `import all` on the command module.
+`lake env lean audit/Compiler.lean` checks the narrow import and uses
+the generated source theorem to classify every `Lean.IR.Decl`.
 
 ## CL-08 · Name comparison on distinct objects · Open
 

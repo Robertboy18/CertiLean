@@ -56,7 +56,7 @@ def firstEmpty (p : List UInt32 × UInt32) : Bool :=
   | [] => true
   | _ => false
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean firstEmpty
 
@@ -71,7 +71,7 @@ def nestedEmpty (p : (List UInt32 × UInt32) × Nat) : Bool :=
   | [] => true
   | _ => false
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean nestedEmpty
 
@@ -82,7 +82,7 @@ open Std.Http.Protocol.H1 in
   | .closed => true
   | _ => false
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean readerClosed
 
@@ -94,7 +94,7 @@ open Std.Http.Protocol.H1 in
   | .closed => true
   | _ => false
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean machineReaderClosed
 
@@ -106,7 +106,7 @@ field `2` of the writer. -/
   | .closed => true
   | _ => false
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean writerClosed
 
@@ -118,7 +118,7 @@ open Std.Http.Protocol.H1 in
   | .closed => true
   | _ => false
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean machineWriterClosed
 
@@ -133,7 +133,7 @@ open Std.Http.Protocol.H1 in
 example {dir : Direction} (machine : Machine dir) :
     machineFailed machine = Machine.failed machine := rfl
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean machineFailed
 
@@ -237,6 +237,16 @@ certilean firstHead
 example :=
   (firstHead.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
     (asked := []))
+
+/-- The switches with literal arms also have source correctness, even
+through two projections and an ignored direction parameter. -/
+example := @firstEmpty.certified.total
+example := @nestedEmpty.certified.total
+example := @readerClosed.certified.total
+example := @machineReaderClosed.certified.total
+example := @writerClosed.certified.total
+example := @machineWriterClosed.certified.total
+example := @machineFailed.certified.total
 
 /-- A heap whose object at address `0` is a constructor object with the fields `lean_box(0)` and
 `lean_box(1)`. -/

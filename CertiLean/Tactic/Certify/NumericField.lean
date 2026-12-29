@@ -33,7 +33,7 @@ def position? (d : Decl .impure) : Option (Nat × Nat) := do
 
 /-- Ignore erased fields and separately stored scalars. The object array
 uses the slot numbers computed for each constructor by the compiler. -/
-private def sourceField (ctor : Name) (index : Nat) : MetaM Nat := do
+def sourceField (ctor : Name) (index : Nat) : MetaM Nat := do
   let layout ← getCtorLayout ctor
   for f in layout.fieldInfo, i in [:layout.fieldInfo.size] do
     if let .object slot _ := f then
@@ -61,7 +61,7 @@ private def branches (x type result : Expr) (n : Name) (levels : List Level)
 the result equation. A quotient must have a lift whose function on every
 representative is exactly this projection. Only its congruence proof is
 reused to construct the projection on the quotient. -/
-private partial def field (x : Expr) (index : Nat) (result source : Expr)
+partial def field (x : Expr) (index : Nat) (result source : Expr)
     (seen : NameSet := {}) : MetaM Expr := do
   let type ← whnf (← inferType x)
   let .const n levels := type.getAppFn | throwError "expected a constructor type"
@@ -77,11 +77,14 @@ private partial def field (x : Expr) (index : Nat) (result source : Expr)
       throwError "quotient lift differs from the field projection"
     return ← mkAppM ``Quot.lift #[projection, respects, x]
   let info ← getConstInfoInduct n
-  guard (!info.isRec && info.numIndices == 0)
+  guard (info.numIndices == 0)
+  -- A projection from a structure is a single read, even if another
+  -- constructor field recursively contains values of the same type.
   if let some single ← hasTrivialStructure? n then
     return ← field (.proj n single.fieldIdx x) index result source seen
   if let [ctor] := info.ctors then
     return ← Direct.payload (.proj n (← sourceField ctor index) x) result
+  guard (!info.isRec)
   branches x type result n levels info.ctors index
 
 /-- Prove the readback equation in the source telescope. When the source

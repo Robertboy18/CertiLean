@@ -143,6 +143,33 @@ theorem remainder {S K : Type} (family : Contract.Family S K)
     · exact absurd rfl h
   · exact absurd rfl h
 
+/-- The header may receive its operands from parameters, literals or
+constructor fields. It suffices that both numbers remain readable after
+preparing the call. A zero divisor can cause the numerator to be retained. -/
+theorem naturalOutcome {k : NatArithClight.Kind} {a b : Nat}
+    (slice : NatArithRun.Slice p k) (safe : (NatArithRun.kindOp k).Guard a b)
+    (args : Args nat MpzGhost.ofExtent m vs [a, b]) (enter : m.PreservesExistingBlocks body) :
+    Outcome p (NatArithRun.lp64Function k) vs m body nat ((NatArithRun.kindOp k).apply a b) := by
+  obtain ⟨x, y, rfl, left, right⟩ := args.pair
+  have reads : ∀ later, body.PreservesExistingBlocks later →
+      Contract.NatArith.family.Admits MpzGhost.ofExtent later ∧
+      MpzGhost.ofExtent.natOf later x = some a ∧ MpzGhost.ofExtent.natOf later y = some b :=
+    fun later h => ⟨Contract.NatArith.family.admits_of_satisfiable (extent.ready later),
+      (left.preserved extent.framed (enter.trans h)).value,
+      (right.preserved extent.framed (enter.trans h)).value⟩
+  have scalar : IsScalarRuntimeLayer.Includes (chosenBase p MpzGhost.ofExtent) :=
+    ((DataRuntimeIncludes.dataRuntime _ _ _).lift _).isScalar
+  have layer := Code.registry p MpzGhost.ofExtent
+  have arithmetic := NatArith.contracts p MpzGhost.ofExtent
+  by_cases mod : k = .mod
+  · subst k
+    exact remainder Contract.NatArith.family enter left right
+      (MpzGhost.natOf_taggedWord MpzGhost.ofExtent m (n := 0) (by decide))
+      (fun zero => show a % b = a by rw [zero, Nat.mod_zero])
+      (fun h => builtNat enter (slice.modReturns scalar layer arithmetic extent.framed body h reads))
+      (slice.retainsApply scalar arithmetic)
+  exact builtNat enter (slice.returnsApply scalar layer arithmetic extent.framed mod body safe reads)
+
 /-- Natural arithmetic under the runtime guard. Right shifts allow every
 exponent below the counter bound and also every zero shift result. -/
 theorem guarded {s : Slots 2} (k : NatArithClight.Kind)
@@ -157,25 +184,7 @@ theorem guarded {s : Slots 2} (k : NatArithClight.Kind)
       read) ?_
   intro m vs body args enter
   rw [eqn]
-  obtain ⟨x, y, rfl, left, right⟩ := args.pair
-  have reads : ∀ later, body.PreservesExistingBlocks later →
-      Contract.NatArith.family.Admits MpzGhost.ofExtent later ∧
-      MpzGhost.ofExtent.natOf later x = some a ∧ MpzGhost.ofExtent.natOf later y = some b :=
-    fun later h => ⟨Contract.NatArith.family.admits_of_satisfiable (extent.ready later),
-      (left.preserved extent.framed (enter.trans h)).value,
-      (right.preserved extent.framed (enter.trans h)).value⟩
-  have scalar : IsScalarRuntimeLayer.Includes (chosenBase i.program MpzGhost.ofExtent) :=
-    ((DataRuntimeIncludes.dataRuntime _ _ _).lift _).isScalar
-  have layer := Code.registry i.program MpzGhost.ofExtent
-  have arithmetic := NatArith.contracts i.program MpzGhost.ofExtent
-  by_cases mod : k = .mod
-  · subst k
-    exact remainder Contract.NatArith.family enter left right
-      (MpzGhost.natOf_taggedWord MpzGhost.ofExtent m (n := 0) (by decide))
-      (fun zero => show a % b = a by rw [zero, Nat.mod_zero])
-      (fun h => builtNat enter (slice.modReturns scalar layer arithmetic extent.framed body h reads))
-      (slice.retainsApply scalar arithmetic)
-  exact builtNat enter (slice.returnsApply scalar layer arithmetic extent.framed mod body safe reads)
+  exact naturalOutcome slice safe args enter
 
 /-- Division and remainder include zero divisors. Only right shifts need
 a bound, so the other operations are available unconditionally. -/

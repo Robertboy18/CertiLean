@@ -7,6 +7,11 @@ public import CertiLean.Tactic.Certify.Fresh
 public import CertiLean.Tactic.Certify.Payload
 public import CertiLean.Tactic.Certify.Route.Dispatch
 public import CertiLean.Tactic.Certify.ScalarPath
+public import CertiLean.Tactic.Certify.FieldSwitch
+public import CertiLean.Tactic.Certify.Flags
+public import CertiLean.Tactic.Certify.TagCases
+public import CertiLean.Tactic.Certify.ProjectTest
+public import CertiLean.Tactic.Certify.GroundSwitch
 
 /-! # Read nested object projections from the original Lean argument -/
 
@@ -39,28 +44,6 @@ injective projection. Erased proof fields require no slots in memory. -/
   given := by rw [agree]; exact arg.given
   unique := fun h h' read => inj ((arg.unique h h' read).trans agree.symm)
 
-open CertiLean.Runtime in
-/-- A unary constructor is read by checking its tag and interpreting its
-stored field. A Lean wrapper can additionally reconstruct erased arguments.
-The same Clight result must give the same field and hence the same result. -/
-@[expose] public def CertiLean.Source.Claim.ObjectArgument.packed
-    {A : Type u} {B : Type v} {a : A} (arg : ObjectArgument a) (tag : Nat)
-    (ready : CtorReady RuntimeLimits.lean64 (Image.treeInfo tag 1)) (wrap : A → B) :
-    ObjectArgument (wrap a) where
-  image := .ctor tag [arg.image]
-  fits := by
-    obtain ⟨n, fit⟩ := arg.fits
-    refine ⟨n+1, ready, ?_⟩
-    simpa using fit
-  rep b i := ∃ a' j, i = .ctor tag [j] ∧ arg.rep a' j ∧ wrap a' = b
-  given := ⟨a, arg.image, rfl, arg.given, rfl⟩
-  unique := by
-    rintro ids m n k w i y h h' ⟨z, j, rfl, read, rfl⟩
-    obtain ⟨m, rfl⟩ := h.pos
-    obtain ⟨n, rfl⟩ := h'.pos
-    obtain ⟨_, a, b⟩ := (Image.Holds.ctor_ctor h h').2 0 _ _ rfl rfl
-    exact congrArg wrap (arg.unique a b read)
-
 /-- Equality elimination preserves the underlying field even when its
 type depends on the transported index and its equality proof. -/
 private theorem sameField {α : Sort u} {a b : α} (motive : (x : α) → a = x → Sort v)
@@ -79,7 +62,7 @@ private structure Step where
   slot : Nat
 
 /-- The source argument, the object slots followed and the shape of the
-return. A helper may forward an unwrapped projection. -/
+return. A helper may return the field directly or pack it once. -/
 private structure Selection where
   arg : FVarId
   slots : List Nat := []
@@ -109,14 +92,7 @@ private def path? : Code .impure → Option Selection
     return { path with arg := a, slots := i :: path.slots }
   | _ => none
 
-/-- Select the Lean field by the slot it occupies, accounting for erased
-proof fields and the compiler's separation of object and scalar fields. -/
-private def objectSlot (ctor : Name) (slot : Nat) : MetaM (CtorInfo × Nat) := do
-  let layout ← getCtorLayout ctor
-  for field in layout.fieldInfo, j in [:layout.fieldInfo.size] do
-    if let .object k _ := field then
-      if slot == k && slot < layout.ctorInfo.size then return (layout.ctorInfo, j)
-  throwError "{ctor} has no object slot {slot}"
+open Construction (objectSlot)
 
 /-- Follow the source fields that actually occupy the requested object slots. -/
 private partial def tracePath (x : Expr) (slots : List Nat) (trail : List Step) :
@@ -326,30 +302,6 @@ private def recover? (value leaf : Expr) : TermElabM (Option (Expr × Expr)) := 
       return some (view, proof)
     return none
 
-/-- Produce typed scalar slots without changing the indices of object
-parameters. Each entry is checked against the recorded C signature. -/
-private def signature (ns : Name) (params : Array (Param .impure)) (xs : Array Expr) :
-    TermElabM (Expr × Expr) := do
-  let ty := mkConst ``CertiLean.Runtime.Scalar
-  let mut slots := []
-  let mut proof ← `(Mixed.Matches.nil)
-  for i in (Array.range params.size).reverse do
-    let p := params[i]!
-    if EmitC.Direct.isObjectType p.type then
-      slots := mkApp (mkConst ``Option.none [.zero]) ty :: slots
-      if p.type.isVoid then proof ← `(Mixed.Matches.erased rfl rfl $proof)
-      else proof ← `(Mixed.Matches.pointer rfl rfl $proof)
-    else
-      let x := xs[i]!
-      let some scalar ← LeanScalar.ofType? (← inferType x) | throwError "unrecognized scalar argument"
-      unless scalar.fitsImpure p.type do throwError "scalar type mismatch"
-      let encoded := scalar.encode x
-      slots := (← mkAppM ``Option.some #[encoded]) :: slots
-      proof ← `(Mixed.Matches.scalar $(← Term.exprToSyntax encoded) rfl rfl $proof)
-  let mask ← mkListLit (mkApp (mkConst ``Option [.zero]) ty) slots
-  let expected := mkApp2 (mkConst ``Mixed.signature) (mkConst (ns ++ `input)) mask
-  return (mask, ← elabClosed (ns ++ `total) proof expected)
-
 open CertiLean.Runtime in
 /-- Read the path from the source, then let the kernel check both the Lean
 equation and the evaluation of the actual projection chain on the input images. -/
@@ -384,7 +336,7 @@ private def generate (spec : Name) (d : Decl .impure) (pos : Nat)
       let ready ← mkAppM ``CtorReady #[mkConst ``RuntimeLimits.lean64, info]
       pure (tag, ← mkDecideProof (← unfoldDefinition ready), pack)
     let leaf := if let some (_, _, pack) := packer? then mkApp pack leaf else leaf
-    let sig? ← if mixed then some <$> signature ns d.params xs else pure none
+    let sig? ← if mixed then some <$> Construction.signature ns d.params xs else pure none
     let rec wrap (field x : Expr) : List Step → TermElabM Expr
       | step :: tail => surround step x fun r => wrap field r tail
       | [] => withSlots xs.size pos (fun i => d.params[i]!.type.isConstOf ``lcErased ||
@@ -420,8 +372,9 @@ private def generate (spec : Name) (d : Decl .impure) (pos : Nat)
         let witness ← if forward then do
             let (``CertiLean.Runtime.Primitives.closeCalls, #[program, base]) := p.getAppFnArgs
               | throwError "a forwarded call needs the closed program"
-            pure (mkAppN (mkConst ``ImageProof.forward)
-              #[base, program, params, expected, x, pre, post, code, expected, eq])
+            let rule := if packer?.isSome then ``ImageProof.forwardPack else ``ImageProof.forward
+            pure (mkAppN (mkConst rule)
+              #[base, program, params, expected, x, pre, post, code, output, eq])
           else
             let rule := if packer?.isSome then ``ImageProof.pack else ``ImageProof.project
             pure (mkAppN (mkConst rule) #[p, params, expected, x, pre, post, code, output, eq])
@@ -439,20 +392,27 @@ private def generate (spec : Name) (d : Decl .impure) (pos : Nat)
     let p ← Fresh.withArgument `field observed heap finish
     instantiateMVars p
 
-/-- Candidate object switches return either retained fields or immediate naturals.
+/-- Switches may return existing fields, constructor trees or immediate naturals.
 The dispatch theorem checks the selected alternative again on every input image. -/
-private def switch? (d : Decl .impure) : Option (Nat × Cases .impure) := do
-  let .code (.cases c) := d.value | none
+private def switch? (recording : Recording) (d : Decl .impure) :
+    Option (Nat × Construction.Body × Cases .impure) := do
+  let body ← Construction.body? recording d
+  let .cases c := body.code | none
   guard (d.params.all fun p => EmitC.Direct.isObjectType p.type && !p.type.isVoid)
+  let i ← body.params.findIdx? (·.fvarId == c.discr)
+  let some pos ← body.args[i]? | none
+  if body.worker?.isSome then
+    guard (c.alts.all fun alt => (body.output? alt.getCode).isSome)
+    return (pos, body, c)
   guard (c.alts.all fun alt => match alt.getCode with
     | .return _ | .inc _ _ _ _ (.return _) => true
     | .let l tail => match l.value, tail with
       | .oproj _ a, .inc .. => a == c.discr
       | .oproj _ a, .return .. => a == c.discr
       | .lit (.nat _), .return .. => true
-      | _, _ => false
-    | _ => false)
-  return (← d.params.findIdx? (·.fvarId == c.discr), c)
+      | _, _ => (body.output? alt.getCode).isSome
+    | _ => (body.output? alt.getCode).isSome)
+  return (pos, body, c)
 
 /-- Descend through wrappers whose first field is the only runtime data.
 Every additional field must be a proof when the wrapper is rebuilt.
@@ -548,8 +508,8 @@ private def images (d : Decl .impure) (c : Cases .impure) (ctor : Name) (fields 
 
 /-- Quantify over the fields of every constructor. The kernel checks the
 source equation independently of the selected runtime branch and layout. -/
-private def dispatch (spec : Name) (d : Decl .impure) (pos : Nat) (c : Cases .impure) :
-    TermElabM Expr := do
+private def dispatch (spec : Name) (d : Decl .impure) (pos : Nat) (view : Construction.Body)
+    (c : Cases .impure) : TermElabM Expr := do
   let ns := spec ++ `certified
   let graph ← checkedRecord (mkApp (mkConst ``Mixed.Closed.mk) (mkConst (ns ++ `input)))
   let f := mkConst spec ((← getConstInfo spec).levelParams.map Level.param)
@@ -558,11 +518,12 @@ private def dispatch (spec : Name) (d : Decl .impure) (pos : Nat) (c : Cases .im
   let args := (← inferType reached).getAppArgs
   let p := args[3]!
   let yes ← mkEqRefl (mkConst ``Bool.true)
-  let runs := mkAppN (mkConst ``Dispatch.header)
-    #[input, mkConst (ns ++ `inline_closure), p, args[8]!, reached, yes]
+  let header := #[input, mkConst (ns ++ `inline_closure), p, args[8]!, reached]
+  let runs := if view.worker?.isSome then mkAppN (mkConst ``Dispatch.reachedHeader) header
+    else mkAppN (mkConst ``Dispatch.header) (header.push yes)
   let lit ← mkEqRefl (mkApp (mkConst ``CertiLean.Runtime.LiteralEvaluation)
     (mkConst ``RuntimeLimits.lean64))
-  let (_, sig) ← signature ns d.params #[]
+  let (mask, sig) ← Construction.signature ns d.params #[]
   let arity ← mkEqRefl (mkRawNatLit d.params.size)
   forallBoundedTelescope (← inferType f) (some pos) fun before type => do
     let .forallE _ dom body _ := type | throwError "missing discriminant"
@@ -571,16 +532,36 @@ private def dispatch (spec : Name) (d : Decl .impure) (pos : Nat) (c : Cases .im
         let xs := before.push arg ++ rest
         unless xs.size == d.params.size do throwError "source arity mismatch"
         let value := mkAppN f xs
-        mkLambdaFVars rest (← images d c ctor fields xs fun root leaf out parameter? => do
+        let finish (roots leaf out : Expr) : MetaM Expr := do
           let some u := (← getLevel (← inferType leaf)).dec | throwError "expected data"
           let eq ← mkEqRefl (← mkAppM ``Option.some #[← mkAppM ``ObjectArgument.image #[out]])
+          let .code body := d.value | throwError "expected the entry body"
+          return mkAppN (mkConst ``Dispatch.total [u])
+            #[input, p, mkConst (ns ++ `shapes), graph, runs, lit, roots, arity, sig, yes,
+              ← inferType leaf, leaf, out, value, ← mkEqRefl leaf, mkRawNatLit (body.size + 1), eq]
+        let info ← Construction.inputLayout ctor
+        let some code := selectAlt? info.cidx c.alts.toList | throwError "missing alternative"
+        let mixed := info.usize != 0 || info.ssize != 0
+        if let some (tree, heap) := view.output? code mixed then
+          let known ← Construction.alternative pos ctor fields
+          let views ← Construction.needsViews xs (tree.paths ++ heap) (some known)
+          return ← mkLambdaFVars rest (← Construction.withInputs Fresh.withArgument d.params xs
+            tree.paths heap (known? := some known) (views := views) fun vs roots => do
+              let out ← Fresh.represent tree vs value none
+              if views then
+                let ids := (← inferType runs).getAppArgs[2]!
+                return ← view.mixed ns mask ids p graph runs sig roots out value true
+              let inputs ← mkListLit (mkConst ``RootImage) roots.toList
+              let proof ← view.evidence ns p roots inputs out
+              let some u := (← getLevel (← inferType value)).dec | throwError "expected data"
+              return mkAppN (mkConst ``Dispatch.checkedImage [u])
+                #[input, p, mkConst (ns ++ `shapes), graph, runs, inputs, arity, sig, yes,
+                  ← inferType value, value, out, value, ← mkEqRefl value, proof])
+        mkLambdaFVars rest (← images d c ctor fields xs fun root leaf out parameter? => do
           let fixed ← mkAppM ``ObjectArgument.root #[out]
           withSlots xs.size pos (fun i => d.params[i]!.type.isConstOf ``lcErased)
               (fixed := fun i => if parameter? == some i then some fixed else none) fun pre post => do
-            let roots ← insertRoot pre root post
-            return mkAppN (mkConst ``Dispatch.total [u])
-              #[input, p, mkConst (ns ++ `shapes), graph, runs, lit, roots, arity, sig, yes,
-                ← inferType leaf, leaf, out, value, ← mkEqRefl leaf, mkRawNatLit 4, eq]))
+            finish (← insertRoot pre root post) leaf out))
 
 /-- The source and worker may have different arities. Only the represented
 root and optional fallback reach the worker. The outer ABI retains every input. -/
@@ -589,7 +570,7 @@ private def descend (spec : Name) (d : Decl .impure) (c : Descent.Candidate) :
   let ns := spec ++ `certified
   let graph ← checkedRecord (mkApp (mkConst ``Mixed.Closed.mk) (mkConst (ns ++ `input)))
   let f := mkConst spec ((← getConstInfo spec).levelParams.map Level.param)
-  let (_, sig) ← signature ns d.params #[]
+  let (_, sig) ← Construction.signature ns d.params #[]
   let arity ← mkEqRefl (mkRawNatLit d.params.size)
   forallBoundedTelescope (← inferType f) (some d.params.size) fun xs _ => do
     unless xs.size == d.params.size do throwError "source arity mismatch"
@@ -603,12 +584,14 @@ private def descend (spec : Name) (d : Decl .impure) (c : Descent.Candidate) :
     if let some call ← observing? (Descent.source c.source value) then
       return ← mkLambdaFVars xs (← prove call (← mkEqRefl value))
     let x := xs[c.pos]!
-    let some h := xs[c.pos + 1]? | throwError "missing nonempty proof"
-    let select ← mkLambdaFVars (if c.fallback?.isSome then #[x] else #[x, h]) value
+    let proof? ← if c.fallback?.isSome || c.optional then pure none else do
+      let some h := xs[c.pos + 1]? | throwError "missing nonempty proof"
+      pure (some h)
+    let select ← mkLambdaFVars (#[x] ++ proof?.toArray) value
     mkLambdaFVars xs (← branches (← inferType x) (representative := true) fun _ _ y => do
       withLocalDeclD `represents (← mkEq y x) fun e => do
-        let agree ← if c.fallback?.isSome then mkCongrArg select e
-          else mkAppM ``Spine.representative #[select, h, e]
+        let agree ← if let some h := proof? then mkAppM ``Spine.representative #[select, h, e]
+          else mkCongrArg select e
         let some (_, lhs, _) := (← inferType agree).eq? | throwError "expected equality"
         mkLambdaFVars #[e] (← prove (← Descent.source c.source lhs) agree))
 
@@ -626,7 +609,7 @@ private def selection? (recording : Recording) (d : Decl .impure) :
   let helper ← recording.internalized.declarations.find? (·.name == f)
   let .code body := helper.value | none
   let path ← path? body
-  guard (path.pack?.isNone && !path.slots.isEmpty)
+  guard (!path.slots.isEmpty)
   let i ← helper.params.findIdx? (·.fvarId == path.arg)
   let .fvar arg ← xs[i]? | none
   return { path with arg, forward := true }
@@ -640,11 +623,18 @@ def total (spec root : Name) (recording : Recording) (result : Certified) :
   let env ← getEnv
   let some d := recording.internalized.declarations.find? (·.name == root) | return result
   let result ← ScalarPath.total (fun dom k => branches dom k) spec d result
+  let result ← ScalarPath.fieldSwitch (fun dom k => branches dom k) Construction.signature spec d result
+  let result ← BooleanFields.total spec d result
+  let result ← TagCases.total spec d result
+  let result ← GroundBranches.total spec d recording result
+  let result ← Projected.total Construction.signature spec d recording result
   if result.total?.isSome || !env.contains (ns ++ `refines_reached) then return result
   if env.contains (ns ++ `shapes) && env.contains (ns ++ `inline_closure) then
-    let selected? := if let some (pos, c) := switch? d then
-        some ("dispatchTotal", dispatch spec d pos c,
-          s!"Each constructor branch terminates on represented inputs and returns {spec}.")
+    let selected? := if let some (pos, body, c) := switch? recording d then
+        some ("dispatchTotal", dispatch spec d pos body c,
+          s!"Each constructor branch terminates on represented inputs and returns {spec}. \
+            The source layout initializes unread \
+            scalar slots to zero. These projections only read object fields.")
       else if let some c := Descent.candidate? recording d then
         some ("spineTotal", descend spec d c,
           s!"Each represented spine terminates and returns {spec}.")
@@ -670,6 +660,6 @@ def total (spec root : Name) (recording : Recording) (result : Certified) :
       let proof ← generate spec d pos path
       addTheorem (ns ++ `total) (← inferType proof) proof
         s!"Every represented call terminates and the returned object decodes to {spec}. \
-          Ancestor scalar slots start at zero in the tree layout."
+          The source layout initializes unread ancestor scalar slots to zero."
 
 end CertiLean.Tactic.Certify.Project

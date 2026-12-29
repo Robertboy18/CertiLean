@@ -35,9 +35,30 @@ private structure Witness where
   value : Expr
   width : Nat
 
+/-- Some constructors receive a prefix of runtime metadata. Use the emitted
+constructor name and its field table, aligning its suffix with the source
+fields. Check that the scalar widths match before choosing an offset. -/
+private def fieldLayout (ctor : Name) (runtime? : Option CtorInfo) : MetaM CtorLayout := do
+  let source ← getCtorLayout ctor
+  let some actual := runtime? | return source
+  if actual.name == ctor then return source
+  unless actual.name == ctor ++ `_impl && actual.cidx == source.ctorInfo.cidx do
+    throwError "unexpected constructor layout"
+  let compiled ← getCtorLayout actual.name
+  let count := source.fieldInfo.size
+  unless compiled.fieldInfo.size ≥ count do throwError "missing constructor fields"
+  let fields := compiled.fieldInfo.extract (compiled.fieldInfo.size - count) compiled.fieldInfo.size
+  for logical in source.fieldInfo, emitted in fields do
+    match logical, emitted with
+    | .scalar a .., .scalar b .. => unless a == b do throwError "scalar width mismatch"
+    | .scalar .., _ | _, .scalar .. => throwError "scalar slot mismatch"
+    | _, _ => pure ()
+  return { compiled with fieldInfo := fields }
+
 /-- Match source fields to their actual object slots and scalar offsets.
 A wrapper with one runtime field adds no projection to the path. -/
-private partial def witness (x : Expr) (slots : List Nat) (offset : Nat) : MetaM Witness := do
+private partial def witness (x : Expr) (slots : List Nat) (offset : Nat)
+    (runtime? : Option CtorInfo := none) : MetaM Witness := do
   let .const name _ := (← whnf (← inferType x)).getAppFn | throwError "expected an object"
   let ind ← getConstInfoInduct name
   let (ctor, project) ← match ind.ctors with
@@ -48,7 +69,7 @@ private partial def witness (x : Expr) (slots : List Nat) (offset : Nat) : MetaM
       pure (ctor, fun j => x.getAppArgs[ind.numParams + j]!)
   if let some trivial := (← hasTrivialStructure? name) <|> (← hasTrivialImpureStructure? name) then
     return ← witness (mkProj name trivial.fieldIdx x) slots offset
-  let layout ← getCtorLayout ctor
+  let layout ← fieldLayout ctor runtime?
   let c := layout.ctorInfo
   let info := mkApp5 (mkConst ``CtorInfo.mk) (toExpr c.name)
     (mkRawNatLit c.cidx) (mkRawNatLit c.size) (mkRawNatLit c.usize) (mkRawNatLit c.ssize)
@@ -78,8 +99,50 @@ private partial def witness (x : Expr) (slots : List Nat) (offset : Nat) : MetaM
 /-- The constructor telescope shared with the object result route. -/
 abbrev Branches := Expr → (Name → Array Expr → Expr → TermElabM Expr) → TermElabM Expr
 
+/-- Bind every field in its original telescope. The selected one is split
+into cases, so dependent fields occur inside the appropriate branch. -/
+private partial def withField {α : Type} (dom : Expr) (pick : CtorFieldInfo → Bool)
+    (split : CtorInfo → Expr → (Expr → α → TermElabM Expr) → TermElabM Expr)
+    (k : Expr → α → TermElabM Expr) : TermElabM Expr := do
+  let type ← whnf dom
+  let .const name levels := type.getAppFn | throwError "expected an inductive input"
+  let ind ← getConstInfoInduct name
+  let [ctor] := ind.ctors | throwError "expected a structure"
+  let head := mkAppN (mkConst ctor levels) type.getAppArgs
+  if let some trivial := (← hasTrivialStructure? name) <|> (← hasTrivialImpureStructure? name) then
+    let .forallE _ inner _ _ ← inferType head | throwError "missing wrapper field"
+    unless trivial.fieldIdx == 0 do throwError "expected wrapper data first"
+    return ← withField inner pick split fun x payload => do
+      let app := mkApp head x
+      forallTelescope (← inferType app) fun erased _ => do
+        unless ← erased.allM (fun f => do isProp (← inferType f)) do
+          throwError "wrapper has additional data"
+        mkLambdaFVars erased (← k (mkAppN app erased) payload)
+  let layout ← getCtorLayout ctor
+  let some slot := layout.fieldInfo.findIdx? pick | throwError "unknown field"
+  forallBoundedTelescope (← inferType head) (some slot) fun before tail => do
+    let .forallE _ ty _ _ := tail | throwError "missing field"
+    mkLambdaFVars before (← split layout.ctorInfo ty fun v payload => do
+      let partialApp := mkApp (mkAppN head before) v
+      forallTelescope (← inferType partialApp) fun after _ => do
+        mkLambdaFVars after (← k (mkAppN partialApp after) payload))
+
+/-- Enumerate every value of a one-byte enumeration field. -/
+private def fieldCases (branches : Branches) (dom : Expr) (offset : Nat)
+    (k : Expr → TermElabM Expr) : TermElabM Expr :=
+  withField dom (fun field => match field with
+    | .scalar 1 off _ => off == offset
+    | _ => false) (fun _ ty done => branches ty fun _ _ v => done v ()) fun x _ => k x
+
+/-- Decision results are encoded by their truth value. Proof irrelevance
+gives injectivity at each fixed source proposition. -/
+private def resultScalar (type : Expr) : MetaM LeanScalar := do
+  if let (``Decidable, #[p]) := (← whnf type).getAppFnArgs then return .decision p
+  let some scalar ← LeanScalar.ofType? type | throwError "expected an unboxed result"
+  return scalar
+
 private def generate (branches : Branches) (spec : Name) (slots : List Nat) (offset : Nat)
-    (owned test : Bool) : TermElabM Expr := do
+    (owned word : Bool) (switch? : Option (Cases .impure)) : TermElabM Expr := do
   let ns := spec ++ `certified
   let id := mkCIdent (ns ++ `input)
   let name := ns ++ `total
@@ -94,38 +157,74 @@ private def generate (branches : Branches) (spec : Name) (slots : List Nat) (off
   let .forallE binder dom body bi ← inferType fn | throwError "expected an accessor"
   let check (x : Expr) (ctor? : Option Name) : TermElabM Expr := do
     let type := body.instantiate1 x
-    let some scalar ← LeanScalar.ofType? type | throwError "expected an unboxed result"
+    let scalar ← resultScalar type
     let enc ← withLocalDeclD `v type fun v => mkLambdaFVars #[v] (scalar.encode v)
+    let arg ← mkAppM ``Param.fvarId #[param]
+    let code := mkConst (ns ++ `code)
+    let proof (goal : Expr) := dischargeChecks goal fun t =>
+      t.isAppOf ``Field.Access || t.isAppOf ``Field.Drops || t.isAppOf ``Field.classify
+    let stored (value : Expr) : TermElabM (Expr × Expr) := do
+      let data ← whnf (← mkAppM ``CertiLean.Runtime.Scalar.storedBytesLE? #[value])
+      let (``Option.some, #[_, bytes]) := data.getAppFnArgs | throwError "expected scalar bytes"
+      return (bytes, ← mkEqRefl data)
     -- Keep the logical ordinal even when the runtime adds hidden fields.
     -- The kernel checks the selected branch against the source equation.
     if let some ctor := ctor? then
-      let tag := mkRawNatLit (← getConstInfoCtor ctor).cidx
-      let arg ← mkAppM ``Param.fvarId #[param]
+      let some c := switch? | throwError "expected a switch"
+      let index := (← getConstInfoCtor ctor).cidx
+      let some (.let l _) := selectAlt? index c.alts.toList
+        | throwError "missing scalar branch"
+      let tag := mkRawNatLit index
       let ctx := mkConst (ns ++ `shapes)
       let layout ← mkAppM ``Field.shapeAt #[ctx, arg, tag]
       let info ← mkAppM ``Field.layoutInfo #[layout]
       let ready ← mkAppM ``CtorReady #[mkConst ``RuntimeLimits.lean64, info]
       let ok ← mkDecideProof (← unfoldDefinition ready)
+      let chosen ← mkAppM ``Field.selected? #[arg, tag, code]
+      let arm ← mkAppM ``Option.getD #[chosen, code]
+      let inline := mkConst (ns ++ `inline_closure)
+      let refines := mkConst (ns ++ `refines)
+      let plain := (← inferType refines).isAppOf
+        ``CertiLean.CompCert.V318.Concrete.Runtime.ShapedCallRefines
+      let runs := if plain then mkApp4 (mkConst ``Field.withScalars) input ctx inline refines else refines
+      let result := mkApp fn x
+      let finish (value path bytes fits check : Expr) := do
+        let getter := mkAppN (mkConst ``Field.Getter.test)
+          #[input, param, scalar.encode value, bytes, layout, path, arm, ctx, inline, runs,
+            ← mkEqRefl (mkConst ``Bool.true), ← mkEqRefl (← mkAppM ``Option.some #[arm]), check]
+        return mkAppN (mkConst ``Field.getterTotal)
+          #[input, graph, param, params, live, sig, type, enc, ← scalar.injective,
+            value, result, ← mkEqRefl value, path, bytes, fits, mkConst ``Bool.false, getter]
+      if let .sproj _ start _ := l.value then
+        let actual := c.alts.findSome? fun alt => match alt with
+          | .ctorAlt info _ _ => if info.cidx == index then some info else none
+          | _ => none
+        let w ← witness x [] start actual
+        let value := scalar.encode w.value
+        let (bytes, data) ← stored value
+        let off := mkRawNatLit start
+        let path := mkApp2 (mkConst ``Field.Path.branch) layout off
+        let (``Field.Fits.load, #[width, _, _, _, bound]) := w.fits.getAppFnArgs
+          | throwError "expected a scalar load"
+        let fits := mkApp5 (mkConst ``Field.Fits.branch) width layout off ok bound
+        let access ← mkAppM ``Field.Access #[value, mkApp2 (mkConst ``Field.Path.load) info off, arg, arm]
+        let check := mkAppN (mkConst ``Field.Arm.load)
+          #[arg, layout, value, bytes, arm, off, data, ← proof access]
+        return ← finish w.value path bytes fits check
       let path := mkApp (mkConst ``Field.Path.tag) layout
       let bytes ← mkListLit (mkConst ``UInt8) []
       let fits := mkApp3 (mkConst ``Field.Fits.tag) (mkRawNatLit 0) layout ok
-      let result := mkApp fn x
       let value := scalar.encode result
-      let answer ← mkEqRefl (← mkAppM ``Option.some #[value])
-      let getter := mkAppN (mkConst ``Field.Getter.test)
-        #[input, param, value, bytes, layout, ctx, mkConst (ns ++ `inline_closure),
-          mkConst (ns ++ `refines), ← mkEqRefl (mkConst ``Bool.true), answer]
-      return mkAppN (mkConst ``Field.getterTotal)
-        #[input, graph, param, params, live, sig, type, enc, ← scalar.injective,
-          result, result, ← mkEqRefl result, path, bytes, fits, mkConst ``Bool.false, getter]
+      let check := mkAppN (mkConst ``Field.Arm.literal)
+        #[arg, layout, value, bytes, arm, ← mkEqRefl (← mkAppM ``Option.some #[value])]
+      return ← finish result path bytes fits check
     let w ← witness x slots offset
-    let value := scalar.encode w.value
-    let data ← whnf (← mkAppM ``CertiLean.Runtime.Scalar.storedBytesLE? #[value])
-    let (``Option.some, #[_, bytes]) := data.getAppFnArgs | throwError "expected scalar bytes"
-    let arg ← mkAppM ``Param.fvarId #[param]
-    let code := mkConst (ns ++ `code)
-    let proof (goal : Expr) := dischargeChecks goal fun t =>
-      t.isAppOf ``Field.Access || t.isAppOf ``Field.Drops
+    let leaf ← if word then do
+      let some leaf ← LeanScalar.ofType? (← inferType w.value) | throwError "expected an enumeration"
+      pure leaf
+    else pure scalar
+    let value := leaf.encode w.value
+    let (bytes, eq) ← stored value
     if owned then
       let (``Field.Path.load, #[info, off]) := w.path.getAppFnArgs
         | throwError "expected a direct load before a release"
@@ -137,7 +236,7 @@ private def generate (branches : Branches) (spec : Name) (slots : List Nat) (off
       let p := (← inferType reached).getAppArgs[4]!
       let drop ← mkAppM ``Field.Drops #[value, info, off, arg, code]
       let getter := mkAppN (mkConst ``Field.Getter.take)
-        #[input, param, value, bytes, p, info, off, reached, ← mkEqRefl data,
+        #[input, param, value, bytes, p, info, off, reached, eq,
           ← mkEqRefl (mkConst ``CertiLean.Runtime.ReferenceDecrement), ← proof drop]
       return mkAppN (mkConst ``Field.getterTotal)
         #[input, graph, param, params, live, sig, type, enc, ← scalar.injective,
@@ -146,12 +245,29 @@ private def generate (branches : Branches) (spec : Name) (slots : List Nat) (off
     let args := (← inferType refines).getAppArgs
     let runs := mkAppN (mkConst ``Field.header)
       #[input, mkConst (ns ++ `inline_closure), args[3]!, args[6]!, refines]
+    if word then
+      let (``Field.Path.load, #[info, off]) := w.path.getAppFnArgs | throwError "expected a load"
+      let (``CertiLean.Runtime.Scalar.uint8, #[byte]) := (← whnf value).getAppFnArgs
+        | throwError "expected a byte"
+      let result := mkApp fn x
+      let answer := scalar.encode result
+      let goal ← mkAppM ``Field.classify #[arg, info, off, byte, answer, code]
+      let d := mkApp (mkConst ``Closing.Input.declaration) input
+      let p ← mkAppM ``CertiLean.Runtime.Primitives.closeCalls #[args[6]!, args[3]!]
+      let observed := mkAppN (mkConst ``Field.Observe.test)
+        #[p, answer, bytes, arg, code, info, off, d, ← mkEqRefl p, byte, eq, ← proof goal]
+      let getter := mkAppN (mkConst ``Field.Getter.borrow)
+        #[input, param, answer, bytes, args[3]!, args[6]!, w.path, runs, observed]
+      return mkAppN (mkConst ``Field.getterTotal)
+        #[input, graph, param, params, live, sig, type, enc, ← scalar.injective,
+          result, result, ← mkEqRefl result, w.path, bytes, w.fits, mkConst ``Bool.false, getter]
     let path ← mkAppM ``Field.Access #[value, w.path, arg, code]
     return mkAppN (mkConst ``Field.total)
       #[input, graph, args[3]!, args[6]!, runs, param, params, live, sig, type,
         enc, ← scalar.injective, w.value, mkApp fn x, ← mkEqRefl w.value,
-        w.path, bytes, ← mkEqRefl data, w.fits, ← proof path]
-  if test then return ← branches dom fun ctor _ arg => check arg (some ctor)
+        w.path, bytes, eq, w.fits, ← proof path]
+  if word then return ← fieldCases branches dom offset fun x => check x none
+  if switch?.isSome then return ← branches dom fun ctor _ arg => check arg (some ctor)
   if let some name := (← whnf dom).getAppFn.constName? then
     if let some (.inductInfo ty) := (← getEnv).find? name then
       if ty.ctors.length > 1 then return ← branches dom fun _ _ arg => check arg none
@@ -172,23 +288,41 @@ def total (branches : Branches) (spec : Name) (d : Decl .impure) (result : Certi
     let .sproj _ offset x := l.value | none
     guard (env.contains (ns ++ `refines_reached) && param.fvarId == x && l.fvarId == y)
     return ([], offset, true)
+  let word? : Option (List Nat × Nat × Bool) := do
+    guard (result.fragment == "shaped" && env.contains (ns ++ `inline_closure))
+    let .let l (.cases c) := code | none
+    let .sproj _ offset x := l.value | none
+    guard (x == param.fvarId && l.fvarId == c.discr)
+    guard <| c.alts.all fun alt =>
+      match alt.getCode with
+      | .let arm (.return _) => (arm.value matches .lit _)
+      | _ => false
+    return ([], offset, false)
   let borrowed? : Option (List Nat × Nat × Bool) := do
     guard (result.fragment == "shaped" && env.contains (ns ++ `inline_closure))
     let (slots, offset) ← path? param.fvarId code
     return (slots, offset, false)
-  let test := match code with
-    | .cases c => result.fragment == "shaped" && env.contains (ns ++ `inline_closure) &&
-        env.contains (ns ++ `shapes) && c.discr == param.fvarId && c.alts.all fun alt =>
-          match alt.getCode with
-          | .let l (.return _) => (l.value matches .lit (.uint8 _))
-          | _ => false
+  let switch? : Option (Cases .impure) := do
+    let .cases c := code | none
+    guard (result.fragment == "shaped" && env.contains (ns ++ `inline_closure) &&
+      env.contains (ns ++ `shapes) && c.discr == param.fvarId)
+    guard <| c.alts.all fun alt =>
+      match alt.getCode with
+      | .let l (.return _) => (l.value matches .lit _ | .sproj ..)
+      | _ => false
+    return c
+  let tagOnly := switch?.any fun c => c.alts.all fun alt =>
+    match alt.getCode with
+    | .let l _ => (l.value matches .lit _)
     | _ => false
-  let some (slots, offset, owned) := (if test then some ([], 0, false) else owned? <|> borrowed?)
+  let some (slots, offset, owned) :=
+      (if switch?.isSome then some ([], 0, false) else owned? <|> borrowed? <|> word?)
     | return result
   withObjectTotal spec result "scalarPathTotal"
     { runtime := .headerDispatcher, output := .scalar
-      inputs := [if test then .discriminant else .scalarField] } do
-    let proof ← generate branches spec slots offset owned test
+      inputs := [if tagOnly then .discriminant else if switch?.isSome then .fieldSwitch
+        else .scalarField] } do
+    let proof ← generate branches spec slots offset owned word?.isSome switch?
     addTheorem (spec ++ `certified.total) (← inferType proof) proof
       s!"Every represented input terminates with the scalar result of {spec}."
 

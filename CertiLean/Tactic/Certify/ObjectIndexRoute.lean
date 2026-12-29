@@ -33,6 +33,25 @@ the last argument. It can also follow a single field through structure
 wrappers when the compiled code tests the enclosed object directly.
 -/
 
+namespace CertiLean.EmitC.TagTest
+open CompCert.V318 Concrete EndToEnd Source.Claim ObjectIndexTarget
+
+/-- A dependent decision is represented by the very byte computed by the
+tag test. Fix the source argument first so both outputs decide the same
+proposition. All calls and the termination guarantee stay unchanged. -/
+public theorem decision {p : CheckedProgram} {fn : Clight.Function} {layout : Layout}
+    {shape : Unit → Discriminant} {q : Prop} (d : Decidable q)
+    (checked : Computes p fn layout shape (fun _ => @decide q d)) :
+    TotalCorrect (clightSystem p (dispatcher p) fn)
+      ((inputs p layout shape).atCalls fun _ _ h => h)
+      (clightOutputs p (dispatcher p)
+        (fun b : Decidable q => .int (@decide q b).toUInt8.toUInt32)
+        (fun _ _ _ => Subsingleton.elim _ _))
+      (fun _ => d) :=
+  ⟨checked.1, checked.2⟩
+
+end CertiLean.EmitC.TagTest
+
 public meta section
 
 namespace CertiLean.Tactic.Certify
@@ -261,6 +280,14 @@ private def addConstructorTotal (spec name : Name) (lemma : Expr)
     let args := xs.pop
     let f := mkAppN fn args
     if test?.isSome then
+      let result := mkApp f x
+      if let (``Decidable, #[p]) := (← whnf (← inferType result)).getAppFnArgs then
+        let bit := mkApp2 (mkConst ``Decidable.decide) p result
+        let (shape, same) ← constructorAgreement x bit test?
+        let unit := mkConst ``Unit
+        let fixed := fun e => mkLambda `u .default unit e
+        let run := mkApp4 lemma unit (fixed (mkApp shape x)) (fixed bit) (fixed same)
+        return ← mkLambdaFVars xs (← mkAppM ``TagTest.decision #[result, run])
       if let some rep ← representatives? type then
         return ← withLocalDeclD `y rep.type fun y => do
           let (shape, same) ← constructorAgreement y (mkApp f (mkApp rep.pack y)) test?
@@ -313,7 +340,7 @@ def addTestTotal (worker? : Option Name) (spec ns : Name) : TermElabM KernelCost
   let lemma ← elabClosed name (← `(TagTest.total $input $closure $call
     (by decide +kernel) (by decide +kernel) (by decide +kernel)))
   addConstructorTotal spec name lemma (some (mkApp (mkConst ``TagTest.Caller.test) caller))
-    s!"The compiled constructor test returns the Boolean result of {spec}."
+    s!"The compiled constructor test returns the byte encoding the result of {spec}."
 
 /-- Two literal Boolean alternatives on the last object parameter are
 candidates for `TagTest.total`. Reconstruction checks the lowered caller

@@ -61,9 +61,10 @@ example : ScalarTable.IndexedRefines .byte ByteArray.Iterator.remainingBytes.cer
     ByteArray.Iterator.remainingBytes.certified.code :=
   ByteArray.Iterator.remainingBytes.certified.refines
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean FloatArray.isEmpty
+#assert_axioms FloatArray.isEmpty.certified.refines FloatArray.isEmpty.certified.total
 
 /-- The binary64 read uses the same theorem with a comparison instead of subtraction. -/
 example : ScalarTable.IndexedRefines .float FloatArray.isEmpty.certified.program

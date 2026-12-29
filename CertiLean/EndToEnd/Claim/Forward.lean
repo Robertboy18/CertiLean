@@ -5,7 +5,10 @@ module
 import all CertiLean.EndToEnd.Claim.Constructor
 import all CertiLean.EndToEnd.Claim.Focus
 import all CertiLean.EndToEnd.Claim.Retained.Binding
+import all CertiLean.EndToEnd.Claim.Retained.Layout
+import all CertiLean.EndToEnd.Claim.Packed
 public import CertiLean.EndToEnd.Claim.Packed
+public import CertiLean.EndToEnd.Claim.Retained.Traversal
 public import CertiLean.Simulation.Concrete.SelfTail.Let
 
 /-! # Projections through helpers with erased arguments removed -/
@@ -22,9 +25,11 @@ def marks (pre post : List RootImage) :=
   List.replicate pre.length false ++ true :: List.replicate post.length false
 
 private theorem marked {i : Image} (x : Focus i) (pre post : List RootImage) (s : State)
+    {source : Value} (atSlot : (ArgumentTree.layoutAll s (x.group pre post)).2[pre.length]? =
+      some source)
     (j : Nat) (flag : Bool) (found : (marks pre post)[j]? = some flag) :
     ∃ v, (ArgumentTree.layoutAll s (x.group pre post)).2[j]? = some v ∧
-      (flag = true → Observes (ArgumentTree.layoutAll s (x.group pre post)).1 i x.path v) := by
+      (flag = true → v = source) := by
   obtain ⟨lt, _⟩ := List.getElem?_eq_some_iff.mp found
   have len := ArgumentTree.layoutAll_length s (x.group pre post)
   have h : j < (ArgumentTree.layoutAll s (x.group pre post)).2.length := by
@@ -46,11 +51,10 @@ private theorem marked {i : Image} (x : Focus i) (pre post : List RootImage) (s 
     | zero => omega
     | succ k => simp [diff, List.getElem?_replicate] at found
   subst j
-  obtain ⟨_, w, hw, see⟩ := x.group_read pre post s
-  cases hv.symm.trans hw
-  exact see _ ⟨Nat.le_refl _, fun _ _ => rfl⟩
+  exact Option.some.inj (hv.symm.trans atSlot)
 
 end Focus
+
 /-- The helper can read the selected input only via its actual caller slot. -/
 def markedParameter (ps : List (Param .impure)) (passed : List Bool) (x : FVarId) : Bool :=
   decide ((parameterSlot x ps).bind (fun j => passed[j]?) = some true)
@@ -63,13 +67,13 @@ private theorem exec_forward {program : CompCert.V318.Concrete.CheckedProgram}
     {B : Type} {encoding : Encoding B} {b : B} {d : LetDecl .impure}
     {helper : Decl .impure} {body : Code .impure} {xs : Array (Arg .impure)}
     {passed : List Bool}
-    (focus : Focus i)
+    (packed : Bool) (focus : Focus i)
     (member : helper ∈ P) (callee : helper.value = .code body)
     (target : d.value = .fap helper.name xs)
     (arity : helper.params.toList.length = xs.toList.length)
-    (sent : operandValues params (Focus.marks pre post) xs.toList = some passed)
-    (computed : Focus.walk i (markedParameter helper.params.toList passed) focus.path body =
-      some (encoding.image b))
+    (sent : operandValuesWith (some false) params (Focus.marks pre post) xs.toList = some passed)
+    (computed : (if packed then Focus.pack else Focus.walk) i
+      (markedParameter helper.params.toList passed) focus.path body = some (encoding.image b))
     (layout : EndToEnd.InitialLayout program (focus.group pre post) state args)
     (bound : bindParams (model (base.closeCalls P)) params args (Model.enter state) = some entry) :
     ∃ result bodyState,
@@ -78,29 +82,39 @@ private theorem exec_forward {program : CompCert.V318.Concrete.CheckedProgram}
       (Represent.image encoding).holds (Model.leave state bodyState) b result := by
   let p := base.closeCalls P
   obtain ⟨_, _, alloc, objects, _, _, laid⟩ := layout
-  have relates := Focus.marked focus pre post
-    (CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf alloc.sourceNext objects)
-  rw [laid] at relates
+  let start := CompCert.V318.Concrete.Runtime.GroundStatics.initialSourceOf alloc.sourceNext objects
+  obtain ⟨_, source, atSlot, observe⟩ := focus.group_read pre post start
+  have relates := Focus.marked focus pre post start atSlot
+  unfold start at relates observe
+  rw [laid] at relates observe
   obtain ⟨vs, eval, _, read⟩ := operands_read (s := Model.enter state)
-    (p := p) (R := fun flag v => flag = true → Observes state i focus.path v)
-    bound (cur := entry) (fun _ => rfl) relates sent
+    (p := p) (R := fun flag v => flag = true → v = source)
+    bound (cur := entry) (fun _ => rfl) relates (by simp) sent
   obtain ⟨frame, bound'⟩ := CompCert.V318.Concrete.Runtime.bindParams_exists_of_length_eq
     (rt := model p) (sourceState := Model.enter entry) (arity.trans eval.length_eq.symm)
   have preserved : frame.heap = entry.heap ∧ frame.next = entry.next :=
     State.heap_next_of_bindParams (state := Model.enter entry) bound'
-  have heap : frame.heap = state.heap := preserved.1.trans (binding bound d.fvarId).1
-  obtain ⟨result, last, run, decoded⟩ :=
-    Focus.walk_exec (p := p) (state := entry) (entry := frame) (code := body)
-      (encoding := encoding) (b := b)
-      (live := markedParameter helper.params.toList passed) (i := i) (ks := focus.path)
-      (by
-        intro x hit
-        simp only [markedParameter, decide_eq_true_eq] at hit
-        obtain ⟨idx, slot, selected⟩ := Option.bind_eq_some_iff.mp hit
-        obtain ⟨_, localRead⟩ := binding bound' x
-        rw [slot] at localRead
-        obtain ⟨v, hv, seen⟩ := read idx true selected
-        exact ⟨v, localRead.trans hv, (seen rfl).transport heap⟩) computed
+  have front : entry.heap = state.heap ∧ entry.next = state.next :=
+    State.heap_next_of_bindParams (state := Model.enter state) bound
+  have keep : Keeps state frame :=
+    ⟨Nat.le_of_eq (preserved.2.trans front.2).symm, fun a _ => congrFun (preserved.1.trans front.1) a⟩
+  let live := markedParameter helper.params.toList passed
+  have reads : ∀ x, live x = true → frame.read x = some source := by
+    intro x hit
+    simp only [live, markedParameter, decide_eq_true_eq] at hit
+    obtain ⟨idx, slot, selected⟩ := Option.bind_eq_some_iff.mp hit
+    obtain ⟨_, localRead⟩ := binding bound' x
+    rw [slot] at localRead
+    obtain ⟨v, hv, seen⟩ := read idx true selected
+    exact (localRead.trans hv).trans (congrArg some (seen rfl))
+  have executes : ∃ result last, Exec (model p) .empty frame body (.returned result last) ∧
+      (Represent.image encoding).holds (Model.leave entry last) b result := by
+    cases packed
+    · exact Focus.walk_exec (live := live) (i := i) (ks := focus.path)
+        (fun x h => ⟨source, reads x h, observe frame keep⟩) computed
+    · exact Focus.pack_exec (live := live) (i := i) (ks := focus.path) reads
+        (Focus.Stable.ready (fun t later => observe t (keep.trans later))) computed
+  obtain ⟨result, last, run, decoded⟩ := executes
   have step : EvalLet (model p) entry d.type d.value (Model.leave entry last) result := by
     rw [target]
     refine .fullApply eval ?_
@@ -120,7 +134,7 @@ private theorem exec_forward {program : CompCert.V318.Concrete.CheckedProgram}
 
 /-- The forwarded arguments are selected by slot, independently of which
 source arguments Lean erased. Resolve the callee in the closed program. -/
-def forwarded? (P : List (Decl .impure)) (params : List (Param .impure))
+def forwardedWith? (packed : Bool) (P : List (Decl .impure)) (params : List (Param .impure))
     {i : Image} (focus : Focus i) (pre post : List RootImage) : Code .impure → Option Image
   | .let d (.return x) => do
     let .fap f xs := d.value | none
@@ -128,11 +142,15 @@ def forwarded? (P : List (Decl .impure)) (params : List (Param .impure))
       let helper ← P.find? (fun h => h.name == f)
       let .code body := helper.value | none
       if helper.params.toList.length = xs.toList.length then
-        let passed ← operandValues params (Focus.marks pre post) xs.toList
-        Focus.walk i (markedParameter helper.params.toList passed) focus.path body
+        let passed ← operandValuesWith (some false) params (Focus.marks pre post) xs.toList
+        (if packed then Focus.pack else Focus.walk) i
+          (markedParameter helper.params.toList passed) focus.path body
       else none
     else none
   | _ => none
+
+/-- A helper that forwards the projection without constructing a new object. -/
+def forwarded? := forwardedWith? false
 
 /-- Resolve a direct call against the actual declaration list of the runtime,
 bind the selected arguments, then read back the returned projection. -/
@@ -140,14 +158,14 @@ private theorem exec_forwarded {program : CompCert.V318.Concrete.CheckedProgram}
     {base : Primitives} {P : List (Decl .impure)} {params : List (Param .impure)}
     {state entry : State} {args : List Value} {i : Image} {pre post : List RootImage}
     {B : Type} {encoding : Encoding B} {b : B} {code : Code .impure}
-    (focus : Focus i)
-    (computed : forwarded? P params focus pre post code = some (encoding.image b))
+    (packed : Bool) (focus : Focus i)
+    (computed : forwardedWith? packed P params focus pre post code = some (encoding.image b))
     (layout : EndToEnd.InitialLayout program (focus.group pre post) state args)
     (bound : bindParams (model (base.closeCalls P)) params args (Model.enter state) = some entry) :
     ∃ result bodyState,
       Exec (model (base.closeCalls P)) .empty entry code (.returned result bodyState) ∧
       (Represent.image encoding).holds (Model.leave state bodyState) b result := by
-  unfold forwarded? at computed
+  unfold forwardedWith? at computed
   split at computed <;> try contradiction
   rename_i d x
   split at computed <;> try contradiction
@@ -166,11 +184,17 @@ private theorem exec_forwarded {program : CompCert.V318.Concrete.CheckedProgram}
   split at rest <;> try contradiction
   rename_i arity
   obtain ⟨passed, sent, last⟩ := Option.bind_eq_some_iff.mp rest
-  exact exec_forward focus mem callee target arity sent last layout bound
+  exact exec_forward packed focus mem callee target arity sent last layout bound
 
 /-- One source run for the represented argument forest. The call case also
 checks membership in the current closed environment. -/
 inductive ImageProof : Primitives → List (Param .impure) → Forest → Code .impure → Image → Prop
+  /-- A finite traversal checks all local operations, then either returns
+  or discharges a verified tail call on the computed argument images. -/
+  | traverse {p ps images fit code value fuel exit}
+      (step : Traversal.stepWith? true fuel ps images code = some exit)
+      (run : Traversal.ReturnsWith true p value exit) :
+      ImageProof p ps (.images images fit) code value
   | construct {p ps images fit code value} (eq : constructed? ps images code = some value) :
       ImageProof p ps (.images images fit) code value
   | immediate {p : Primitives} {ps images fit code value}
@@ -187,6 +211,11 @@ inductive ImageProof : Primitives → List (Param .impure) → Forest → Code .
       (eq : forwarded? P ps x pre post code = some value) :
       ImageProof (Primitives.closeCalls P base) ps (x.forest pre post) code value
 
+  /-- The closed worker projects a field and allocates a single wrapper. -/
+  | forwardPack {base P ps i} (x : Focus i) (pre post : List RootImage) {code value}
+      (eq : forwardedWith? true P ps x pre post code = some value) :
+      ImageProof (Primitives.closeCalls P base) ps (x.forest pre post) code value
+
 /-- Build the terminating source execution from the checked body. -/
 theorem ImageProof.exec {program : CompCert.V318.Concrete.CheckedProgram}
     {p : Primitives} {params : List (Param .impure)} {state entry : State} {args : List Value}
@@ -198,6 +227,9 @@ theorem ImageProof.exec {program : CompCert.V318.Concrete.CheckedProgram}
       Exec (model p) .empty entry code (.returned result bodyState) ∧
       (Represent.image encoding).holds (Model.leave state bodyState) b result := by
   cases proof with
+  | @traverse _ _ images fit _ _ _ _ step run =>
+    obtain ⟨_, ok⟩ := Image.fits_all fit
+    exact Traversal.exec_stepWith ok step run layout bound
   | @construct _ _ images fit _ _ h =>
     obtain ⟨n, ok⟩ := Image.fits_all fit
     exact exec_constructed ok h layout bound
@@ -207,6 +239,7 @@ theorem ImageProof.exec {program : CompCert.V318.Concrete.CheckedProgram}
       (fun i hi => (ok i hi).mono (by omega)) h layout bound entry (fun _ => rfl) rfl (fun _ => rfl)
   | project x pre post h => exact x.exec pre post h layout bound
   | pack x pre post h => exact x.exec_pack pre post h layout bound
-  | forward x pre post h => exact exec_forwarded x h layout bound
+  | forward x pre post h => exact exec_forwarded false x h layout bound
+  | forwardPack x pre post h => exact exec_forwarded true x h layout bound
 
 end CertiLean.Source.Claim

@@ -35,12 +35,13 @@ drops after the read, and one of `String.Pos.Raw.get`. -/
 def charNext (s : String) (i : Nat) : Char := String.Pos.Raw.get s ⟨i + 1⟩
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the contract route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.emptyText.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.ArrayContractCallRefines`)
+info: array: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
 certilean? emptyText
+#assert_axioms emptyText.certified.refines emptyText.certified.total
 
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]

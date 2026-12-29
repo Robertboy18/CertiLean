@@ -2,7 +2,7 @@
 
 module
 
-public import CertiLean.EndToEnd.Claim.Constructor
+public import CertiLean.EndToEnd.Claim.Retained.Result
 public import CertiLean.Simulation.Concrete.Heap.Shape
 public import CertiLean.EndToEnd.Claim.Retained.Traversal
 
@@ -10,8 +10,8 @@ public import CertiLean.EndToEnd.Claim.Retained.Traversal
 
 A spine is the path followed through a recursive data structure. The
 source equations pick the last key on that path. The compiled body must
-project exactly the next child on the recursive branch and return exactly
-that key on the terminal branch. Fuel limits a single iteration, never
+project the next child on the recursive branch and return the selected
+fields in the prescribed format on the terminal branch. Fuel limits a single iteration, never
 the number of elements or recursive calls.
 -/
 
@@ -86,18 +86,19 @@ def Root.node (tag : Nat) (xs : Fields s 0)
 
 end
 
-/-- One nullary tag and a node with two distinguished object slots.
+/-- One nullary tag and a node with a recursive child and result columns.
 The other fields can be any buildable object images. -/
 structure Layout where
   shape : Shape
+  format : Format
   Extra : Type
   empty : Root shape
-  node : Extra → RootImage → Root shape → Root shape
+  node : Extra → format.Columns → Root shape → Root shape
 
 /-- The checked spine layout admits arbitrary well-shaped siblings. -/
 structure Frame (l : Layout) where
   other : l.Extra
-  key : RootImage
+  key : l.format.Columns
 
 /-- Separate the first node to expose the root shape by reduction. -/
 structure Chain (l : Layout) where
@@ -112,32 +113,34 @@ def Frame.wrap (x : Frame l) (tail : Root l.shape) : Root l.shape := l.node x.ot
 /-- A complete object layout, traversing only the chosen child. -/
 def Chain.root (c : Chain l) : Root l.shape := c.first.wrap (c.tail.foldr Frame.wrap l.empty)
 
-/-- The output is the represented key in the last node of the spine. -/
-def Chain.result (c : Chain l) : Image := (c.tail.foldl (fun _ x => x) c.first).key.val
+/-- The output contains the selected fields of the last node. -/
+def Chain.result (c : Chain l) : Image :=
+  l.format.image (c.tail.foldl (fun _ x => x) c.first).key
 
 /-- Verify all possible one-step reductions on arbitrary siblings, keys
 and child trees. A caller providing a fallback also checks the empty path. -/
 structure Checks (l : Layout) (d : Decl .impure) (code : Code .impure) (fuel : Nat)
-    (fallback : Option Image) : Prop where
-  stop : ∀ a : Frame l, Traversal.step? fuel d.params.toList
-    ((a.wrap l.empty).object.val :: fallback.toList) code = some (.done a.key.val)
-  next : ∀ (a b : Frame l) t, Traversal.step? fuel d.params.toList
+    (fallback base : Option Image) : Prop where
+  stop : ∀ a : Frame l, Traversal.stepWith? l.format.allocates fuel d.params.toList
+    ((a.wrap l.empty).object.val :: fallback.toList) code = some (.done (l.format.image a.key))
+  next : ∀ (a b : Frame l) t, Traversal.stepWith? l.format.allocates fuel d.params.toList
     ((a.wrap (b.wrap t)).object.val :: fallback.toList) code =
     some (.invoke d.name ((b.wrap t).object.val :: fallback.toList))
-  empty : match fallback with
+  empty : match base with
     | none => True
-    | some i => Traversal.step? fuel d.params.toList [l.empty.object.val, i] code = some (.done i)
+    | some i => Traversal.stepWith? l.format.allocates fuel d.params.toList
+        (l.empty.object.val :: fallback.toList) code = some (.done i)
 
 /-- Each recursive call consumes one edge of the spine and forwards any
 fallback unchanged. This argument is independent of the selected direction. -/
 theorem recursive {members : List (Decl .impure)} {d : Decl .impure}
-    {code : Code .impure} {fuel : Nat} {p : Primitives} {fallback : Option Image}
+    {code : Code .impure} {fuel : Nat} {p : Primitives} {fallback base : Option Image}
     (member : d ∈ members) (body : d.value = .code code)
     (arity : d.params.toList.length = fallback.toList.length + 1)
-    (check : Checks l d code fuel fallback) (c : Chain l) :
-    Traversal.Returns (p.closeCalls members) c.result
+    (check : Checks l d code fuel fallback base) (c : Chain l) :
+    Traversal.ReturnsWith l.format.allocates (p.closeCalls members) c.result
       (.invoke d.name (c.root.object.val :: fallback.toList)) := by
-  refine Traversal.recursiveArgs member body fuel
+  refine Traversal.recursiveWith l.format.allocates member body fuel
     (fun c : Chain l => c.root.object.val :: fallback.toList)
     Chain.result (fun c => c.tail.length) (fun _ => arity) ?_ c
   rintro ⟨a, _ | ⟨b, t⟩⟩
@@ -164,9 +167,9 @@ structure Spec (A : Type u) (F : Type v) (T : Type w) where
 /-- A representation of every inspected key and recursive edge. Data and
 heap fields not consulted by the algorithm may vary independently. -/
 inductive Path (l : Layout) (s : Spec A F T) : T → Type (max u v w) where
-  | last (x : F) (arg : ObjectArgument (s.key x)) (other : l.Extra) :
+  | last (x : F) (arg : Entry l.format (s.key x)) (other : l.Extra) :
     Path l s (s.insert x s.empty)
-  | more (x : F) (arg : ObjectArgument (s.key x)) (other : l.Extra)
+  | more (x : F) (arg : Entry l.format (s.key x)) (other : l.Extra)
       {t : T} (rest : Path l s t) : Path l s (s.insert x t)
 
 namespace Path
@@ -174,14 +177,14 @@ variable {s : Spec A F T} {t : T}
 
 /-- Forget the Lean arguments, retaining only the heap layout. -/
 def chain : {t : T} → Path l s t → Chain l
-  | _, .last _ arg extra => ⟨⟨extra, arg.root⟩, []⟩
+  | _, .last _ arg extra => ⟨⟨extra, arg.columns⟩, []⟩
   | _, .more _ arg extra rest =>
     let tail := chain rest
-    ⟨⟨extra, arg.root⟩, tail.first :: tail.tail⟩
+    ⟨⟨extra, arg.columns⟩, tail.first :: tail.tail⟩
 
 /-- The key at the last source node and its own representation. -/
 def answer : {t : T} → Path l s t → (a : A) × ObjectArgument a
-  | _, .last x arg _ => ⟨s.key x, arg⟩
+  | _, .last x arg _ => ⟨s.key x, arg.object⟩
   | _, .more _ _ _ rest => answer rest
 
 /-- Both traversals select the same key, independently of the other fields. -/
@@ -196,29 +199,35 @@ theorem selected (path : Path l s t) (h : s.valid t) : path.answer.1 = s.select 
 /-- The output image of the loop is the image of the selected argument. -/
 theorem image (path : Path l s t) : path.chain.result = path.answer.2.image := by
   induction path with
-  | last => rfl
+  | last _ arg => exact arg.layout
   | more _ _ _ _ ih => exact ih
 end Path
 
 variable {s : Spec A F T} {t : T}
 
-/-- A represented fallback must be the source answer on the empty tree.
-For proof-taking selectors the empty case has no representation. -/
+/-- The empty branch can be absent, return an extra argument, or construct
+a fixed empty result. The proof must give the real source equation. -/
 inductive Fallback (s : Spec A F T) where
   | absent
-  | present (a : A) (arg : ObjectArgument a) (valid : s.valid s.empty)
+  | present (passed : Bool) (a : A) (arg : ObjectArgument a) (valid : s.valid s.empty)
       (agree : s.select s.empty valid = a)
 
 /-- The fallback passed as the second argument of the compiled worker. -/
 def Fallback.image : Fallback s → Option Image
   | .absent => none
-  | .present _ arg _ _ => some arg.image
+  | .present true _ arg _ _ => some arg.image
+  | .present false .. => none
+
+/-- Check the empty branch even if it consumes no extra parameter. -/
+def Fallback.base : Fallback s → Option Image
+  | .absent => none
+  | .present _ _ arg _ _ => some arg.image
 
 /-- Represent every source path, including an empty tree exactly when the
-source function has a fallback. -/
+source function has an empty case. -/
 inductive Visit (l : Layout) (s : Spec A F T) : Fallback s → T → Type (max u v w) where
-  | empty (a : A) (arg : ObjectArgument a) (h : s.valid s.empty)
-      (e : s.select s.empty h = a) : Visit l s (.present a arg h e) s.empty
+  | empty (passed : Bool) (a : A) (arg : ObjectArgument a) (h : s.valid s.empty)
+      (e : s.select s.empty h = a) : Visit l s (.present passed a arg h e) s.empty
   | spine {f : Fallback s} {t : T} (path : Path l s t) : Visit l s f t
 
 namespace Visit
@@ -231,13 +240,13 @@ def root : {f : Fallback s} → {t : T} → Visit l s f t → Root l.shape
 
 /-- Read the source key or the fallback with its representation. -/
 def answer : {f : Fallback s} → {t : T} → Visit l s f t → (a : A) × ObjectArgument a
-  | _, _, .empty a arg _ _ => ⟨a, arg⟩
+  | _, _, .empty _ a arg _ _ => ⟨a, arg⟩
   | _, _, .spine p => p.answer
 
 /-- Source selection agrees with either form of input. -/
 theorem selected (x : Visit l s f t) (h : s.valid t) : x.answer.1 = s.select t h := by
   cases x with
-  | empty _ _ _ e => exact e.symm
+  | empty _ _ _ _ e => exact e.symm
   | spine p => exact p.selected h
 
 /-- Each call reaches a returned object, including the base case where the
@@ -246,13 +255,15 @@ theorem run {members : List (Decl .impure)} {d : Decl .impure}
     {code : Code .impure} {fuel : Nat} {p : Primitives}
     (member : d ∈ members) (body : d.value = .code code)
     (arity : d.params.toList.length = f.image.toList.length + 1)
-    (check : Checks l d code fuel f.image) (x : Visit l s f t) :
-    Traversal.Returns (p.closeCalls members) x.answer.2.image
+    (check : Checks l d code fuel f.image f.base) (x : Visit l s f t) :
+    Traversal.ReturnsWith l.format.allocates (p.closeCalls members) x.answer.2.image
       (.invoke d.name (x.root.object.val :: f.image.toList)) := by
   cases x with
-  | empty a arg h e =>
-    exact Traversal.recursiveArgs member body fuel
-      (fun _ : Unit => [l.empty.object.val, arg.image]) (fun _ => arg.image)
+  | empty passed a arg h e =>
+    exact Traversal.recursiveWith l.format.allocates member body fuel
+      (fun _ : Unit =>
+        l.empty.object.val :: (Fallback.present (s := s) passed a arg h e).image.toList)
+      (fun _ => arg.image)
       (fun _ => 0) (fun _ => arity) (fun _ => .inl check.empty) ()
   | spine path =>
     have run := recursive (p := p) member body arity check path.chain

@@ -119,9 +119,10 @@ def pairSelf (n : @& Nat) : Nat × Nat := (n, n)
 /-- `pairSelf n`: the counted route certifies it with `pairSelf` as one module. -/
 def callPair (n : @& Nat) : Nat × Nat := pairSelf n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean callPair
+#assert_axioms callPair.certified.refines callPair.certified.total
 
 /-- The input of the callee `pairSelf` in the module of `callPair`. -/
 noncomputable abbrev pairSelfInput : Closing.Input :=

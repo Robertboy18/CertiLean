@@ -195,9 +195,10 @@ kernel checks (`Closing.Input.groundReadCheck`, `Closing.Input.groundStringCheck
 def answer (b : Bool) : String :=
   if b then "yes" else "no"
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean answer
+#assert_axioms answer.certified.refines answer.certified.total
 
 /--
 A function that ignores its argument and returns a ground string: its body reads the closed term
@@ -207,9 +208,16 @@ on the ground route with the run of the body proved: `greet.certified.refines` i
 -/
 def greet (_n : Nat) : String := "hello"
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean greet
+
+/-- For every input, the checked global read has the source value and the
+closed string graph. The stronger conclusion also audits the C execution. -/
+example (n : Nat) : EmitC.GroundLoad.Computes greet.certified.input
+    "lp_certiLean_CertiLean_Tactic_GroundTests_greet___redArg___closed__0"
+    (.string "hello") (EndToEnd.Cached.text []) (greet n) :=
+  greet.certified.total n
 
 /-- The claim of `greet` at the initial memory of `greet.certified.program`, with the value
 `"hello"` of its closed term and the run of its body proved: the source state
@@ -259,9 +267,10 @@ the ground route with the constructor literals of the statics and the run of its
 def pickPair (b : Bool) : Nat × Nat :=
   if b then (3, 4) else (5, 6)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickPair
+#assert_axioms pickPair.certified.refines pickPair.certified.total
 
 /-- The claim of `pickPair` at the initial memory of `pickPair.certified.program` with the
 constructor literals of its closed terms: the source state `GroundStatics.initialSourceOf` of a

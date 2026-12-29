@@ -192,9 +192,10 @@ info: first refines, read refines
 /-- A string, whatever the number. -/
 def greeting (_ : @& Nat) : String := "hello"
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean greeting
+#assert_axioms greeting.certified.refines greeting.certified.total
 
 /--
 info: first refines, read refines

@@ -240,7 +240,7 @@ theorem calledClosed :
     · rfl
     · simp [addOne, isAddCallee, Clight.Statement.callsWithin]
   · intro expression h
-    have h : expression = addCallee := @of_decide_eq_true _ (Classical.propDecidable _) h
+    simp only [isAddCallee, decide_eq_true_eq] at h
     subst h
     refine ⟨addName, addFunction, rfl, by simp [callProgram, callInput], Or.inl rfl, ?_⟩
     rintro _ (rfl | rfl) <;> decide

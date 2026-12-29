@@ -2,6 +2,8 @@
 
 module
 
+import all CertiLean.Tactic.Certify.Reduction
+
 public import CertiLeanCertify.Blockers
 public import CertiLean.Tactic.Certify.Capture
 
@@ -38,7 +40,8 @@ private def report (f : Name) (c : Certified) (used : Array Name)
     if c.totalScope?.any (fun s => s.runtime matches .callback) then
       lines := lines.push m!"Requires the runtime to implement the callback on represented inputs"
     if let some scope := c.totalScope? then
-      if !c.extraTotals.isEmpty || scope.inputs.contains .storedInteger then
+      if !c.extraTotals.isEmpty || scope.inputs.contains .storedInteger ||
+          (scope.output == .closureResult && captures.isEmpty) then
         lines := lines.push m!"  {scope.text}"
     if !c.extraTotals.isEmpty then
       for (name, scope) in c.extraTotals do

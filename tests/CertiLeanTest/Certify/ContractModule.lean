@@ -54,13 +54,15 @@ structure Times where
   interrupt : Int
   deriving DecidableEq
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean instDecidableEqTimes.decEq
+#assert_axioms instDecidableEqTimes.decEq.certified.refines instDecidableEqTimes.decEq.certified.total
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean instDecidableEqTimes
+#assert_axioms instDecidableEqTimes.certified.refines instDecidableEqTimes.certified.total
 
 /-- `instDecidableEqTimes.certified.refines` is the claim of the route at the inline-closure header,
 over the module of `instDecidableEqTimes` and its member `instDecidableEqTimes.decEq`. -/

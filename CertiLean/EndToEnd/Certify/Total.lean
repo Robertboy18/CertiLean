@@ -369,6 +369,8 @@ inductive TotalRuntime where
   | chosen
   /-- Every runtime implementing the supplied callback on its represented arguments. -/
   | callback
+  /-- Every runtime interface, on callers preserving the program's initial blocks. -/
+  | preserved
   deriving Repr
 
 /-- How a statement `f.certified.total` represents an argument or the result of `f` at Clight. -/
@@ -428,9 +430,9 @@ inductive TotalRepresentation where
   | retainedWord
   /-- A live LP64 string object with its complete UTF-8 byte sequence. -/
   | stringObject
-  /-- A live constructor with a readable natural field, tagged or MPZ. -/
+  /-- A live constructor with the selected natural fields, tagged or MPZ. -/
   | naturalField
-  /-- A live constructor with a readable integer field, tagged or MPZ. -/
+  /-- A live constructor with the selected integer fields, tagged or MPZ. -/
   | integerField
   /-- An initialized constructor path with the selected scalar field at its LP64 offset. -/
   | scalarField
@@ -444,10 +446,29 @@ inductive TotalRepresentation where
   | closure
   /-- An argument or result of a callback, in its specified representation. -/
   | callbackValue
+  /-- A captured object word, interpreted by an injective environment encoding. -/
+  | captured
+  /-- A returned function, with the resolved entry and each fixed operand checked. -/
+  | closureResult
   /-- An object decoded from the published graph of a cached getter. -/
   | cachedData
   /-- A signed integer in an extension of the initialized memory for a stored operand. -/
   | storedInteger
+  /-- The source tag at the end of a path of object fields, possibly empty.
+  A branch that reads a scalar also requires its bytes at the selected offset. -/
+  | fieldSwitch
+  /-- Paths sharing one live object, with all observed Boolean bytes initialized. -/
+  | booleanFields
+  /-- A covered constructor image with bounded immediates and all tested tags. -/
+  | tagImage
+  /-- A held object path with the observed tags and any boxed enumeration byte. -/
+  | projectedTags
+  /-- Observed tags and bytes under the entry layouts and field claims. -/
+  | shapedTests
+  /-- An object decoded from global data in the program's initial memory. -/
+  | groundData
+  /-- A live constructor with the selected natural and integer fields. -/
+  | numericFields
   deriving BEq, Repr
 
 /-- The scope of a statement `f.certified.total`: its runtime interfaces, and the representations of
@@ -463,6 +484,7 @@ structure TotalScope where
 /-- The runtime interfaces as the report prints them. -/
 def TotalRuntime.text : TotalRuntime → String
   | .every => "every runtime interface"
+  | .preserved => "every runtime, on memories preserving the initial program blocks"
   | .chosen => "generated runtime with selected MPZ contract outcomes"
   | .callback => "runtime satisfying the callback contract for lean_apply_n"
   | .dispatcher => "EndToEnd.dispatcher"
@@ -473,15 +495,18 @@ def TotalRuntime.text : TotalRuntime → String
 /-- A representation as the report prints it. -/
 def TotalRepresentation.text : TotalRepresentation → String
   | .ignored => "any value (unused)"
+  | .groundData => "object decoded from the initial program's global data"
   | .closure => "closure implementing the source function"
   | .callbackValue => "value in the callback representation"
+  | .captured => "object word in the captured environment"
+  | .closureResult => "closure with checked entry and fixed arguments. Invocation needs the entry contract"
   | .scalar => "scalar"
   | .taggedNat => "tagged Nat < 2^63"
   | .natural => "Nat (tagged or MPZ)"
   | .integer => "Int (tagged or MPZ)"
   | .storedInteger => "Int (tagged or MPZ) with the constant operand initialized"
   | .shiftExponent => "Nat exponent below 2^32 or with a zero shift result"
-  | .boxedCount => "live object with a stored count, result below 2^63"
+  | .boxedCount => "represented object or field with count below 2^63"
   | .indexedArray => "live scalar array within its LP64 capacity limit, index in bounds"
   | .wordCount => "live object with a stored count below 2^64, LP64"
   | .additiveInt => "tagged Int in [-2^30, 2^30)"
@@ -493,8 +518,9 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .optionObject => "Option UInt32 object"
   | .retainedWord => "retained object word with the same payload"
   | .stringObject => "live UTF-8 string object, byte size + 33 < 2^64"
-  | .naturalField => "live constructor with a retainable Nat field (tagged or MPZ)"
-  | .integerField => "live constructor with a retainable Int field (tagged or MPZ)"
+  | .naturalField => "live constructor with selected retainable Nat fields (tagged or MPZ)"
+  | .integerField => "live constructor with selected retainable Int fields (tagged or MPZ)"
+  | .numericFields => "live constructor with selected Nat and Int fields (tagged or MPZ)"
   | .scalarField => "live object with the scalar field initialized and ownership for any release"
   | .cachedSyntax => "Lean.Syntax in final memory after graph placement and once publication \
       from initial globals (cold initialization separate)"
@@ -507,6 +533,11 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .smallInt => "small Int scalar object"
   | .float => "double whose bits read as the Float"
   | .float32 => "float whose bits read as the Float32"
+  | .fieldSwitch => "constructor tag at the root or a field path, with any selected scalar initialized"
+  | .booleanFields => "one live object with all selected Boolean fields initialized at their paths"
+  | .tagImage => "constructor image with the tested tags, bounded immediates and unshared owned roots"
+  | .projectedTags => "live object path with the observed tags and any selected boxed byte"
+  | .shapedTests => "observed tags and bytes under the checked constructor layouts and field claims"
 
 /-- The scope as the plain report prints it after `f.certified.total`:
 `Lean source → C: <runtime>; <arguments> -> <result>`, with `no argument` for a function without

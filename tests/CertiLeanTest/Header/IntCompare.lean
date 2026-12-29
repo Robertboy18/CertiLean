@@ -130,9 +130,10 @@ theorem instDecidableEqOffset_contractCallRefines :
 `Int.decEq`. -/
 instance instOrdOffset : Ord Offset := inferInstanceAs (Ord Int)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean instOrdOffset._aux_1
+#assert_axioms instOrdOffset._aux_1.certified.refines instOrdOffset._aux_1.certified.total
 
 /-- The claim of `instOrdOffset._aux_1`: its Clight function refines its body under the
 contracts. -/

@@ -14,7 +14,7 @@ import all CertiLean.EndToEnd.Closing.InitialLayoutReached
 /-! # Scalar fields through nested objects
 
 A path records the layouts visited by the compiled accessor. It selects
-either the constructor tag or some scalar bytes. Every admissible path
+the constructor tag, some scalar bytes or both. Every admissible path
 has a concrete caller, built using tagged values or fresh constructors.
 -/
 @[expose] public section
@@ -35,6 +35,7 @@ def layoutInfo (layout : ConstructorLayout) : CtorInfo :=
 /-- Object slots from the root to a tag or a scalar offset. -/
 inductive Path where
   | tag (layout : ConstructorLayout)
+  | branch (layout : ConstructorLayout) (offset : Nat)
   | load (info : CtorInfo) (offset : Nat)
   | step (info : CtorInfo) (slot : Nat) (child : Path)
 
@@ -42,6 +43,8 @@ inductive Path where
 inductive Fits (width : Nat) : Path → Prop where
   | tag {layout} (ready : CtorReady RuntimeLimits.lean64 (layoutInfo layout)) :
       Fits width (.tag layout)
+  | branch {layout offset} (ready : CtorReady RuntimeLimits.lean64 (layoutInfo layout))
+      (bound : offset + width ≤ layout.scalarBytes) : Fits width (.branch layout offset)
   | load {info offset} (ready : CtorReady RuntimeLimits.lean64 info)
       (bound : offset + width ≤ info.ssize) : Fits width (.load info offset)
   | step {info slot child} (ready : CtorReady RuntimeLimits.lean64 info)
@@ -56,6 +59,10 @@ inductive Reads (heap : Heap) (bytes : List UInt8) : Path → SourceValue → Pr
       Reads heap bytes (.tag layout) (.tagged layout.tag)
   | allocated {layout : ConstructorLayout} {a object} (get : heap a = some object)
       (matched : layout.Matches object) : Reads heap bytes (.tag layout) (.heap a)
+  | branch {layout offset v}
+      (tag : Reads heap bytes (.tag layout) v)
+      (field : Reads heap bytes (.load (layoutInfo layout) offset) v) :
+      Reads heap bytes (.branch layout offset) v
   | load {a object fields words data info offset}
       (get : heap a = some object) (payload : object.payload = .constructor fields words data)
       (index : info.size + info.usize = fields.length + words.length)
@@ -71,6 +78,7 @@ private theorem Reads.keep {heap later : Heap} {bytes : List UInt8} {path v}
     (read : Reads heap bytes path v)
     (keep : ∀ a o, heap a = some o → later a = some o) : Reads later bytes path v := by
   induction read with
+  | branch _ _ tag field => exact .branch tag field
   | immediate empty => exact .immediate empty
   | allocated get matched => exact .allocated (keep _ _ get) matched
   | load get payload index bound slice => exact .load (keep _ _ get) payload index bound slice
@@ -135,11 +143,34 @@ private theorem freshRelease {s : State} {words : List UInt64} {bytes : List UIn
   rw [List.count_eq_zero.mpr (by simp), Nat.add_zero]
   exact Nat.le_refl _
 
-
 /-- A direct load takes place in the object at the root of the path. -/
 def DirectLoad : Path → Prop
   | .load .. => True
-  | .tag .. | .step .. => False
+  | .branch .. | .tag .. | .step .. => False
+
+/-- A fresh scalar load witnesses both the field and its constructor tag.
+An accessor without a switch need not constrain the tag of other callers. -/
+private theorem placeLoad {p : CheckedProgram} {reserved allocation state memory}
+    (placed : Placed p reserved allocation state memory) (below : state.FieldsBelowNext)
+    {bytes : List UInt8} {info : CtorInfo} {offset}
+    (ready : CtorReady RuntimeLimits.lean64 info) (bound : offset + bytes.length ≤ info.ssize) :
+    ∃ a s m v, Placed p reserved a s m ∧ v.IsObject ∧
+      (∃ target, a.ValueRelation v target) ∧
+      Reads s.heap bytes (.tag ⟨info.cidx, info.size, info.usize, info.ssize⟩) v ∧
+      Reads s.heap bytes (.load info offset) v ∧ Runtime.ReleaseReady s [v] true := by
+  let fields := List.replicate info.size (Runtime.Value.tagged 0)
+  let data := List.replicate info.ssize (0 : UInt8)
+  have enough : offset + bytes.length ≤ data.length := by simpa [data]
+  have size := Runtime.List.length_replaceRange data bytes offset enough
+  obtain ⟨m, done⟩ := put placed ready (fields := fields) (List.length_replicate ..)
+    (fun v mem => by cases (List.mem_replicate.mp mem).2; exact zero _)
+    (size.trans (List.length_replicate ..))
+  exact ⟨_, _, _, .heap state.next, done, trivial, fresh placed,
+    .allocated (State.allocate_lookup ..) ⟨rfl, _, _, _, rfl, List.length_replicate ..,
+      List.length_replicate .., size.trans (List.length_replicate ..)⟩,
+    .load (State.allocate_lookup ..) rfl
+    (by simp [fields]) (size.symm ▸ enough) (Runtime.List.read_replaceRange data bytes offset enough),
+    freshRelease below⟩
 
 /-- A path with space for these bytes always has an input. Construct it
 from the innermost object outwards using actual memory transitions. -/
@@ -165,16 +196,11 @@ private theorem place {p : CheckedProgram} {reserved allocation state memory}
         .allocated (State.allocate_lookup ..) ⟨rfl, _, _, _, rfl, List.length_replicate ..,
           List.length_replicate .., List.length_replicate ..⟩, fun h => False.elim h⟩
   | @load info offset ready bound =>
-    let fields := List.replicate info.size (Runtime.Value.tagged 0)
-    let data := List.replicate info.ssize (0 : UInt8)
-    have enough : offset + bytes.length ≤ data.length := by simpa [data]
-    have size := Runtime.List.length_replaceRange data bytes offset enough
-    obtain ⟨m, done⟩ := put placed ready (fields := fields) (List.length_replicate ..)
-      (fun v mem => by cases (List.mem_replicate.mp mem).2; exact zero _)
-      (size.trans (List.length_replicate ..))
-    exact ⟨_, _, _, .heap state.next, done, trivial, fresh placed, .load (State.allocate_lookup ..) rfl
-      (by simp [fields]) (size.symm ▸ enough) (Runtime.List.read_replaceRange data bytes offset enough),
-      fun _ => freshRelease below⟩
+    obtain ⟨_, _, _, _, done, obj, rel, _, read, release⟩ := placeLoad placed below ready bound
+    exact ⟨_, _, _, _, done, obj, rel, read, fun _ => release⟩
+  | @branch layout offset ready bound =>
+    obtain ⟨_, _, _, _, done, obj, rel, tag, read, _⟩ := placeLoad placed below ready bound
+    exact ⟨_, _, _, _, done, obj, rel, .branch tag read, fun h => False.elim h⟩
   | @step info slot child ready bound _ ih =>
     obtain ⟨a, s, m, v, before, obj, related, read, _⟩ := ih
     let fields := (List.replicate info.size (Runtime.Value.tagged 0)).set slot v
@@ -209,7 +235,7 @@ private theorem follow {p : Runtime.Primitives} {s : State} {v x code scalar pat
     (read : s.read x = some v) (view : Reads s.heap bytes path v) :
     ∃ t, Exec (Runtime.model p) .empty s code (.returned (.scalar scalar) t) := by
   induction path generalizing s v x code with
-  | tag => cases code <;> cases access
+  | branch | tag => cases code <;> cases access
   | load info offset =>
     cases code <;> try exact False.elim access
     rename_i l tail
@@ -326,8 +352,6 @@ theorem runtime (program : CheckedProgram) :
   tables := by intro h; cases h
   silent _ _ := rfl
 
-
-
 /-- Select by the *source* constructor ordinal in the actual layout table
 recorded by the shaped refinement. The caller must check membership too. -/
 def shapeAt (ctx : ShapeContext) (x : FVarId) (tag : Nat) : ConstructorLayout :=
@@ -355,68 +379,186 @@ private theorem isShaped {ctx : ShapeContext} {x layout v heap bytes}
   | allocated get matched =>
     exact .of_holds (.constructorHeap _ _ _ get layout (of_decide_eq_true mem) matched)
 
-/-- Check the branch selected by the runtime, including defaults, and the
-local that it returns. A literal is compared with the source result itself. -/
-def test? (x : FVarId) (tag : Nat) : Code .impure → Option Scalar
+/-- Recover the exact selected body, including a default arm, using the
+parameter and the tag from the source constructor. -/
+def selected? (x : FVarId) (tag : Nat) : Code .impure → Option (Code .impure)
   | .cases c => do
     guard (c.discr.name = x.name)
-    let .let l (.return y) ← selectAlt? tag c.alts.toList | none
-    guard (y.name = l.fvarId.name)
-    let .lit (.uint8 b) := l.value | none
-    return .uint8 b
+    selectAlt? tag c.alts.toList
   | _ => none
 
-private theorem testRun {s : State} {v layout bytes x code scalar}
-    (read : s.read x = some v) (view : Reads s.heap bytes (.tag layout) v)
-    (ok : test? x layout.tag code = some scalar) (d : Decl .impure) :
-    ∃ t, Exec (Runtime.model (Source.Model.prims.closeCalls [d])) .empty s code
+/-- Numeric literals whose evaluation needs no object allocation. -/
+def constant? : LitValue → Option Scalar
+  | .uint8 b => some (.uint8 b)
+  | .uint16 w => some (.uint16 w)
+  | .uint32 w => some (.uint32 w)
+  | .uint64 w => some (.uint64 w)
+  | .usize w => some (.usize w)
+  | _ => none
+
+private theorem constantExec {k scalar} (ok : constant? k = some scalar) (s : State) :
+    Runtime.LiteralEvaluation RuntimeLimits.lean64 k s s (.scalar scalar) := by
+  cases k <;> cases ok <;> constructor
+
+/-- A literal case must return the local bound by that literal. -/
+def literal? : Code .impure → Option Scalar
+  | .let l (.return y) => do
+    guard (y.name = l.fvarId.name)
+    let .lit k := l.value | none
+    constant? k
+  | _ => none
+
+/-- A switch arm either returns a literal or projects a scalar at its
+own layout-dependent offset. In either form the result is checked. -/
+inductive Arm (x : FVarId) (layout : ConstructorLayout) (scalar : Scalar)
+    (bytes : List UInt8) (body : Code .impure) : Path → Prop where
+  | literal (ok : literal? body = some scalar) : Arm x layout scalar bytes body (.tag layout)
+  | load {offset}
+      (data : scalar.storedBytes? Source.Model.prims.byteOrder = some bytes)
+      (access : Access scalar (.load (layoutInfo layout) offset) x body) :
+      Arm x layout scalar bytes body (.branch layout offset)
+
+private theorem literalRun (d : Decl .impure) (s : State) {body scalar}
+    (ok : literal? body = some scalar) :
+    ∃ t, Exec (Runtime.model (Source.Model.prims.closeCalls [d])) .empty s body
       (.returned (.scalar scalar) t) := by
-  have tag : v.caseTag? s = some layout.tag := by
+  unfold literal? at ok
+  split at ok <;> try contradiction
+  rename_i l y
+  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at ok
+  obtain ⟨_, sameId, last⟩ := ok
+  split at last <;> try contradiction
+  rename_i k lit
+  unfold guard at sameId
+  split at sameId <;> try contradiction
+  rename_i eq
+  have result : y = l.fvarId := congrArg FVarId.mk eq
+  subst y
+  have evaluated : EvalLet (Runtime.model (Source.Model.prims.closeCalls [d])) s
+      l.type l.value s (.scalar scalar) := by
+    rw [lit]
+    exact .literal (constantExec last s)
+  exact ⟨_, .letStep evaluated (.return (Source.Model.read_write_same ..))⟩
+
+/-- A switch over an unboxed enumeration field. The loaded byte comes from
+the source field, independently of the literal returned by the switch. -/
+def classify (x : FVarId) (info : CtorInfo) (offset : Nat)
+    (byte : UInt8) (scalar : Scalar) : Code .impure → Prop
+  | .let l (.cases c) =>
+    l.value = .sproj (info.size + info.usize) offset x ∧
+    (Scalar.uint8 byte).impureType = l.type ∧ c.discr = l.fvarId ∧
+    (selectAlt? byte.toNat c.alts.toList).bind literal? = some scalar
+  | _ => False
+
+/-- The path may directly return its field or compute a tag test from a byte.
+Both branches must establish the same memory and result claims. -/
+inductive Observe (p : Runtime.Primitives) (scalar : Scalar) (bytes : List UInt8)
+    (x : FVarId) (code : Code .impure) : Path → Prop where
+  | direct {path} (stored : scalar.storedBytes? p.byteOrder = some bytes)
+      (access : Access scalar path x code) : Observe p scalar bytes x code path
+  | test {info offset} (d : Decl .impure) (model : p = Source.Model.prims.closeCalls [d])
+      (byte : UInt8)
+      (stored : (Scalar.uint8 byte).storedBytes? p.byteOrder = some bytes)
+      (check : classify x info offset byte scalar code) :
+      Observe p scalar bytes x code (.load info offset)
+
+private theorem Observe.run {s : State} {v p x code scalar path bytes}
+    (access : Observe p scalar bytes x code path)
+    (read : s.read x = some v) (view : Reads s.heap bytes path v) :
+    ∃ t, Exec (Runtime.model p) .empty s code (.returned (.scalar scalar) t) := by
+  cases access with
+  | direct data get => exact follow data get read view
+  | test d model byte stored check =>
+    subst p
+    cases code <;> try exact False.elim check
+    rename_i l tail
+    cases tail <;> try exact False.elim check
+    rename_i c
+    obtain ⟨rhs, type, discr, ok⟩ := check
+    obtain ⟨body, selected, literal⟩ := Option.bind_eq_some_iff.mp ok
     cases view with
+    | load get payload index bound slice =>
+      have evaluated : EvalLet (Runtime.model (Source.Model.prims.closeCalls [d])) s
+          l.type l.value s (.scalar (.uint8 byte)) := by
+        rw [rhs]
+        exact .scalarProjection read
+          (Runtime.ScalarProjection.constructor get payload index type stored bound slice)
+      let entry := s.write l.fvarId (.scalar (.uint8 byte))
+      have found : entry.read c.discr = some (.scalar (.uint8 byte)) := by
+        rw [discr]
+        exact Source.Model.read_write_same ..
+      obtain ⟨_, run⟩ := literalRun d entry literal
+      exact ⟨_, .letStep evaluated (.cases found rfl selected run)⟩
+
+private theorem Arm.run {s : State} {v layout bytes x body scalar path}
+    (arm : Arm x layout scalar bytes body path) (read : s.read x = some v)
+    (view : Reads s.heap bytes path v) (d : Decl .impure) :
+    Reads s.heap bytes (.tag layout) v ∧
+      ∃ t, Exec (Runtime.model (Source.Model.prims.closeCalls [d])) .empty s body
+        (.returned (.scalar scalar) t) := by
+  cases arm with
+  | load data access =>
+    cases view with
+    | branch tag field =>
+      exact ⟨tag, follow (p := Source.Model.prims.closeCalls [d]) data access read field⟩
+  | literal ok =>
+    refine ⟨view, ?_⟩
+    exact literalRun d _ ok
+
+private theorem testRun {s : State} {v layout bytes x code scalar path body}
+    (read : s.read x = some v) (view : Reads s.heap bytes path v)
+    (ok : selected? x layout.tag code = some body)
+    (arm : Arm x layout scalar bytes body path) (d : Decl .impure) :
+    Reads s.heap bytes (.tag layout) v ∧
+      ∃ t, Exec (Runtime.model (Source.Model.prims.closeCalls [d])) .empty s code
+        (.returned (.scalar scalar) t) := by
+  obtain ⟨tagged, t, execution⟩ := arm.run read view d
+  refine ⟨tagged, t, ?_⟩
+  have tag : v.caseTag? s = some layout.tag := by
+    cases tagged with
     | immediate => rfl
     | allocated get matched =>
       simp only [Runtime.Value.caseTag?, get, Option.map_some, matched.1]
-  unfold test? at ok
+  unfold selected? at ok
   split at ok <;> try contradiction
   rename_i c
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at ok
-  obtain ⟨_, same, alt, selected, rest⟩ := ok
-  split at rest <;> try contradiction
-  rename_i l y
-  simp only [Option.bind_eq_some_iff] at rest
-  obtain ⟨_, sameId, last⟩ := rest
-  split at last <;> try contradiction
-  rename_i b lit
-  cases last
-  unfold guard at same sameId
+  obtain ⟨_, same, selected⟩ := ok
+  unfold guard at same
   split at same <;> try contradiction
-  split at sameId <;> try contradiction
-  rename_i arg eq
+  rename_i arg
   have discr : c.discr = x := congrArg FVarId.mk arg
-  have result : y = l.fvarId := congrArg FVarId.mk eq
-  subst x y
-  have evaluated : EvalLet (Runtime.model (Source.Model.prims.closeCalls [d])) s
-      l.type l.value s (.scalar (.uint8 b)) := by
-    rw [lit]
-    exact .literal Runtime.LiteralEvaluation.uint8
-  exact ⟨_, .cases read tag selected (.letStep evaluated (.return (Source.Model.read_write_same ..)))⟩
+  subst x
+  exact .cases read tag selected execution
+
+/-- A shaped certificate that needs no scalar bytes also suffices in the
+presence of initialized scalar areas. Its input shapes stay unchanged. -/
+theorem withScalars (i : Input) (ctx : ShapeContext) (inline : i.inlineClosure = true)
+    (runs : ShapedCallRefines (i.headerProgram inline) (i.headerRuntime inline) ids
+      Source.Model.prims ctx i.function i.declaration i.code) :
+    ScalarShapedCallRefines (i.headerProgram inline) (i.headerRuntime inline) ids
+      Source.Model.prims ctx (fun _ => []) [i.declaration] i.function i.declaration i.code := by
+  intro args s e t r typed shape _ bound exec reserved a memory values f env te k trace
+    rel _ valid arguments casts
+  exact runs args s e t r typed shape bound exec reserved a memory values f env te k trace
+    rel valid arguments casts
 
 /-- A scalar path may be borrowed. A by-value getter also drops its input,
 which requires ownership and the reached-memory refinement. -/
 inductive Getter (i : Input) (parameter : Param .impure) (scalar : Scalar)
     (bytes : List UInt8) : Path → Bool → Prop where
-  | test {layout : ConstructorLayout} (ctx : ShapeContext)
+  | test {layout : ConstructorLayout} {path body} (ctx : ShapeContext)
       (inline : i.inlineClosure = true)
-      (runs : ShapedCallRefines (i.headerProgram inline) (i.headerRuntime inline) ids
-        Source.Model.prims ctx i.function i.declaration i.code)
+      (runs : ScalarShapedCallRefines (i.headerProgram inline) (i.headerRuntime inline) ids
+        Source.Model.prims ctx (fun _ => []) [i.declaration] i.function i.declaration i.code)
       (ok : supported ctx parameter.fvarId layout = true)
-      (selected : test? parameter.fvarId layout.tag i.code = some scalar) :
-      Getter i parameter scalar bytes (.tag layout) false
+      (selected : selected? parameter.fvarId layout.tag i.code = some body)
+      (arm : Arm parameter.fvarId layout scalar bytes body path) :
+      Getter i parameter scalar bytes path false
   | borrow {p : Runtime.Primitives} {members : List (Decl .impure)} {path : Path}
       (runs : ScalarShapedCallRefines i.program i.treeRuntime ids p (fun _ => none) (fun _ => [])
         members i.function i.declaration i.code)
-      (stored : scalar.storedBytes? (p.closeCalls members).byteOrder = some bytes)
-      (access : Access scalar path parameter.fvarId i.code) :
+      (access : Observe (p.closeCalls members) scalar bytes parameter.fvarId i.code path) :
       Getter i parameter scalar bytes path false
   | take {p : Runtime.Primitives} {info offset}
       (runs : CountedStaticReachedRunsAt (fun _ => .undefined) i.program (fun _ _ => i.treeRuntime)
@@ -456,21 +598,22 @@ private theorem run {i : Input} {parameter scalar bytes path owned}
     rfl
   have found : entry.read parameter.fvarId = some v := Source.Model.read_write_same ..
   cases get with
-  | @test layout ctx inline runs ok selected =>
-    have check : ShapedCallRefines i.program i.treeRuntime ids Source.Model.prims ctx
+  | @test layout path body ctx inline runs ok selected arm =>
+    have check : ScalarShapedCallRefines i.program i.treeRuntime ids Source.Model.prims ctx
+        (fun _ => []) [i.declaration]
         i.function i.declaration i.code := by
       unfold Closing.Input.treeRuntime
       rw [i.program_eq_headerProgram inline]
       exact runs
-    obtain ⟨t, exec⟩ := testRun found read selected i.declaration
+    obtain ⟨tagged, t, exec⟩ := testRun found read selected arm i.declaration
     have shape : ParametersShaped ctx s.heap i.declaration.params.toList [v] := by
       rw [params]
-      exact ⟨isShaped ok read, trivial⟩
-    exact ⟨t, check [v] s entry t _ typed shape (bound _) exec reserved a memory args
+      exact ⟨isShaped ok tagged, trivial⟩
+    exact ⟨t, check [v] s entry t _ typed shape (.empty ..) (bound _) exec reserved a memory args
       i.function (ClightSemantics.emptyLocalEnvironment _) (fun _ => none) .stop .one
-      rel valid arguments casts⟩
-  | @borrow p members path runs stored access =>
-    obtain ⟨t, exec⟩ := follow (p := p.closeCalls members) stored access found read
+      rel ready valid arguments casts⟩
+  | @borrow p members path runs access =>
+    obtain ⟨t, exec⟩ := access.run found read
     have shape : ParametersShaped (fun _ => none) s.heap i.declaration.params.toList [v] := by
       rw [params]
       exact ⟨.none _ _, trivial⟩
@@ -551,6 +694,6 @@ theorem total (i : Input) (graph : Mixed.Closed i)
       ((inputs i path bytes fits parameter params live sig).atCalls fun _ _ h => h)
       ((MemRep.scalar enc inj).outputs i.program i.treeRuntime) (fun _ => result) := by
   exact getterTotal i graph parameter params live sig enc inj field result agree path bytes fits
-    (.borrow runs stored access)
+    (.borrow runs (.direct stored access))
 
 end CertiLean.EndToEnd.Field
