@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/EndToEnd/Closing/Scalar/PrefixMembers.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Closing/Scalar/PrefixMembers.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Scalar.PrefixMembers</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Closing.Scalar.PrefixMembers</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Callees with a prefix of join points and field reads that call members</h3><p><code>Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees</code>: a callee with a prefix
@@ -33,7 +33,7 @@ function of a name is that of the callee with the declaration of that name,
 With no callee it is <code>CalleeEntryReady.scalarPrefixMemberCallRefines</code> over the links.</p><p>So the members of a module whose calls form no cycle get their claims in callee-first order, each
 from those of the members it calls. The result holds for every input, caller, module of members,
 list of callees, list of links and body.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Scalar/Member.html"><code>CertiLean.EndToEnd.Closing.Scalar.Member</code></a></li><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Scalar/PrefixKeep.html"><code>CertiLean.EndToEnd.Closing.Scalar.PrefixKeep</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/Scalar/HeapMember.html"><code>CertiLean.Simulation.Concrete.Body.Scalar.HeapMember</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Wrapper.html"><code>CertiLean.Tactic.Certify.Wrapper</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees">EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/EndToEnd/Closing/Scalar/PrefixMembers.lean#L51-L115">Source ↗</a></h2><div class="lean-doc"><p>**The member claim of a callee with a prefix of join points and field reads that calls members.**
+<article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Closing/Scalar/PrefixMembers.lean#L51-L115">Source ↗</a></h2><div class="lean-doc"><p>**The member claim of a callee with a prefix of join points and field reads that calls members.**
 Let <code>input</code> be an input with the premises of <code>CalleeEntryReady.scalarPrefixMemberCallRefines</code> for
 a caller <code>caller</code> of the same header program (<code>sameProgram</code>), at the module of <code>members</code>, inputs
 with distinct declaration names (<code>nodup</code>), none named by a modeled extern (<code>notExtern</code>), and the
@@ -103,8 +103,8 @@ links and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Inpu
     input.declaration input.code</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f"><code>7ab20bde3caf</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/11fa5f7e7b88c36f71537ccb69b3733d73264932"><code>11fa5f7e7b88</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Source.Claim.Cut · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Source.Claim.Cut · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Source">CertiLean.Source</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Source/Claim/Cut.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Source.Claim.Cut</code></h1>
+<div class="api-import"><code>import CertiLean.Source.Claim.Cut</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Composing source proofs inside one execution</h3><p>Stop the first proof at a selected program point or at an early return,
+whichever comes first. The second proof starts from that exact state,
+including the heap and the continuation. A divergent branch before the cut
+invalidates the first proof. A divergent branch after it invalidates the second.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="../../../../api/CertiLean/CompCert/V318/Semantics/DeterministicCalls.html"><code>CertiLean.CompCert.V318.Semantics.DeterministicCalls</code></a></li><li><a href="../../../../api/CertiLean/CompCert/V318/Semantics/Unrebase.html"><code>CertiLean.CompCert.V318.Semantics.Unrebase</code></a></li><li><a href="../../../../api/CertiLean/Source/Claim/Observations.html"><code>CertiLean.Source.Claim.Observations</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean.html"><code>CertiLean</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Claim.StepSystem.cut">Source.Claim.StepSystem.cut</a></li><li><a href="#d-CertiLean.Source.Claim.StepSystem.Meets">Source.Claim.StepSystem.Meets</a></li><li><a href="#d-CertiLean.Source.Claim.StepSystem.meets_cut_iff">Source.Claim.StepSystem.meets_cut_iff</a></li><li><a href="#d-CertiLean.Source.Claim.TotalCorrect.cut_iff">Source.Claim.TotalCorrect.cut_iff</a></li><li><a href="#d-CertiLean.Source.Claim.StepSystem.Meets.of_internal">Source.Claim.StepSystem.Meets.of_internal</a></li><li><a href="#d-CertiLean.Source.Claim.StepSystem.Meets.of_call">Source.Claim.StepSystem.Meets.of_call</a></li><li><a href="#d-CertiLean.Source.Claim.StepSystem.Meets.of_return">Source.Claim.StepSystem.Meets.of_return</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Claim.StepSystem.cut" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Claim.StepSystem.cut"><code>CertiLean.Source.Claim.StepSystem.cut</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Source/Claim/Cut.lean#L26-L31">Source ↗</a></h2><div class="lean-doc"><p>Return the first state satisfying <code>stop</code>, or the final state if execution
+ends earlier. An exception that skips the normal return point stays visible.</p></div><pre class="type"><code>CertiLean.Source.Claim.StepSystem.cut {X Q Y : Type}
+  (S : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.StepSystem">CertiLean.Source.Claim.StepSystem</a> X Q Y) (stop : X → Q → Prop) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.StepSystem">CertiLean.Source.Claim.StepSystem</a> X Q Q</code></pre></article><article id="d-CertiLean.Source.Claim.StepSystem.Meets" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Claim.StepSystem.Meets"><code>CertiLean.Source.Claim.StepSystem.Meets</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Source/Claim/Cut.lean#L33-L36">Source ↗</a></h2><div class="lean-doc"><p>Every execution from this state terminates, and every return satisfies
+the postcondition. The original input still determines what counts as final.</p></div><pre class="type"><code>CertiLean.Source.Claim.StepSystem.Meets {X Q Y : Type}
+  (S : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.StepSystem">CertiLean.Source.Claim.StepSystem</a> X Q Y) (x : X) (q : Q) (post : Y → Prop) : Prop</code></pre></article><article id="d-CertiLean.Source.Claim.StepSystem.meets_cut_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.StepSystem.meets_cut_iff"><code>CertiLean.Source.Claim.StepSystem.meets_cut_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Source/Claim/Cut.lean#L54-L77">Source ↗</a></h2><div class="lean-doc"><p>Factor total correctness at a cut. The prefix must terminate, even
+when some executions never reach the selected program point.</p></div><pre class="type"><code>CertiLean.Source.Claim.StepSystem.meets_cut_iff {X Q Y : Type}
+  {S : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.StepSystem">CertiLean.Source.Claim.StepSystem</a> X Q Y} {x : X} {q : Q} {post : Y → Prop}
+  {stop : X → Q → Prop} (halt : (S.cut stop).Halts x q) :
+  S.Meets x q post ↔ ∀ (r : Q), (S.cut stop).Ends x q r → S.Meets x r post</code></pre></article><article id="d-CertiLean.Source.Claim.TotalCorrect.cut_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.TotalCorrect.cut_iff"><code>CertiLean.Source.Claim.TotalCorrect.cut_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Source/Claim/Cut.lean#L84-L100">Source ↗</a></h2><div class="lean-doc"><p>A certificate for the prefix reduces verification of the original
+machine to the reachable continuations, with the decoded intermediate
+result available. This applies equally to pure calls and stateful binds.</p></div><pre class="type"><code>CertiLean.Source.Claim.TotalCorrect.cut_iff {A B C X Q Y : Type}
+  {S : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.StepSystem">CertiLean.Source.Claim.StepSystem</a> X Q Y} {stop : X → Q → Prop}
+  {I : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.Inputs">CertiLean.Source.Claim.Inputs</a> A X} {R : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.Outputs">CertiLean.Source.Claim.Outputs</a> X B Q}
+  {O : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.Outputs">CertiLean.Source.Claim.Outputs</a> X C Y} {f : A → B}
+  (first : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a> (S.cut stop) I R f) (k : A → B → C) :
+  (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a> S I O fun a =&gt; k a (f a)) ↔
+    ∀ (a : A) (x : X),
+      I.Rep a x →
+        ∀ (q : Q) (b : B),
+          (S.cut stop).Run x q → R.Rep x b q → S.Meets x q (O.Rep x (k a b))</code></pre></article><article id="d-CertiLean.Source.Claim.StepSystem.Meets.of_internal" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.StepSystem.Meets.of_internal"><code>CertiLean.Source.Claim.StepSystem.Meets.of_internal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Source/Claim/Cut.lean#L109-L122">Source ↗</a></h2><div class="lean-doc"><p>A single non-external, non-final Clight step suffices to reduce a
+continuation proof to one successor. The callee may still call externs.</p></div><pre class="type"><code>CertiLean.Source.Claim.StepSystem.Meets.of_internal
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {caller : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {x : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> p rt}
+  {q r :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)}
+  {trace : (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt).Trace}
+  {post :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> ×
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+      Prop}
+  (nf :
+    ∀
+      (y :
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> ×
+          <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      ¬(<a href="../../../../api/CertiLean/Source/Claim/Memory.html#d-CertiLean.Source.Claim.clightMemorySystem">CertiLean.Source.Claim.clightMemorySystem</a> p rt caller).Final x q y)
+  (internal : ¬q.CallsExternal)
+  (step :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Step.html#d-CertiLean.CompCert.V318.ClightSemantics.Step">CertiLean.CompCert.V318.ClightSemantics.Step</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> p rt) q trace r)
+  (h : (<a href="../../../../api/CertiLean/Source/Claim/Memory.html#d-CertiLean.Source.Claim.clightMemorySystem">CertiLean.Source.Claim.clightMemorySystem</a> p rt caller).Meets x r post) :
+  (<a href="../../../../api/CertiLean/Source/Claim/Memory.html#d-CertiLean.Source.Claim.clightMemorySystem">CertiLean.Source.Claim.clightMemorySystem</a> p rt caller).Meets x q post</code></pre></article><article id="d-CertiLean.Source.Claim.StepSystem.Meets.of_call" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.StepSystem.Meets.of_call"><code>CertiLean.Source.Claim.StepSystem.Meets.of_call</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Source/Claim/Cut.lean#L124-L186">Source ↗</a></h2><div class="lean-doc"><p>A callee certified at the empty stack can run inside a caller. A return
+from the callee resumes the actual caller with the returned memory and
+the assigned temporary. Every possible callee outcome must suffice.</p></div><pre class="type"><code>CertiLean.Source.Claim.StepSystem.Meets.of_call {A B : Type} {f : A → B}
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {callee caller : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {x : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> p rt}
+  {J : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.Inputs">CertiLean.Source.Claim.Inputs</a> A (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> p rt)}
+  {V :
+    <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.Outputs">CertiLean.Source.Claim.Outputs</a> (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> p rt) B
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> ×
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)}
+  {a : A} {args : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {mem : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {post :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> ×
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+      Prop}
+  (cert :
+    <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+      (<a href="../../../../api/CertiLean/Source/Claim/Memory.html#d-CertiLean.Source.Claim.clightMemorySystem">CertiLean.Source.Claim.clightMemorySystem</a> p rt callee) J V f)
+  (valid :
+    J.Rep a
+      { arguments := args, memory := mem,
+        continuation := <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> })
+  (dst : Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (locals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt))
+  (temps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt))
+  (rest :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt))
+  (resume :
+    ∀ (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+      (m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      V.Rep
+          { arguments := args, memory := mem,
+            continuation := <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a> }
+          (f a) (v, m) →
+        (<a href="../../../../api/CertiLean/Source/Claim/Memory.html#d-CertiLean.Source.Claim.clightMemorySystem">CertiLean.Source.Claim.clightMemorySystem</a> p rt caller).Meets x
+          (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+            <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a>
+            (rest.rebase x.continuation.callContinuation) locals
+            (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.setOptionalTemp">CertiLean.CompCert.V318.ClightSemantics.setOptionalTemp</a> dst v temps) m)
+          post) :
+  (<a href="../../../../api/CertiLean/Source/Claim/Memory.html#d-CertiLean.Source.Claim.clightMemorySystem">CertiLean.Source.Claim.clightMemorySystem</a> p rt caller).Meets x
+    (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> callee) args
+      (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.call">CertiLean.CompCert.V318.ClightSemantics.Continuation.call</a> dst caller locals temps
+        (rest.rebase x.continuation.callContinuation))
+      mem)
+    post</code></pre></article><article id="d-CertiLean.Source.Claim.StepSystem.Meets.of_return" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.StepSystem.Meets.of_return"><code>CertiLean.Source.Claim.StepSystem.Meets.of_return</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/Source/Claim/Cut.lean#L188-L213">Source ↗</a></h2><div class="lean-doc"><p>Discharge a caller suffix consisting of a return expression. This covers
+both forwarding a callee result and transforming it, including casts and
+the effect of freeing the caller&#x27;s locals.</p></div><pre class="type"><code>CertiLean.Source.Claim.StepSystem.Meets.of_return
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {caller : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {x : <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> p rt}
+  {locals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)}
+  {temps :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)}
+  {post :
+    <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> ×
+        <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+      Prop}
+  {expr : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {mem last : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {v out : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (eval :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExpr">CertiLean.CompCert.V318.ClightSemantics.EvalExpr</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt) locals temps mem expr v)
+  (cast :
+    (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt).cast v expr.typeOf
+        caller.returnType mem =
+      Option.some out)
+  (free :
+    (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt).freeLocals
+      ((<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt).blocksOfLocals locals) mem
+      last)
+  (result : post (out, last)) :
+  (<a href="../../../../api/CertiLean/Source/Claim/Memory.html#d-CertiLean.Source.Claim.clightMemorySystem">CertiLean.Source.Claim.clightMemorySystem</a> p rt caller).Meets x
+    (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+      <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.sequence">CertiLean.CompCert.V318.ClightSemantics.Continuation.sequence</a>
+        (<a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.return">CertiLean.CompCert.V318.Clight.Statement.return</a> (Option.some expr))
+        x.continuation.callContinuation)
+      locals temps mem)
+    post</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/11fa5f7e7b88c36f71537ccb69b3733d73264932"><code>11fa5f7e7b88</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

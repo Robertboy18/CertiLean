@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Backend · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Backend · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/reference.css">
+<script defer src="../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../index.html">Overview</a><a href="../../../start.html">Get started</a><a href="../../../how.html">How it works</a><a href="../../../progress.html">Coverage</a><a href="../../../assembly.html">Assembly</a><a href="../../../compare.html">Comparison</a><a href="../../../roadmap.html">Roadmap</a><a href="../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Backend</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Backend</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Carry a checked Clight entry through a compiler and a machine model</h3><p>A backend relates checked programs to actual artifacts. The relation can
+record compilation choices and evidence for each choice. The target model
+accounts for all outcomes, including divergence and failure.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../api/CertiLean/EndToEnd/Entry.html"><code>CertiLean.EndToEnd.Entry</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../api/CertiLeanAsm/Headline.html"><code>CertiLeanAsm.Headline</code></a></li><li><a href="../../../api/CertiLeanMeta/Decision.html"><code>CertiLeanMeta.Decision</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.EntryResult">EndToEnd.EntryResult</a></li><li><a href="#d-CertiLean.EndToEnd.EntryResult.mk">EndToEnd.EntryResult.mk</a></li><li><a href="#d-CertiLean.EndToEnd.EntryResult.initial">EndToEnd.EntryResult.initial</a></li><li><a href="#d-CertiLean.EndToEnd.EntryResult.runs">EndToEnd.EntryResult.runs</a></li><li><a href="#d-CertiLean.EndToEnd.Target">EndToEnd.Target</a></li><li><a href="#d-CertiLean.EndToEnd.Target.mk">EndToEnd.Target.mk</a></li><li><a href="#d-CertiLean.EndToEnd.Target.behaves">EndToEnd.Target.behaves</a></li><li><a href="#d-CertiLean.EndToEnd.Target.returns">EndToEnd.Target.returns</a></li><li><a href="#d-CertiLean.EndToEnd.Target.worlds">EndToEnd.Target.worlds</a></li><li><a href="#d-CertiLean.EndToEnd.Target.faithful">EndToEnd.Target.faithful</a></li><li><a href="#d-CertiLean.EndToEnd.Target.Exact">EndToEnd.Target.Exact</a></li><li><a href="#d-CertiLean.EndToEnd.Target.Correct">EndToEnd.Target.Correct</a></li><li><a href="#d-CertiLean.EndToEnd.Target.Extension">EndToEnd.Target.Extension</a></li><li><a href="#d-CertiLean.EndToEnd.Target.Extension.mk">EndToEnd.Target.Extension.mk</a></li><li><a href="#d-CertiLean.EndToEnd.Target.Extension.observe">EndToEnd.Target.Extension.observe</a></li><li><a href="#d-CertiLean.EndToEnd.Target.Extension.returns">EndToEnd.Target.Extension.returns</a></li><li><a href="#d-CertiLean.EndToEnd.Target.Extension.live">EndToEnd.Target.Extension.live</a></li><li><a href="#d-CertiLean.EndToEnd.Target.Extension.sound">EndToEnd.Target.Extension.sound</a></li><li><a href="#d-CertiLean.EndToEnd.Target.Exact.unique">EndToEnd.Target.Exact.unique</a></li><li><a href="#d-CertiLean.EndToEnd.Target.exact_of_live">EndToEnd.Target.exact_of_live</a></li><li><a href="#d-CertiLean.EndToEnd.Target.Correct.extend">EndToEnd.Target.Correct.extend</a></li><li><a href="#d-CertiLean.EndToEnd.Target.Correct.family">EndToEnd.Target.Correct.family</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.EntryResult" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.EntryResult"><code>CertiLean.EndToEnd.EntryResult</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L20-L23">Source ↗</a></h2><div class="lean-doc"><p>A nonempty set of initial states, all of which run to the specified word.</p></div><pre class="type"><code>CertiLean.EndToEnd.EntryResult (p : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (rt : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>) (w : UInt32) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.EntryResult.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.EntryResult.mk"><code>CertiLean.EndToEnd.EntryResult.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L21">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.EntryResult.mk {p : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>} {w : UInt32}
+  (initial :
+    ∃ s,
+      <a href="../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.InitialState">CertiLean.CompCert.V318.ClightSemantics.InitialState</a>
+        (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt) p.input s)
+  (runs :
+    ∀
+      (s :
+        <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)),
+      <a href="../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.InitialState">CertiLean.CompCert.V318.ClightSemantics.InitialState</a>
+          (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt) p.input s →
+        <a href="../../../api/CertiLean/EndToEnd/Entry.html#d-CertiLean.EndToEnd.RunsToFinal">CertiLean.EndToEnd.RunsToFinal</a> p rt s w) :
+  <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.EntryResult">CertiLean.EndToEnd.EntryResult</a> p rt w</code></pre></article><article id="d-CertiLean.EndToEnd.EntryResult.initial" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.EntryResult.initial"><code>CertiLean.EndToEnd.EntryResult.initial</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L22">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.EntryResult.initial
+  {p : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>} {w : UInt32}
+  (self : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.EntryResult">CertiLean.EndToEnd.EntryResult</a> p rt w) :
+  ∃ s,
+    <a href="../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.InitialState">CertiLean.CompCert.V318.ClightSemantics.InitialState</a>
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt) p.input s</code></pre></article><article id="d-CertiLean.EndToEnd.EntryResult.runs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.EntryResult.runs"><code>CertiLean.EndToEnd.EntryResult.runs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L23">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.EntryResult.runs {p : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>} {w : UInt32}
+  (self : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.EntryResult">CertiLean.EndToEnd.EntryResult</a> p rt w)
+  (s :
+    <a href="../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)) :
+  <a href="../../../api/CertiLean/CompCert/V318/Semantics/Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.InitialState">CertiLean.CompCert.V318.ClightSemantics.InitialState</a>
+      (<a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt) p.input s →
+    <a href="../../../api/CertiLean/EndToEnd/Entry.html#d-CertiLean.EndToEnd.RunsToFinal">CertiLean.EndToEnd.RunsToFinal</a> p rt s w</code></pre></article><article id="d-CertiLean.EndToEnd.Target" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target"><code>CertiLean.EndToEnd.Target</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L25-L31">Source ↗</a></h2><div class="lean-doc"><p>The target supplies its own observations and interpretation of a silent
+return. A world includes external calls or other environment choices.</p></div><pre class="type"><code>CertiLean.EndToEnd.Target (Artifact World Outcome : Type) : Type</code></pre></article><article id="d-CertiLean.EndToEnd.Target.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.mk"><code>CertiLean.EndToEnd.Target.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L27">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.mk {Artifact World Outcome : Type}
+  (behaves : Artifact → World → Outcome → Prop) (returns : UInt32 → Outcome)
+  (worlds : Nonempty World) (faithful : Function.Injective returns) :
+  <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> Artifact World Outcome</code></pre></article><article id="d-CertiLean.EndToEnd.Target.behaves" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.behaves"><code>CertiLean.EndToEnd.Target.behaves</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L28">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.behaves {Artifact World Outcome : Type}
+  (self : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> Artifact World Outcome) :
+  Artifact → World → Outcome → Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Target.returns" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.returns"><code>CertiLean.EndToEnd.Target.returns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L29">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.returns {Artifact World Outcome : Type}
+  (self : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> Artifact World Outcome) : UInt32 → Outcome</code></pre></article><article id="d-CertiLean.EndToEnd.Target.worlds" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.worlds"><code>CertiLean.EndToEnd.Target.worlds</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L30">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.worlds {Artifact World Outcome : Type}
+  (self : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> Artifact World Outcome) : Nonempty World</code></pre></article><article id="d-CertiLean.EndToEnd.Target.faithful" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.faithful"><code>CertiLean.EndToEnd.Target.faithful</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L31">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.faithful {Artifact World Outcome : Type}
+  (self : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> Artifact World Outcome) :
+  Function.Injective self.returns</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Exact" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Exact"><code>CertiLean.EndToEnd.Target.Exact</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L37-L39">Source ↗</a></h2><div class="lean-doc"><p>The expected observation occurs and no other behavior is possible.</p></div><pre class="type"><code>CertiLean.EndToEnd.Target.Exact {A W B : Type} (t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B)
+  (a : A) (w : UInt32) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Correct" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Correct"><code>CertiLean.EndToEnd.Target.Correct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L41-L43">Source ↗</a></h2><div class="lean-doc"><p>A backend must justify every artifact accepted by its compilation relation.</p></div><pre class="type"><code>CertiLean.EndToEnd.Target.Correct {A W B : Type} (t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B)
+  {S : Type} (source : S → UInt32 → Prop) (compiles : S → A → Prop) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Extension" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Extension"><code>CertiLean.EndToEnd.Target.Extension</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L45-L52">Source ↗</a></h2><div class="lean-doc"><p>A further translation has to account for every target behavior, map
+silent results correctly and supply at least one run in every world.</p></div><pre class="type"><code>CertiLean.EndToEnd.Target.Extension {A W B A&#x27; W&#x27; B&#x27; : Type}
+  (t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B) (u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;)
+  (link : A → A&#x27; → Prop) : Type</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Extension.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Extension.mk"><code>CertiLean.EndToEnd.Target.Extension.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L47">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.Extension.mk {A W B A&#x27; W&#x27; B&#x27; : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;}
+  {link : A → A&#x27; → Prop} (observe : B → B&#x27;)
+  (returns : ∀ (w : UInt32), observe (t.returns w) = u.returns w)
+  (live : ∀ {a : A} {a&#x27; : A&#x27;}, link a a&#x27; → ∀ (env : W&#x27;), ∃ b, u.behaves a&#x27; env b)
+  (sound :
+    ∀ {a : A} {a&#x27; : A&#x27;},
+      link a a&#x27; →
+        ∀ (env : W&#x27;) (b : B&#x27;),
+          u.behaves a&#x27; env b →
+            ∃ world result, t.behaves a world result ∧ observe result = b) :
+  t.Extension u link</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Extension.observe" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Extension.observe"><code>CertiLean.EndToEnd.Target.Extension.observe</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L48">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.Extension.observe {A W B A&#x27; W&#x27; B&#x27; : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;}
+  {link : A → A&#x27; → Prop} (self : t.Extension u link) : B → B&#x27;</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Extension.returns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Extension.returns"><code>CertiLean.EndToEnd.Target.Extension.returns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L49">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.Extension.returns {A W B A&#x27; W&#x27; B&#x27; : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;}
+  {link : A → A&#x27; → Prop} (self : t.Extension u link) (w : UInt32) :
+  self.observe (t.returns w) = u.returns w</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Extension.live" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Extension.live"><code>CertiLean.EndToEnd.Target.Extension.live</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L50">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.Extension.live {A W B A&#x27; W&#x27; B&#x27; : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;}
+  {link : A → A&#x27; → Prop} (self : t.Extension u link) {a : A} {a&#x27; : A&#x27;} :
+  link a a&#x27; → ∀ (env : W&#x27;), ∃ b, u.behaves a&#x27; env b</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Extension.sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Extension.sound"><code>CertiLean.EndToEnd.Target.Extension.sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L51">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.Extension.sound {A W B A&#x27; W&#x27; B&#x27; : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;}
+  {link : A → A&#x27; → Prop} (self : t.Extension u link) {a : A} {a&#x27; : A&#x27;} :
+  link a a&#x27; →
+    ∀ (env : W&#x27;) (b : B&#x27;),
+      u.behaves a&#x27; env b →
+        ∃ world result, t.behaves a world result ∧ self.observe result = b</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Exact.unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Exact.unique"><code>CertiLean.EndToEnd.Target.Exact.unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L56-L59">Source ↗</a></h2><div class="lean-doc"><p>The same artifact cannot certify two distinct result words.</p></div><pre class="type"><code>CertiLean.EndToEnd.Target.Exact.unique {A W B : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {a : A} {m n : UInt32} (h : t.Exact a m)
+  (k : t.Exact a n) : m = n</code></pre></article><article id="d-CertiLean.EndToEnd.Target.exact_of_live" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.exact_of_live"><code>CertiLean.EndToEnd.Target.exact_of_live</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L61-L69">Source ↗</a></h2><div class="lean-doc"><p>Backward simulation gives uniqueness. Existence also rules out a stuck target.</p></div><pre class="type"><code>CertiLean.EndToEnd.Target.exact_of_live {A W B : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {a : A} {w : UInt32}
+  (live : ∀ (world : W), ∃ b, t.behaves a world b)
+  («only» : ∀ (world : W) (b : B), t.behaves a world b → b = t.returns w) : t.Exact a w</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Correct.extend" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Correct.extend"><code>CertiLean.EndToEnd.Target.Correct.extend</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L71-L80">Source ↗</a></h2><div class="lean-doc"><p>Compose through an intermediate artifact without assuming that the
+second machine is deterministic or that compilation always succeeds.</p></div><pre class="type"><code>CertiLean.EndToEnd.Target.Correct.extend {A W B A&#x27; W&#x27; B&#x27; : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {S : Type} {source : S → UInt32 → Prop}
+  {compiles : S → A → Prop} {u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;}
+  {link : A → A&#x27; → Prop} (h : t.Correct source compiles) (step : t.Extension u link) :
+  u.Correct source fun p a&#x27; =&gt; ∃ a, compiles p a ∧ link a a&#x27;</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Correct.family" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Correct.family"><code>CertiLean.EndToEnd.Target.Correct.family</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean#L82-L90">Source ↗</a></h2><div class="lean-doc"><p>Compile a whole input family. The existence proof is required for
+every input and the selected artifact comes with its compilation evidence.</p></div><pre class="type"><code>CertiLean.EndToEnd.Target.Correct.family {A W B : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {S : Type} {source : S → UInt32 → Prop}
+  {compiles : S → A → Prop} {ι : Type} {program : ι → S} {result : ι → UInt32}
+  (h : t.Correct source compiles) (entry : ∀ (i : ι), source (program i) (result i))
+  (success : ∀ (i : ι), ∃ a, compiles (program i) a) :
+  ∃ code, ∀ (i : ι), compiles (program i) (code i) ∧ t.Exact (code i) (result i)</code></pre></article><details class="api-generated"><summary>Generated declarations <code>10</code></summary><article id="d-CertiLean.EndToEnd.Target.Extension.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Extension.ctorIdx"><code>CertiLean.EndToEnd.Target.Extension.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.Extension.ctorIdx {A W B A&#x27; W&#x27; B&#x27; : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;}
+  {link : A → A&#x27; → Prop} : t.Extension u link → Nat</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Extension.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Extension.mk.inj"><code>CertiLean.EndToEnd.Target.Extension.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.Extension.mk.inj {A W B A&#x27; W&#x27; B&#x27; : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;}
+  {link : A → A&#x27; → Prop} {observe : B → B&#x27;}
+  {returns : ∀ (w : UInt32), observe (t.returns w) = u.returns w}
+  {live : ∀ {a : A} {a&#x27; : A&#x27;}, link a a&#x27; → ∀ (env : W&#x27;), ∃ b, u.behaves a&#x27; env b}
+  {sound :
+    ∀ {a : A} {a&#x27; : A&#x27;},
+      link a a&#x27; →
+        ∀ (env : W&#x27;) (b : B&#x27;),
+          u.behaves a&#x27; env b →
+            ∃ world result, t.behaves a world result ∧ observe result = b}
+  {observe✝ : B → B&#x27;} {returns✝ : ∀ (w : UInt32), observe✝ (t.returns w) = u.returns w}
+  {live✝ : ∀ {a : A} {a&#x27; : A&#x27;}, link a a&#x27; → ∀ (env : W&#x27;), ∃ b, u.behaves a&#x27; env b}
+  {sound✝ :
+    ∀ {a : A} {a&#x27; : A&#x27;},
+      link a a&#x27; →
+        ∀ (env : W&#x27;) (b : B&#x27;),
+          u.behaves a&#x27; env b →
+            ∃ world result, t.behaves a world result ∧ observe✝ result = b} :
+  { observe := observe, returns := returns, live := live, sound := sound } =
+      { observe := observe✝, returns := returns✝, live := live✝, sound := sound✝ } →
+    observe = observe✝</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Extension.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Extension.mk.injEq"><code>CertiLean.EndToEnd.Target.Extension.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.Extension.mk.injEq {A W B A&#x27; W&#x27; B&#x27; : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;}
+  {link : A → A&#x27; → Prop} (observe : B → B&#x27;)
+  (returns : ∀ (w : UInt32), observe (t.returns w) = u.returns w)
+  (live : ∀ {a : A} {a&#x27; : A&#x27;}, link a a&#x27; → ∀ (env : W&#x27;), ∃ b, u.behaves a&#x27; env b)
+  (sound :
+    ∀ {a : A} {a&#x27; : A&#x27;},
+      link a a&#x27; →
+        ∀ (env : W&#x27;) (b : B&#x27;),
+          u.behaves a&#x27; env b →
+            ∃ world result, t.behaves a world result ∧ observe result = b)
+  (observe✝ : B → B&#x27;) (returns✝ : ∀ (w : UInt32), observe✝ (t.returns w) = u.returns w)
+  (live✝ : ∀ {a : A} {a&#x27; : A&#x27;}, link a a&#x27; → ∀ (env : W&#x27;), ∃ b, u.behaves a&#x27; env b)
+  (sound✝ :
+    ∀ {a : A} {a&#x27; : A&#x27;},
+      link a a&#x27; →
+        ∀ (env : W&#x27;) (b : B&#x27;),
+          u.behaves a&#x27; env b →
+            ∃ world result, t.behaves a world result ∧ observe✝ result = b) :
+  ({ observe := observe, returns := returns, live := live, sound := sound } =
+      { observe := observe✝, returns := returns✝, live := live✝, sound := sound✝ }) =
+    (observe = observe✝)</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Extension.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Extension.mk.sizeOf_spec"><code>CertiLean.EndToEnd.Target.Extension.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.Extension.mk.sizeOf_spec {A W B A&#x27; W&#x27; B&#x27; : Type}
+  {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B} {u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;}
+  {link : A → A&#x27; → Prop} [SizeOf A] [SizeOf W] [SizeOf B] [SizeOf A&#x27;] [SizeOf W&#x27;]
+  [SizeOf B&#x27;] [(a : A) → (a_1 : A&#x27;) → SizeOf (link a a_1)] (observe : B → B&#x27;)
+  (returns : ∀ (w : UInt32), observe (t.returns w) = u.returns w)
+  (live : ∀ {a : A} {a&#x27; : A&#x27;}, link a a&#x27; → ∀ (env : W&#x27;), ∃ b, u.behaves a&#x27; env b)
+  (sound :
+    ∀ {a : A} {a&#x27; : A&#x27;},
+      link a a&#x27; →
+        ∀ (env : W&#x27;) (b : B&#x27;),
+          u.behaves a&#x27; env b →
+            ∃ world result, t.behaves a world result ∧ observe result = b) :
+  SizeOf.sizeOf { observe := observe, returns := returns, live := live, sound := sound } =
+    1</code></pre></article><article id="d-CertiLean.EndToEnd.Target.Extension.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.Extension.noConfusionType"><code>CertiLean.EndToEnd.Target.Extension.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.Extension.noConfusionType.{u} (P : Sort u)
+  {A W B A&#x27; W&#x27; B&#x27; : Type} {t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A W B}
+  {u : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27; W&#x27; B&#x27;} {link : A → A&#x27; → Prop} :
+  t.Extension u link →
+    {A&#x27;✝ W&#x27;✝ B&#x27;✝ A&#x27;&#x27; W&#x27;&#x27; B&#x27;&#x27; : Type} →
+      {t&#x27; : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27;✝ W&#x27;✝ B&#x27;✝} →
+        {u&#x27; : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> A&#x27;&#x27; W&#x27;&#x27; B&#x27;&#x27;} →
+          {link&#x27; : A&#x27;✝ → A&#x27;&#x27; → Prop} → t&#x27;.Extension u&#x27; link&#x27; → Sort u</code></pre></article><article id="d-CertiLean.EndToEnd.Target.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.ctorIdx"><code>CertiLean.EndToEnd.Target.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.ctorIdx {Artifact World Outcome : Type} :
+  <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> Artifact World Outcome → Nat</code></pre></article><article id="d-CertiLean.EndToEnd.Target.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.mk.inj"><code>CertiLean.EndToEnd.Target.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.mk.inj {Artifact World Outcome : Type}
+  {behaves : Artifact → World → Outcome → Prop} {returns : UInt32 → Outcome}
+  {worlds : Nonempty World} {faithful : Function.Injective returns}
+  {behaves✝ : Artifact → World → Outcome → Prop} {returns✝ : UInt32 → Outcome}
+  {worlds✝ : Nonempty World} {faithful✝ : Function.Injective returns✝} :
+  { behaves := behaves, returns := returns, worlds := worlds, faithful := faithful } =
+      { behaves := behaves✝, returns := returns✝, worlds := worlds✝,
+        faithful := faithful✝ } →
+    behaves = behaves✝ ∧ returns = returns✝</code></pre></article><article id="d-CertiLean.EndToEnd.Target.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.mk.injEq"><code>CertiLean.EndToEnd.Target.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.mk.injEq {Artifact World Outcome : Type}
+  (behaves : Artifact → World → Outcome → Prop) (returns : UInt32 → Outcome)
+  (worlds : Nonempty World) (faithful : Function.Injective returns)
+  (behaves✝ : Artifact → World → Outcome → Prop) (returns✝ : UInt32 → Outcome)
+  (worlds✝ : Nonempty World) (faithful✝ : Function.Injective returns✝) :
+  ({ behaves := behaves, returns := returns, worlds := worlds, faithful := faithful } =
+      { behaves := behaves✝, returns := returns✝, worlds := worlds✝,
+        faithful := faithful✝ }) =
+    (behaves = behaves✝ ∧ returns = returns✝)</code></pre></article><article id="d-CertiLean.EndToEnd.Target.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.mk.sizeOf_spec"><code>CertiLean.EndToEnd.Target.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.mk.sizeOf_spec {Artifact World Outcome : Type} [SizeOf Artifact]
+  [SizeOf World] [SizeOf Outcome] (behaves : Artifact → World → Outcome → Prop)
+  (returns : UInt32 → Outcome) (worlds : Nonempty World)
+  (faithful : Function.Injective returns) :
+  SizeOf.sizeOf
+      { behaves := behaves, returns := returns, worlds := worlds, faithful := faithful } =
+    1 + SizeOf.sizeOf worlds</code></pre></article><article id="d-CertiLean.EndToEnd.Target.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Target.noConfusionType"><code>CertiLean.EndToEnd.Target.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/CertiLean/EndToEnd/Backend.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Target.noConfusionType.{u} (P : Sort u) {Artifact World Outcome : Type}
+  (t : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> Artifact World Outcome)
+  {Artifact&#x27; World&#x27; Outcome&#x27; : Type}
+  (t&#x27; : <a href="../../../api/CertiLean/EndToEnd/Backend.html#d-CertiLean.EndToEnd.Target">CertiLean.EndToEnd.Target</a> Artifact&#x27; World&#x27; Outcome&#x27;) : Sort u</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/11fa5f7e7b88c36f71537ccb69b3733d73264932"><code>11fa5f7e7b88</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

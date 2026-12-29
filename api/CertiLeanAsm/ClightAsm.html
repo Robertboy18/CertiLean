@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../api.html">Lean API</a> / <a href="../../api.html#CertiLeanAsm">CertiLeanAsm</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/packages/Asm/CertiLeanAsm/ClightAsm.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/packages/Asm/CertiLeanAsm/ClightAsm.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLeanAsm.ClightAsm</code></h1>
 <div class="api-import"><code>import CertiLeanAsm.ClightAsm</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>CompCert&#x27;s Clight-to-Asm compiler is correct, and its terminating runs are the only behaviour</h3><p>* <code>transf_clight_program_correct</code>: for every Clight program <code>p</code>, every choice of the compiler&#x27;s
@@ -30,7 +30,7 @@
 * <code>asm_behaves_iff</code>: so if <code>Terminates t r</code> is a behaviour of <code>Clight.semantics1 xi p</code> and <code>t</code> is
   an output trace (<code>E0</code> is one), then the behaviours of <code>Asm.semantics cfg xi tp</code> are exactly
   <code>Terminates t r</code> (Asm is determinate, <a href="../../api/CertiLeanAsm/Determinate.html#d-CertiLean.Determinate.terminates_unique"><code>CertiLean.Determinate.terminates_unique</code></a>).</p><p>Both hold for every program, configuration, oracle and external-call model.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../api/CertiLeanAsm/Determinate.html"><code>CertiLeanAsm.Determinate</code></a></li><li><code>CompCert4Lean.Driver.Compiler</code></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../api/CertiLeanAsm/Headline.html"><code>CertiLeanAsm.Headline</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.ClightAsm.transf_clight_program_correct">ClightAsm.transf_clight_program_correct</a></li><li><a href="#d-CertiLean.ClightAsm.asm_behaves_iff">ClightAsm.asm_behaves_iff</a></li></ul></details></div>
-<article id="d-CertiLean.ClightAsm.transf_clight_program_correct" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ClightAsm.transf_clight_program_correct"><code>CertiLean.ClightAsm.transf_clight_program_correct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/packages/Asm/CertiLeanAsm/ClightAsm.lean#L56-L150">Source ↗</a></h2><div class="lean-doc"><p>**CompCert&#x27;s <code>transf_clight_program</code> is correct (every program).** For every configuration
+<article id="d-CertiLean.ClightAsm.transf_clight_program_correct" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ClightAsm.transf_clight_program_correct"><code>CertiLean.ClightAsm.transf_clight_program_correct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/packages/Asm/CertiLeanAsm/ClightAsm.lean#L56-L150">Source ↗</a></h2><div class="lean-doc"><p>**CompCert&#x27;s <code>transf_clight_program</code> is correct (every program).** For every configuration
 <code>cfg</code>, oracles, external-call model <code>xi</code> and Clight program <code>p</code>, if <code>transf_clight_program</code>
 compiles <code>p</code> to <code>tp</code>, then <code>Clight.semantics1 xi p</code> is simulated forward by
 <code>Asm.semantics cfg xi tp</code>.</p></div><pre class="type"><code>CertiLean.ClightAsm.transf_clight_program_correct
@@ -63,7 +63,7 @@ compiles <code>p</code> to <code>tp</code>, then <code>Clight.semantics1 xi p</c
       CompCert4Lean.Common.Errors.res.OK tp) :
   CompCert4Lean.Common.Smallstep.forward_simulation
     (CompCert4Lean.Cfrontend.Clight.semantics1 xi p)
-    (CompCert4Lean.X86.Asm.semantics cfg xi tp)</code></pre></article><article id="d-CertiLean.ClightAsm.asm_behaves_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ClightAsm.asm_behaves_iff"><code>CertiLean.ClightAsm.asm_behaves_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/packages/Asm/CertiLeanAsm/ClightAsm.lean#L152-L173">Source ↗</a></h2><div class="lean-doc"><p>**The behaviours of the compiled program (every program).** If <code>transf_clight_program</code>
+    (CompCert4Lean.X86.Asm.semantics cfg xi tp)</code></pre></article><article id="d-CertiLean.ClightAsm.asm_behaves_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ClightAsm.asm_behaves_iff"><code>CertiLean.ClightAsm.asm_behaves_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/packages/Asm/CertiLeanAsm/ClightAsm.lean#L152-L173">Source ↗</a></h2><div class="lean-doc"><p>**The behaviours of the compiled program (every program).** If <code>transf_clight_program</code>
 compiles <code>p</code> to <code>tp</code> and <code>Terminates t r</code> with an output trace <code>t</code> is a behaviour of
 <code>Clight.semantics1 xi p</code>, then the behaviours of <code>Asm.semantics cfg xi tp</code> are exactly
 <code>Terminates t r</code>.</p></div><pre class="type"><code>CertiLean.ClightAsm.asm_behaves_iff
@@ -103,7 +103,7 @@ compiles <code>p</code> to <code>tp</code> and <code>Terminates t r</code> with 
   (b : CompCert4Lean.Common.Behaviors.program_behavior) :
   CompCert4Lean.Common.Behaviors.program_behaves
       (CompCert4Lean.X86.Asm.semantics cfg xi tp) b ↔
-    b = CompCert4Lean.Common.Behaviors.program_behavior.Terminates t r</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CompCert4Lean.Cfrontend.Clight.semantics1.congr_simp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CompCert4Lean.Cfrontend.Clight.semantics1.congr_simp"><code>CompCert4Lean.Cfrontend.Clight.semantics1.congr_simp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/packages/Asm/CertiLeanAsm/ClightAsm.lean">File ↗</a></h2><pre class="type"><code>CompCert4Lean.Cfrontend.Clight.semantics1.congr_simp
+    b = CompCert4Lean.Common.Behaviors.program_behavior.Terminates t r</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CompCert4Lean.Cfrontend.Clight.semantics1.congr_simp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CompCert4Lean.Cfrontend.Clight.semantics1.congr_simp"><code>CompCert4Lean.Cfrontend.Clight.semantics1.congr_simp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/packages/Asm/CertiLeanAsm/ClightAsm.lean">File ↗</a></h2><pre class="type"><code>CompCert4Lean.Cfrontend.Clight.semantics1.congr_simp
   [binary64_certificate :
     CompCert4Lean.Cfrontend.Clight.BinaryNormalizeCertificate✝
       (CompCert4Lean.Foundation.Numbers.Rocq.Coq.ZArith.BinInt.Z.of_nat 53)
@@ -115,7 +115,7 @@ compiles <code>p</code> to <code>tp</code> and <code>Terminates t r</code> with 
   (xi xi✝ : CompCert4Lean.Common.ExternalCalls.ExternalCalls) (e_xi : xi = xi✝)
   (p p✝ : CompCert4Lean.Cfrontend.Clight.program) (e_p : p = p✝) :
   CompCert4Lean.Cfrontend.Clight.semantics1 xi p =
-    CompCert4Lean.Cfrontend.Clight.semantics1 xi✝ p✝</code></pre></article><article id="d-CompCert4Lean.X86.Asm.semantics.congr_simp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CompCert4Lean.X86.Asm.semantics.congr_simp"><code>CompCert4Lean.X86.Asm.semantics.congr_simp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/packages/Asm/CertiLeanAsm/ClightAsm.lean">File ↗</a></h2><pre class="type"><code>CompCert4Lean.X86.Asm.semantics.congr_simp
+    CompCert4Lean.Cfrontend.Clight.semantics1 xi✝ p✝</code></pre></article><article id="d-CompCert4Lean.X86.Asm.semantics.congr_simp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CompCert4Lean.X86.Asm.semantics.congr_simp"><code>CompCert4Lean.X86.Asm.semantics.congr_simp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/packages/Asm/CertiLeanAsm/ClightAsm.lean">File ↗</a></h2><pre class="type"><code>CompCert4Lean.X86.Asm.semantics.congr_simp
   [binary64_certificate :
     CompCert4Lean.X86.Asm.BinaryNormalizeCertificate✝ (CompCert4Lean.X86.Asm.zOfNat✝ 53)
       (CompCert4Lean.X86.Asm.zOfNat✝ 1024)]
@@ -128,8 +128,8 @@ compiles <code>p</code> to <code>tp</code> and <code>Terminates t r</code> with 
   CompCert4Lean.X86.Asm.semantics cfg xi p = CompCert4Lean.X86.Asm.semantics cfg✝ xi✝ p✝</code></pre></article></details></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f"><code>7ab20bde3caf</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/11fa5f7e7b88c36f71537ccb69b3733d73264932"><code>11fa5f7e7b88</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/11fa5f7e7b88c36f71537ccb69b3733d73264932/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
