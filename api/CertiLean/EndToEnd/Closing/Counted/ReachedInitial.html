@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EndToEnd/Closing/Counted/ReachedInitial.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/Closing/Counted/ReachedInitial.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Counted.ReachedInitial</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Closing.Counted.ReachedInitial</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The counted claims at reached memories, from the initial memory</h3><p><code>CountedReachedRuns</code> states a run from every memory reached from the initial memory of the program
@@ -34,7 +34,7 @@ the memory of the caller:</p><p>* <code>CountedReachedInitialRuns</code>: the pr
   (<code>Closing.Input.emptyInitialWorld</code>).</p><p>This holds for every program, runtime map, projection identifiers, source model, argument map,
 premise, function and body: every claim stated as <code>CountedReachedRuns</code> (the counted, shaped,
 array, contract and drops claims at reached memories) has this form at the initial memory.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/Reached.html"><code>CertiLean.EndToEnd.Closing.Counted.Reached</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Shaped/Reached.html"><code>CertiLean.Tactic.Certify.Shaped.Reached</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.CountedReachedInitialRuns">EndToEnd.CountedReachedInitialRuns</a></li><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.initialRuns">EndToEnd.CountedReachedRuns.initialRuns</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.CountedReachedInitialRuns" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedInitialRuns"><code>CertiLean.EndToEnd.CountedReachedInitialRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EndToEnd/Closing/Counted/ReachedInitial.lean#L44-L117">Source ↗</a></h2><div class="lean-doc"><p>`CountedReachedInitialRuns program runtime projectionIds primitives entries function declaration
+<article id="d-CertiLean.EndToEnd.CountedReachedInitialRuns" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedInitialRuns"><code>CertiLean.EndToEnd.CountedReachedInitialRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/Closing/Counted/ReachedInitial.lean#L44-L117">Source ↗</a></h2><div class="lean-doc"><p>`CountedReachedInitialRuns program runtime projectionIds primitives entries function declaration
 code pre<code>: the program </code>program<code> has an initial memory </code>memory` with, for every table of digits, a
 world <code>GroundValueInitialWorld</code> of no statics at some source addresses <code>address</code>, world
 <code>allocation</code> with this table and objects <code>objects</code>, and every terminating run of <code>code</code> in the model of <code>primitives</code>, entered with
@@ -61,7 +61,7 @@ the result type of <code>declaration</code>.</p><p>It is <code>CountedReachedRun
   (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
   (pre : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop := fun x x_1 =&gt;
     True) :
-  Prop</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.initialRuns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.initialRuns"><code>CertiLean.EndToEnd.CountedReachedRuns.initialRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EndToEnd/Closing/Counted/ReachedInitial.lean#L119-L148">Source ↗</a></h2><div class="lean-doc"><p>**Every family of runs at reached memories runs from the initial memory.** From a world of no
+  Prop</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.initialRuns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.initialRuns"><code>CertiLean.EndToEnd.CountedReachedRuns.initialRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/Closing/Counted/ReachedInitial.lean#L119-L148">Source ↗</a></h2><div class="lean-doc"><p>**Every family of runs at reached memories runs from the initial memory.** From a world of no
 statics at the initial memory of the program, <code>CountedReachedRuns</code> gives
 <code>CountedReachedInitialRuns</code>: that memory is reached with the source state of the world
 (<code>ClosureEntryReached.initial</code>, at any code map), so each run of the family is the run from it.
@@ -93,8 +93,8 @@ function and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedRe
     entries function declaration code pre</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/ce5ed3dfa53165695e502ed487d80fff2cfd58a6"><code>ce5ed3dfa531</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

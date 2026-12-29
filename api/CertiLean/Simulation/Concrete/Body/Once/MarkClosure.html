@@ -19,14 +19,14 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../../api.html">Lean API</a> / <a href="../../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/Simulation/Concrete/Body/Once/MarkClosure.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Simulation/Concrete/Body/Once/MarkClosure.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Simulation.Concrete.Body.Once.MarkClosure</code></h1>
 <div class="api-import"><code>import CertiLean.Simulation.Concrete.Body.Once.MarkClosure</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>A fresh closure under <code>lean_mark_persistent</code></h3><p>* <code>markFreshClosure</code>: after <code>lean_alloc_closure(function, arity, 0)</code> (<code>closureAllocationMemory</code>)
   into a block that is not a block of a global symbol, the walk of <code>lean_mark_persistent</code> stores 0
   at the count word by its <code>closure</code> rule and pushes nothing, for every memory, function and
   arity.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../../api/CertiLean/Runtime/Concrete/Closure.html"><code>CertiLean.Runtime.Concrete.Closure</code></a></li><li><a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/Once/Mark.html"><code>CertiLean.Simulation.Concrete.Body.Once.Mark</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../../api/CertiLean.html"><code>CertiLean</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markFreshClosure">CompCert.V318.Concrete.Runtime.markFreshClosure</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.markFreshClosure" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markFreshClosure"><code>CertiLean.CompCert.V318.Concrete.Runtime.markFreshClosure</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/Simulation/Concrete/Body/Once/MarkClosure.lean#L28-L49">Source ↗</a></h2><div class="lean-doc"><p>**A fresh closure without fixed arguments is marked in one step.** After
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.markFreshClosure" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markFreshClosure"><code>CertiLean.CompCert.V318.Concrete.Runtime.markFreshClosure</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Simulation/Concrete/Body/Once/MarkClosure.lean#L28-L49">Source ↗</a></h2><div class="lean-doc"><p>**A fresh closure without fixed arguments is marked in one step.** After
 <code>closureAllocationMemory memory function arity 0</code>, whose block <code>memory.nextBlock</code> is not a block of
 a global symbol of <code>input</code>, the walk of <code>lean_mark_persistent</code> from that block runs to the empty
 worklist with one step of its <code>closure</code> rule.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.markFreshClosure
@@ -51,8 +51,8 @@ worklist with one step of its <code>closure</code> rule.</p></div><pre class="ty
         finalMemory [] marked</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/ce5ed3dfa53165695e502ed487d80fff2cfd58a6"><code>ce5ed3dfa531</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

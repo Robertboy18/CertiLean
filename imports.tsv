@@ -78,6 +78,7 @@ CertiLean	CertiLean.EndToEnd.Certify.ArrayCallLet
 CertiLean	CertiLean.EndToEnd.Certify.StringWritable
 CertiLean	CertiLean.EndToEnd.Claim.Retained.Bounds
 CertiLean	CertiLean.EndToEnd.Claim.Retained.Traversal
+CertiLean	CertiLean.EndToEnd.Claim.State
 CertiLean	CertiLean.EndToEnd.Clight
 CertiLean	CertiLean.EndToEnd.Closing.ApplicationDepth
 CertiLean	CertiLean.EndToEnd.Closing.BuiltClosures
@@ -280,6 +281,7 @@ CertiLean	CertiLean.Source.Record
 CertiLean	CertiLean.Source.Sx
 CertiLean	CertiLean.Tactic.Body.Callee
 CertiLean	CertiLean.Tactic.Body.ClosureProfile
+CertiLean	CertiLean.Tactic.Certify.Address.Alias
 CertiLean	CertiLean.Tactic.Certify.AppliedModule
 CertiLean	CertiLean.Tactic.Certify.Array.SizeReady
 CertiLean	CertiLean.Tactic.Certify.ArrayPersistent.Atomic
@@ -2604,6 +2606,9 @@ CertiLean.EndToEnd.Claim.ScalarRead	CertiLean.Source.Claim.ScalarPayload
 CertiLean.EndToEnd.Claim.ScalarRead	Init
 CertiLean.EndToEnd.Claim.ScalarRead	Init.Data.ByteArray.Basic
 CertiLean.EndToEnd.Claim.ScalarRead	Init.Data.FloatArray.Basic
+CertiLean.EndToEnd.Claim.State	CertiLean.Tactic.Certify.Route.Total
+CertiLean.EndToEnd.Claim.State	Init
+CertiLean.EndToEnd.Claim.State	Init.System.ST
 CertiLean.EndToEnd.Claim.TaggedList.Cells	CertiLean.EndToEnd.Claim.Retained.Layout
 CertiLean.EndToEnd.Claim.TaggedList.Cells	CertiLean.Runtime.Release
 CertiLean.EndToEnd.Claim.TaggedList.Cells	CertiLean.Simulation.Claim.ImageList
@@ -8000,6 +8005,10 @@ CertiLean.Tactic.Body.ClosureProfile	Init
 CertiLean.Tactic.Body.ProfileClosed	CertiLean.EndToEnd.Body.Profile
 CertiLean.Tactic.Body.ProfileClosed	CertiLean.Simulation.Concrete.Call.Module
 CertiLean.Tactic.Body.ProfileClosed	Init
+CertiLean.Tactic.Certify.Address.Alias	CertiLean.Source.Claim.NameCall
+CertiLean.Tactic.Certify.Address.Alias	CertiLean.Tactic.Certify.Address.Graphs
+CertiLean.Tactic.Certify.Address.Alias	Init
+CertiLean.Tactic.Certify.Address.Alias	Lean.Data.Name
 CertiLean.Tactic.Certify.Address.Bindings	CertiLean.Source.Extern
 CertiLean.Tactic.Certify.Address.Bindings	CertiLean.Tactic.Certify.Address.Call
 CertiLean.Tactic.Certify.Address.Bindings	Init
@@ -9125,6 +9134,7 @@ CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.GroundVerdict
 CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.OwnAccount
 CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.RetainedHelper
 CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.Selected
+CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.Total.State
 CertiLean.Tactic.Certify.Declaration	Init
 CertiLean.Tactic.Certify.Diagnostics	CertiLean.EndToEnd.Certify.Total
 CertiLean.Tactic.Certify.Diagnostics	CertiLean.EndToEnd.Closing.Route.Names
@@ -10662,6 +10672,10 @@ CertiLean.Tactic.Certify.Total.Option	CertiLean.Base.Dropped
 CertiLean.Tactic.Certify.Total.Option	CertiLean.EndToEnd.Certify.Total
 CertiLean.Tactic.Certify.Total.Option	CertiLean.EndToEnd.Claim.Object
 CertiLean.Tactic.Certify.Total.Option	Init
+CertiLean.Tactic.Certify.Total.State	CertiLean.EndToEnd.Claim.State
+CertiLean.Tactic.Certify.Total.State	CertiLean.Tactic.Certify.Counted.Total
+CertiLean.Tactic.Certify.Total.State	CertiLean.Tactic.Certify.ObjectIndexRoute
+CertiLean.Tactic.Certify.Total.State	Init
 CertiLean.Tactic.Certify.Total.Values	CertiLean.EndToEnd.Claim.ImageCall
 CertiLean.Tactic.Certify.Total.Values	CertiLean.Tactic.Certify.Call.Route
 CertiLean.Tactic.Certify.Total.Values	CertiLean.Tactic.Certify.Total.NatParam

@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/Tactic/Certify/Retained.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Tactic/Certify/Retained.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.Retained</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.Retained</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The total of a body that returns a retained argument</h3><p><code>retainedTotal?</code> builds the statement and proof of <code>f.certified.total</code>, which
@@ -40,7 +40,7 @@ kernel reduction. The runs of the counted route are at the contracts of its tabl
 same calls of the two increments (<code>headerRouteBaseAt_includedOn_retained</code>).</p><p>It returns <code>none</code> when the body or the Lean function does not have this shape or
 <code>ns.refines_reached</code> is missing. It throws an error when the type of <code>ns.refines_reached</code> or of
 the applied <code>retainedUnary</code> does not have the expected form (<code>routeProof</code>).</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Certify/Total.html"><code>CertiLean.EndToEnd.Certify.Total</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Closing/RetainedRoute.html"><code>CertiLean.EndToEnd.Closing.RetainedRoute</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Answers.html"><code>CertiLean.Tactic.Certify.Answers</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Route/Total.html"><code>CertiLean.Tactic.Certify.Route.Total</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Counted/Total.html"><code>CertiLean.Tactic.Certify.Counted.Total</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Attempts.html"><code>CertiLean.Tactic.Certify.Verdict.Attempts</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.retainedTotal%3F">Tactic.Certify.retainedTotal?</a></li></ul></details></div>
-<article id="d-CertiLean.Tactic.Certify.retainedTotal?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.retainedTotal%3F"><code>CertiLean.Tactic.Certify.retainedTotal?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/Tactic/Certify/Retained.lean#L133-L171">Source ↗</a></h2><div class="lean-doc"><p>A transparent unary return or a projection selected by erased domain proofs.
+<article id="d-CertiLean.Tactic.Certify.retainedTotal?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.retainedTotal%3F"><code>CertiLean.Tactic.Certify.retainedTotal?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Tactic/Certify/Retained.lean#L133-L171">Source ↗</a></h2><div class="lean-doc"><p>A transparent unary return or a projection selected by erased domain proofs.
 The Lean function and the selected constructor stay in the total statement. With <code>route</code>,
 <code>ns.refines_reached</code> is the claim of the counted route, whose program has the inline header.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.retainedTotal? (f ns : Lean.Name)
   (params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
@@ -49,8 +49,8 @@ The Lean function and the selected constructor stay in the total statement. With
   Lean.Meta.MetaM (Option <a href="../../../../api/CertiLean/EndToEnd/Certify/Total.html#d-CertiLean.Tactic.Certify.TotalStatement">CertiLean.Tactic.Certify.TotalStatement</a>)</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/ce5ed3dfa53165695e502ed487d80fff2cfd58a6"><code>ce5ed3dfa531</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

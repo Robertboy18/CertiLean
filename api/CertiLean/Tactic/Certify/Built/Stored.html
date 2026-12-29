@@ -19,11 +19,11 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/Tactic/Certify/Built/Stored.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Tactic/Certify/Built/Stored.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.Built.Stored</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.Built.Stored</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Caller graphs after stores of independently checked cell values</h3></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted/CellInitial.html"><code>CertiLean.EndToEnd.Closing.Counted.CellInitial</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Built/Cells.html"><code>CertiLean.Tactic.Certify.Built.Cells</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Built/Claim.html"><code>CertiLean.Tactic.Certify.Built.Claim</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.StoredGraphRuns">EndToEnd.StoredGraphRuns</a></li><li><a href="#d-CertiLean.EndToEnd.CountedClosedCellRuns.graphs">EndToEnd.CountedClosedCellRuns.graphs</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.StoredGraphRuns" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.StoredGraphRuns"><code>CertiLean.EndToEnd.StoredGraphRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/Tactic/Certify/Built/Stored.lean#L21-L40">Source ↗</a></h2><div class="lean-doc"><p>Each cell initializer returns its stored value and leaves the source state
+<article id="d-CertiLean.EndToEnd.StoredGraphRuns" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.StoredGraphRuns"><code>CertiLean.EndToEnd.StoredGraphRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Tactic/Certify/Built/Stored.lean#L21-L40">Source ↗</a></h2><div class="lean-doc"><p>Each cell initializer returns its stored value and leaves the source state
 unchanged. Over the same ground objects and warm cells every caller graph
 supports the reader for every table of digits. This makes no claim about lock acquisition.</p></div><pre class="type"><code>CertiLean.EndToEnd.StoredGraphRuns
   (codes : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
@@ -46,7 +46,7 @@ supports the reader for every table of digits. This makes no claim about lock ac
   (value : Lean.Name → <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
   (fn : <a href="../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
   (decl : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
-  (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.CountedClosedCellRuns.graphs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedClosedCellRuns.graphs"><code>CertiLean.EndToEnd.CountedClosedCellRuns.graphs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/Tactic/Certify/Built/Stored.lean#L42-L70">Source ↗</a></h2><div class="lean-doc"><p>The count and layout facts come from the reached memory after the cell
+  (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.CountedClosedCellRuns.graphs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedClosedCellRuns.graphs"><code>CertiLean.EndToEnd.CountedClosedCellRuns.graphs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Tactic/Certify/Built/Stored.lean#L42-L70">Source ↗</a></h2><div class="lean-doc"><p>The count and layout facts come from the reached memory after the cell
 stores. Recover cell typing from the checked initializer results.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedClosedCellRuns.graphs
   {codes : Lean.Name → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
   {need : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds">CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds</a>}
@@ -104,8 +104,8 @@ stores. Recover cell typing from the checked initializer results.</p></div><pre 
     cells inits value fn decl body</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/ce5ed3dfa53165695e502ed487d80fff2cfd58a6"><code>ce5ed3dfa531</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

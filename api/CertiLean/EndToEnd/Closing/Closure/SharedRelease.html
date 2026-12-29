@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EndToEnd/Closing/Closure/SharedRelease.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/Closing/Closure/SharedRelease.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Closure.SharedRelease</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Closing.Closure.SharedRelease</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The source release of a shared root</h3><p><code>ClosureSharedReached.exists_free</code> (<code>EndToEnd/Closing/Closure/SharedReached.lean</code>) frees the head
@@ -29,7 +29,7 @@ gives that release, for every program:</p><p>* <code>ClosureSharedReached.exists
   count frees, runs to the empty worklist
   (<code>ReleaseReady.exists_release</code>), and the final state agrees with the start state at every
   address that the object does not reach.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Closure/SharedReached.html"><code>CertiLean.EndToEnd.Closing.Closure.SharedReached</code></a></li><li><a href="../../../../../api/CertiLean/Runtime/RefCount/ReleaseRun.html"><code>CertiLean.Runtime.RefCount.ReleaseRun</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.ClosureSharedReached.exists_release">EndToEnd.ClosureSharedReached.exists_release</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.ClosureSharedReached.exists_release" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureSharedReached.exists_release"><code>CertiLean.EndToEnd.ClosureSharedReached.exists_release</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EndToEnd/Closing/Closure/SharedRelease.lean#L42-L60">Source ↗</a></h2><div class="lean-doc"><p>**A shared root has a source release, framed.** From every <code>ClosureSharedReached</code> whose roots
+<article id="d-CertiLean.EndToEnd.ClosureSharedReached.exists_release" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureSharedReached.exists_release"><code>CertiLean.EndToEnd.ClosureSharedReached.exists_release</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/Closing/Closure/SharedRelease.lean#L42-L60">Source ↗</a></h2><div class="lean-doc"><p>**A shared root has a source release, framed.** From every <code>ClosureSharedReached</code> whose roots
 start with the object at <code>address</code>, the release of the object runs to the empty worklist
 (<code>ReleaseReady.exists_release</code> at the source state of the caller conditions and the worklist of
 <code>ClosureSharedReached.argumentsReady</code>), and the final state agrees with the start state at every
@@ -54,8 +54,8 @@ the root.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureSharedReach
           later.heap target = state.heap target</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/ce5ed3dfa53165695e502ed487d80fff2cfd58a6"><code>ce5ed3dfa531</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

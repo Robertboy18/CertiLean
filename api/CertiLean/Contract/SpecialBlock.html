@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/Contract/SpecialBlock.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Contract/SpecialBlock.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Contract.SpecialBlock</code></h1>
 <div class="api-import"><code>import CertiLean.Contract.SpecialBlock</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The block of a special object of fixed size</h3><p>A thunk, a reference, a task, a promise and an external object have a header and a fixed number of
@@ -27,7 +27,7 @@ words. <code>lean_alloc_small_object</code> gives their block, <code>lean_set_st
 word. This module says what the block holds then: a count of one that can be written, the tag, that <code>free</code>
 takes the block, the header that a release reads when the block also has what the release of its kind
 reads (<code>RefCountRuntimeLayer.SizedBlock</code>), and the words, which can be written.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../api/CertiLean/Contract/Array/Held.html"><code>CertiLean.Contract.Array.Held</code></a></li><li><a href="../../../api/CertiLean/Simulation/Claim/ImageList.html"><code>CertiLean.Simulation.Claim.ImageList</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../api/CertiLean/Contract/CanonicalAnswer.html"><code>CertiLean.Contract.CanonicalAnswer</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory.specialBlock">CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory.specialBlock</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory.specialBlock" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory.specialBlock"><code>CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory.specialBlock</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/Contract/SpecialBlock.lean#L29-L101">Source ↗</a></h2><div class="lean-doc"><p>**The block of a new special object of fixed size**, after the allocation and one store for each of
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory.specialBlock" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory.specialBlock"><code>CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory.specialBlock</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Contract/SpecialBlock.lean#L29-L101">Source ↗</a></h2><div class="lean-doc"><p>**The block of a new special object of fixed size**, after the allocation and one store for each of
 <code>words</code>. What the release of the kind reads for the size or the class of the block
 (<code>RefCountRuntimeLayer.SizedBlock</code>) is a premise of its header: nothing for a thunk, a reference, a
 task and a promise, and the word of a plain class for an external object.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory.specialBlock
@@ -91,8 +91,8 @@ task and a promise, and the word of a plain class for an external object.</p></d
                         Option.some word)</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/ce5ed3dfa53165695e502ed487d80fff2cfd58a6"><code>ce5ed3dfa531</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

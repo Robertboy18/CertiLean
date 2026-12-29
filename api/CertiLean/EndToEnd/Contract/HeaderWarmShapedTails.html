@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EndToEnd/Contract/HeaderWarmShapedTails.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/Contract/HeaderWarmShapedTails.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Contract.HeaderWarmShapedTails</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Contract.HeaderWarmShapedTails</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The contract route of shaped bodies with self tail calls that read statics and once cells</h3><p><code>Closing.Input.CalleeEntryReady.headerContractWarmShapedCallRefines_linked</code>
@@ -30,7 +30,7 @@ tail calls:</p><p>* <code>Closing.Input.CalleeEntryReady.headerContractWarmShape
   <code>EndToEnd.HeaderContractWarmShapedCallRefines</code> at the tie of <code>MpzGhost.withWord entry entryHeap</code>,
   from <code>SelfTailCallee.warmShapedOnCallRefinesAt</code> (<code>Contract/WarmShapedTails.lean</code>).</p><p>It has the premises of the claim without self tail calls and no other, and holds for every
 program, every pair of tables and every stored value of the types of the cells.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/WarmShapedTails.html"><code>CertiLean.Contract.WarmShapedTails</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Contract/HeaderWarmShaped.html"><code>CertiLean.EndToEnd.Contract.HeaderWarmShaped</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Contract/WarmShaped.html"><code>CertiLean.Tactic.Certify.Contract.WarmShaped</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerContractWarmShapedTailsCallRefines_linked">EndToEnd.Closing.Input.CalleeEntryReady.headerContractWarmShapedTailsCallRefines_linked</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerContractWarmShapedTailsCallRefines_linked" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerContractWarmShapedTailsCallRefines_linked"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerContractWarmShapedTailsCallRefines_linked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/CertiLean/EndToEnd/Contract/HeaderWarmShapedTails.lean#L51-L155">Source ↗</a></h2><div class="lean-doc"><p>**The warm contract claim of a shaped body with self tail calls that reads ground statics and once
+<article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerContractWarmShapedTailsCallRefines_linked" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerContractWarmShapedTailsCallRefines_linked"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerContractWarmShapedTailsCallRefines_linked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/Contract/HeaderWarmShapedTails.lean#L51-L155">Source ↗</a></h2><div class="lean-doc"><p>**The warm contract claim of a shaped body with self tail calls that reads ground statics and once
 cells, at the inline-closure header and the constructor claims (compiler IR → C refinement under the contract
 scope).**</p><p><code>CalleeEntryReady.headerContractWarmShapedCallRefines_linked</code> for a witness that passes
 <code>BodyModule.validateCountedShapedAtWith checkObjectCases true</code> (its arms may make self tail calls),
@@ -117,8 +117,8 @@ declaration&#x27;s (<code>SelfTailCallee.notPrimitive</code>).</p></div><pre cla
     cells value input.function input.declaration input.code</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/ce5ed3dfa53165695e502ed487d80fff2cfd58a6"><code>ce5ed3dfa531</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/ce5ed3dfa53165695e502ed487d80fff2cfd58a6/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
