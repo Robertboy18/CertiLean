@@ -29,6 +29,9 @@ lake build @certiLean/CertiLean</code></pre></div>
 {{example:kernel.sh}}
 <p>The theorem covers every <code>UInt32</code> input, including wraparound. <code>con-leche</code> checks the source-to-C theorem and its dependencies in verified mode. The guarantee ends at the C model.</p>
 <p>Replace <code>Shop</code> and the theorem name with yours from Infoview. A <code>.certified.refines</code> theorem starts at optimized Lean. You can use another checker that accepts the export format, or <a href="{{blob:audit/comparator/README.md}}">run Comparator with Lean4Lean</a>.</p>
+<p>To replay the same export with Lean4Lean or con-ron, choose either command below. Both checks are optional.</p>
+{{example:replay.sh}}
+<p>If an AI rewrites the implementation, keep the original specification in a separate test. <a href="{{blob:docs/PROOF_PLAN.md}}#a-workflow-for-ai-written-changes">Check that the new proof still covers your inputs and error cases</a>.</p>
 <h2 id="sort">Run bubble sort on any list</h2>
 <p>Save this as <code>RunSort.lean</code> at your project root. It imports the <a href="{{blob:CertiLeanExamples/BubbleSort/Correctness.lean}}">proof about the generated C</a> along with the <a href="{{blob:CertiLeanExamples/BubbleSort.lean}}">Lean function</a>. Try changing the list or adding another call.</p>
 {{example:RunSort.lean}}

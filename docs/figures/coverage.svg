@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="461" viewBox="0 0 800 461" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>Compiler verification in Init and Std</title>
-<desc>Census at ce8b9dcdd8. Each row shows all green claims and the subset with a Level 2 proof from Lean source to C. All areas has 1,753 Level 2 proofs. Level 1 coverage is all. Init.Data has 734 Level 2 proofs. Level 1 coverage is all. Std.Data has 179 Level 2 proofs. Level 1 coverage is all. Std.Time has 320 Level 2 proofs. Level 1 coverage is all. Std.Http has 99 Level 2 proofs. Level 1 coverage is all. Init.Prelude has 100 Level 2 proofs. Level 1 coverage is all. Std.Tactic has 36 Level 2 proofs. Level 1 coverage is all. Other areas has 285 Level 2 proofs. Level 1 coverage is all.</desc>
+<desc>Census at ce8b9dcdd8. Each row shows all green claims and the subset with a Level 2 proof from Lean source to C. All areas has 1,753 Level 2 proofs. Green claims cover all of the eligible functions. Init.Data has 734 Level 2 proofs. Green claims cover all of the eligible functions. Std.Data has 179 Level 2 proofs. Green claims cover all of the eligible functions. Std.Time has 320 Level 2 proofs. Green claims cover all of the eligible functions. Std.Http has 99 Level 2 proofs. Green claims cover all of the eligible functions. Init.Prelude has 100 Level 2 proofs. Green claims cover all of the eligible functions. Std.Tactic has 36 Level 2 proofs. Green claims cover all of the eligible functions. Other areas has 285 Level 2 proofs. Green claims cover all of the eligible functions.</desc>
 <rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
 <text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">Compiler verification in Init and Std</text>
 <text x="776" y="38" font-size="15" fill="#455e6b" text-anchor="end" font-weight="400">ce8b9dcdd8</text>
 <rect x="24" y="58" width="15" height="15" rx="2" fill="#08664f"/>
 <text x="47" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Level 2 · Lean source → C</text>
 <rect x="271" y="58" width="15" height="15" rx="2" fill="#75b6a5"/>
-<text x="294" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Level 1 only</text>
+<text x="294" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Other green claims</text>
 <text x="24" y="109" font-size="14" fill="#455e6b" text-anchor="start" font-weight="400">Area</text>
-<text x="664" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Optimized Lean → C</text>
+<text x="664" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Any green claim</text>
 <text x="776" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Source → C</text>
 <text x="24" y="141" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">All areas</text>
 <rect x="149" y="127" width="342.00" height="16" fill="#dce5eb"/>
@@ -60,5 +60,5 @@
 <text x="664" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">All</text>
 <text x="776" y="395" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">285</text>
 <path d="M24 156H776" stroke="#dce5eb"/>
-<text x="24" y="437" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Green counts all functions at Level 1 or higher. Dark green shows the Level 2 subset.</text>
+<text x="24" y="437" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Green counts each function once. Dark green marks proofs that start at the Lean definition.</text>
 </svg>

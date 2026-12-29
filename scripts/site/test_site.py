@@ -156,6 +156,21 @@ class Synthetic(unittest.TestCase):
             self.assertNotRegex(html, r"(?i)>(?:level[ -]\(?[123]\)?)</", name)
         self.assertIn(scopes[1], self.pages["coverage/Init/Data/Array.html"])
 
+    def test_green_does_not_imply_a_refinement_theorem(self):
+        # The table has a source flag but no per-name refinement flag.
+        core = self.pages["coverage/Init/Core.html"]
+        self.assertIn("Green claim · check the module report for the theorem type", core)
+        self.assertNotIn("Level 1 · Optimized Lean → C", core)
+        self.assertIn("Level 2 · Lean source → C", core)
+        self.assertNotIn("Level 1 only", self.pages["progress.html"])
+        census = Census(read_rows(self.tsv))
+        for detail in (False, True):
+            guide = snapshot.summary(census.facts, "abc", "test", detail)
+            level1 = next(line for line in guide.splitlines() if line.startswith("| Level 1"))
+            self.assertIn("`refines`", level1)
+            self.assertNotIn("%", level1)
+            self.assertIn("28.57% of eligible functions on the fixed list", guide)
+
     def test_green_and_assumed_apart(self):
         for page in ("index.html", "how.html"):
             for key in ("green", "assumed", "given", "initializers", "green_source"):

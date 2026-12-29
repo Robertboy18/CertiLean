@@ -15,6 +15,10 @@ need a general proof from Lean source to impure LCNF, coverage of the runtime op
 the program, and a checked back end for the same entry. The
 [trust inventory](TRUST.md) records the remaining assumptions.
 
+See the [project verification plan](PROOF_PLAN.md) for the proposed order of work,
+the [checked contract experiment](../tests/CertiLeanTest/Source/SourceBridge.lean)
+and how to test each rule on an unrelated package.
+
 ## Track 1. Down to assembly, for more programs
 
 [`CertiLean.computes`](../packages/Asm/CertiLeanAsm/Computes.lean) uses a closed Clight return proof
@@ -138,8 +142,9 @@ checks the argument projection and the final token separately.
   call observes the first write. Keep success and failure paths separate.
 - **Heap results.** The [tagged result rule](../CertiLean/Tactic/Certify/Total/NatParam.lean)
   recovers a value from its numeric payload. The [retained input rule](../CertiLean/Tactic/Certify/Retained.lean)
-  handles identities and projections on supported heap images. Extend Lean source → C correctness to a
-  function that allocates and returns a product. Check both fields and their counts.
+  handles identities and projections on supported heap images. Reuse the existing
+  [pair proof](../tests/CertiLeanTest/Certify/TotalWrap.lean) for a product returned
+  through a wrapper with erased parameters. Check both fields and their counts.
 - **Large numbers.** Runtime contracts interpret big integers through `MpzGhost`.
   Prove the representation of a large input and a newly allocated result against
   the limb storage used by the runtime.

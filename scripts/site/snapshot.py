@@ -36,19 +36,19 @@ def figure(count, areas, commit):
     desc = [f"Census at {commit[:10]}. Each row shows all green claims and the subset "
             "with a Level 2 proof from Lean source to C."]
     body = [text(24, 38, title, 22, weight=700), text(776, 38, commit[:10], 15, MUTED, end=True)]
-    legend = [(24, "Level 2 · Lean source → C", GREEN), (271, "Level 1 only", LIGHT)]
+    legend = [(24, "Level 2 · Lean source → C", GREEN), (271, "Other green claims", LIGHT)]
     if count("green") < count("names"):
         legend.append((496, "Still open", RULE))
     for x, label, color in legend:
         body += [f'<rect x="{x}" y="58" width="15" height="15" rx="2" fill="{color}"/>',
                  text(x + 23, 71, label, 15)]
     body += [text(24, 109, "Area", 14, MUTED),
-             text(664, 109, "Optimized Lean → C", 14, MUTED, True), text(776, 109, "Source → C", 14, MUTED, True)]
+             text(664, 109, "Any green claim", 14, MUTED, True), text(776, 109, "Source → C", 14, MUTED, True)]
     for i, (name, (green, source, n)) in enumerate(rows):
         y = 141 + i * 35 + (9 if i else 0)
         weight = 400 if i else 700
         share = "All" if green == n > 0 else percent(green, n)
-        desc.append(f"{name} has {source:,} Level 2 proofs. Level 1 coverage is {share.lower()}.")
+        desc.append(f"{name} has {source:,} Level 2 proofs. Green claims cover {share.lower()} of the eligible functions.")
         body.append(text(24, y, name, 15, weight=weight))
         for value, color in ((n, RULE), (green, LIGHT), (source, GREEN)):
             if value:
@@ -58,7 +58,7 @@ def figure(count, areas, commit):
                  text(776, y, f"{source:,}", 16, GREEN, True, 700)]
     bottom = 157 + 35 * len(rows)
     body += [f'<path d="M24 156H776" stroke="{RULE}"/>',
-             text(24, bottom, "Green counts all functions at Level 1 or higher. Dark green shows the Level 2 subset.", 15, MUTED)]
+             text(24, bottom, "Green counts each function once. Dark green marks proofs that start at the Lean definition.", 15, MUTED)]
     height = bottom + 24
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="{height}" '
@@ -73,11 +73,12 @@ def summary(facts, commit, lean, detail):
     complete = f["green"] == f["names"] > 0
     covered = "All" if complete else percent(f["green"], f["names"])
     source = f"{f['green_source']:,} functions" if detail else "Functions with source proofs"
-    scope = "All functions in scope" if complete else f"{covered} of functions in scope"
+    scope = "All eligible functions" if complete else f"{covered} of eligible functions"
     out = [f"**Init and Std coverage · Lean {lean} · {link}**", "",
            "| Proof | What Lean checked | Coverage |",
            "| --- | --- | --- |",
-           f"| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | {scope} |",
+           f"| Green certificate | Lean checked the reported claim under its stated conditions. | {scope} on the fixed list |",
+           "| Level 1 · Optimized Lean → C | Each terminating run of optimized Lean has a matching run in the C model under the theorem’s conditions. | Check for `refines` in the report. A direct Level 2 proof can skip this step. |",
            f"| Level 2 · Lean source → C | The C terminates and returns the result of the original Lean definition on every input the proof covers. | [{source}](https://robertboy18.github.io/CertiLean/source.html) |",
            "| Level 3 · Lean source → assembly | The compiled entry returns the expected result in the x86-64 model. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |", ""]
     if not detail:
