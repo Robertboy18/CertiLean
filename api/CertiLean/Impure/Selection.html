@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLean.Impure">CertiLean.Impure</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Impure/Selection.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/Impure/Selection.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Impure.Selection</code></h1>
 <div class="api-import"><code>import CertiLean.Impure.Selection</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Data-valued transfer to the selected case alternative</h3><p><code>selectAlt?_of_forall</code> transfers a proposition about every alternative of a <code>cases</code> node to the
@@ -30,7 +30,7 @@ families the transfer is a definition by recursion on the list: <code>findCtorBo
 <code>findDefaultBody?_rec</code> and <code>selectAlt?_rec</code> take the head and tail projections of <code>L</code> and the code
 projections of <code>A</code> at a constructor arm and at a default arm, and return the value of the code family
 <code>P</code> at the selected body. One definition serves every such family and every program.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../api/CertiLean/Impure/Semantics.html"><code>CertiLean.Impure.Semantics</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../api/CertiLean/Simulation/Lexical/Ready.html"><code>CertiLean.Simulation.Lexical.Ready</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.findCtorBody%3F_rec">findCtorBody?_rec</a></li><li><a href="#d-CertiLean.findDefaultBody%3F_rec">findDefaultBody?_rec</a></li><li><a href="#d-CertiLean.selectAlt%3F_rec">selectAlt?_rec</a></li></ul></details></div>
-<article id="d-CertiLean.findCtorBody?_rec" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.findCtorBody%3F_rec"><code>CertiLean.findCtorBody?_rec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Impure/Selection.lean#L35-L55">Source ↗</a></h2><div class="lean-doc"><p>The value of <code>P</code> at the constructor arm <code>findCtorBody?</code> selects, from a value of the list
+<article id="d-CertiLean.findCtorBody?_rec" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.findCtorBody%3F_rec"><code>CertiLean.findCtorBody?_rec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/Impure/Selection.lean#L35-L55">Source ↗</a></h2><div class="lean-doc"><p>The value of <code>P</code> at the constructor arm <code>findCtorBody?</code> selects, from a value of the list
 family <code>L</code> at the alternatives.</p></div><pre class="type"><code>CertiLean.findCtorBody?_rec.{u, v, w}
   {A : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure → Sort u}
   {L : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Sort v}
@@ -53,7 +53,7 @@ family <code>L</code> at the alternatives.</p></div><pre class="type"><code>Cert
   {tag : Nat} {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
   {alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)}
   (ready : L alternatives)
-  (selection : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.findCtorBody%3F">CertiLean.findCtorBody?</a> tag alternatives = Option.some body) : P body</code></pre></article><article id="d-CertiLean.findDefaultBody?_rec" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.findDefaultBody%3F_rec"><code>CertiLean.findDefaultBody?_rec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Impure/Selection.lean#L57-L74">Source ↗</a></h2><div class="lean-doc"><p>The value of <code>P</code> at the default arm <code>findDefaultBody?</code> selects, from a value of the list family
+  (selection : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.findCtorBody%3F">CertiLean.findCtorBody?</a> tag alternatives = Option.some body) : P body</code></pre></article><article id="d-CertiLean.findDefaultBody?_rec" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.findDefaultBody%3F_rec"><code>CertiLean.findDefaultBody?_rec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/Impure/Selection.lean#L57-L74">Source ↗</a></h2><div class="lean-doc"><p>The value of <code>P</code> at the default arm <code>findDefaultBody?</code> selects, from a value of the list family
 <code>L</code> at the alternatives.</p></div><pre class="type"><code>CertiLean.findDefaultBody?_rec.{u, v, w}
   {A : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure → Sort u}
   {L : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Sort v}
@@ -72,7 +72,7 @@ family <code>L</code> at the alternatives.</p></div><pre class="type"><code>Cert
   {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
   {alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)}
   (ready : L alternatives)
-  (selection : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.findDefaultBody%3F">CertiLean.findDefaultBody?</a> alternatives = Option.some body) : P body</code></pre></article><article id="d-CertiLean.selectAlt?_rec" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.selectAlt%3F_rec"><code>CertiLean.selectAlt?_rec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Impure/Selection.lean#L76-L91">Source ↗</a></h2><div class="lean-doc"><p>The value of <code>P</code> at the body <code>selectAlt?</code> selects, from a value of the list family <code>L</code> at the
+  (selection : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.findDefaultBody%3F">CertiLean.findDefaultBody?</a> alternatives = Option.some body) : P body</code></pre></article><article id="d-CertiLean.selectAlt?_rec" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.selectAlt%3F_rec"><code>CertiLean.selectAlt?_rec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/Impure/Selection.lean#L76-L91">Source ↗</a></h2><div class="lean-doc"><p>The value of <code>P</code> at the body <code>selectAlt?</code> selects, from a value of the list family <code>L</code> at the
 alternatives: the data-valued form of <code>selectAlt?_of_forall</code>.</p></div><pre class="type"><code>CertiLean.selectAlt?_rec.{u, v, w}
   {A : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure → Sort u}
   {L : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure) → Sort v}
@@ -101,8 +101,8 @@ alternatives: the data-valued form of <code>selectAlt?_of_forall</code>.</p></di
   (selection : <a href="../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.selectAlt%3F">CertiLean.selectAlt?</a> tag alternatives = Option.some body) : P body</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f"><code>7ab20bde3caf</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

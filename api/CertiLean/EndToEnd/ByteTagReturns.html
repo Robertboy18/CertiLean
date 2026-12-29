@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/ByteTagReturns.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/EndToEnd/ByteTagReturns.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.ByteTagReturns</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.ByteTagReturns</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Return value of the 64-bit byte-tag caller</h3><p><code>returns_byteTag</code> proves <code>Returns</code> for a Clight function <code>fn</code> that equals
@@ -28,7 +28,7 @@ program with distinct definition names that contains every entry of
 <code>required LP64ClightContext.context lp64Ids</code>. For any <code>encode : α → UInt8</code> and <code>index : α → Nat</code>
 with <code>(encode value).toNat = index value</code>, the call on the byte <code>encode value</code> returns the tagged
 word of <code>index value</code>, at every runtime interface, memory and continuation.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../api/CertiLean/EndToEnd/Returns.html"><code>CertiLean.EndToEnd.Returns</code></a></li><li><a href="../../../api/CertiLean/ToClight/Header/Inline/LP64ByteTag.html"><code>CertiLean.ToClight.Header.Inline.LP64ByteTag</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../api/CertiLean/EndToEnd/Evaluation/ByteIndex.html"><code>CertiLean.EndToEnd.Evaluation.ByteIndex</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.returns_byteTag">EndToEnd.returns_byteTag</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.returns_byteTag" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.returns_byteTag"><code>CertiLean.EndToEnd.returns_byteTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/ByteTagReturns.lean#L28-L39">Source ↗</a></h2><div class="lean-doc"><p>The original byte caller returns the index of every represented source value, in every
+<article id="d-CertiLean.EndToEnd.returns_byteTag" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.returns_byteTag"><code>CertiLean.EndToEnd.returns_byteTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/EndToEnd/ByteTagReturns.lean#L28-L39">Source ↗</a></h2><div class="lean-doc"><p>The original byte caller returns the index of every represented source value, in every
 runtime and continuation. Its encoding equation is about the Lean function, not a C oracle.</p></div><pre class="type"><code>CertiLean.EndToEnd.returns_byteTag
   {program : <a href="../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
   {fn : <a href="../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
@@ -51,8 +51,8 @@ runtime and continuation. Its encoding equation is about the Lean function, not 
       (<a href="../../../api/CertiLean/Runtime/Concrete/TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> (index value)))</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f"><code>7ab20bde3caf</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Tactic/Certify/Counted/AnyMemory.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/Tactic/Certify/Counted/AnyMemory.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.Counted.AnyMemory</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.Counted.AnyMemory</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Claims at any memory that ask less of the whole heap</h3><p>The claim <code>f.certified.refines</code> of the counted route holds at every memory in which the counts of all objects are in
@@ -33,7 +33,7 @@ for them, in one of two ways:</p><p>* A body that touches no count and no object
   references keeps <code>CountsReady</code> as its one premise on the heap. These claims relate the arguments of the C function to
   those of all parameters, and the C function has none for a void parameter. They would say nothing there, so a function
   with a void parameter has no such claim.</p></div><div class="api-edges"><details><summary>Imports <code>6</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/Callee.html"><code>CertiLean.EndToEnd.Closing.Route.Callee</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Built/Claim.html"><code>CertiLean.Tactic.Certify.Built.Claim</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/RunCheck.html"><code>CertiLean.Tactic.Certify.RunCheck</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Selected.html"><code>CertiLean.Tactic.Certify.Selected</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Shaped.html"><code>CertiLean.Tactic.Certify.Shaped</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Counted/Route.html"><code>CertiLean.Tactic.Certify.Counted.Route</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.CountedRoute.addAnyMemory">Tactic.Certify.CountedRoute.addAnyMemory</a></li></ul></details></div>
-<article id="d-CertiLean.Tactic.Certify.CountedRoute.addAnyMemory" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.CountedRoute.addAnyMemory"><code>CertiLean.Tactic.Certify.CountedRoute.addAnyMemory</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Tactic/Certify/Counted/AnyMemory.lean#L75-L152">Source ↗</a></h2><div class="lean-doc"><p>Adds the claims of <code>f</code> at any memory that ask less of the whole heap than <code>f.certified.refines</code>, and nothing for a
+<article id="d-CertiLean.Tactic.Certify.CountedRoute.addAnyMemory" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.CountedRoute.addAnyMemory"><code>CertiLean.Tactic.Certify.CountedRoute.addAnyMemory</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/Tactic/Certify/Counted/AnyMemory.lean#L75-L152">Source ↗</a></h2><div class="lean-doc"><p>Adds the claims of <code>f</code> at any memory that ask less of the whole heap than <code>f.certified.refines</code>, and nothing for a
 body that needs it:</p><p>* <code>f.certified.refines_any_memory</code>: without a premise when the validator takes the body without shapes (<code>plain?</code>), or
   from every memory in which the arguments are objects with the tags and sizes that <code>f.certified.shapes</code> lists, when the
   shape checker takes it and no parameter is void. The shape checker also gives the next claims;
@@ -45,8 +45,8 @@ body that needs it:</p><p>* <code>f.certified.refines_any_memory</code>: without
   (inputE : Lean.Expr) : Lean.Elab.Term.TermElabM Unit</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f"><code>7ab20bde3caf</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

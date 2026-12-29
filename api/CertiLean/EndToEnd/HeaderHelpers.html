@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/HeaderHelpers.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/EndToEnd/HeaderHelpers.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.HeaderHelpers</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.HeaderHelpers</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The helpers of the LP64 header</h3><p><code>Config.lp64Facts.header</code>, the Clight1 slice of Lean 4.37&#x27;s <code>lean.h</code> linked under
@@ -27,19 +27,19 @@
 natural-literal helpers (<code>lp64LiteralHeader</code>). Both are read off the header
 equation <code>Config.lp64Facts.header_eq</code>; the examples that use them do not
 rebuild the header.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../api/CertiLean/EndToEnd/Config.html"><code>CertiLean.EndToEnd.Config</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="../../../api/CertiLean/EndToEnd/Body/Profile.html"><code>CertiLean.EndToEnd.Body.Profile</code></a></li><li><a href="../../../api/CertiLeanExamples/FlipLoop/Body.html"><code>CertiLeanExamples.FlipLoop.Body</code></a></li><li><a href="../../../api/CertiLeanExamples/ShiftLoop/Body.html"><code>CertiLeanExamples.ShiftLoop.Body</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.lp64BoxHeader">EndToEnd.lp64BoxHeader</a></li><li><a href="#d-CertiLean.EndToEnd.lp64LiteralHeader">EndToEnd.lp64LiteralHeader</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.lp64BoxHeader" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.lp64BoxHeader"><code>CertiLean.EndToEnd.lp64BoxHeader</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/HeaderHelpers.lean#L28-L33">Source ↗</a></h2><div class="lean-doc"><p>The LP64 header defines the Clight1 <code>lean_box</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.lp64BoxHeader :
+<article id="d-CertiLean.EndToEnd.lp64BoxHeader" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.lp64BoxHeader"><code>CertiLean.EndToEnd.lp64BoxHeader</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/EndToEnd/HeaderHelpers.lean#L28-L33">Source ↗</a></h2><div class="lean-doc"><p>The LP64 header defines the Clight1 <code>lean_box</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.lp64BoxHeader :
   Nonempty
     (<a href="../../../api/CertiLean/Runtime/Header/Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
       <a href="../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
-      CertiLean.EndToEnd.Config.lp64Facts.header)</code></pre></article><article id="d-CertiLean.EndToEnd.lp64LiteralHeader" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.lp64LiteralHeader"><code>CertiLean.EndToEnd.lp64LiteralHeader</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/EndToEnd/HeaderHelpers.lean#L35-L40">Source ↗</a></h2><div class="lean-doc"><p>The LP64 header defines the Clight1 natural-literal helpers.</p></div><pre class="type"><code>CertiLean.EndToEnd.lp64LiteralHeader :
+      CertiLean.EndToEnd.Config.lp64Facts.header)</code></pre></article><article id="d-CertiLean.EndToEnd.lp64LiteralHeader" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.lp64LiteralHeader"><code>CertiLean.EndToEnd.lp64LiteralHeader</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/EndToEnd/HeaderHelpers.lean#L35-L40">Source ↗</a></h2><div class="lean-doc"><p>The LP64 header defines the Clight1 natural-literal helpers.</p></div><pre class="type"><code>CertiLean.EndToEnd.lp64LiteralHeader :
   Nonempty
     (<a href="../../../api/CertiLean/Runtime/Header/Clight1.html#d-CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate">CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate</a>
       <a href="../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
       CertiLean.EndToEnd.Config.lp64Facts.header)</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f"><code>7ab20bde3caf</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

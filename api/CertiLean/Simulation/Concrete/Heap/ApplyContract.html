@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Simulation/Concrete/Heap/ApplyContract.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/Simulation/Concrete/Heap/ApplyContract.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.ApplyContract</code></h1>
 <div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.ApplyContract</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The ownership contract of a closure application, at every heap condition</h3><p>A closure application <code>let y := f xs</code> passes one reference to the closure <code>f</code> and one to each
@@ -38,7 +38,7 @@ an application on <code>OwnedLocalsCovered</code>, the counterparts of <code>Cal
   that writing a local keeps, an application whose closure and arguments are the values of the
   consumed locals keeps <code>OwnedLocalsCovered</code>, <code>ChildrenPresent</code>, <code>heap</code> and the room less the cost
   for the kept locals and the result, bound to a new local.</p><p>Both hold for every heap condition, cost, application relation, frame and state.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/Call/Contract.html"><code>CertiLean.Simulation.Concrete.Heap.Call.Contract</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Heap/ApplyShared.html"><code>CertiLean.Simulation.Concrete.Heap.ApplyShared</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Runtime.ApplyContractWith">Runtime.ApplyContractWith</a></li><li><a href="#d-CertiLean.Runtime.OwnedLocalsCovered.apply_frameWith">Runtime.OwnedLocalsCovered.apply_frameWith</a></li></ul></details></div>
-<article id="d-CertiLean.Runtime.ApplyContractWith" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.ApplyContractWith"><code>CertiLean.Runtime.ApplyContractWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Simulation/Concrete/Heap/ApplyContract.lean#L42-L66">Source ↗</a></h2><div class="lean-doc"><p>The ownership contract of an application relation <code>apply</code> of the counted model at a heap
+<article id="d-CertiLean.Runtime.ApplyContractWith" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.ApplyContractWith"><code>CertiLean.Runtime.ApplyContractWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/Simulation/Concrete/Heap/ApplyContract.lean#L42-L66">Source ↗</a></h2><div class="lean-doc"><p>The ownership contract of an application relation <code>apply</code> of the counted model at a heap
 condition <code>heap</code> and the increment cost <code>cost</code>: an application of the closure <code>closure</code> to
 <code>arguments</code>, from a state at <code>Source.Ownership.Invariant.Entry</code> (at the state itself) for the
 closure, the arguments and any frame <code>frame</code> of values the caller keeps, whose objects have present
@@ -52,7 +52,7 @@ room for <code>headroom</code>, and returns no unboxed scalar.</p></div><pre cla
       List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
         <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
           <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop) :
-  Prop</code></pre></article><article id="d-CertiLean.Runtime.OwnedLocalsCovered.apply_frameWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.OwnedLocalsCovered.apply_frameWith"><code>CertiLean.Runtime.OwnedLocalsCovered.apply_frameWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/CertiLean/Simulation/Concrete/Heap/ApplyContract.lean#L68-L116">Source ↗</a></h2><div class="lean-doc"><p>**The frame of a closure application on <code>OwnedLocalsCovered</code>.** Under
+  Prop</code></pre></article><article id="d-CertiLean.Runtime.OwnedLocalsCovered.apply_frameWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.OwnedLocalsCovered.apply_frameWith"><code>CertiLean.Runtime.OwnedLocalsCovered.apply_frameWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/CertiLean/Simulation/Concrete/Heap/ApplyContract.lean#L68-L116">Source ↗</a></h2><div class="lean-doc"><p>**The frame of a closure application on <code>OwnedLocalsCovered</code>.** Under
 <code>ApplyContractWith heap cost apply</code>, at every heap condition <code>heap</code> that writing a local keeps
 (<code>keepsWrite</code>), an application whose closure and arguments are the values of the locals
 <code>consumed</code>, from room for <code>headroom + cost</code> below the largest count, keeps <code>OwnedLocalsCovered</code>
@@ -99,8 +99,8 @@ and its result is no unboxed scalar. It holds for every frame, locals and state.
               result ≠ <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f"><code>7ab20bde3caf</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

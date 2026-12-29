@@ -21,27 +21,28 @@
 <h1 class="page-title">Coverage of Lean’s core and standard libraries</h1>
 <p class="page-sub">Latest census · Lean 4.37.0 · <a href="https://github.com/Robertboy18/CertiLean/commit/ce8b9dcdd8d95287170bbc5478918010c8941556"><code>ce8b9dc</code></a></p>
 <p>We check a fixed list of functions in <code>Init</code> (core) and <code>Std</code> (standard library). The compiler and elaborator in <code>Lean</code>, the Lake build tool and third-party libraries are outside this count.</p>
+<p><strong><data value="100.00" data-k="green/names">All</data> of the <data value="11470" data-k="names">11,470</data> eligible functions</strong> have a green certificate. Lean checked each reported claim under its stated conditions. The table records which proofs start at the source. It does not count separate refinement theorems.</p>
 <dl class="levels">
 <dt>Level 1 · Optimized Lean → C</dt>
-<dd><strong><data value="100.00" data-k="green/names">All</data> of the functions we checked</strong>. The C can match each terminating run of optimized Lean under the theorem’s conditions.</dd>
+<dd>Look for <code>refines</code> in the report. The C can match each terminating run of optimized Lean under the theorem’s conditions. A direct Level 2 proof can skip this step.</dd>
 <dt>Level 2 · Lean source → C</dt>
-<dd><a href="source.html"><data value="1753" data-k="green_source">1,753</data> functions</a> also have a proof that the C terminates and returns the result of the original Lean definition on every input covered by the proof.</dd>
+<dd><a href="source.html"><data value="1753" data-k="green_source">1,753</data> functions</a> have a proof that the C terminates and returns the result of the original Lean definition on every input covered by the proof.</dd>
 <dt id="assembly-coverage">Level 3 · Lean source → assembly</dt>
 <dd><a href="assembly.html">Selected calls</a>. The assembly package has <data value="32" data-k="src:worked_examples">32</data> worked examples. Its source lists <data value="246" data-k="src:witness_targets">246</data> distinct targets from the two libraries. Those targets count entries in the source tree. They do not measure how many functions have an assembly proof for every input.</dd></dl>
 <h2>Coverage by library area</h2>
-<p>We count each function once. Dark green shows the Level 2 subset of Level 1. Assembly proofs are separate.</p>
+<p>We count each function once. Dark green marks functions with a Level 2 proof. Assembly proofs are separate.</p>
 <figure class="fig plot" id="plot-coverage"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="461" viewBox="0 0 800 461" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>Compiler verification in Init and Std</title>
-<desc>Census at ce8b9dcdd8. Each row shows all green claims and the subset with a Level 2 proof from Lean source to C. All areas has 1,753 Level 2 proofs. Level 1 coverage is all. Init.Data has 734 Level 2 proofs. Level 1 coverage is all. Std.Data has 179 Level 2 proofs. Level 1 coverage is all. Std.Time has 320 Level 2 proofs. Level 1 coverage is all. Std.Http has 99 Level 2 proofs. Level 1 coverage is all. Init.Prelude has 100 Level 2 proofs. Level 1 coverage is all. Std.Tactic has 36 Level 2 proofs. Level 1 coverage is all. Other areas has 285 Level 2 proofs. Level 1 coverage is all.</desc>
+<desc>Census at ce8b9dcdd8. Each row shows all green claims and the subset with a Level 2 proof from Lean source to C. All areas has 1,753 Level 2 proofs. Green claims cover all of the eligible functions. Init.Data has 734 Level 2 proofs. Green claims cover all of the eligible functions. Std.Data has 179 Level 2 proofs. Green claims cover all of the eligible functions. Std.Time has 320 Level 2 proofs. Green claims cover all of the eligible functions. Std.Http has 99 Level 2 proofs. Green claims cover all of the eligible functions. Init.Prelude has 100 Level 2 proofs. Green claims cover all of the eligible functions. Std.Tactic has 36 Level 2 proofs. Green claims cover all of the eligible functions. Other areas has 285 Level 2 proofs. Green claims cover all of the eligible functions.</desc>
 <rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
 <text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">Compiler verification in Init and Std</text>
 <text x="776" y="38" font-size="15" fill="#455e6b" text-anchor="end" font-weight="400">ce8b9dcdd8</text>
 <rect x="24" y="58" width="15" height="15" rx="2" fill="#08664f"/>
 <text x="47" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Level 2 · Lean source → C</text>
 <rect x="271" y="58" width="15" height="15" rx="2" fill="#75b6a5"/>
-<text x="294" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Level 1 only</text>
+<text x="294" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Other green claims</text>
 <text x="24" y="109" font-size="14" fill="#455e6b" text-anchor="start" font-weight="400">Area</text>
-<text x="664" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Optimized Lean → C</text>
+<text x="664" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Any green claim</text>
 <text x="776" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Source → C</text>
 <text x="24" y="141" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">All areas</text>
 <rect x="149" y="127" width="342.00" height="16" fill="#dce5eb"/>
@@ -92,7 +93,7 @@
 <text x="664" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">All</text>
 <text x="776" y="395" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">285</text>
 <path d="M24 156H776" stroke="#dce5eb"/>
-<text x="24" y="437" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Green counts all functions at Level 1 or higher. Dark green shows the Level 2 subset.</text>
+<text x="24" y="437" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Green counts each function once. Dark green marks proofs that start at the Lean definition.</text>
 </svg>
 </div></figure>
 <div class="overall">
@@ -478,8 +479,8 @@
   No outgoing calls listed</pre></details>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/0ee1a191251db58636d873303c8d20b99c8723cf"><code>0ee1a191251d</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ee1a191251db58636d873303c8d20b99c8723cf/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f"><code>7ab20bde3caf</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/7ab20bde3cafccbf1cc655f2f7b5c01d90951d2f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

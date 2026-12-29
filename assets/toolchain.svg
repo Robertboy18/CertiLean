@@ -1,59 +1,72 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 492" role="img" aria-labelledby="title desc">
-  <title id="title">Which part of compilation does each proof cover?</title>
-  <desc id="desc">Level 1 connects optimized Lean to the C model. Level 2 connects Lean source to that model. Level 3 connects source to modeled assembly for selected calls. Applications include sorting, compiler decisions and build reuse.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 724" role="img" aria-labelledby="title desc">
+  <title id="title">From Lean programs to independently checked proofs</title>
+  <desc id="desc">Your code and Lean compiler functions follow the compilation path. CertiLean compares the emitted and reconstructed C. Proofs connect optimized Lean or the source to Clight, and selected calls to x86-64. Lake’s reuse decision has a separate source proof. Theorems can be exported for independent checking.</desc>
   <defs>
-    <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#738e89"/></marker>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#52736e"/></marker>
     <style>
-      text{font-family:system-ui,sans-serif;fill:#183e39}
-      .name{font-size:21px;font-weight:650}
-      .detail{font-size:17px;fill:#465e60}
-      .level{font-size:18px;font-weight:650;fill:white}
-      .label{font-size:14px;font-weight:700;letter-spacing:2px;fill:#326c60}
+      text{font-family:system-ui,sans-serif;text-anchor:middle;fill:#143d37;font-size:18px;font-weight:650}
+      .hint{font-size:16px;font-weight:400;fill:#355855}
+      .line{fill:none;stroke:#52736e;stroke-width:2;marker-end:url(#arrow)}
+      .input{fill:#dbf1e8;stroke:#77ae9b}
+      .node{fill:white;stroke:#b4cdc6}
+      .result{fill:#e2edfb;stroke:#8cadd6}
+      .proof{fill:#efebfc;stroke:#9e93c8}
+      .label{font-size:14px;letter-spacing:1.6px;fill:#365e87}
     </style>
   </defs>
-  <rect width="1000" height="492" rx="18" fill="#f3f8f6"/>
-  <text class="label" x="28" y="33">COMPILATION</text>
-  <g fill="white" stroke="#c4d8d2">
-    <rect x="28" y="50" width="202" height="82" rx="10"/>
-    <rect x="276" y="50" width="202" height="82" rx="10"/>
-    <rect x="523" y="50" width="202" height="82" rx="10"/>
-    <rect x="770" y="50" width="202" height="82" rx="10"/>
+  <rect width="1000" height="724" rx="20" fill="#f2f7f5"/>
+  <g class="line">
+    <path d="M171 91V106H319V123"/><path d="M470 91V106H333V123"/>
+    <path d="M326 180V207"/>
+    <path d="M319 262V275H171V292"/><path d="M333 262V275H470V292"/>
+    <path d="M171 346V361H319V377"/><path d="M470 346V361H333V377"/>
+    <path d="M326 430V453"/><path d="M326 523V548"/><path d="M326 602V628"/>
+    <path d="M817 91V134"/><path d="M817 232V296"/>
+    <path d="M574 488H642V323H682"/><path d="M574 663H658V352H682"/>
+    <path d="M817 379V458"/><path d="M817 520V563"/>
   </g>
-  <g stroke="#738e89" stroke-width="2" marker-end="url(#tip)">
-    <path d="M236 91H268"/><path d="M484 91H515"/><path d="M731 91H762"/>
+  <g class="input">
+    <rect x="32" y="22" width="278" height="69" rx="11"/>
+    <rect x="331" y="22" width="278" height="69" rx="11"/>
+    <rect x="682" y="22" width="270" height="69" rx="11"/>
   </g>
-  <g text-anchor="middle">
-    <g class="name">
-      <text x="129" y="86">Lean source</text><text x="377" y="86">Optimized Lean</text>
-      <text x="624" y="86">Generated C</text><text x="871" y="86">Assembly</text>
-    </g>
-    <g class="detail">
-      <text x="129" y="112">Your definition</text><text x="377" y="112">Impure LCNF</text>
-      <text x="624" y="112">Clight model</text><text x="871" y="112">x86-64 model</text>
-    </g>
+  <text x="171" y="49">Your code</text><text class="hint" x="171" y="73">Sort a list</text>
+  <text x="470" y="49">Lean’s compiler</text><text class="hint" x="470" y="73">Recognize an extern</text>
+  <text x="817" y="49">Lake</text><text class="hint" x="817" y="73">Reuse a saved file</text>
+  <g class="node">
+    <rect x="146" y="124" width="360" height="56" rx="10"/>
+    <rect x="146" y="208" width="360" height="54" rx="10"/>
+    <rect x="32" y="293" width="278" height="53" rx="10"/>
+    <rect x="331" y="293" width="278" height="53" rx="10"/>
+    <rect x="146" y="378" width="360" height="52" rx="10"/>
+    <rect x="78" y="549" width="496" height="53" rx="10"/>
+    <rect x="682" y="135" width="270" height="97" rx="10"/>
   </g>
-  <path d="M129 133V284 M377 133V178 M624 133V232 M871 133V284" stroke="#96afa7" stroke-dasharray="4 5" fill="none"/>
-  <rect x="377" y="158" width="247" height="38" rx="19" fill="#345d89"/>
-  <rect x="129" y="211" width="495" height="38" rx="19" fill="#216752"/>
-  <rect x="129" y="264" width="742" height="38" rx="19" fill="#554b87"/>
-  <g text-anchor="middle">
-    <text class="level" x="500" y="183">1 · IR execution</text>
-    <text class="level" x="377" y="236">2 · Lean result and termination</text>
-    <text class="level" x="500" y="289">3 · Assembly behavior for selected calls</text>
+  <text x="326" y="159">Lean definition</text>
+  <text x="326" y="242">Optimized Lean · impure LCNF</text>
+  <text x="171" y="326">Lean’s C output</text><text x="470" y="326">CertiLean’s C text</text>
+  <text x="326" y="411">Compare the two texts</text>
+  <text x="326" y="582">Check entry and compile with CompCert4Lean</text>
+  <text x="817" y="166">Prove when reuse</text><text x="817" y="190">matches a clean build</text>
+  <text class="hint" x="817" y="215">Under stated conditions</text>
+  <g class="result">
+    <rect x="78" y="454" width="496" height="69" rx="10"/>
+    <rect x="78" y="629" width="496" height="68" rx="10"/>
   </g>
-  <path d="M28 326H972" stroke="#c4d8d2"/>
-  <text class="label" x="28" y="358">WHAT CAN YOU CHECK?</text>
-  <g fill="none" stroke="#216752" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M30 399H38 M30 391H44 M30 383H50 M56 382V402L50 396 M56 402L62 396"/>
-    <path d="M371 383L361 393L371 403 M385 383L395 393L385 403 M381 381L375 405"/>
-    <path d="M700 401V383H711L715 387H729V403H700Z M709 395L713 399L721 391"/>
+  <text class="label" x="326" y="480">CLIGHT · THE C MODEL</text>
+  <text x="326" y="506">Level 1 from LCNF · Level 2 from source</text>
+  <text class="label" x="326" y="655">X86-64 MODEL · SELECTED CALLS</text>
+  <text x="326" y="681">Level 3 from source</text>
+  <g class="proof">
+    <rect x="683" y="297" width="269" height="82" rx="11"/>
+    <rect x="683" y="459" width="269" height="61" rx="11"/>
+    <rect x="683" y="564" width="269" height="133" rx="11"/>
   </g>
-  <g class="name">
-    <text x="76" y="400">Your code</text><text x="411" y="400">Lean itself</text><text x="744" y="400">Lake</text>
-  </g>
-  <g class="detail">
-    <text x="28" y="435">Does compiled sorting keep</text><text x="28" y="459">every copy of each value?</text>
-    <text x="359" y="435">Which IR declarations does</text><text x="359" y="459">the compiler mark external?</text>
-    <text x="698" y="435">When can a saved output</text><text x="698" y="459">match a clean build?</text>
-  </g>
+  <text x="817" y="330">Lean’s kernel</text><text x="817" y="355">checks the proofs</text>
+  <text class="hint" x="868" y="425">Optional</text>
+  <text x="817" y="496">Export a theorem</text>
+  <text x="817" y="594">Independent kernels</text>
+  <text class="hint" x="817" y="624">con-leche --verified</text>
+  <text class="hint" x="817" y="648">con-ron --verified</text>
+  <text class="hint" x="817" y="672">Lean4Lean</text>
 </svg>

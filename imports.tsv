@@ -7556,6 +7556,8 @@ CertiLean.Source.Claim.ClosedCall	CertiLean.CompCert.V318.Semantics.Unrebase
 CertiLean.Source.Claim.ClosedCall	CertiLean.Simulation.Concrete.Call.Module
 CertiLean.Source.Claim.ClosedCall	CertiLean.Source.ClaimExternal
 CertiLean.Source.Claim.ClosedCall	Init
+CertiLean.Source.Claim.Contract	CertiLean.Source.Claim
+CertiLean.Source.Claim.Contract	Init
 CertiLean.Source.Claim.ExactCall	CertiLean.Source.Claim.NatCall
 CertiLean.Source.Claim.ExactCall	CertiLean.Source.Extern
 CertiLean.Source.Claim.ExactCall	Init
