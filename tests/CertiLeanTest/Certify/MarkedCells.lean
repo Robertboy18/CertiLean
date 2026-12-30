@@ -106,7 +106,7 @@ example : boolRepr.certified.cells ≠ [] := by
 /-- `withPrec` at the closed term `0`, as `Dyadic.ofInt`. -/
 def ofIntP (i : Int) : Int := withPrec i 0
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean ofIntP
 
@@ -138,7 +138,7 @@ error: certilean: G (residual): callee: the body validator leaves 1 hole in the 
 #guard_msgs (drop warning, all) in
 certilean_before_passes divBig
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean divBig
 

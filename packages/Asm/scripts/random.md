@@ -1,17 +1,14 @@
 # The corpus of `scripts/random.tsv`
 
-The declared list: a seeded sample of CertiLean's random corpus, the random typed programs
-that its generator writes into `CertiLeanTest.Corpus.Random` (seed 8) and
-`CertiLeanTest.Corpus.RandomSeed9` to `RandomSeed16` (seeds 9 to 16). CertiLean's corpus run
-(`lake exe certify --json` on these modules) gives 490 of their functions a Lean source → C scope with scalar inputs (at least
-one) and a scalar output; the 80 rows below are `random.Random(1).sample(rows, 80)` of these 490
-rows sorted, drawn before any run, and none is replaced by another: first its first 20 draws (the
-rows of `random.Random(1).sample(rows, 20)`), then the other 60, each part sorted, so the first
-function of each module, which owns the module's shared `sections` certificates, stays the one of
-the first 20. Eighteen rows call earlier samples of their module in the source. Lean's compiler
-removes the calls at seventeen; `RandomSeed9.sample90` keeps its call of `sample83` as a call of
-`sample83._redArg` (the compiler's copy of `sample83` without its unused arguments), which the
-recording of `sample90` declares with it.
+The 80 entry points come from the [generated programs](https://github.com/Robertboy18/CertiLean/tree/fff7d3e78864a49471372a479e298e2ed69def1c/tests/CertiLeanTest/Corpus)
+for seeds 8 through 16. The selection pool had 490 functions with a Lean source → C proof,
+at least one scalar input and a scalar output. We sorted the pool, drew 80 rows with
+`random.Random(1).sample(rows, 80)` before checking assembly, and kept the draw unchanged.
+The first 20 and the remaining 60 are sorted separately. This keeps the shared `sections`
+certificate with the same first function of each module.
+The test sources keep these functions, the helpers they call and the source test cases.
+Eighteen of the 80 call earlier samples. After optimization, `RandomSeed9.sample90`
+still calls `sample83._redArg`. Its recording includes that function.
 The group of `CertiLeanTest.Corpus.Random` is empty (its corpus module is `Random`), the group
 of `RandomSeedN` is `SeedN`; each group is one module (the limit 12).
 

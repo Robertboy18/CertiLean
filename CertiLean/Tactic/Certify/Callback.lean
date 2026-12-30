@@ -6,7 +6,6 @@ public import CertiLean.EndToEnd.Evaluation.Callback
 public import CertiLean.Tactic.Certify.CallArguments
 public import CertiLean.Tactic.Certify.Fresh
 public import CertiLean.Tactic.Certify.Discharge
-meta import Lean.Meta.ArgsPacker
 
 /-!
 # Source equations of callback wrappers
@@ -97,69 +96,6 @@ private def reconstruct (fn : Expr) (live : Array Expr) (flags : Array Bool)
     ty := rest.instantiate1 x
   return args
 
-/-- Match the complete return values through a common payload. Each
-projection is proved injective before a payload equation can be used. -/
-private def align (ok f arg result : Expr) : TermElabM Expr := do
-  let value := mkApp f arg
-  withLocalDeclD `z (← inferType value) fun z => do
-    withLocalDeclD `y (← inferType result) fun y => do
-      let candidates ← Retain.payloads y
-      for field in ← Retain.payloads z do
-        let t ← inferType field
-        if t.containsFVar z.fvarId! then continue
-        for out in candidates do
-          unless ← isDefEq (← inferType out) t do continue
-          let observe ← mkLambdaFVars #[z] field
-          let view ← mkLambdaFVars #[y] out
-          return ← Direct.agree (← mkAppM ``Callback.total
-            #[ok, f, arg, observe, ← Retain.payloadInjection z field,
-              view, ← Retain.payloadInjection y out, result])
-      throwError "the callback and the source return different types"
-
-/-- A result may store a predicate as type-level data alongside the
-callback's value. Keep that predicate in the readback and abstract over
-the sole runtime field. The constructor must be injective in this slot. -/
-private def resultField (result : Expr) : TermElabM (Expr × Expr × Expr) := do
-  let type ← whnf (← inferType result)
-  let some n := type.getAppFn.constName? | throwError "not an inductive return"
-  let info ← hasTrivialStructure? n
-  let some field := info <|> (← hasTrivialImpureStructure? n) | throwError "not a wrapper"
-  let ctor ← whnf result
-  unless ctor.isAppOf field.ctorName do throwError "expected the wrapper constructor"
-  let index := field.numParams + field.fieldIdx
-  let some payload := ctor.getAppArgs[index]? | throwError "missing runtime field"
-  let embed ← withLocalDeclD `v (← inferType payload) fun v => do
-    mkLambdaFVars #[v] (mkAppN ctor.getAppFn (ctor.getAppArgs.set! index v))
-  check embed
-  let unique ← Term.withoutErrToSorry <| Term.elabTermAndSynthesize
-    (← `(by intro a b h; cases h; rfl)) (← mkAppM ``Function.Injective #[embed])
-  return (payload, embed, unique)
-
-/-- Uncurry the supplied function over its own telescope, independent of
-the wrapper's right hand side, and then check the source equation. -/
-private def apply (ok fn : Expr) (live : Array Expr) (flags : Array Bool)
-    (token : Option Expr) (result : Expr) : TermElabM Expr := do
-  let (curried, names) ← forallBoundedTelescope (← inferType fn) (some flags.size)
-      (whnfType := true) fun ys _ => do
-    unless ys.size == flags.size do throwError "callback arity mismatch"
-    let names ← ys.mapM fun x => return (← x.fvarId!.getDecl).userName
-    return (← mkLambdaFVars ys (mkAppN fn ys), names)
-  let packer : ArgsPacker := ⟨#[names]⟩
-  let f ← packer.uncurry #[curried]
-  let type ← inferType f
-  let pack (value : Expr) := do
-    let args ← reconstruct fn live flags token value
-    let packed ← packer.pack type.bindingDomain! 0 args
-    check packed
-    return packed
-  if let some p ← observing? (do align ok f (← pack result) result) then return p
-  let (payload, embed, injective) ← resultField result
-  let arg ← pack payload
-  let t ← inferType result
-  let id ← mkAppOptM ``id #[some t]
-  let inj ← mkAppOptM ``Function.injective_id #[some t]
-  Direct.agree (← mkAppM ``Callback.total #[ok, f, arg, embed, injective, id, inj, result])
-
 /-- Expose the single field that survives compilation. Other dictionary
 fields may specify a relation and disappear during erasure. -/
 private partial def callback (x : Expr) : MetaM Expr := do
@@ -183,7 +119,8 @@ where
       let f ← callback xs[ps[0]!]!
       let args := (ps.extract 1).map (raw[·]!)
       let token := if d.params.back?.any (·.type.isVoid) then xs.back? else none
-      apply ok f args flags token (mkAppN fn xs)
+      Direct.applySource ``Callback.total #[ok] f flags.size
+        (reconstruct f args flags token) (mkAppN fn xs)
     | i :: rest =>
       let ty ← if ty.isForall then pure ty else whnf ty
       let .forallE name dom body bi := ty | throwError "parameter lists differ"

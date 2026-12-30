@@ -61,12 +61,8 @@ conditions and the axioms used. Keep my implementation unchanged.”
 | Level 2 · Lean source → C | Every execution on a represented input terminates and returns the Lean result. | [Source proofs](https://robertboy18.github.io/CertiLean/source.html) |
 | Level 3 · Lean source → assembly | The assembly model returns the Lean result for the compiled entry. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |
 
-[![Coverage of optimized Lean bodies, Lean source proofs and external calls](https://robertboy18.github.io/CertiLean/assets/levels.svg)](https://robertboy18.github.io/CertiLean/progress.html)
-
-The chart covers the installed toolchain. Some Level 1 proofs check a caller under
-contracts for imported functions. A proof can also require particular inputs, memory,
-callbacks or runtime behavior. [See the conditions by function](https://robertboy18.github.io/CertiLean/progress.html)
-and [which external calls still need proofs](https://robertboy18.github.io/CertiLean/externals.html).
+Each certificate lists its conditions, including any assumptions about imported functions,
+inputs, memory, callbacks and the runtime.
 
 ## Use CertiLean in your project
 

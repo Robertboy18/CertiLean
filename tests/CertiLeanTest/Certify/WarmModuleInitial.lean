@@ -50,7 +50,7 @@ def callsPairWord (n : Int) : Int × String := pairWord n
 /-- A call of `pairNested`. -/
 def callsPairNested (n : Int) : Int × Option (Option Nat) := pairNested n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, info) in
 certilean callsPairWord
 
@@ -74,7 +74,7 @@ open Lean in
   return (CertiLeanCertify.claimPremises env ``callsPairWord.certified.refines,
     CertiLeanCertify.claimScope env ``callsPairWord.certified.refines)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, info) in
 certilean callsPairNested
 

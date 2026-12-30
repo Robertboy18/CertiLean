@@ -3,6 +3,7 @@
 module
 
 public import CertiLean.EndToEnd.Evaluation.GroundLoad
+public import CertiLean.EndToEnd.Evaluation.NamedGlobal
 public import CertiLean.Tactic.Certify.Ground
 public import CertiLean.Tactic.Certify.Partial
 
@@ -104,5 +105,44 @@ def total (spec root : Name) (recording : Recording) (result : Certified) :
   withObjectTotal spec result "getterTotal"
     { runtime := .preserved, inputs := List.replicate d.params.size .ignored, output }
     (generate spec d.params.size e key value entry?)
+
+/-- If a file contains a getter but no replayable initialization, connect
+the result to the *other* Lean declaration whose global it loads. Keep
+the value of that slot explicit in the caller's obligations. -/
+def named (spec root : Name) (recording : Recording) (result : Certified) :
+    DecisionM Certified := do
+  if result.total?.isSome || result.fragment != "ground" then return result
+  let some d := recording.internalized.declarations.find? (·.name == root) | return result
+  let some target := read? d | return result
+  if target == spec || target == root then return result
+  let env ← getEnv
+  let some (.defnInfo info) := env.find? target | return result
+  unless info.levelParams.isEmpty && info.safety == .safe &&
+      (Lean.Compiler.getImplementedBy? env target).isNone && (← noTotalReason? target).isNone do
+    return result
+  let .ok e := evaluate Config.lp64InlineClosure recording | return result
+  let some global := e.functions.lookup target | return result
+  let n := d.params.size
+  withObjectTotal spec result "namedGlobalTotal"
+      { runtime := .every, inputs := List.replicate n .ignored, output := .namedGlobal target } do
+    let ok ← checkedGetter spec global.declarationCName
+    let fn ← mkConstWithLevelParams spec
+    let rhs := mkConst target
+    let proof ← forallBoundedTelescope (← inferType fn) (some n) fun xs _ => do
+      unless xs.size == n do throwError "parameter count differs from source"
+      let lhs := mkAppN fn xs
+      let (view, inj) ← Direct.resultView (← inferType rhs) lhs
+      unless ← isDefEq rhs (mkApp view lhs) do
+        throwError "{target} does not represent the result of {spec}"
+      let mut proof ← mkAppM ``GroundLoad.Checked.reads #[ok, toExpr target, rhs, view, inj, lhs]
+      for _ in [:2] do
+        proof := mkApp proof (← dischargeChecks (← whnf (← inferType proof)).bindingDomain!)
+      mkLambdaFVars xs (mkApp proof (← mkEqRefl rhs))
+    let proof ← instantiateMVars proof
+    let name := spec ++ `certified.total
+    if proof.hasMVar then throwError "unresolved metavariables in {name}"
+    addTheorem name (← inferType proof) proof
+      s!"{spec} returns the word stored in the global for {target}. If that word represents \
+          {target}, it represents the source result under the checked projection."
 
 end CertiLean.Tactic.Certify.Getter

@@ -51,7 +51,7 @@ structure Adder where
 module: the module route takes the body of the caller with the body of the callee. -/
 def addBoxedCaller (n : Nat) : Adder := addBoxedCallee n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean addBoxedCaller
 

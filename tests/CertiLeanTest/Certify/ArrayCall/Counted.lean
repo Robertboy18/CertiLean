@@ -94,9 +94,9 @@ example : CertiLean.EndToEnd.CountedArrayCallRefines falses.certified.program
   falses.certified.refines
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.copies.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.replicate` steps on a heap element only at 1 to 65,537 copies
+info: array: a total over runtimes where Array.replicate meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 certilean? copies
@@ -115,9 +115,9 @@ a thunk that is not forced runs its closure, which no step of the table does. -/
 def forcedGet (t : Thunk Nat) : Nat := t.get
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.forcedGet.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Thunk.get` steps only on a forced thunk
+info: array: a total over runtimes where Thunk.get meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 certilean? forcedGet

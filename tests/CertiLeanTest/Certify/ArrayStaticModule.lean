@@ -59,7 +59,7 @@ def mkTwice (kind : SyntaxNodeKind) (val : String) : Syntax :=
 def twiceLit (val : String) : Syntax := mkTwice nameLitKind val
 
 /--
-info: array: the array module route states no total; CertiLeanTest.Certify.ArrayStaticModule.numLit.certified.refines holds at the source model with the `Array` calls under the calls of the module and the array tie (`EndToEnd.ArrayStaticModuleCallRefines`), with the premise that the caller world places the statics CertiLeanTest.Certify.ArrayStaticModule.numLit.certified.statics (StaticValues.PlacedAt), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over runtimes where CertiLeanTest.Certify.ArrayStaticModule.mkLit meets its contract on represented arguments and reachable external calls are functional, with 1 initialized global slot (once flags set where used)
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``numLit
@@ -77,9 +77,9 @@ info: array: the array module route states no total; CertiLeanTest.Certify.Array
 #eval verdictOf ``nameNodeOf
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array module route states no total; CertiLeanTest.Certify.ArrayStaticModule.nameLit.certified.refines holds at the source model with the `Array` calls under the calls of the module and the array tie (`EndToEnd.ArrayStaticModuleCallRefines`), with the premise that the caller world places the statics CertiLeanTest.Certify.ArrayStaticModule.nameLit.certified.statics (StaticValues.PlacedAt), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over runtimes where CertiLeanTest.Certify.ArrayStaticModule.mkLit meets its contract on represented arguments and reachable external calls are functional, with 1 initialized global slot (once flags set where used)
 -/
 #guard_msgs (drop warning, all) in
 certilean? nameLit
@@ -93,9 +93,9 @@ example : ∃ P, ∀ value, CertiLean.EndToEnd.ArrayStaticModuleCallRefines name
   ⟨_, nameLit.certified.refines⟩
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array module route states no total; CertiLeanTest.Certify.ArrayStaticModule.twiceLit.certified.refines holds at the source model with the `Array` calls under the calls of the module, the array tie and the counts (`EndToEnd.CountedArrayStaticModuleCallRefines`), with the premise that the caller world places the statics CertiLeanTest.Certify.ArrayStaticModule.twiceLit.certified.statics (StaticValues.PlacedAt), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over runtimes where CertiLeanTest.Certify.ArrayStaticModule.mkTwice meets its contract on represented arguments and reachable external calls are functional, with 1 initialized global slot (once flags set where used)
 -/
 #guard_msgs (drop warning, all) in
 certilean? twiceLit

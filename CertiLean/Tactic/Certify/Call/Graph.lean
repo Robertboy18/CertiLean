@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 module
 
 public import CertiLean.Contract.Rows.ClaimDispatcher
-public import CertiLean.Contract.Runtime.CalledExternalsKey
+public import CertiLean.Contract.Runtime.CallIndex
 public import CertiLean.Tactic.Certify.Instruction.Nodes
 
 /-!
@@ -342,6 +342,17 @@ def headMember? (functions : List Clight.Ident) (identifier : Clight.Ident) (mem
       return none
   | [] => return none
 
+/-- Index a whole graph once. For an entry with few reachable functions
+the direct scan costs less than constructing an index of the header. -/
+def indexCalls (functions : Nat) : Bool := functions ≥ 8
+
+/-- Build the same closure proof for a call graph and for a direct wrapper.
+The equation is checked once, as part of the enclosing declaration. -/
+def closedProof (program functions : Expr) (indexed : Bool) : MetaM Expr := do
+  let h ← mkEqRefl (mkConst ``Bool.true)
+  if indexed then return mkApp3 (mkConst ``Source.Claim.CallIndex.closed) program functions h
+  return h
+
 /-- The closed checks that `layeredTotal` and `ClosureRoute.closureTotal` give to the total correctness
 theorems, in the program `program` at the functions `functions` (`functionsE`), the externals
 `allowed`, the root `identifier` and its Clight function `functionE`: `callsClosedCheck`,
@@ -372,8 +383,14 @@ def closedChecks (program functionsE allowed : Expr) (functions : List Clight.Id
   let members ← match head with
     | some _ => pure #[]
     | none => pure #[(memberType, ← mkDecideProof memberType)]
-  let proofs ← sharedChecks (#[(closedType, ← mkDecideProof closedType),
-      (externalsType, ← mkDecideProof externalsType)] ++ extra ++ members ++
+  let indexed := indexCalls functions.length
+  let closed ← closedProof program functionsE indexed
+  let allowedProof ← if indexed then
+      pure (mkApp4 (mkConst ``Source.Claim.CallIndex.allowed) program functionsE allowed
+        (← mkEqRefl tt))
+    else mkDecideProof externalsType
+  let proofs ← sharedChecks (#[(closedType, ← mkExpectedTypeHint closed closedType),
+      (externalsType, allowedProof)] ++ extra ++ members ++
     #[(lookupType, ← mkExpectedTypeHint (← mkEqRefl lookupLeft) lookupType)])
   unless proofs.size == extra.size + members.size + 3 do
     throwError "closedChecks: unexpected number of checks"

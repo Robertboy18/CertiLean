@@ -228,7 +228,7 @@ private def initialized (spec : Name) (recording : Recording)
 
 /-- Select a nullary getter with an existing source initializer replay. Each
 reported representation uses the corresponding full decoder. -/
-def total (spec root : Name) (recording : Recording) (result : Certified) :
+private def replayed (spec root : Name) (recording : Recording) (result : Certified) :
     DecisionM Certified := do
   let ns := spec ++ `certified
   -- File selection is complete here. The CLI defers this pass with
@@ -259,5 +259,12 @@ def total (spec root : Name) (recording : Recording) (result : Certified) :
     (add spec functions code decoder)
   if result.total?.isNone || !(← getEnv).contains (ns ++ `total_warm) then return result
   liftM <| initialized spec recording functions code result
+
+/-- Prefer a concrete decoding of the initialized value. A named global
+still supports an exact load theorem when its producer is separate. -/
+def total (spec root : Name) (recording : Recording) (result : Certified) :
+    DecisionM Certified := do
+  let result ← replayed spec root recording result
+  Getter.named spec root recording result
 
 end CertiLean.Tactic.Certify.CachedRoute

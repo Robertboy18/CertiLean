@@ -645,7 +645,10 @@ private def cachedClaim (context : Context) (moduleEnv : Environment)
   let some info := moduleEnv.find? name | return keep
   unless info.levelParams.isEmpty && !info.isUnsafe && !info.type.isForall do return keep
   let ns := name ++ `certified
-  for suffix in [`record, `refines, `refines_initial_cells] do
+  -- A checked read can use a separate producer for a named global.
+  let required := if c.fragment == "ground" then [`record, `refines]
+    else [`record, `refines, `refines_initial_cells]
+  for suffix in required do
     let key := ns ++ suffix
     if !env.contains key || start.contains key || copied.contains key then return keep
   let context := { context with start := some (← IO.getNumHeartbeats) }
@@ -846,12 +849,6 @@ private def checkoutRevision : IO (Option String) := do
   -- No record: Git metadata is optional. A missing revision prevents joining reports across runs.
   catch _ => return none
 
-/-- Compare recordings across runs by their emitted bytes. As with the shard roster,
-this digest detects accidental differences and is not an authentication check. -/
-private def cDigest (text : String) : String :=
-  toString (text.toUTF8.foldl (init := (0xcbf29ce484222325 : UInt64)) fun h b =>
-    (h ^^^ b.toUInt64) * 0x100000001b3)
-
 /-- Check one selection. The input environments are immutable. Copies, replay
 state, supplier maps and publication limits belong to this invocation only. -/
 private def checkSelection (arguments : Arguments) (printJson : Bool)
@@ -991,9 +988,10 @@ private def checkSelection (arguments : Arguments) (printJson : Bool)
             c.publicationImports.any (others.contains ·)
       let publication := requested || match verdict, env with
         | .certified c, some localEnv =>
-          -- The reader itself need not call another module, since its closed terms can. With
-          -- nothing to link the retry ends at once.
-          c.total?.isNone && needsInitialization localEnv name c.refines
+          -- A wrapper's source theorem can rely on its callee. Its cached
+          -- inputs may still need imports to prove initialization.
+          let delegates := c.totalScope?.any fun s => s.runtime matches .callee ..
+          (c.total?.isNone || delegates) && needsInitialization localEnv name c.refines
         | _, _ => false
       let allowance? ← if publication then link.retry? context moduleEnv name arguments.timings
         else pure none
@@ -1351,6 +1349,7 @@ private def checkSelection (arguments : Arguments) (printJson : Bool)
         -- Keep cross-module dependency edges confined to other modules.
         others := if localCalls.isEmpty then others else others.filter (!localCalls.contains ·)
         linked, unlinked, csimp, cellsHeartbeats, domains
+        splitDiscovery := kept > Once.maxLinkedDeclarations
         closuresRun, worlds? := reportedWorlds, localWorld? := localWorld?.map Prod.fst,
         failedClaims := failedClaims ++ failedLocal
         reached?, trees?, coldClaim?, initialClaim?

@@ -1778,8 +1778,8 @@ CertiLean.Tactic.Certify.RouteEverywhere.buildClosures.build: deleted from the p
 CertiLean.Tactic.Certify.Shaped.fieldPath?.projections: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.projectionPath?.back: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.scalarWitness.go: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
-CertiLean.Tactic.Certify.TotalRepresentation: Describe the decoded object in final memory at the address assigned by the replay.
-CertiLean.Tactic.Certify.TotalRuntime: Report chosenDigits separately so a proof at the selected digit runtime cannot be read as a theorem for every interface.
+CertiLean.Tactic.Certify.TotalRepresentation: Record the callee's live and erased arguments and the value supplied by a named global separately from an object decoded by replay.
+CertiLean.Tactic.Certify.TotalRuntime: Report the direct callee contract, initialized slots, closure allocations and functional external calls separately from unconditional runtimes.
 CertiLean.Tactic.Certify.Verdict.Last.Stage.passes: the new keepApplied flag defaults to false. It preserves a checked closure result when choosing which certification pass to run first.
 CertiLean.Tactic.Certify.WholeModule.abstractNames.visit: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.WholeModule.namesOf.visit: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.

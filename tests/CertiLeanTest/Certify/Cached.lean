@@ -188,11 +188,42 @@ example (rt : Runtime.Interface) : TotalCorrect
   System.Uri.UriEscape.rfc3986ReservedChars.certified.total rt
 
 section
+-- A producer that has no supported startup replay still gives an exact load.
+-- Its contents must be supplied separately, even for a one-field wrapper.
+run_cmd do
+  let c ← certifyCommand (← `(certilean Lean.instInhabitedConstantVal)) (some Once.maxDeclarations)
+  unless c.totalScope?.any (·.output == .namedGlobal `Lean.instInhabitedConstantVal.default) do
+    throwError "the slot's initialization obligation is missing"
+
+open Lean.instInhabitedConstantVal.certified (total)
+open Lean.instInhabitedConstantVal.certified renaming input → namedGetter
+open CertiLean.EmitC.GroundLoad
+
+example : Reads namedGetter "l_Lean_instInhabitedConstantVal_default"
+    `Lean.instInhabitedConstantVal.default Lean.instInhabitedConstantVal.default
+    (fun x : Inhabited Lean.ConstantVal => x.default) Lean.instInhabitedConstantVal := total
+
+-- A caller may choose any initial contents. The proof of the returned
+-- word needs neither a source decoder nor any runtime contract.
+example (m : Memory.State) (w : Value)
+    (h : Stored namedGetter
+      (EmitC.LP64ClightContext.sourceIdentifier "l_Lean_instInhabitedConstantVal_default") m w)
+    (rt : Concrete.Runtime.Interface) :
+    TotalCorrect (clightMemorySystem namedGetter.program rt namedGetter.function)
+      ((CertiLean.EmitC.GroundLoad.inputs namedGetter rt m).atCalls fun _ _ h => h)
+      (exactWord.outputs namedGetter.program rt) (fun _ => w) := by
+  obtain ⟨_, read⟩ := total.2.2.2
+  exact (read m w h rt).1
+
+end
+
+section
 -- A direct assignment can point to an object which itself holds a scalar array.
 run_cmd do
   let c ← certifyCommand (← `(certilean ByteArray.instInhabitedIterator)) (some Once.maxDeclarations)
-  unless c.total? == some (``ByteArray.instInhabitedIterator ++ `certified.total) do
-    throwError "missing getter proof"
+  unless c.total? == some (``ByteArray.instInhabitedIterator ++ `certified.total) &&
+      c.totalScope?.any (·.output == .assignedData) do
+    throwError "the checked assignment was replaced by a caller obligation"
 
 open ByteArray.instInhabitedIterator.certified renaming input → getterInput
 open ByteArray.instInhabitedIterator.certified (total cached_replay)

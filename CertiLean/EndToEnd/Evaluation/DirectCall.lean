@@ -144,8 +144,70 @@ def Layout.continueWith (l : Layout) (p : CheckedProgram) (rt : Runtime.Interfac
     (.sequence (.sequence .skip (.return (some dest))) .stop)
 
 /-- Finish a call in an arbitrary live frame, including a frame with saved
-temporaries or new reference counts. The returned object remains readable
-after the assignment and the release of the caller's locals. -/
+temporaries or new reference counts. The frame boundary separates the caller's
+locals from any new heap values passed to the callee. Those values may be
+consumed by the call. All local blocks must be preserved. -/
+theorem finishInFrame {types : List Clight.CType} {args : List Clight.Expr} {callee : Clight.Fundef}
+    {owned : Block → Prop} {out : Memory.State → Value → Prop}
+    {locals temps initial body ready} {boundary : Memory.State}
+    (entry : FunctionEntry1 (clightModel p rt) (allocator p rt) fn xs m locals temps initial)
+    (byVal : ByValueType ty) (ret : ty = fn.returnType)
+    (names : (p.input.definitions.map Prod.fst).Nodup)
+    (defined : (l.callee, .function callee) ∈ p.input.definitions)
+    (absent : l.callee ∉ (fn.parameters ++ fn.variables).map Prod.fst)
+    (abi : fundefType callee = .function types ty Clight.defaultCallingConvention)
+    (dstMember : (l.dst, ty) ∈ fn.parameters ++ fn.variables)
+    (evaluated : EvalExprList (clightModel p rt) locals ready body args types vs)
+    (live : ∀ {x b t}, locals.lookup x = some (b, t) → boundary.validBlock b)
+    (valid : ∀ b, owned b → m.validBlock b ∨ ¬ boundary.validBlock b)
+    (allocatedBefore : Memory.LocalAllocationInvariant p.composites locals body)
+    (preserves : m.PreservesBlocksOutside owned body)
+    (run : ∃ exit result, body.PreservesBlocksOutside owned exit ∧
+      CastedValue (clightModel p rt) ty result ∧
+      (∀ final, Leaves m boundary exit final → out final result) ∧
+      Resume p rt callee vs body exit result) :
+    ∃ final v, m.PreservesBlocksOutside owned final ∧ out final v ∧
+      ∃ tr, Steps (clightModel p rt) (Laws.Clight1FunctionEntry p rt)
+        (.executing fn (l.call ty types args) (l.continueWith p rt ty) locals ready body)
+        tr (.returning v .stop final) := by
+  obtain ⟨exit, result, kept, cast, post, resume⟩ := run
+  have fresh : ∀ {x b t}, locals.lookup x = some (b, t) → ¬ m.validBlock b :=
+    fun found old => Laws.functionEntryPreexistingBlockDistinctFromLocals p rt entry old found rfl
+  have allocated := allocatedBefore.ofPreservesBlocksOutside kept
+    (fun found owned => (valid _ owned).elim (fresh found) fun h => h (live found))
+  obtain ⟨b, dst⟩ := entry.localLookup dstMember
+  obtain ⟨stored, assign⟩ :=
+    allocated.toStoresAvailable.scalar (value := result) byVal dst
+  have load := (Laws.byValueAssignment p rt).byValueReadback byVal cast assign
+  obtain ⟨final, free⟩ := (allocated.assign (runtime := rt) assign).freeLocalsExists
+    (Memory.functionEntry_localBlocksInjective p rt entry)
+  have leaves : Leaves m boundary exit final := by
+    refine ⟨(Memory.State.nextBlock_freeList free).trans
+      (Memory.nextBlock_assignLocation assign), ?_⟩
+    intro block outside
+    have different : ∀ {x b t}, locals.lookup x = some (b, t) → block ≠ b := by
+      rintro _ _ _ found rfl
+      exact outside.elim (fresh found) (fun h => h (live found))
+    refine (Memory.assignLocation_agreesAt_of_ne (different dst) assign).trans
+      (Memory.State.freeList_agreesAt_of_blocks_ne ?_ free)
+    intro range member
+    obtain ⟨_, _, found⟩ := localBlock_of_mem_blocksOfLocals member
+    exact different found
+  have preserved := preserves.trans kept
+  have target := (Laws.globalEnvironment p rt body).resolveFunctionMember names
+    defined locals (entry.localAbsent absent)
+  obtain ⟨_, steps⟩ := resume fn l.tmp locals ready (l.continueWith p rt ty)
+  refine ⟨final, result, ?_, post final leaves, _, .cons (.call (argumentTypes := types) (resultType := ty)
+      (convention := Clight.defaultCallingConvention) rfl (abi ▸ target.evaluation ready)
+      evaluated target.findFunction abi) <| steps.trans <| .cons .skipSequence <|
+      .cons (.assign (.local dst) Tactic.ClightSteps.EvalExpr.temp_set_self (cast _) assign) <|
+      .cons .skipSequence <| .cons .sequence <| .cons .skipSequence <|
+      .single (.returnSome (.lvalue (.local dst) load) (ret ▸ cast _) free)⟩
+  exact (preserved.assignLocation (.inl (fresh dst)) assign).freeList
+    (Memory.functionEntry_blocksOfLocalsFresh p rt entry) free
+
+/-- Calls that only transfer pre-existing blocks can use the current memory
+as the frame boundary. -/
 theorem finish {types : List Clight.CType} {args : List Clight.Expr} {callee : Clight.Fundef}
     {owned : Block → Prop} {out : Memory.State → Value → Prop}
     {locals temps initial body ready}
@@ -168,41 +230,8 @@ theorem finish {types : List Clight.CType} {args : List Clight.Expr} {callee : C
       ∃ tr, Steps (clightModel p rt) (Laws.Clight1FunctionEntry p rt)
         (.executing fn (l.call ty types args) (l.continueWith p rt ty) locals ready body)
         tr (.returning v .stop final) := by
-  obtain ⟨exit, result, kept, cast, post, resume⟩ := run
-  have fresh : ∀ {x b t}, locals.lookup x = some (b, t) → ¬ m.validBlock b :=
-    fun found old => Laws.functionEntryPreexistingBlockDistinctFromLocals p rt entry old found rfl
-  have allocated := allocatedBefore.ofPreservesBlocksOutside kept
-    (fun found owned => fresh found (valid _ owned))
-  obtain ⟨b, dst⟩ := entry.localLookup dstMember
-  obtain ⟨stored, assign⟩ :=
-    allocated.toStoresAvailable.scalar (value := result) byVal dst
-  have load := (Laws.byValueAssignment p rt).byValueReadback byVal cast assign
-  obtain ⟨final, free⟩ := (allocated.assign (runtime := rt) assign).freeLocalsExists
-    (Memory.functionEntry_localBlocksInjective p rt entry)
-  have leaves : Leaves m body exit final := by
-    refine ⟨(Memory.State.nextBlock_freeList free).trans
-      (Memory.nextBlock_assignLocation assign), ?_⟩
-    intro block outside
-    have different : ∀ {x b t}, locals.lookup x = some (b, t) → block ≠ b := by
-      rintro _ _ _ found rfl
-      exact outside.elim (fresh found) (fun h => h (allocatedBefore.blockValid found))
-    refine (Memory.assignLocation_agreesAt_of_ne (different dst) assign).trans
-      (Memory.State.freeList_agreesAt_of_blocks_ne ?_ free)
-    intro range member
-    obtain ⟨_, _, found⟩ := localBlock_of_mem_blocksOfLocals member
-    exact different found
-  have preserved := preserves.trans kept
-  have target := (Laws.globalEnvironment p rt body).resolveFunctionMember names
-    defined locals (entry.localAbsent absent)
-  obtain ⟨_, steps⟩ := resume fn l.tmp locals ready (l.continueWith p rt ty)
-  refine ⟨final, result, ?_, post final leaves, _, .cons (.call (argumentTypes := types) (resultType := ty)
-      (convention := Clight.defaultCallingConvention) rfl (abi ▸ target.evaluation ready)
-      evaluated target.findFunction abi) <| steps.trans <| .cons .skipSequence <|
-      .cons (.assign (.local dst) Tactic.ClightSteps.EvalExpr.temp_set_self (cast _) assign) <|
-      .cons .skipSequence <| .cons .sequence <| .cons .skipSequence <|
-      .single (.returnSome (.lvalue (.local dst) load) (ret ▸ cast _) free)⟩
-  exact (preserved.assignLocation (.inl (fresh dst)) assign).freeList
-    (Memory.functionEntry_blocksOfLocalsFresh p rt entry) free
+  exact finishInFrame entry byVal ret names defined absent abi dstMember evaluated
+    allocatedBefore.blockValid (fun b h => .inl (valid b h)) allocatedBefore preserves run
 
 /-- Run a sequence of heap updates, prepare the temporaries, then call,
 assign and return. These instructions may update owned objects. The memory

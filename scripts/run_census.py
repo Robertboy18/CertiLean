@@ -971,11 +971,19 @@ class Census:
 
     def report(self, module, done, rest):
         """The report of a module from the parts `done`, with the reasons for the parts `rest` that have none."""
-        reports = {p: json.loads(self.path(p, ".json").read_bytes()) for p in done}
-        report = reports[module.root] if module.root in reports else \
-            join_shards.join(module.name, reports.values(), [p.label for p in rest])
-        smaller = [dict(name=row["name"], options=LEAST, reason=p.why) for p in done if p.why
-                   for row in reports[p]["functions"]]
+        smaller = []
+
+        def load(part):
+            report = json.loads(self.path(part, ".json").read_bytes())
+            if part.why:
+                smaller.extend(dict(name=row["name"], options=LEAST, reason=part.why)
+                               for row in report["functions"])
+            return report
+
+        if module.root in done:
+            report = load(module.root)
+        else:
+            report = join_shards.join(module.name, map(load, done), [p.label for p in rest])
         if smaller:
             report["smallerLimits"] = smaller
         if rest:

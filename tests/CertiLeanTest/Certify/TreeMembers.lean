@@ -188,7 +188,7 @@ def lastOr : List Nat → Nat → Nat
 returns the result. -/
 def lastOrHead (xs : List Nat) (d : Nat) : Nat := lastOr xs d
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean lastOrHead
 

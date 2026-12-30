@@ -25,7 +25,7 @@ import graph  # noqa: E402
 import reports  # noqa: E402
 import snapshot  # noqa: E402
 from markdown import Renderer  # noqa: E402
-from model import FIELDS, WORLDS, Census, read_rows  # noqa: E402
+from model import FIELDS, WORLDS, Census, assembly_rows, level_percentage, read_rows, witness_calls  # noqa: E402
 
 REPO = HERE.parent.parent
 VALIDATOR = "callee: the body validator leaves 1 hole in the body"
@@ -141,6 +141,22 @@ class Synthetic(unittest.TestCase):
 
     def test_check(self):
         self.assertEqual(check.Checker(self.site, self.tsv, REPO).run(), [])
+
+    def test_level_shares(self):
+        # Two checked calls count once. A guarded rejection does not count.
+        call = "computes_witness example\n  (call := f 7)\n"
+        names = set(witness_calls(call + call.replace("7", "8") + "#guard_msgs in\n" + call.replace("f ", "g ")))
+        self.assertEqual(names, {"f"})
+        row = ("Init.Core", "_private.Init.Core.0.f")
+        self.assertEqual(assembly_rows([row], names, complete=True), {row})
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            assembly_rows([row, ("Init.Other", "f")], names)
+        self.assertEqual(level_percentage(1, 33794), "0.003")
+        self.assertEqual(level_percentage(33793, 33794), "99.997")
+        self.assertEqual(level_percentage(5, 5), "100")
+        self.assertEqual(level_percentage(0, 5), "0")
+        self.assertEqual(self.fact("progress.html", "lib:Init:sourceBodies/lib:Init:bodies"), "18.18")
+        self.assertNotIn("lib:Lake:optimized/lib:Lake:bodies", self.pages["progress.html"])
 
     def test_proof_scope_labels(self):
         scopes = ("Level 1 · Optimized Lean → C", "Level 2 · Lean source → C", "Level 3 · Lean source → assembly")

@@ -56,7 +56,7 @@ def callsAddPair (x y : Int) : Int := addPair x y
 #guard_msgs (drop warning, all) in
 certilean addPair
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean callsAddPair
 
@@ -77,7 +77,7 @@ example :
 def callsAddTwo (n : Int) : Int := addTwo n
 
 -- The member `addTwo` reads a closed term through its once cell.
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean callsAddTwo
 

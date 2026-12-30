@@ -174,4 +174,18 @@ theorem Checked.returns {i : Closing.Input} {l : Layout} {s : Slots n}
     (fun _ h => h) run
   exact ⟨v, final, tr, read, steps⟩
 
+/-- A faithful view of the wrapper result can be read through the callee's
+representation, even for dependent result types in higher universes. -/
+theorem readResult {B : Sort _} {C : Sort _} {D : Sort _} {value : B} {result : C}
+    {observe : B → D} {view : C → D} (inj : Function.Injective view)
+    (source : observe value = view result) (holds : B → Prop)
+    (unique : ∀ x y, holds x → holds y → x = y) (read : holds value) :
+    ∀ b, (∃ v, holds v ∧ observe v = view b) ↔ b = result := by
+  intro b
+  constructor
+  · rintro ⟨v, encoded, same⟩
+    exact inj (same.symm.trans ((congrArg observe (unique v value encoded read)).trans source))
+  · rintro rfl
+    exact ⟨_, read, source⟩
+
 end CertiLean.EmitC.DirectCall

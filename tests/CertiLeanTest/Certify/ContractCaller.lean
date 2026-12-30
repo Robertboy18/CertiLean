@@ -195,7 +195,7 @@ theorem sameIntCallerProfile_rowResults
 of `lean.h`. -/
 def plusSelfOf (n : Nat) : Nat := plusSelf n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean plusSelfOf
 
@@ -240,7 +240,7 @@ example : HeaderNatArithModuleCallRefines lessOf.certified.program
 target. -/
 def toIntOf (n : Nat) : Int := toInt n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toIntOf
 

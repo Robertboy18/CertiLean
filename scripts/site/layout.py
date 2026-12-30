@@ -7,7 +7,7 @@ from html import escape
 from pathlib import Path
 import re
 
-from model import COLUMNS, COLUMN_TITLES, fmt
+from model import COLUMNS, COLUMN_TITLES, fmt, level_percentage
 
 REPO = "https://github.com/Robertboy18/CertiLean"
 HERE = Path(__file__).resolve().parent
@@ -87,10 +87,16 @@ class Site:
         return f'<data value="{esc(value)}" data-k="{esc(key)}">{esc(label)}</data>'
 
     def pct(self, part, whole):
-        """Show exact coverage as All. Keep the percentage and both keys for the checker."""
+        """Give library levels numeric percentages, including when every body has a proof."""
         a, b = self.facts[part], self.facts[whole]
-        value = f"{100 * a / b:.2f}" if b else "0.00"
-        label = "All" if a == b > 0 else f"{value}%"
+        if part.startswith("lib:"):
+            if not b:
+                return "—"
+            value = level_percentage(a, b)
+            label = f"{value}%"
+        else:
+            value = f"{100 * a / b:.2f}" if b else "0.00"
+            label = "All" if a == b > 0 else f"{value}%"
         return f'<data value="{value}" data-k="{esc(part)}/{esc(whole)}">{label}</data>'
 
     def bar(self, prefix, big=False):

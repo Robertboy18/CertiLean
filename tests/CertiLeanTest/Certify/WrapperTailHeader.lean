@@ -39,7 +39,7 @@ end CertiLeanTest.Certify.WrapperTailHeader
 
 set_option maxRecDepth 100000
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean CertiLeanTest.Certify.WrapperTailHeader.dropW
 

@@ -349,6 +349,8 @@ structure Entry where
   /-- The functions of other modules that certify linked into the C file of the function before
   it certified it (`linkedVerdict`): the certificate is about that C file with their bodies. -/
   linked : Array Name := #[]
+  /-- Discovery searched the reader and its initializers with separate bounds. -/
+  splitDiscovery : Bool := false
   /-- The functions of other modules that the retry with linked functions did not link, each with the
   reason: the retry that certified the function, or the last one when none did. Empty when the
   function is certified without linked functions. -/
@@ -931,6 +933,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
       else [("onceBodies", toJson entry.onceBodies),
         ("coldPathExterns", toJson entry.coldPathExterns)]) ++
     [("otherModuleCalls", toJson (entry.others.map toString))] ++
+    (if entry.splitDiscovery then [("splitDiscovery", toJson true)] else []) ++
     (if entry.linked.isEmpty then []
       else [("linkedCallees", toJson (entry.linked.map toString))]) ++
     (if entry.unlinked.isEmpty then []

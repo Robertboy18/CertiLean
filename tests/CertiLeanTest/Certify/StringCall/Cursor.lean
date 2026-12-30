@@ -43,14 +43,12 @@ error: certilean: G (residual): callee: the body validator leaves 1 hole in the 
 certilean_before_passes Cursor.offMod
 
 /--
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
+---
 info: contract: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``Cursor.offMod
-
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean Cursor.offMod
+certilean? Cursor.offMod
 
 /-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

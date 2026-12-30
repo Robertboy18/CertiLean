@@ -221,7 +221,7 @@ class Census:
     """The rows of one census, with every count the pages show in `facts`. `rows` are the eligible names.
     every count and percentage is of these. `never` are the others, counted per reason only."""
 
-    def __init__(self, rows, inventory=None):
+    def __init__(self, rows, inventory=None, *, targets=frozenset()):
         self.inventory = inventory
         self.all = rows
         self.never = [r for r in rows if r.now in NEVER]
@@ -241,6 +241,8 @@ class Census:
         for m in sorted(self.by_module):
             self.area_modules[area(m)].append(m)
         self.facts = {}
+        bodies = ((r.module, r.name) for r in rows if not r.externSymbol)
+        self.assembly = assembly_rows(bodies, targets, complete=bool(inventory and targets))
         self._count()
 
     def _put(self, key, value):
@@ -301,6 +303,8 @@ class Census:
             external = [r for r in selected if r.externSymbol]
             self._put(prefix + "bodies", len(bodies))
             self._put(prefix + "optimized", sum(r.level1 for r in bodies))
+            self._put(prefix + "sourceBodies", sum(r.source for r in bodies))
+            self._put(prefix + "assembly", sum((r.module, r.name) in self.assembly for r in bodies))
             self._put(prefix + "imports", sum(r.fragment == "imports" for r in bodies))
             self._put(prefix + "externals", len(external))
             self._put(prefix + "implemented", sum(bool(r.proof) for r in external))
@@ -371,6 +375,53 @@ def document(repo, commit, path):
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("expected a full revision")
     return subprocess.check_output(["git", "-C", str(repo), "show", f"{commit}:{path}"], encoding="utf-8")
+
+
+def level_percentage(part, whole):
+    """Keep small shares visible and reserve the endpoints for exact results."""
+    if part in (0, whole):
+        return "0" if part == 0 else "100"
+    digits = 2
+    while 100 * min(part, whole - part) * 10 ** digits < whole:
+        digits += 1
+    return f"{100 * part / whole:.{digits}f}"
+
+
+def witness_calls(text):
+    """Read the heads of successful toolchain calls, omitting guarded rejection tests."""
+    calls = list(re.finditer(r"^(#guard_msgs[^\n]* in\n)?computes_witness\s+\S+\s*\(call := (.+)\)$", text, re.M))
+    if len(calls) != len(re.findall(r"^computes_witness\b", text, re.M)):
+        raise ValueError("unexpected computes_witness format")
+    for match in calls:
+        if not match[1]:
+            yield match[2].split()[0].lstrip("(")
+
+
+@lru_cache(maxsize=2)
+def witness_targets(repo, commit):
+    """Count a function once across all inputs in the assembly build at this revision."""
+    root = "packages/Asm/CertiLeanAsm/Witness"
+    paths = subprocess.check_output(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", commit, "--", root],
+                                    encoding="utf-8")
+    return frozenset(name for path in paths.splitlines()
+                     if re.fullmatch(root + r"/(?:Core[^/]*|Corpus/(?!Random)[^/]+)\.lean", path)
+                     for name in witness_calls(document(repo, commit, path)))
+
+
+def assembly_rows(rows, targets, *, complete=False):
+    """Resolve Lean's file-private names. Never credit two declarations for the same call."""
+    found = {}
+    for module, name in rows:
+        target = name
+        if name.startswith("_private."):
+            target = re.sub(r"^_private\." + re.escape(module) + r"\.\d+\.", "", name)
+        if target in targets:
+            if target in found:
+                raise ValueError(f"ambiguous assembly target {target}")
+            found[target] = (module, name)
+    if complete and targets - found.keys():
+        raise ValueError(f"missing assembly targets {sorted(targets - found.keys())}")
+    return frozenset(found.values())
 
 
 def lean_version(repo, commit):

@@ -26,7 +26,8 @@ class JoinShards(unittest.TestCase):
         odd, even = shard(1, "a", "c"), shard(2, "b")
         for n, part in enumerate((odd, even)):
             part["auxiliaries"] = [dict(name="aux", status="certified", blockers=[], work=dict(ms=n))]
-        joined = shards.join("M", [even, odd])["auxiliaries"][0]
+        joined = shards.join("M", iter((even, odd)))["auxiliaries"][0]
+        self.assertEqual(even["auxiliaries"][0]["work"], {"ms": 1})
         self.assertEqual(joined["workByShard"], {"1/2": {"ms": 0}, "2/2": {"ms": 1}})
         self.assertNotIn("work", joined)
         for key, value in (("name", "other"), ("status", "not certified"), ("blockers", ["call"])):

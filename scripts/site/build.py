@@ -29,7 +29,7 @@ import snapshot
 from layout import HERE, REPO, Site, esc
 from markdown import Renderer
 from model import (BOUNDARIES, LIBRARIES, inventory, CATEGORIES, COLUMNS, COLUMN_TITLES, LONG, NEVER, EQUATIONS, SHORT, WHY, Census,
-                   area, document, lean_version, premise_name, read_rows, source_facts)
+                   area, document, lean_version, premise_name, read_rows, source_facts, witness_targets)
 
 
 # The order of the names of a module on its group page: what is left first.
@@ -78,9 +78,12 @@ class Build:
         data = inventory(self.tsv, rows)
         if data and (self.census_commit != data["commit"] or self.lean != data["lean"]):
             raise ValueError("Coverage and source revision or toolchain disagree")
-        self.census = Census(rows, data)
+        targets = witness_targets(self.repo, self.commit)
+        self.census = Census(rows, data, targets=targets)
         facts = dict(self.census.facts)
         facts.update(source_facts(self.repo, json.loads((HERE / "sources.json").read_text()), self.commit))
+        if len(targets) != facts["src:witness_targets"]:
+            raise ValueError("Assembly target count disagrees with the assembly package")
         self.reference = None
         if api_dir:
             self.reference = reference.Reference(api.read_export(api_dir, self.repo, self.commit))
@@ -258,11 +261,27 @@ class Build:
                 f'<p class="page-sub">Which compiler passes does each proof cover? Follow the arrows from source to target in each diagram.</p>\n{html}')
         self.add("compare.html", "Comparison", body)
 
+    def level_shares(self):
+        """Compare three proof scopes over the same Lean bodies in each library."""
+        rows = []
+        for name in (*LIBRARIES, "All"):
+            prefix = f"lib:{name}:"
+            cells = "".join(f'<td class="num">{self.site.pct(prefix + k, prefix + "bodies")}</td>'
+                            for k in ("optimized", "sourceBodies", "assembly"))
+            rows.append(f'<tr><th scope="row">{name}</th>{cells}</tr>')
+        return ('<table class="t level-share" aria-label="Share of Lean bodies with a proof at each level">'
+                '<thead><tr><th scope="col">Library</th>'
+                '<th scope="col">Level 1<span>Optimized Lean → C</span></th>'
+                '<th scope="col">Level 2<span>Lean source → C</span></th>'
+                '<th scope="col">Level 3<span>Lean source → x86-64</span></th>'
+                '</tr></thead><tbody>' + "".join(rows) + '</tbody></table>')
+
     def libraries(self, *, entries=False):
         """Display levels over all entries or separate Lean bodies from external calls."""
         if entries:
-            labels = ("Library", "Lean bodies", "Level 1 proofs", "Require imports", "External symbols", "With proofs")
-            keys = ("bodies", "optimized", "imports", "externals", "implemented")
+            labels = ("Library", "Lean bodies", "Level 1 proofs", "Level 2 proofs", "Level 3 calls by function",
+                      "Require imports", "External symbols", "With proofs")
+            keys = ("bodies", "optimized", "sourceBodies", "assembly", "imports", "externals", "implemented")
         else:
             labels = ("Library", "Modules", "Entries", "Certified", "Level 1 · optimized", "Level 2 · source", "Green", "Blocked")
             keys = ("modules", "names", "certificates", "refines", "source", "green", "red")
@@ -280,7 +299,14 @@ class Build:
         download = (' · <a href="inventory.json">Module inventory</a>'
                     if self.census.inventory else "")
         parts = ['<h1 class="page-title">Lean toolchain coverage</h1>',
-                 f'<p class="page-sub">Lean {esc(self.lean)} · {self.census_link()}{download}</p>',
+                 f'<p class="page-sub">Lean {esc(self.lean)} · Share of compiled Lean functions at each level</p>',
+                 self.level_shares(),
+                 '<p>Each column uses the same set of Lean bodies. Level 1 and Level 2 include proofs with '
+                 'conditions. Level 3 counts a function once if at least one call has a checked x86-64 proof.</p>',
+                 '<p><a href="#categories">Proof conditions</a> · <a href="source.html">Source proofs</a> · '
+                 '<a href="assembly.html">Assembly proofs</a> · <a href="#graph">Dependencies</a></p>',
+                 '<details id="targets"><summary>Function counts and external calls</summary>',
+                 f'<p>Measured revision {self.census_link()}{download}</p>',
                  '<p>Init supplies the core library. Std is the standard library. Lean includes the elaborator, '
                  'tactics and compiler. Lake builds packages. Tools includes the standalone drivers and '
                  'exporters shipped with Lean.</p>', self.libraries(),
@@ -291,7 +317,7 @@ class Build:
                  '<p>Each entry has a compilation target. Certified counts entries with a checked theorem, '
                  'including proofs with open premises. Green allows documented input, memory, runtime and '
                  'callback conditions. Blocked means the checker could not produce a certificate.</p>',
-                 '<h2 id="targets">What did the compiler emit?</h2>',
+                 '<h2>What did the compiler emit?</h2>',
                  f'<p>Level 1 covers {n("lib:All:optimized")} of {n("lib:All:bodies")} Lean bodies. '
                  f'For {n("lib:All:imports")} of those proofs, the caller is checked separately. '
                  'Each imported operation still needs a proof that it implements the stated contract. '
@@ -303,7 +329,7 @@ class Build:
                  '<p>The proof columns overlap. A function can have both proofs, or a source proof that '
                  'goes directly to C. A certificate about compilation does not establish that a tactic '
                  'solves every goal or that Lake chose the right files to rebuild.</p>',
-                 '<dl class="levels">',
+                 '</details><dl class="levels">',
                  '<dt>Level 1 · Optimized Lean → C</dt>',
                  f'<dd>{n("refines")} refinement results. For compiled calls, C can match each terminating run '
                  'of optimized Lean under the theorem’s conditions. For static values the theorem covers '

@@ -124,7 +124,7 @@ with a nonpersistent decrement. -/
 @[export certilean_test_certify_outer]
 def outer (p : List Nat × Nat) : List Nat := middle p
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean outer
 

@@ -54,7 +54,7 @@ theorem powOf_natCallRefines :
 /-- The greatest common divisor of two naturals: its compiled body is the call of `Nat.gcd`. -/
 def gcdOf (x y : Nat) : Nat := x.gcd y
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean gcdOf
 
@@ -68,7 +68,7 @@ theorem gcdOf_natCallRefines :
 the table with one argument. -/
 def log2Of (x : Nat) : Nat := x.log2
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean log2Of
 
@@ -82,7 +82,7 @@ theorem log2Of_natCallRefines :
 operation of the table with three arguments. -/
 def powModOf (x y m : Nat) : Nat := x.powMod y m
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean powModOf
 
@@ -95,7 +95,7 @@ theorem powModOf_natCallRefines :
 /-- The predecessor of a natural: its compiled body is the call of `Nat.pred`. -/
 def predOf (x : Nat) : Nat := x.pred
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean predOf
 

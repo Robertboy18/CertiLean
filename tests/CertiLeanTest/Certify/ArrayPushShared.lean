@@ -31,7 +31,7 @@ namespace CertiLeanTest.Certify.ArrayPushShared
 /-- An owned array with one value pushed. -/
 def pushObj (xs : Array String) (s : String) : Array String := xs.push s
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pushObj
 

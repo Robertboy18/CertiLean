@@ -172,14 +172,9 @@ theorem total {i : Closing.Input} {l : Layout} {ops : List Operand}
   have h := totalWith ok.member ok.closed det (cb.inputs s a supplied)
     (fun _ _ h => h) out () run
   refine ⟨h.terminates, ?_⟩
-  intro call input y steps b
-  have read : cb.holds y.2 (f a) y.1 := h.partialCorrect () call input y steps
-  constructor
-  · rintro ⟨value, encoded, same⟩
-    have eq := cb.unique _ _ _ _ encoded read
-    exact inj (same.symm.trans ((congrArg observe eq).trans source))
-  · rintro rfl
-    exact ⟨_, read, source⟩
+  intro call input y steps
+  exact readResult inj source (fun v => cb.holds y.2 v y.1)
+    (fun _ _ => cb.unique _ _ _ _) (h.partialCorrect () call input y steps)
 
 /-- A source call on a quotient must work for every representative. The first
 conjunct ensures at least one representative for this input. -/

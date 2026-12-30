@@ -321,6 +321,13 @@ rules out each remaining constructor.
 When Lean puts the projection in a helper that omits type arguments, the
 proof follows the actual call and checks which arguments reach that helper.
 
+If a wrapper calls a named function, look for that function in the runtime
+conditions. The wrapper proof checks how it prepares and passes arguments
+and what it returns. To use the result, supply the callee's contract and any
+required initialized globals or closure allocations. A getter can likewise
+prove exactly which word it reads while leaving the meaning of the stored
+word to the initializer.
+
 For a structure with both object and scalar fields, the proof records the
 full layout. The [source execution](../CertiLean/EndToEnd/Claim/Focus.lean)
 of the projections works for arbitrary scalar contents. The C theorem here
@@ -810,12 +817,23 @@ single caller proof. It also recognizes a *closure section*. When a caller
 only takes a function’s address, the section keeps its prototype and checks
 the bodies the caller invokes directly. Any obligations on later calls stay
 in the theorem. If a linked initializer supplied a second proof, CertiLean tries
-the local section and then the initializer. It compares their claims before
-keeping the pair. Lean reconstructs each section from the current code and
-audits its proof. If a choice fails, the full search resumes. An audit failure
-stops the attempt.
-Changing the search order can select a different set of callees. Use
-`--against` to flag the resulting changes in statements or conditions.
+the local section and then the initializer. A full body table stays whole.
+When optional linking added no claim to a local reader or initialization
+action, a new check of the local proof can suffice.
+
+Lean reconstructs the proof from the current code and audits it. The shortcut
+must recover the recorded theorem names and linked functions. A change in
+the recorded C digest also cancels the shortcut. If a choice fails, the full
+search resumes. An audit failure stops the attempt.
+
+At the automatic budget ceiling, a linked proof that uses import contracts
+can check the shared compiler equation separately. The next step reuses that
+check only for the same recording and dependencies in the same run. Explicit
+and shared limits still apply to the whole attempt.
+
+Use `--against` to check actual statements and conditions. A search plan
+alone cannot detect a change in the type of a theorem with the same name.
+Omit `--plan` when looking for stronger proofs from a new search rule.
 
 For the installed toolchain, give the driver a directory of module reports.
 A missing report gives no hint. Keep the input directory separate and

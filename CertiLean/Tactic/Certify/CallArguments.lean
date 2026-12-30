@@ -6,6 +6,7 @@ public import CertiLean.EndToEnd.Evaluation.CallArguments
 public import CertiLean.Tactic.Certify.Contract.Nodes
 public meta import CertiLean.Tactic.Certify.Contract.Nodes
 public import CertiLean.Tactic.Certify.Retain
+meta import Lean.Meta.ArgsPacker
 
 /-!
 # Source arguments and result of a direct call
@@ -106,6 +107,70 @@ def agree (applied : Expr) : TermElabM Expr := do
       instantiateMVars proof
     return mkApp applied eqn
   throwError "could not verify {goal}"
+
+/-- Match the complete return values through a common payload. Each
+projection is proved injective before a payload equation can be used. -/
+private def align (rule : Name) (checks : Array Expr) (f arg result : Expr) : TermElabM Expr := do
+  let value := mkApp f arg
+  withLocalDeclD `z (← inferType value) fun z => do
+    withLocalDeclD `y (← inferType result) fun y => do
+      let candidates ← Retain.payloads y
+      for field in ← Retain.payloads z do
+        let t ← inferType field
+        if t.containsFVar z.fvarId! then continue
+        for out in candidates do
+          unless ← isDefEq (← inferType out) t do continue
+          let observe ← mkLambdaFVars #[z] field
+          let view ← mkLambdaFVars #[y] out
+          return ← Direct.agree (← mkAppM rule
+            (checks ++ #[f, arg, observe, ← Retain.payloadInjection z field,
+              view, ← Retain.payloadInjection y out, result]))
+      throwError "the callee and the source return different types"
+
+/-- A result may store a predicate as type-level data alongside the
+callback's value. Keep that predicate in the readback and abstract over
+the sole runtime field. The constructor must be injective in this slot. -/
+private def resultField (result : Expr) : TermElabM (Expr × Expr × Expr) := do
+  let type ← whnf (← inferType result)
+  let some n := type.getAppFn.constName? | throwError "not an inductive return"
+  let info ← hasTrivialStructure? n
+  let some field := info <|> (← hasTrivialImpureStructure? n) | throwError "not a wrapper"
+  let ctor ← whnf result
+  unless ctor.isAppOf field.ctorName do throwError "expected the wrapper constructor"
+  let index := field.numParams + field.fieldIdx
+  let some payload := ctor.getAppArgs[index]? | throwError "missing runtime field"
+  let embed ← withLocalDeclD `v (← inferType payload) fun v => do
+    mkLambdaFVars #[v] (mkAppN ctor.getAppFn (ctor.getAppArgs.set! index v))
+  check embed
+  let unique ← Term.withoutErrToSorry <| Term.elabTermAndSynthesize
+    (← `(by intro a b h; cases h; rfl)) (← mkAppM ``Function.Injective #[embed])
+  return (payload, embed, unique)
+
+/-- Uncurry the callee over its own telescope, including dependent
+arguments. The same proof of result alignment works for a closure slot
+and a named call. Both check an equation in the original source type. -/
+def applySource (rule : Name) (checks : Array Expr) (fn : Expr) (arity : Nat)
+    (arguments : Expr → TermElabM (Array Expr)) (result : Expr) : TermElabM Expr := do
+  let (curried, names) ← forallBoundedTelescope (← inferType fn) (some arity)
+      (whnfType := true) fun ys _ => do
+    unless ys.size == arity do throwError "callee arity mismatch"
+    let names ← ys.mapM fun x => return (← x.fvarId!.getDecl).userName
+    return (← mkLambdaFVars ys (mkAppN fn ys), names)
+  let packer : ArgsPacker := ⟨#[names]⟩
+  let f ← packer.uncurry #[curried]
+  let type ← inferType f
+  let pack (value : Expr) := do
+    let args ← arguments value
+    let packed ← packer.pack type.bindingDomain! 0 args
+    check packed
+    return packed
+  if let some p ← observing? (do align rule checks f (← pack result) result) then return p
+  let (payload, embed, injective) ← resultField result
+  let arg ← pack payload
+  let t ← inferType result
+  let id ← mkAppOptM ``id #[some t]
+  let inj ← mkAppOptM ``Function.injective_id #[some t]
+  Direct.agree (← mkAppM rule (checks ++ #[f, arg, embed, injective, id, inj, result]))
 
 end Direct
 

@@ -68,6 +68,31 @@ private def aliasedEvaluation? (ns : Name) (doc : String) : MetaM (Option Kernel
   return some (← addTheorem (checkedEquation ns) goal (mkConst proof)
     s!"The checked equation `{proof}` on the same recording under its new name.")
 
+/-- Check the configuration-independent part of the translation. The CLI
+can evaluate this equation as its own step for a large call graph. A later
+use still needs identical constants, options and term in `checkedOnce`. -/
+def checkPipeline (ns : Name) (compiled : Except Evaluation.Error Evaluation) :
+    TermElabM KernelCost := do
+  let recordName := ns ++ `record
+  let recordE := mkConst recordName
+  let evaluationName := ns ++ `evaluation
+  let equationName := ns ++ `evaluation_eq
+  let checkedName := checkedEquation ns
+  -- Selection has already run the pipeline. Quote its result only on a cache miss.
+  -- On failure keep the interpreter's diagnostic for the recorded term.
+  -- The form of the kernel has no code, so the interpreter evaluates `evaluate`.
+  let shared := mkConst ``Config.lp64
+  let propose : Expr → MetaM (Except String Expr) := fun _ => do
+    if let .ok e := compiled then return .ok (toExpr e)
+    let (_, quoted, _) ← quotation (mkConst ``Evaluation) (mkApp2 (mkConst ``evaluate) shared recordE)
+    evalQuoted quoted
+  let doc := s!"The evaluation of the pipeline on `{recordName}`, checked by the kernel (`{equationName}`)."
+  if let some cost ← aliasedEvaluation? ns doc then return cost
+  let (heartbeats, milliseconds) ← checkOnceUsing propose evaluationName checkedName
+    (mkConst ``Evaluation) (mkApp2 (mkConst ``evaluateInKernel) shared recordE) doc
+    (reported := equationName)
+  return { heartbeats, milliseconds }
+
 /-- K. Check the recording, rendering, global names and resolved calls before building a
 `Closing.Input`. Both the general routes and closed execution use these same kernel checks.
 The kernel evaluates the pipeline under `Config.lp64` (`evaluation_eq._proof_1`), once per recording,
@@ -99,24 +124,9 @@ def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (_f ns : Name) (inl
       | none => throwThe Rejection rejection
   let mut kernelHeartbeats : Array (String × Nat) := #[]
   let mut mark ← Mark.now
-  -- Selection has already run the pipeline. Quote its result only on a cache miss.
-  -- On failure keep the interpreter's diagnostic for the recorded term.
-  -- The form of the kernel has no code, so the interpreter evaluates `evaluate`.
   let shared := mkConst ``Config.lp64
-  let propose : Expr → MetaM (Except String Expr) := fun _ => do
-    if let .ok e := compiled then return .ok (toExpr e)
-    let (_, quoted, _) ← quotation (mkConst ``Evaluation) (mkApp2 (mkConst ``evaluate) shared recordE)
-    evalQuoted quoted
   let kernel : KernelCost ← inKernel do
-    -- Nothing in the check names the configuration of the decision, so that the other one reuses it.
-    let doc := s!"The evaluation of the pipeline on `{recordName}`, checked by the kernel (`{equationName}`)."
-    let checked : KernelCost ← match ← aliasedEvaluation? ns doc with
-      | some cost => pure cost
-      | none => do
-          let (heartbeats, milliseconds) ← checkOnceUsing propose evaluationName checkedName
-            (mkConst ``Evaluation) (mkApp2 (mkConst ``evaluateInKernel) shared recordE) doc
-            (reported := equationName)
-          pure { heartbeats, milliseconds }
+    let checked ← checkPipeline ns compiled
     let same ← mkEqRefl (mkApp (mkConst ``Config.context) lp64)
     let proof := mkApp6 (mkConst ``evaluate_of_context) lp64 shared recordE evaluationE same
       (mkApp4 (mkConst ``evaluate_of_inKernel) shared recordE evaluationE (mkConst checkedName))

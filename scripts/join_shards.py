@@ -87,29 +87,6 @@ def digest(names):
 def join(module, reports, missing=()):
     """Require a complete partition and identical module-wide checks. `missing` has the shards without a
     report. Their rows are absent, and at least one report is needed."""
-    parts = {}
-    for part in reports:
-        label = part.get("shard", "")
-        if part["module"] != module:
-            raise ValueError(f"shard {label} is of the module {part['module']}")
-        index, _ = shard(label)
-        rows = part["functions"]
-        if (part["certified"] != sum(r["status"] == "certified" for r in rows)
-                or part["notCertified"] != sum(r["status"] == "not certified" for r in rows)
-                or part["certified"] + part["notCertified"] != len(rows)):
-            raise ValueError(f"wrong counts in shard {label}")
-        if part["trusted"] != trusted([part], rows):
-            raise ValueError(f"trust summary disagrees with rows in shard {label}")
-        if not isinstance(part["trustPolicy"], dict):
-            raise ValueError(f"missing trust policy in shard {label}")
-        if label in parts:
-            raise ValueError(f"duplicate shard {label}")
-        parts[label] = part
-    partition([*parts, *missing])
-    if not parts:
-        raise ValueError("no report")
-    parts = dict(sorted(parts.items(), key=lambda item: shard(item[0])))
-    first = next(iter(parts.values()))
     varying = {"functions", "shard", "allFunctions", "trusted", "certified", "notCertified"}
 
     def checks(part):
@@ -121,22 +98,51 @@ def join(module, reports, missing=()):
                                      for row in part["auxiliaries"]]
         return header
 
-    header = checks(first)
+    parts = {}
+    for part in reports:
+        label = part.get("shard", "")
+        if part["module"] != module:
+            raise ValueError(f"shard {label} is of the module {part['module']}")
+        shard(label)
+        rows = part["functions"]
+        if (part["certified"] != sum(r["status"] == "certified" for r in rows)
+                or part["notCertified"] != sum(r["status"] == "not certified" for r in rows)
+                or part["certified"] + part["notCertified"] != len(rows)):
+            raise ValueError(f"wrong counts in shard {label}")
+        if part["trusted"] != trusted([part], rows):
+            raise ValueError(f"trust summary disagrees with rows in shard {label}")
+        if not isinstance(part["trustPolicy"], dict):
+            raise ValueError(f"missing trust policy in shard {label}")
+        if label in parts:
+            raise ValueError(f"duplicate shard {label}")
+        # Auxiliary declarations can dwarf the functions of a shard. Compare
+        # them as each report arrives and retain only their per-shard timings.
+        if not parts:
+            header = checks(part)
+            roster = part["allFunctions"]
+            csimp = part["trusted"]["csimp"]
+        else:
+            if checks(part) != header or part["trusted"]["csimp"] != csimp:
+                raise ValueError(f"module checks differ in shard {label}")
+            if part["allFunctions"] != roster:
+                raise ValueError(f"the module has other functions in shard {label}")
+        parts[label] = dict(functions=rows, certified=part["certified"],
+                            trusted=dict(axioms=part["trusted"]["axioms"], csimp=csimp),
+                            work=[row.get("work") for row in part.get("auxiliaries", [])])
+    partition([*parts, *missing])
+    if not parts:
+        raise ValueError("no report")
+    parts = dict(sorted(parts.items(), key=lambda item: shard(item[0])))
     placed = {}
     for label, part in parts.items():
-        if (checks(part) != header
-                or part["trusted"]["csimp"] != first["trusted"]["csimp"]):
-            raise ValueError(f"module checks differ in shard {label}")
-        if part["allFunctions"] != first["allFunctions"]:
-            raise ValueError(f"the module has other functions in shard {label}")
         index, count = shard(label)
         placed.update((index - 1 + count * k, row) for k, row in enumerate(part["functions"]))
     for i, aux in enumerate(header.get("auxiliaries", [])):
         if "work" in aux:
             del aux["work"]
-            aux["workByShard"] = {label: part["auxiliaries"][i]["work"] for label, part in parts.items()}
+            aux["workByShard"] = {label: part["work"][i] for label, part in parts.items()}
     absent = [shard(label) for label in missing]
-    number = first["allFunctions"]["number"]
+    number = roster["number"]
     expected = {place for place in range(number) if not any(place % n == i - 1 for i, n in absent)}
     if placed.keys() != expected:
         raise ValueError(f"wrong number of functions: {len(placed)} rows for {len(expected)} of {number} functions")
@@ -151,7 +157,7 @@ def join(module, reports, missing=()):
             raise ValueError(f"function out of order: {row['name']!r}")
         seen.add(identity)
         rows.append(row)
-    if len(rows) == number and digest(row["nameComponents"] for row in rows) != first["allFunctions"]["digest"]:
+    if len(rows) == number and digest(row["nameComponents"] for row in rows) != roster["digest"]:
         raise ValueError("the rows are not the functions of the module")
     certified = sum(part["certified"] for part in parts.values())
     return dict(header, functions=rows, trusted=trusted(list(parts.values()), rows),

@@ -425,6 +425,26 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
   let close? := if scopedOnly then none else (moduleResidualProof? moduleEnv name).map fun proof =>
     closeWithModuleProof (name ++ `certified ++ `residual) proof
       (copyProofDependencies moduleEnv controlledEnv copied name proof)
+  -- At the automatic ceiling, kernel evaluation and the proof of the
+  -- imported calls can each fit while the two together time out. Check
+  -- the shared equation once as an action of its own. The ordinary
+  -- decision still needs exactly this recording and its dependencies
+  -- to reuse the check. Explicit and shared limits stay as given.
+  let mut pipeline? : Option StepCost := none
+  if let .imports := stage then
+    if linking.isSome && action?.isNone && context.start.isNone &&
+        context.most?.isSome && context.maxHeartbeats == maxAllowance then
+      let mark ← Mark.now
+      let check := checkPipeline owner (evaluate Config.lp64InlineClosure evaluated)
+      let (result, _) ← context.run env (inPhase "K (kernel evaluation)"
+        (withOptions (maxRecDepth.set · recordingRecDepth) check)).run
+      match result with
+      | .error why =>
+        let why ← context.explain why
+        return (.rejected { why with costs := #[recordCost, bridgeCost] ++ why.costs }, some env)
+      | .ok kernel =>
+        -- The later step counts the declarations in the final environment.
+        pipeline? := some (← context.run env (StepCost.since mark "evaluation_eq" [] kernel)).1
   let run (close? : Option (MVarId → Term.TermElabM Bool)) :=
     context.run env <| Assumed.withPrefix (name ++ `certified)
       (if action?.isSome then Registration.certify name evaluated
@@ -442,6 +462,20 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
       let .error why@{ phase := "G (residual)", residual? := some _, .. } := first.1 | pure first
       noteDropped (.mkSimple "decision without the module's proof of the residual") why.summary
       run (some close)
+  -- Charge the first check once, even when the caller proof failed.
+  let certified := match pipeline? with
+    | none => certified
+    | some cost =>
+      let charge (costs : Array StepCost) :=
+        match costs.findIdx? (fun (x : StepCost) => x.step == cost.step) with
+        | some i => costs.modify i fun step => { StepCost.total #[cost, step] with step := cost.step }
+        | none => #[cost] ++ costs
+      match certified with
+      | .ok proof => .ok { proof with
+          costs := charge proof.costs
+          kernelHeartbeats := proof.kernelHeartbeats.map fun (key, value) =>
+            (key, if key == cost.step then value + cost.kernel.heartbeats else value) }
+      | .error why => .error { why with costs := charge why.costs }
   -- Why certify did not copy `name` (the kernel's error or `Uncopied.text`), which leaves the
   -- certifying environment without `name`.
   let copyReason? := copyFailure?

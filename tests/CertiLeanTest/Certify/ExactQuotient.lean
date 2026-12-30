@@ -20,7 +20,7 @@ namespace CertiLeanTest.Certify.ExactQuotient
 /-- Natural quotient with an erased witness. -/
 def natural (a b : Nat) (h : b ∣ a) := Nat.divExact a b h
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean natural
 
@@ -32,7 +32,7 @@ example : CertiLean.EndToEnd.ExactCallRefines natural.certified.program
 /-- Signed quotient with an erased witness. -/
 def integer (a b : Int) (h : b ∣ a) := Int.divExact a b h
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean integer
 

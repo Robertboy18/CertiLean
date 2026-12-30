@@ -64,13 +64,13 @@ info: array: the array route states no total; CertiLeanTest.Certify.StringCall.c
 #eval verdictOf ``charAt
 
 /--
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.slice.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over runtimes where String.extract meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``slice
 
 /--
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.sub.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over runtimes where String.Pos.Raw.extract meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``sub
@@ -84,17 +84,17 @@ info: array: a total over generated runtime with selected MPZ contract outcomes
 certilean? byteSize
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.nextPos.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over runtimes where String.Pos.Raw.next meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 certilean? nextPos
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.prevPos.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over runtimes where String.Pos.Raw.prev meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 certilean? prevPos

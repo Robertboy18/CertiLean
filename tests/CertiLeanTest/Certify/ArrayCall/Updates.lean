@@ -53,9 +53,9 @@ def vecSwap {α : Type} {n : Nat} (xs : Vector α n) (i j : Nat) (hi : i < n) (h
   ⟨xs.toArray.swap i j (by simp [hi]) (by simp [hj]), by simp⟩
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.setAt.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over runtimes where Array.set meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 certilean? setAt
@@ -85,9 +85,9 @@ example : CertiLean.EndToEnd.ArrayCallRefines usetAt.certified.program
   usetAt.certified.refines
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.popLast.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.pop` steps only in place (count one, empty or a scalar last element)
+info: array: a total over runtimes where Array.pop meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 certilean? popLast
@@ -101,9 +101,9 @@ example : CertiLean.EndToEnd.ArrayCallRefines popLast.certified.program
   popLast.certified.refines
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.swapTwo.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.swap` steps only in place (count one)
+info: array: a total over runtimes where Array.swap meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 certilean? swapTwo
@@ -117,9 +117,9 @@ example : CertiLean.EndToEnd.ArrayCallRefines swapTwo.certified.program
   swapTwo.certified.refines
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.vecPop.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.pop` steps only in place (count one, empty or a scalar last element)
+info: array: a total over runtimes where Array.pop meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 certilean? vecPop
@@ -132,9 +132,9 @@ example : CertiLean.EndToEnd.ArrayCallRefines vecPop.certified.program
   vecPop.certified.refines
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.vecSwap.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.swap` steps only in place (count one)
+info: array: a total over runtimes where Array.swap meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 certilean? vecSwap
@@ -147,9 +147,9 @@ example : CertiLean.EndToEnd.ArrayCallRefines vecSwap.certified.program
   vecSwap.certified.refines
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.swapIfTwo.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.swapIfInBounds` steps in bounds only in place (count one)
+info: array: a total over runtimes where Array.swapIfInBounds meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 certilean? swapIfTwo
@@ -164,9 +164,9 @@ example : CertiLean.EndToEnd.ArrayCallRefines swapIfTwo.certified.program
   swapIfTwo.certified.refines
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.vecSwapIf.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.swapIfInBounds` steps in bounds only in place (count one)
+info: array: a total over runtimes where Array.swapIfInBounds meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 certilean? vecSwapIf

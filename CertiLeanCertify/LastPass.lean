@@ -43,29 +43,63 @@ private def missing (rejection : PassRejection) : Bool :=
 private def failedAudit (why : Rejection) : Bool :=
   why.phase == "A (audit)" || why.passes.any (·.phase == "A (audit)")
 
+/-- A saved route may avoid an optional search only when the current
+proof recovers the named claims and all linked targets in the same C file.
+The digest is an additional reason to decline a shortcut. It supplies no
+evidence to the kernel. -/
+private def RecordingPlan.recovers (plan : RecordingPlan) (context : Context) (name : Name)
+    (certifying : Option Environment) (copied : IO.Ref NameSet) (env : Environment)
+    (link : LinkReport) (scope : Name := .anonymous) : IO Bool := do
+  -- The same theorem name on a smaller C file can leave extra calls
+  -- to the caller. Require all previously linked bodies as well.
+  let targets := Std.HashSet.ofArray (link.linked.map toString)
+  unless plan.linked.all targets.contains do return false
+  let some before := certifying | return false
+  let names := (addedTheorems before env (← copied.get)).map toString
+  unless plan.claims.all names.contains do return false
+  -- Prototypes and definitions can have the same name. A changed
+  -- recording cancels the hint, even when the callee list agrees.
+  if let some digest := plan.digest? then
+    let key := name ++ `certified ++ scope ++ `record
+    unless env.contains key do return false
+    let (recording, _) ← context.run env (evalRecording key)
+    return recording.output.toOption.map cDigest == some digest
+  return true
+
 /-- A hint and a retry execute exactly the same checks. Roll back the
 copied declarations and adaptation flags if the attempt fails. -/
 private def tryChoice (context : Context) (moduleEnv : Environment) (provenance : Provenance)
     (certifying : Option Environment) (copied adapted : IO.Ref NameSet) (existing : Array Name)
     (name : Name) (work : Ledger) (link : Option LinkedPass) (choice : RecordingChoice)
-    (before : NameSet) : IO (Verdict × Option Environment × LinkReport) := do
+    (before : NameSet) (split := false) : IO (Verdict × Option Environment × LinkReport) := do
   let report ← IO.mkRef ({} : LinkReport)
   let withLinks := link.map fun l => (report, l.source, none)
   let limit := if link.isSome then Once.maxLinkedDeclarations else Once.maxDeclarations
   let ctx := (link.map (·.context)).getD context
+  let limit := if split && link.isSome && ctx.most?.isSome then limit + limit else limit
   let saved ← copied.get
   let savedAdapted ← adapted.get
   copied.set before
   adapted.set (savedAdapted.erase name)
   let attempt ← try
-      if choice == .reader || choice == .linkedReader then
-        -- Select the section from the current recording. Start with no decisions
-        -- about its members. The body checker computes them after projection.
+      let whole := choice == .counted || choice == .linkedCounted
+      if choice == .first then
+        let seen ← IO.mkRef []
+        work.decide "first" <|
+          decideFunction ctx moduleEnv provenance certifying copied adapted existing name
+            none (.old seen)
+      else if whole || choice == .reader || choice == .linkedReader then
+        -- A proof about a full table must not be replayed on a smaller
+        -- section. The mark chooses just the counted pass. Its validator
+        -- still checks every member of the new table before publication.
         let reader ← IO.mkRef []
-        let selected ← IO.mkRef false
+        let section? ← if whole then do
+            Verdict.Last.see (some reader) .counted
+            pure none
+          else some <$> IO.mkRef false
         work.decide (if link.isSome then "linked last passes" else "last passes") <|
           decideFunction ctx moduleEnv provenance certifying copied adapted existing name
-            withLinks (.passes reader) limit (section? := some selected)
+            withLinks (.passes reader) limit (section? := section?)
       else
         work.decide (if choice == .exports then "local exports" else "separate imports") <|
           decideFunction ctx moduleEnv provenance certifying copied adapted existing name
@@ -172,7 +206,7 @@ def decideLast (context : Context) (moduleEnv : Environment) (provenance : Prove
     (name : Name) (timings : Bool) (work : Ledger)
     (linking? : Option LinkedPass)
     (old : Verdict.Last.Seen → Verdict.Last.Seen → IO (Verdict × Option Environment × LinkReport))
-    (plan? : Option RecordingChoice := none) :
+    (plan? : Option RecordingPlan := none) :
     IO (Verdict × Option Environment × LinkReport) := do
   let copiedBefore ← copied.get
   let linkedSeen ← IO.mkRef []
@@ -279,27 +313,35 @@ def decideLast (context : Context) (moduleEnv : Environment) (provenance : Prove
     let last := (← linkedRef.get).toRecorded
     linkedRef.set {}
     return .error last
-  if let some choice := plan? then
+  if let some plan := plan? then
+    let choice := plan.choice
     let paired := choice == .initializedReader
-    let localOnly := choice == .direct || choice == .reader
+    let localOnly := choice == .first || choice == .direct || choice == .reader || choice == .counted
     if existing.isEmpty && (localOnly || linking?.isSome) then
       let previous ← adapted.get
       let link := if localOnly || paired then none else linking?
       let index := (← work.get).decisions.size
       let attempt ← tryChoice context moduleEnv provenance certifying copied adapted existing
-        name work link (if paired then .reader else choice) copiedBefore
+        name work link (if paired then .reader else choice) copiedBefore plan.split
       match attempt with
-      | (.certified c, some original, _) =>
-        unless paired do return attempt
-        -- A plan is only an ordering hint. Keep a pair after checking the
-        -- same correspondence and comparing the same premises as discovery.
-        if let .ok (better, next) ← closeReader c original true false false true then
-          return (.certified better, some next, ← linkedRef.get)
+      | (.certified c, some original, first) =>
+        -- A cut recording can check the reader but omit the initialization
+        -- claim. Discard that shortcut, including both halves of a planned
+        -- pair, before falling through to the ordinary search.
+        let scope := if c.fragment == "registeredAction" then `registered else .anonymous
+        let recovers := fun env link => plan.recovers context name certifying copied env link scope
+        if paired then
+          if let .ok (better, next) ← closeReader c original true false false true then
+            if ← recovers next (← linkedRef.get) then
+              return (.certified better, some next, ← linkedRef.get)
+        else if ← recovers original first then
+          return attempt
         copied.set copiedBefore
         adapted.set previous
-        -- Keep the cost of the unsuccessful attempt in the timing report.
+        linkedRef.set {}
         work.modify fun w =>
-          { w with decisions := w.decisions.modify index ({ · with kept := false }) }
+          { w with decisions := w.decisions.mapIdx fun i d =>
+              if i < index then d else { d with kept := false } }
       | (.rejected why, _, _) =>
         if failedAudit why then return attempt
       | (.certified _, none, _) => throw <| IO.userError "missing reader proof environment"

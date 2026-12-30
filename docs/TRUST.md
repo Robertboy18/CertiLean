@@ -114,6 +114,19 @@ The theorems, by proof scope (`CertiLean/Source/Claim.lean`):
   positions tests their byte offsets. The proof also shows that equal offsets determine equal positions in
   the same slice.
 
+  A [global getter](../CertiLean/EndToEnd/Evaluation/NamedGlobal.lean) returns exactly the word
+  in the named slot. Lean checks the symbol and the source equation. Interpreting that word
+  as the named Lean value requires a representation that survives extension of the memory.
+  The getter proof leaves initialization to the producer.
+
+  A [wrapper](../CertiLean/EndToEnd/Evaluation/NamedCall.lean) can pass arguments, globals and fresh
+  closures to another declaration. Lean checks the source equation, the callee at the actual
+  address and the argument order. The caller must supply a represented input and any required
+  initialized cells. The result depends on the callee's contract, support for the allocations
+  and functional behavior of reachable external calls. The contract includes preservation of
+  the wrapper's frame. The [argument proof](../CertiLean/EndToEnd/Evaluation/ArgumentSetup.lean)
+  covers the entire sequence of loads and allocations.
+
   Direct calls check the callee, argument order and Clight wrapper. Numeric inputs may be tagged or live
   MPZ values and may alias. The proof requires readable reference counts, writable for nonzero counts.
   A right shift needs an exponent below 2^32 or a zero result. A constructor getter checks the selected

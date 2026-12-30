@@ -413,6 +413,10 @@ inductive TotalRuntime where
   | chosen
   /-- Every runtime implementing the supplied callback on its represented arguments. -/
   | callback
+  /-- A direct callee implements its Lean function on the given encoding.
+  The caller supplies the initialized slots with any once flags set. The allocator supports the
+  requested closures. Reachable external calls must be functional. -/
+  | callee (entry source : Name) (globals closures : Nat)
   /-- Every runtime interface, on callers preserving the program's initial blocks. -/
   | preserved
   /-- Selected contract outcomes for every table of MPZ digits, with the
@@ -493,6 +497,10 @@ inductive TotalRepresentation where
   | closure
   /-- An argument or result of a callback, in its specified representation. -/
   | callbackValue
+  /-- The operand or result is interpreted by a named callee's contract. -/
+  | calleeValue
+  /-- An erased argument such as the world parameter of a source action. -/
+  | calleeErased
   /-- A captured object word, interpreted by an injective environment encoding. -/
   | captured
   /-- A returned function, with the resolved entry and each fixed operand checked. -/
@@ -532,6 +540,8 @@ inductive TotalRepresentation where
   | storedIntegerField
   /-- An object in the final heap read from a slot written by a direct assignment. -/
   | assignedData
+  /-- The result is the contents of a distinct, named Lean global in the caller. -/
+  | namedGlobal (target : Name)
   deriving BEq, Repr
 
 /-- The scope of a statement `f.certified.total`: its runtime interfaces, and the representations of
@@ -551,6 +561,15 @@ def TotalRuntime.text : TotalRuntime → String
   | .chosen => "generated runtime with selected MPZ contract outcomes"
   | .chosenDigits => "selected MPZ contract outcomes for every digit table, with malloc headers"
   | .callback => "runtime satisfying the callback contract for lean_apply_n"
+  | .callee entry source globals closures =>
+    let name := if entry == source then s!"{entry}" else s!"{entry} for {source}"
+    let slots := if globals == 0 then "" else
+      s!", with {globals} initialized global {if globals == 1 then "slot" else "slots"} \
+        (once flags set where used)"
+    let alloc := if closures == 0 then "" else
+      s!", and the allocator supplies {closures} fresh {if closures == 1 then "closure" else "closures"}"
+    s!"runtimes where {name} meets its contract on represented arguments and reachable external \
+      calls are functional{slots}{alloc}"
   | .dispatcher => "EndToEnd.dispatcher"
   | .generatedRuntime => "GeneratedRuntime"
   | .headerDispatcher => "GeneratedRuntime over the empty base with inline header identifiers"
@@ -563,6 +582,8 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .groundData => "object decoded from the initial program's global data"
   | .closure => "closure implementing the source function"
   | .callbackValue => "value in the callback representation"
+  | .calleeValue => "value in the callee's representation"
+  | .calleeErased => "source argument in the callee contract, erased in C"
   | .captured => "object word in the captured environment"
   | .closureResult => "closure with checked entry and fixed arguments. Invocation needs the entry contract"
   | .scalar => "scalar"
@@ -595,6 +616,8 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .scalarField => "live object with the scalar field initialized and ownership for any release"
   | .cachedSyntax => "Lean.Syntax in final memory after graph placement and once publication \
       from initial globals (cold initialization separate)"
+  | .namedGlobal target => s!"word read from {target}. The global must hold its Lean value \
+      before the call. Initialization is separate"
   | .assignedData => "decoded object in final memory with the replayed graph at its assigned \
       global (cold initialization separate)"
   | .cachedData => "decoded object in final memory after graph placement and once publication \

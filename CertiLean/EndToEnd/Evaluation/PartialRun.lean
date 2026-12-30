@@ -149,6 +149,55 @@ private theorem keepReads {names : List Clight.Ident} {before after : Clight.Ide
     exact .cons ((kept _ List.mem_cons_self).trans read)
       (ih fun n h => kept n (List.mem_cons_of_mem _ h))
 
+/-- Behavior of the allocator on one code pointer and one closure shape.
+No other primitive, arity or number of fixed arguments is prescribed. -/
+def Allocates (rt : Interface) (code : Block) (arity count : Nat) : Prop :=
+  ∀ {m u : Memory.State}, count < arity → arity < 2 ^ 16 →
+    closureAllocationMemory m (.pointer code Offset.zero) arity count = some u →
+    rt.externalCall (allocationExternal ctx)
+      [.pointer code Offset.zero, constructorNaturalValue arity, constructorNaturalValue count]
+      m rt.emptyTrace (.pointer m.nextBlock Offset.zero) u
+
+/-- The general closure layer supplies each individual allocation. -/
+theorem allocates {code : Block} {count : Nat} (layer : ClosureRuntimeLayer.Includes rt) :
+    Allocates rt code arity count := by
+  intro m u lt fit transition
+  exact layer.allocation (by omega) lt (by change arity < 4294967296; omega) transition
+
+/-- The allocation instruction in any active frame, before the result
+is saved. In particular, earlier stores to locals are allowed. -/
+theorem request {l : Layout} {df : Clight.Fundef} {count : Nat}
+    (target : ExternalTarget i.program i.function allocId (allocationExternal ctx)
+      PartialApplicationHeaderClight.allocationParameters object Clight.defaultCallingConvention)
+    (free : locals.lookup allocId = none)
+    (global : LeanObjectTagClight.FunctionDefinitionResolution (clightModel i.program rt) l.callee df)
+    (absent : locals.lookup l.callee = none)
+    (runtime : Allocates rt global.block arity count)
+    (lt : count < arity) (fit : arity < 2 ^ 16)
+    (temps : TempEnvironment (clightModel i.program rt)) (start : Memory.State) :
+    ∃ allocated,
+      closureAllocationMemory start (.pointer global.block Offset.zero) arity count = some allocated ∧
+      ∀ k, ∃ tr, Steps (clightModel i.program rt) (Laws.Clight1FunctionEntry i.program rt)
+        (.executing i.function (.call (some l.tmp)
+          (.variable allocId (PartialApplicationHeaderClight.allocationFunctionType ctx))
+          (args l df arity count)) k locals temps start) tr
+        (.executing i.function .skip k locals
+          (temps.set l.tmp (.pointer start.nextBlock Offset.zero)) allocated) := by
+  obtain ⟨allocated, alloc⟩ := exists_closureAllocationMemory start
+    (.pointer global.block Offset.zero) arity count
+  have invoked := runtime lt fit alloc
+  have a := emittedConstructorNaturalCast i.program rt arity start
+  have c := emittedConstructorNaturalCast i.program rt count start
+  rw [emittedConstructorNaturalValue_of_lt (by omega)] at a c
+  have inputs : EvalExprList (clightModel i.program rt) locals temps start (args l df arity count)
+      PartialApplicationHeaderClight.allocationParameters
+      [.pointer global.block Offset.zero, constructorNaturalValue arity, constructorNaturalValue count] :=
+    .cons (address (i := i) (rt := rt) global absent) rfl
+      (.cons (evalEmittedNatLiteral _ _ _ _ _ _) a
+        (.cons (evalEmittedNatLiteral _ _ _ _ _ _) c .nil))
+  exact ⟨allocated, alloc, fun _ => ⟨_, target.callSteps (runtime := rt) (result := some l.tmp)
+    free inputs invoked⟩⟩
+
 /-- The expression whose address is captured is the declared callee. No
 temporary or operand may replace it. -/
 theorem allocate {l : Layout} {df : Clight.Fundef} {count : Nat} {names : List Clight.Ident}
@@ -171,20 +220,9 @@ theorem allocate {l : Layout} {df : Clight.Fundef} {count : Nat} {names : List C
       Steps (clightModel i.program rt) (Laws.Clight1FunctionEntry i.program rt)
         (.executing i.function (allocation l df arity count) k locals initial start) tr
         (.executing i.function .skip k locals temps assigned) := by
-  obtain ⟨allocated, alloc⟩ := exists_closureAllocationMemory start
-    (.pointer global.block Offset.zero) arity count
-  have invoked := layer.allocation (by omega : 0 < arity) lt (by
-    change arity < 4294967296
-    omega) alloc
-  have a := emittedConstructorNaturalCast i.program rt arity start
-  have c := emittedConstructorNaturalCast i.program rt count start
-  rw [emittedConstructorNaturalValue_of_lt (by omega)] at a c
-  have inputs : EvalExprList (clightModel i.program rt) locals initial start (args l df arity count)
-      PartialApplicationHeaderClight.allocationParameters
-      [.pointer global.block Offset.zero, constructorNaturalValue arity, constructorNaturalValue count] :=
-    .cons (address (i := i) (rt := rt) global absent) rfl
-      (.cons (evalEmittedNatLiteral _ _ _ _ _ _) a
-        (.cons (evalEmittedNatLiteral _ _ _ _ _ _) c .nil))
+  obtain ⟨allocated, alloc, call⟩ := request (i := i) (l := l) target
+    (entry.localAbsent target.absent) global absent (allocates layer) lt fit initial start
+  obtain ⟨_, call⟩ := call (.sequence (.assign (.variable l.dst object) (.tempVariable l.tmp object)) k)
   have keep := closureAllocationMemory_preservesExistingBlocks alloc
   have frame := (wordFrame entry).preserved keep
   obtain ⟨b, found⟩ := entry.localLookup localVar
@@ -200,8 +238,7 @@ theorem allocate {l : Layout} {df : Clight.Fundef} {count : Nat} {names : List C
     (Ne.symm (fresh found)) set
   refine ⟨assigned, _, _, _, ⟨saved.toOwned _ fresh, ?_, created⟩, ?_,
     .cons .sequence <| .cons .sequence <| .cons .skipSequence <|
-      (target.callSteps (runtime := rt) (result := some l.tmp)
-        (entry.localAbsent target.absent) inputs invoked).trans <| .cons .skipSequence <|
+      call.trans <| .cons .skipSequence <|
           .single (.assign (.local found) Tactic.ClightSteps.EvalExpr.temp_set_self rfl set)⟩
   · exact ite_eq_left (Eq.refl l.dst)
   · have reads := supplies entry members casts

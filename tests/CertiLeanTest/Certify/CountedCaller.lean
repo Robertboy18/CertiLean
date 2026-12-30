@@ -137,7 +137,7 @@ function of its own: it increments the natural it returns in the first arm. -/
 arithmetic of `lean.h`. -/
 def addMaxOf (m n : Nat) : Nat := addMax m n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean addMaxOf
 
@@ -174,7 +174,7 @@ def pickOwned (m n : Nat) : Nat := if m ≤ n then m else n
 and drops. -/
 def pickOwnedOf (m n : Nat) : Nat := pickOwned m n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickOwnedOf
 
@@ -195,7 +195,7 @@ with count steps). -/
 constructor and the Nat arithmetic of `lean.h`. -/
 def gapTwiceOf (m n : Nat) : NatPair := gapTwice m n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean gapTwiceOf
 
@@ -224,7 +224,7 @@ setter of the flag. -/
 constructor, a scalar setter and the Nat arithmetic of `lean.h`. -/
 def flagGapOf (m n : Nat) : FlaggedPair := flagGap m n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean flagGapOf
 
@@ -246,7 +246,7 @@ other increments the difference and allocates two constructors. -/
 a constructor without fields, two constructors and the Nat arithmetic of `lean.h`. -/
 def gapPairOrOf (m n : Nat) : Option NatPair := gapPairOr m n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean gapPairOrOf
 
@@ -288,7 +288,7 @@ difference. -/
 certified with count steps, constructors and the Nat arithmetic of `lean.h`. -/
 def pairGapOf (m n : @& Nat) : NatPair × Nat := pairGapMember m n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pairGapOf
 
@@ -307,7 +307,7 @@ example : CountedNatArithModuleCallRefines pairGapOf.certified.program
 steps and the Nat arithmetic of `lean.h`, since the claims without count steps exclude `Nat.mod`. -/
 def remainderOf (m n : Nat) : Nat := remainderMember m n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean remainderOf
 

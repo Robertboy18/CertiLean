@@ -45,7 +45,7 @@ def negative (n : Nat) : Int := Int.negSucc n
 /-- The generated C call omits the bound proof. -/
 def bounded (n : @& Nat) (h : n < UInt64.size) : UInt64 := UInt64.ofNatLT n h
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean count
 
@@ -178,7 +178,7 @@ example : CertiLean.EndToEnd.BorrowedNumbersRefine ofCode.certified.program
 /-- Borrow an arbitrary natural number, including an MPZ input. -/
 def countNat (x : @& Nat) : Nat := x.trailingZeros
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean countNat
 

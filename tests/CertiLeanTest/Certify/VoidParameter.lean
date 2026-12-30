@@ -161,7 +161,7 @@ set_option compiler.postponeCompile false in
 /-- The size of the array argument in `BaseIO`. -/
 def nowSize (a : Array UInt8) : BaseIO Nat := pure a.size
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean nowSize
 

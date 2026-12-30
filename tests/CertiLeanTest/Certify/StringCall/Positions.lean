@@ -42,7 +42,7 @@ info: contract: the contract module route at the reads of the `Array` table stat
 #eval verdictOf ``byteAfter
 
 /--
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.posNext.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over runtimes where String.Pos.next meets its contract on represented arguments and reachable external calls are functional
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``posNext

@@ -49,6 +49,7 @@ FIXED = {
     "*": {"1", "2", "3", "2.0"},
     "index.html": {"63", "4"},
     "how.html": {"3.18"},
+    "progress.html": {"64"},
     "assembly.html": {"0", "4", "7", "32", "64", "4.35", "4.36"},
     "start.html": {"3.0", "4", "7"},
     "never.html": {"4.35", "4.36"},
@@ -163,10 +164,12 @@ class Recount:
     """The count of each key, from the rows; `groups` maps a group to the modules its page lists. Every count but
     those of `NEVER` leaves out excluded names."""
 
-    def __init__(self, rows, groups, documents, inventory=None):
+    def __init__(self, rows, groups, documents, inventory=None, *, targets=frozenset()):
         self.modules = inventory["modules"] if inventory else {r["module"] for r in rows}
         self.never = Counter(r["reason"].split(": ", 1)[0] for r in rows if r["now"] in NEVER)
         self.rows = [r for r in rows if r["now"] not in NEVER]
+        bodies = ((r["module"], r["name"]) for r in self.rows if not r.get("externSymbol"))
+        self.assembly = model.assembly_rows(bodies, targets, complete=bool(inventory and targets))
         self.groups, self.documents = groups, documents
         self.cache = {}
         self.parts = defaultdict(list)
@@ -180,8 +183,7 @@ class Recount:
             return [r for m in self.groups[key] for r in self.parts[("m", m)]]
         return self.parts[(scope, key)]
 
-    @staticmethod
-    def tally(rows, what):
+    def tally(self, rows, what):
         if what == "names":
             return len(rows)
         if what == "modules":
@@ -195,6 +197,10 @@ class Recount:
         if what == "optimized":
             return sum(not r.get("externSymbol") and
                        (r["proof"] == "refines" or bool(r.get("bodyRefinement"))) for r in rows)
+        if what == "sourceBodies":
+            return sum(not r.get("externSymbol") and r["source"] == "1" for r in rows)
+        if what == "assembly":
+            return sum((r["module"], r["name"]) in self.assembly for r in rows)
         if what == "imports":
             return sum(not r.get("externSymbol") and r.get("fragment") == "imports" for r in rows)
         if what == "externals":
@@ -222,6 +228,12 @@ class Recount:
         if key == "unprovedexterns" or key.startswith("boundary:"):
             return sum(bool(r.get("externSymbol")) and not r["proof"] and
                        (key == "unprovedexterns" or r.get("boundary") == key.split(":")[1]) for r in rows)
+        if "/" in key and not key.startswith(("premise:", "assumption:")):
+            part, whole = key.split("/")
+            a, b = self(part), self(whole)
+            if part.startswith("lib:"):
+                return model.level_percentage(a, b)
+            return f"{100 * a / b:.2f}" if b else "0.00"
         if key.startswith("lib:"):
             _, root, metric = key.split(":")
             def selected(module):
@@ -231,10 +243,6 @@ class Recount:
             return self.tally([r for r in rows if selected(r["module"])], metric)
         if key == "never" or key.startswith("never:"):
             return sum(self.never.values()) if key == "never" else self.never[key[len("never:"):]]
-        if "/" in key and not key.startswith(("premise:", "assumption:")):
-            part, whole = key.split("/")
-            a, b = self(part), self(whole)
-            return f"{100 * a / b:.2f}" if b else "0.00"
         if key.startswith("src:"):
             return self.documents[key]
         if key.startswith("premise:"):
@@ -425,7 +433,8 @@ class Checker:
             for module, info in inventory["modules"].items():
                 if counts[module] != info["names"]:
                     self.problem(path.name, f"wrong count for {module}")
-        count = Recount(self.rows, self.groups(), self.documents(), inventory)
+        count = Recount(self.rows, self.groups(), self.documents(), inventory,
+                        targets=model.witness_targets(self.repo, self.commit))
         for name, page in self.pages.items():
             if name == "progress.html":
                 keys = {key for _, key, _ in page.data}
@@ -449,7 +458,9 @@ class Checker:
                 if "/" in key and not key.startswith(("premise:", "assumption:")):
                     part, whole = key.split("/")
                     # A percentage can round up even when a function is missing.
-                    if count(part) == count(whole) > 0:
+                    if key.startswith("lib:"):
+                        labels = (want + "%",)
+                    elif count(part) == count(whole) > 0:
                         labels = ("All",)
                 if text.strip() not in labels:
                     self.problem(name, f"{key} shows {text!r} for {value}")

@@ -26,6 +26,7 @@ public import CertiLean.Tactic.Certify.GroundVerdict
 public import CertiLean.Tactic.Certify.JoinedModule
 public import CertiLean.Tactic.Certify.DirectCall
 public import CertiLean.Tactic.Certify.Callback
+public import CertiLean.Tactic.Certify.NamedCall
 public import CertiLean.Tactic.Certify.Partial
 public import CertiLean.Tactic.Certify.Arithmetic.Stored
 public import CertiLean.Tactic.Certify.Independent
@@ -1143,6 +1144,7 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   let result ← Project.total spec f recording result
   if result.total?.isSome then return result
   let result ← Fresh.total spec f recording result
+  let result ← NamedCall.total spec f recording result
   if result.total?.isSome || certified.deferCached.get (← getOptions) then return result
   CachedRoute.total spec f recording result
 

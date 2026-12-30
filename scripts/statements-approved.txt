@@ -3065,8 +3065,8 @@ CertiLean.Tactic.Certify.ScalarExport.calls e32270037eabc479
 CertiLean.Tactic.Certify.StaticInitial.applied 8aaf44902cbdf463
 CertiLean.Tactic.Certify.StringTests.callsRefineAt c04b5613ac168034
 CertiLean.Tactic.Certify.TableRoute.addStreams 01d68dbde746cb84
-CertiLean.Tactic.Certify.TotalRepresentation b124f7e2bf4720d5
-CertiLean.Tactic.Certify.TotalRuntime d53932e006732655
+CertiLean.Tactic.Certify.TotalRepresentation 5150e9b057f217b3
+CertiLean.Tactic.Certify.TotalRuntime 8e8b2be5abd661b3
 CertiLean.Tactic.Certify.Verdict.Last.Stage 04ebdd080aa23d7a
 CertiLean.Tactic.Certify.Verdict.Last.Stage.passes 2cb860deec264f31
 CertiLean.Tactic.Certify.WarmModule.closedCell be91a8b796360eee

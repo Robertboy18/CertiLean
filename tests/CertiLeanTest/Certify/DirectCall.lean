@@ -168,4 +168,57 @@ example (x : ISize) :
 #guard_msgs (drop warning, all) in
 certilean Char.utf8Size
 
+-- The erased length and element type take no C input. The sole live
+-- argument is the vector's array, as is the observable part of the result.
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean Vector.markLinear
+
+example {α : Type u} {n : Nat} (xs : Vector α n) :
+    @DirectCall.Delegates (Σ' α : Type u, Array α) (fun p => Array p.1) 1
+      Vector.markLinear.certified.input `Array.markLinear
+      ((DirectCall.inspect Vector.markLinear.certified.function).get (by decide +kernel)).callee
+      ((DirectCall.target? Vector.markLinear.certified.input []).get (by decide +kernel))
+      [] ⟨3, [2], rfl, by decide, by decide⟩ []
+      (fun p => PSigma.casesOn p fun _ a => a.markLinear)
+      ⟨α, xs.toArray⟩ _ _ id Vector.toArray xs.markLinear :=
+  Vector.markLinear.certified.total xs
+
+-- A different source name cannot claim the same call site.
+example : ¬ DirectCall.Resolves Vector.markLinear.certified.input `Array.set!
+    ((DirectCall.inspect Vector.markLinear.certified.function).get (by decide +kernel)).callee
+    ((DirectCall.target? Vector.markLinear.certified.input []).get (by decide +kernel)) := by
+  intro h
+  have missing : Vector.markLinear.certified.input.resolved.functions.lookup `Array.set! = none :=
+    rfl
+  have resolved := h.1
+  rw [missing] at resolved
+  contradiction
+
+-- Leave the function argument in the body so that the call needs an
+-- allocation. Without this attribute the compiler hoists it into a global.
+@[noinline, nospecialize] def applyFn (f : Nat → Nat) (a : Nat) : Nat := f a
+@[noinline, never_extract] def succ (x : Nat) := x + 1
+def step (a : Nat) : Nat := applyFn succ a
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean step
+
+-- The fresh closure must reach the first slot and the parameter the second.
+example (a : Nat) :
+    let i := step.certified.input
+    let ops := [some `CertiLean.Tactic.DirectCallTests.succ._boxed]
+    let call := (DirectCall.prepared? i ops).get (by decide +kernel)
+    @DirectCall.Delegates (Σ' _ : Nat → Nat, Nat) (fun _ => Nat) 2
+      i ``applyFn call.1.callee ((DirectCall.target? i ops).get (by decide +kernel)) call.2
+      ⟨2, [0, 1], rfl, by decide, by decide⟩
+      [call.1.callee]
+      (fun p => PSigma.casesOn p applyFn) ⟨succ, a⟩ _ _ id id (step a) :=
+  step.certified.total a
+
+-- Replacing the allocation by a global read fails before any call is accepted.
+example : (DirectCall.prepared? step.certified.input [none]).isNone = true := by
+  decide +kernel
+
 end CertiLean.Tactic.DirectCallTests

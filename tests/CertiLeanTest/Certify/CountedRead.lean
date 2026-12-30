@@ -233,7 +233,7 @@ example := (CountedRead.lexPair.certified.refines_initial_closures_reached :
 #guard_msgs in
 #assert_axioms CountedRead.lexPair.certified.refines_initial_closures_reached
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean CountedRead.lexOf
 
@@ -254,7 +254,7 @@ example := (CountedRead.intOpsOf.certified.refines : ∀ value _typed,
   CertiLean.EndToEnd.HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ value _ _ _ _ _
     (asked := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registry ++ CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.family.entries))
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean CountedRead.callsReadMul
 
@@ -309,7 +309,7 @@ example := (CountedRead.opsOf.certified.refines_reached : ∀ value _typed,
     (CertiLean.EndToEnd.Closing.TablesWarm _ _ CountedRead.opsOf.certified.tables_statics
       CountedRead.opsOf.certified.tables_cells value) _ _ _ _ _ _ _ _ _)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean CountedRead.callsReadAdd
 
@@ -328,7 +328,7 @@ example := (CountedRead.readAddOf.certified.refines : ∀ value _typed,
   CertiLean.EndToEnd.HeaderNatArithOnceModuleCallRefines CountedRead.readAddOf.certified.program
     ⟨_, value⟩ _ CountedRead.readAddOf.certified.function _ _)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean CountedRead.callsReadMod
 
@@ -337,7 +337,7 @@ example := (CountedRead.callsReadMod.certified.refines : ∀ value _typed,
   CertiLean.EndToEnd.CountedNatArithOnceModuleCallRefines CountedRead.callsReadMod.certified.program
     ⟨_, value⟩ _ CountedRead.callsReadMod.certified.function _ _)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean CountedRead.callsReadBig
 
@@ -359,7 +359,7 @@ info: (some #["OnceStatics.Warm caller"],
   return (CertiLeanCertify.claimPremises env ``CountedRead.callsReadBig.certified.refines,
     CertiLeanCertify.claimScope env ``CountedRead.callsReadBig.certified.refines)
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean CountedRead.callsReadWord
 

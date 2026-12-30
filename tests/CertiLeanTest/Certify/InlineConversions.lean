@@ -30,7 +30,7 @@ with node checks leaves a hole at it or above it, so certify stops before the ke
 certilean indexed
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
 info: certilean: checked the C file with recompiled imports [Array.zipIdx._redArg,
  _private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map._at_.Array.zipIdx.spec_0._redArg]

@@ -134,9 +134,20 @@ certilean sevensAgain
 #guard_msgs in
 #assert_axioms sevensAgain.certified.refines sevensAgain.certified.total
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, info) in
 certilean smallCountAgain
+
+-- The extra theorem states exactly what the read returns. It does not
+-- infer a value for the global from the body of the getter.
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms smallCountAgain.certified.refines smallCountAgain.certified.total
+
+example : EmitC.GroundLoad.Reads smallCountAgain.certified.input
+    "lp_certiLean_CertiLean_Tactic_ConstantReadTests_smallCount"
+    `CertiLean.Tactic.ConstantReadTests.smallCount smallCount (fun y => y) smallCountAgain :=
+  smallCountAgain.certified.total
 
 /-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, info) in

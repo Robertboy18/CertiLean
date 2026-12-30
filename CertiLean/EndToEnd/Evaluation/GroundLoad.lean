@@ -42,11 +42,15 @@ def inspect (fn : Clight.Function) : Option Layout := do
   | .variable symbol ty => return ⟨start, dst, symbol, ty, false⟩
   | _ => none
 
+/-- Load a global and cast it when the C expression calls for a cast. -/
+def source (symbol : Clight.Ident) (ty : Clight.CType) (cast : Bool) : Clight.Expr :=
+  let v := Clight.Expr.variable symbol ty
+  if cast then .cast v object else v
+
 /-- A closed static is read through a cast. A pointer assigned during
 initialization can already have the correct C type at the read site. -/
 def Layout.rhs (l : Layout) : Clight.Expr :=
-  let v := Clight.Expr.variable l.global l.type
-  if l.cast then .cast v object else v
+  source l.global l.type l.cast
 
 /-- The getter has no calls, even when the optimized IR has an increment
 of an uncounted static object. -/
@@ -73,6 +77,27 @@ structure Checked (i : Closing.Input) (l : Layout) (name : String) : Prop where
 variable {i : Closing.Input} {l : Layout} {name : String} {word : Value}
   {m : Memory.State} {block : Block} {xs : List Value}
 
+/-- The actual word in a live pointer global. This says nothing about its Lean meaning. -/
+def Stored (i : Closing.Input) (symbol : Clight.Ident) (m : Memory.State) (w : Value) : Prop :=
+  Partial.Word w ∧ ∃ b, (ofProgram i.program.input).findSymbol
+    symbol = some b ∧ m.validBlock b ∧
+    m.load .int64 b 0 = some w
+
+/-- A live global gives the same object word at entry and after a sequence
+of local assignments. This applies to getters and to operands of calls. -/
+theorem Stored.eval {symbol : Clight.Ident} (stored : Stored i symbol m word)
+    {rt : Interface} {locals : LocalEnvironment (clightModel i.program rt)} {t : Memory.State}
+    (free : locals.lookup symbol = none) (kept : m.PreservesExistingBlocks t)
+    (temps : TempEnvironment (clightModel i.program rt)) (cast : Bool) :
+    EvalExpr (clightModel i.program rt) locals temps t (source symbol object cast) word ∧
+      (source symbol object cast).typeOf = object := by
+  obtain ⟨obj, b, address, valid, read⟩ := stored
+  have expr : EvalExpr (clightModel i.program rt) locals temps t (.variable symbol object) word :=
+    .lvalue (.global free address) ((kept.load valid .int64 0).symm.trans read)
+  cases cast
+  · exact ⟨expr, rfl⟩
+  · exact ⟨.cast expr (Partial.Word.cast (i := i) obj rt _), rfl⟩
+
 /-- Execute the getter with any runtime, any arguments of the right arity
 and any live global slot that stores an object word. -/
 theorem Checked.executes (ok : Checked i l name) (rt : Interface)
@@ -90,21 +115,12 @@ theorem Checked.executes (ok : Checked i l name) (rt : Interface)
       (List.all_eq_true.mp ok.params param.2 (List.mem_map_of_mem h))) length
   have cast := Partial.Word.cast (i := i) objectWord rt
   have preserved := Memory.functionEntry_preservesExistingBlocks p rt entry
-  have expr : EvalExpr (clightModel p rt) locals temps start
-      (.variable l.global l.type) word := by
-    have found : (clightModel p rt).findSymbol l.global = some block := by
-      rw [ok.symbol]
-      exact address
-    refine .lvalue (.global (entry.localAbsent ok.free) found) ?_
-    rw [ok.globalType]
-    exact (preserved.load valid .int64 0).symm.trans read
-  have eval : EvalExpr (clightModel p rt) locals temps start l.rhs word := by
-    unfold Layout.rhs
-    split
-    · exact .cast expr (by rw [ok.globalType]; exact cast _)
-    · exact expr
-  have type : l.rhs.typeOf = object := by
-    cases h : l.cast <;> simp [Layout.rhs, h, Clight.Expr.typeOf, ok.globalType]
+  have held : Stored i l.global m word :=
+    ⟨objectWord, block, by rw [ok.symbol]; exact address, valid, read⟩
+  have h := held.eval (entry.localAbsent ok.free) preserved temps l.cast
+  have rhs : l.rhs = source l.global object l.cast := by rw [Layout.rhs, ok.globalType]
+  rw [← rhs] at h
+  obtain ⟨eval, type⟩ := h
   obtain ⟨b, localVar⟩ := entry.localLookup (List.mem_append_right i.function.parameters
     (List.mem_of_find?_eq_some ok.dst))
   have frame := Partial.wordFrame (i := i) entry
